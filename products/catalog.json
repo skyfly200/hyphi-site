@@ -1,0 +1,93 @@
+{
+  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch.",
+  "currency": "usd",
+  "testMode": true,
+  "enabled": true,
+  "shipping": {
+    "countries": ["US", "CA"],
+    "rates": [
+      { "id": "standard", "label": "Standard shipping", "amount": 800, "minDays": 3, "maxDays": 8, "placeholder": true }
+    ]
+  },
+  "products": [
+    {
+      "slug": "glow-flora-clip",
+      "name": "Glow Flora Clip",
+      "status": "available",
+      "price": 3500,
+      "placeholder": true,
+      "maxQty": 10,
+      "image": "/products/glow-flora-clip/images/01.jpg",
+      "options": [
+        {
+          "id": "paper",
+          "label": "Bloom paper",
+          "type": "swatch",
+          "placeholder": true,
+          "choices": [
+            { "id": "white",  "label": "White",  "swatch": "#f4efe6", "delta": 0 },
+            { "id": "blush",  "label": "Blush",  "swatch": "#f2a7b8", "delta": 0 },
+            { "id": "indigo", "label": "Indigo", "swatch": "#4b4fb8", "delta": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "glow-flora-home",
+      "name": "Glow Flora Home",
+      "status": "coming-soon",
+      "price": 14900,
+      "placeholder": true,
+      "maxQty": 4,
+      "image": "/products/glow-flora-home/images/01.jpg",
+      "options": [
+        {
+          "id": "blooms",
+          "label": "Blooms",
+          "type": "choice",
+          "placeholder": true,
+          "choices": [
+            { "id": "3", "label": "3 blooms", "delta": 0 },
+            { "id": "5", "label": "5 blooms", "delta": 4000 },
+            { "id": "7", "label": "7 blooms", "delta": 8000 }
+          ]
+        },
+        {
+          "id": "pot",
+          "label": "Pot",
+          "type": "swatch",
+          "placeholder": true,
+          "choices": [
+            { "id": "black",      "label": "Matte black", "swatch": "#1b1b22", "delta": 0 },
+            { "id": "terracotta", "label": "Terracotta",  "swatch": "#c4693f", "delta": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "smart-sprout",
+      "name": "Smart Sprout",
+      "status": "coming-soon",
+      "price": 19900,
+      "placeholder": true,
+      "maxQty": 4,
+      "image": "/products/smart-sprout/images/01.jpg",
+      "options": [
+        {
+          "id": "solid",
+          "label": "Bloom shape",
+          "type": "choice",
+          "preview": "solid",
+          "note": "From the V2 LED flex layouts. One LED per face; edge length sized to fit the stem.",
+          "choices": [
+            { "id": "tetra",  "label": "Tetrahedron",  "meta": "4 faces · 4 LEDs · 32 mm edge", "delta": 0 },
+            { "id": "cube",   "label": "Cube",         "meta": "6 faces · 6 LEDs · 23 mm edge", "delta": 0 },
+            { "id": "octa",   "label": "Octahedron",   "meta": "8 faces · 8 LEDs · 28 mm edge", "delta": 0 },
+            { "id": "dodeca", "label": "Dodecahedron", "meta": "12 faces · 12 LEDs · 14 mm edge", "delta": 0, "default": true },
+            { "id": "icosa",  "label": "Icosahedron",  "meta": "20 faces · 20 LEDs · 21 mm edge",  "delta": 0 }
+          ]
+        }
+      ]
+    }
+  ]
+}

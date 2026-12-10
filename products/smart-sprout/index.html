@@ -38,7 +38,7 @@
   </ul>
 </nav>
 
-<main class="product">
+<main class="product" data-product="smart-sprout">
   <!--
     PHOTOS: each <li> below is one photo slot. Drop a file at its data-src path
     (relative to this page) and it appears; missing files show a placeholder.
@@ -85,6 +85,15 @@
   </div>
 </main>
 
+<!--
+  PRODUCT VIDEO: drop the rendered film at /media/hyphi-product.mp4 (poster at
+  /media/hyphi-product.jpg). Point data-src at a product-specific file to override.
+-->
+<section class="video-section" aria-label="Product video">
+  <h2>See it glow</h2>
+  <div class="video-slot" data-src="/media/hyphi-product.mp4" data-poster="/media/hyphi-product.jpg" data-label="Smart Sprout film"></div>
+</section>
+
 <div class="divider"></div>
 
 <section class="more">
@@ -101,5 +110,8 @@
 </footer>
 
 <script src="../product.js"></script>
+<script src="../video-slot.js"></script>
+<script src="../solids.js"></script>
+<script src="../shop.js"></script>
 </body>
 </html>

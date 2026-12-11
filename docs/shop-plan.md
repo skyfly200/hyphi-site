@@ -9,8 +9,9 @@ The site stays a static Netlify site with no build step. Selling adds three thin
 1. **`products/catalog.json`** is the one place prices, statuses and options live. Pages read it to render the buy box; the checkout function reads the same file to price the cart. The browser never sends a price.
 2. **Netlify Functions** (`netlify/functions/`):
    - `POST /api/checkout` validates the cart against the catalog and creates a **Stripe Checkout** session (hosted payment page, so no card data touches our code). Shipping address, shipping rate and optional Stripe Tax are set there.
-   - `POST /api/stripe-webhook` verifies Stripe's signature and records paid orders (logs for now; Stripe's dashboard is the order book).
-3. **Front end** (`products/shop.js`): customizer, cart drawer (localStorage), checkout hand-off, success/cancel pages, test-mode banner.
+   - `POST /api/stripe-webhook` verifies Stripe's signature, then captures or releases each finished checkout's card hold (see "Card hold, then capture" below) and records paid orders (logs for now; Stripe's dashboard is the order book).
+   - `GET /api/order-status` runs the same capture step for the success page, so the buyer sees right away whether they were charged.
+3. **Front end** (`products/shop.js`): customizer, cart drawer (localStorage), checkout hand-off, success page that shows whether the order was charged, cancel page, test-mode banner.
 
 ## Product status drives the page
 
@@ -38,7 +39,7 @@ The checkout function refuses `sk_live_` keys unless **both** switches are flipp
 Netlify env vars to set (test values for now):
 
 - `STRIPE_SECRET_KEY` = `sk_test_...` (Stripe dashboard, test mode, Developers > API keys)
-- `STRIPE_WEBHOOK_SECRET` = `whsec_...` (add an endpoint at `https://<site>/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`)
+- `STRIPE_WEBHOOK_SECRET` = `whsec_...` (add an endpoint at `https://<site>/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`). **Required:** the webhook is what captures payment when a buyer closes the tab before the success page loads. Without it, those holds expire and the order is never charged.
 - `STRIPE_AUTOMATIC_TAX` = `true` only once Stripe Tax is set up
 - `SHOP_LIVE` = leave unset until launch
 - `STRIPE_PUBLISHABLE_KEY` = `pk_test_...` (same Stripe page as the secret key; it must be the same mode)
@@ -54,8 +55,29 @@ Checkout uses Stripe's embedded form on `/checkout/` (`ui_mode: form`), not the 
 1. `/api/checkout` creates the session with one $0 "enter your address" shipping placeholder and returns its client secret.
 2. When the address is complete, `checkout/checkout.js` calls `/api/shipping-options` through Stripe's `runServerUpdate`.
 3. That function reads the cart back from Stripe (not from the browser), builds one parcel from each product's `ship` sizes in the catalog, asks EasyPost for rates (with customs data outside the US), and replaces the session's shipping options with up to `maxOptions` rates: the cheapest, then faster ones. `handling` (cents) is added to each.
-4. There is no flat-rate fallback. If EasyPost isn't set up, doesn't answer, or has no rate for the address, the function expires the Stripe session so the $0 placeholder can't be paid. The buyer sees an error and a Start over button, and nothing is charged.
-5. The webhook logs a warning for any paid order that still has $0 shipping.
+4. There is no flat-rate fallback. If EasyPost isn't set up, doesn't answer, or has no rate for the address, the function expires the Stripe session so the $0 placeholder can't be paid. The buyer sees a plain message for what went wrong and a button to start over, and nothing is charged.
+5. If step 2 never runs (script blocked, network drop, someone driving Stripe.js by hand), the card hold below catches it.
+
+### Card hold, then capture
+
+Sessions are created with `payment_intent_data.capture_method=manual`, so finishing checkout only holds the amount on the card. `netlify/functions/lib/settle.mjs` then checks the shipping the buyer ended up with:
+
+- an EasyPost rate (metadata `source: easypost`), more than $0, quoted for the same country and postal code the order ships to: **capture**, and the buyer gets Stripe's receipt.
+- anything else, including the $0 placeholder: **cancel** the PaymentIntent, which releases the hold. The buyer is never charged and the success page says so.
+
+It runs from the webhook and from `/api/order-status` (the success page), whichever comes first, and is safe to run twice. If neither runs, Stripe drops the hold after about 7 days and nothing is charged. Payment methods that can't hold funds (ACH and other bank debits) aren't offered by Checkout while manual capture is on, which is fine for this shop.
+
+### Messages the buyer can see
+
+| Code | When | What the buyer reads (short) |
+|---|---|---|
+| `unavailable` | EasyPost down, timed out, not configured, or Stripe update failed | shipping calculator isn't answering, try again in a few minutes |
+| `address` | EasyPost rejects the address or has no rate for it | check the street, city and postal code |
+| `country` | address outside `shipping.countries` | we only ship to (list) right now |
+| `expired` | the session timed out | start over, cart is still saved |
+| `cart` | the cart can't be read or priced | start over |
+
+The checkout page also covers Stripe.js being blocked (asks to allow js.stripe.com), being offline, and an empty cart. Every shipping error ends with nothing charged and a button to start over.
 
 Notes:
 

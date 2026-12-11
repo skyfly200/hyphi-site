@@ -5,27 +5,32 @@
 // are refused while the shop is in test mode (see checkKey in lib/pricing.mjs).
 //
 // Shipping starts as one $0 placeholder; /api/shipping-options replaces it
-// with live EasyPost rates once the buyer finishes their address.
+// with live EasyPost rates once the buyer finishes their address. Payment is
+// only a card hold (capture_method=manual): lib/settle.mjs captures it once it
+// sees a real EasyPost rate, or releases it if the placeholder was paid.
+//
+// Errors reply { error, code } with code closed | unavailable | cart | bad_request.
 import catalog from '../../products/catalog.json';
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
 
+const CLOSED = 'Checkout is not available right now. Please try again later.';
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 export default async (req) => {
-  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  if (!catalog.enabled) return json({ error: 'The shop is closed right now.' }, 503);
+  if (req.method !== 'POST') return json({ error: 'Method not allowed', code: 'bad_request' }, 405);
+  if (!catalog.enabled) return json({ error: 'The shop is closed right now.', code: 'closed' }, 503);
 
   const key = checkKey(catalog, process.env.STRIPE_SECRET_KEY, process.env);
   if (!key.ok) {
     console.error('[checkout]', key.reason);
-    return json({ error: 'Checkout is not available right now.' }, 503);
+    return json({ error: CLOSED, code: 'closed' }, 503);
   }
   const pk = process.env.STRIPE_PUBLISHABLE_KEY ?? '';
   if (!pk.startsWith(key.live ? 'pk_live_' : 'pk_test_')) {
     console.error('[checkout] STRIPE_PUBLISHABLE_KEY missing or does not match the secret key mode');
-    return json({ error: 'Checkout is not available right now.' }, 503);
+    return json({ error: CLOSED, code: 'closed' }, 503);
   }
 
   let lines;
@@ -33,8 +38,8 @@ export default async (req) => {
     const body = await req.json();
     lines = priceCart(catalog, body?.items);
   } catch (err) {
-    if (err instanceof CartError) return json({ error: err.message }, 400);
-    return json({ error: 'Bad request' }, 400);
+    if (err instanceof CartError) return json({ error: err.message, code: 'cart' }, 400);
+    return json({ error: 'Something went wrong reading your cart. Please try again.', code: 'bad_request' }, 400);
   }
 
   const origin = new URL(req.url).origin;
@@ -60,7 +65,7 @@ export default async (req) => {
       })),
       shipping_address_collection: { allowed_countries: catalog.shipping.countries },
       // Stripe's docs for dynamic shipping start the session with a $0 rate.
-      // The webhook flags any paid order that still has $0 shipping.
+      // If it is still chosen at the end, settle() releases the card hold.
       shipping_options: [{
         shipping_rate_data: {
           type: 'fixed_amount',
@@ -69,6 +74,8 @@ export default async (req) => {
           metadata: { source: 'placeholder' },
         },
       }],
+      // Hold the card, capture later in settle() once shipping is checked.
+      payment_intent_data: { capture_method: 'manual' },
       automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === 'true' },
       phone_number_collection: { enabled: false },
       ...(hasPreorder && {
@@ -83,7 +90,7 @@ export default async (req) => {
     return json({ clientSecret: session.client_secret, publishableKey: pk, test: !key.live });
   } catch (err) {
     console.error('[checkout] Stripe error', err?.type, err?.message);
-    return json({ error: 'Could not start checkout. Please try again.' }, 502);
+    return json({ error: "We couldn't reach our payment provider. Please try again in a moment.", code: 'unavailable' }, 502);
   }
 };
 

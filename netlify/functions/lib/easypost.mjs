@@ -22,3 +22,14 @@ export async function easypostRates(key, shipment, { timeoutMs = 8000 } = {}) {
   }
   return data.rates ?? [];
 }
+
+/**
+ * Sort an EasyPost failure for the buyer: 'address' when EasyPost says the
+ * address is the problem (theirs to fix), 'unavailable' for anything else
+ * (timeout, outage, bad key), which is ours.
+ */
+export function easypostErrorCode(err) {
+  const code = String(err?.code ?? '').toUpperCase();
+  if (err?.status === 422 || code.includes('ADDRESS')) return 'address';
+  return 'unavailable';
+}

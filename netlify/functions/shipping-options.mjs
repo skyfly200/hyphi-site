@@ -9,18 +9,38 @@
 // There is no flat-rate fallback (Skyler, Dec 11). If EasyPost isn't set up,
 // errors, or returns no usable rate, the session is expired so the $0
 // placeholder rate can never be paid; the buyer sees an error and starts over.
+// If this endpoint never runs at all (script blocked, network drop), the
+// capture step in lib/settle.mjs releases the card hold instead.
 import catalog from '../../products/catalog.json';
 import { priceLine, checkKey } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
-import { easypostRates } from './lib/easypost.mjs';
+import { easypostRates, easypostErrorCode } from './lib/easypost.mjs';
+import { postalKey } from './lib/settle.mjs';
 import {
   parcelFor, customsFor, toEasyPostAddress, fromAddress, pickRates, toStripeOptions,
 } from './lib/shipping.mjs';
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
-const fail = (message, status = 200) => json({ type: 'error', message }, status);
-const NO_OPTIONS = "We couldn't get a shipping price for this address, so checkout has stopped and nothing was charged. Please check the address and start checkout again.";
+
+// Every error carries a code the checkout page can act on, and a message the
+// buyer can read as is. Each one says plainly that nothing was charged.
+const regionName = new Intl.DisplayNames(['en'], { type: 'region' });
+const shipsTo = () => new Intl.ListFormat('en', { type: 'conjunction' })
+  .format(catalog.shipping.countries.map(c => (c === 'US' ? 'the United States' : regionName.of(c) ?? c)));
+const MESSAGES = {
+  unavailable: "Our shipping calculator isn't answering right now, so we stopped checkout before any payment. Please try again in a few minutes.",
+  address: "We couldn't find a shipping service for this address. Please check the street, city and postal code, then start checkout again. Nothing was charged.",
+  country: () => `We only ship to ${shipsTo()} right now, so we stopped checkout before any payment.`,
+  expired: 'This checkout timed out before it was finished. Start over and your cart will still be there.',
+  cart: "We couldn't read your cart, so we stopped checkout before any payment. Please start over.",
+  closed: 'Checkout is not available right now. Nothing was charged.',
+  bad_request: 'Something went wrong with this checkout. Please start over. Nothing was charged.',
+};
+const fail = (code, status = 200) => {
+  const m = MESSAGES[code];
+  return json({ type: 'error', code, message: typeof m === 'function' ? m() : m }, status);
+};
 
 /** Close the session so it can't be paid with the $0 placeholder shipping. */
 async function expire(key, sessionId) {
@@ -32,27 +52,27 @@ async function expire(key, sessionId) {
 }
 
 export default async (req) => {
-  if (req.method !== 'POST') return fail('Method not allowed', 405);
+  if (req.method !== 'POST') return fail('bad_request', 405);
   const env = process.env;
   const key = checkKey(catalog, env.STRIPE_SECRET_KEY, env);
   if (!key.ok) {
     console.error('[shipping]', key.reason);
-    return fail('Checkout is not available right now.', 503);
+    return fail('closed', 503);
   }
 
   let body;
-  try { body = await req.json(); } catch { return fail('Bad request', 400); }
+  try { body = await req.json(); } catch { return fail('bad_request', 400); }
   const sessionId = String(body?.checkout_session_id ?? '');
-  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) return fail('Bad request', 400);
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(sessionId)) return fail('bad_request', 400);
 
   const to = toEasyPostAddress(body?.shipping_details);
-  const stop = async () => { await expire(env.STRIPE_SECRET_KEY, sessionId); return fail(NO_OPTIONS); };
-  if (!to.country || !catalog.shipping.countries.includes(to.country)) return stop();
+  const stop = async (code) => { await expire(env.STRIPE_SECRET_KEY, sessionId); return fail(code); };
+  if (!to.country || !catalog.shipping.countries.includes(to.country)) return stop('country');
 
   let lines;
   try {
     const session = await stripeRequest(env.STRIPE_SECRET_KEY, 'GET', `/checkout/sessions/${sessionId}`);
-    if (session.status !== 'open' || session.mode !== 'payment') return fail('This checkout has ended. Please start again.');
+    if (session.status !== 'open' || session.mode !== 'payment') return fail('expired');
     const items = await stripeRequest(env.STRIPE_SECRET_KEY, 'GET',
       `/checkout/sessions/${sessionId}/line_items?limit=50&expand%5B%5D=data.price.product`);
     lines = items.data.map(i => {
@@ -61,33 +81,38 @@ export default async (req) => {
     });
   } catch (err) {
     console.error('[shipping] session read failed', err?.message);
-    return fail('Could not load your cart. Please try again.');
+    return stop('cart');
   }
 
-  let options = [];
   const from = fromAddress(env);
-  if (env.EASYPOST_API_KEY && from) {
-    try {
-      const rates = await easypostRates(env.EASYPOST_API_KEY, {
-        to_address: to,
-        from_address: from,
-        parcel: parcelFor(catalog, lines),
-        ...(to.country !== 'US' && { customs_info: customsFor(catalog, lines) }),
-      });
-      options = toStripeOptions(pickRates(rates, catalog.currency, catalog.shipping.maxOptions ?? 3), catalog);
-    } catch (err) {
-      console.error('[shipping] EasyPost error', err?.code, err?.message);
-    }
-  } else {
+  if (!env.EASYPOST_API_KEY || !from) {
     console.error('[shipping] EASYPOST_API_KEY or SHIP_FROM_ZIP not set; checkout stopped');
+    return stop('unavailable');
   }
-  if (!options.length) return stop();
+  let options;
+  try {
+    const rates = await easypostRates(env.EASYPOST_API_KEY, {
+      to_address: to,
+      from_address: from,
+      parcel: parcelFor(catalog, lines),
+      ...(to.country !== 'US' && { customs_info: customsFor(catalog, lines) }),
+    });
+    options = toStripeOptions(pickRates(rates, catalog.currency, catalog.shipping.maxOptions ?? 3),
+      catalog, postalKey(to.country, to.zip));
+  } catch (err) {
+    console.error('[shipping] EasyPost error', err?.status, err?.code, err?.message);
+    return stop(easypostErrorCode(err));
+  }
+  if (!options.length) {
+    console.warn('[shipping] EasyPost returned no usable rates for', to.country);
+    return stop('address');
+  }
 
   try {
     await stripeRequest(env.STRIPE_SECRET_KEY, 'POST', `/checkout/sessions/${sessionId}`, { shipping_options: options });
   } catch (err) {
     console.error('[shipping] Stripe update failed', err?.type, err?.message);
-    return stop();
+    return stop('unavailable');
   }
   return json({ type: 'object', value: { succeeded: true } });
 };

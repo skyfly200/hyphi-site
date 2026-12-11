@@ -1,10 +1,16 @@
 // POST /api/stripe-webhook  (Stripe -> us)
 //
-// Verifies the Stripe signature, then records paid orders. For now it logs a
-// one-line order summary to the Netlify function log; Stripe's dashboard is
-// the order book. Fulfilment hooks (email, Mailchimp tag, packing list) go in
-// onPaid() once we pick them.
+// Verifies the Stripe signature, then settles finished checkouts: settle()
+// captures the card hold when shipping was priced by EasyPost, or releases it
+// when the order still has the $0 placeholder (see lib/settle.mjs). Paid
+// orders are logged as a one-line summary to the Netlify function log;
+// Stripe's dashboard is the order book. Fulfilment hooks (email, Mailchimp
+// tag, packing list) go in onPaid() once we pick them.
+//
+// This webhook is what captures payments when the buyer never reaches the
+// success page, so STRIPE_WEBHOOK_SECRET must be set before going live.
 import { stripeRequest, verifySignature } from './lib/stripe.mjs';
+import { settle } from './lib/settle.mjs';
 
 async function onPaid(key, session) {
   const items = await stripeRequest(key, 'GET', `/checkout/sessions/${encodeURIComponent(session.id)}/line_items?limit=50`);
@@ -19,12 +25,9 @@ async function onPaid(key, session) {
     items: summary,
     cart: session.metadata?.cart,
     shipping: session.shipping_cost?.amount_total,
+    carrier: session.shipping_cost?.shipping_rate?.metadata?.carrier,
+    service: session.shipping_cost?.shipping_rate?.metadata?.service,
   }));
-  // Dynamic shipping starts at $0. If the rate update never ran, the order
-  // went through with free shipping; flag it so it gets caught before packing.
-  if (session.shipping_cost && !session.shipping_cost.amount_total) {
-    console.warn('[order] paid with $0 shipping, check before shipping', session.id);
-  }
 }
 
 export default async (req) => {
@@ -43,9 +46,15 @@ export default async (req) => {
 
   switch (event.type) {
     case 'checkout.session.completed':
-    case 'checkout.session.async_payment_succeeded':
-      if (event.data.object.payment_status === 'paid') await onPaid(key, event.data.object);
+    case 'checkout.session.async_payment_succeeded': {
+      // A 500 here makes Stripe retry later, which is what we want if
+      // Stripe's API hiccups mid-settle.
+      const result = await settle(key, event.data.object.id);
+      if (result.state === 'paid') await onPaid(key, result.session);
+      else if (result.state === 'not_charged') console.warn('[order] not charged:', result.reason, result.session.id);
+      else if (result.state === 'pending') console.warn('[order] still pending', result.session.id);
       break;
+    }
     case 'checkout.session.async_payment_failed':
       console.warn('[webhook] payment failed', event.data.object.id);
       break;

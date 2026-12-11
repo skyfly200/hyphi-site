@@ -88,7 +88,11 @@ export function pickRates(rates, currency, max = 3) {
   return picked;
 }
 
-export function toStripeOptions(picked, catalog) {
+/**
+ * quotedFor (from postalKey in settle.mjs) is stored on each rate, so the
+ * capture step can check the rate was priced for the address the buyer kept.
+ */
+export function toStripeOptions(picked, catalog, quotedFor) {
   const handling = catalog.shipping?.handling ?? 0;
   return picked.map(r => ({
     shipping_rate_data: {
@@ -101,7 +105,8 @@ export function toStripeOptions(picked, catalog) {
           maximum: { unit: 'business_day', value: r.days + 2 },
         },
       }),
-      metadata: { source: 'easypost', carrier: String(r.carrier), service: String(r.service), easypost_rate: String(r.id ?? '') },
+      metadata: { source: 'easypost', carrier: String(r.carrier), service: String(r.service), easypost_rate: String(r.id ?? ''),
+        ...(quotedFor && { quoted_for: quotedFor }) },
     },
   }));
 }

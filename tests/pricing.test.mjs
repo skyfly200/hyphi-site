@@ -30,7 +30,7 @@ test('client-sent prices are ignored', () => {
 
 test('rejects bad input', () => {
   assert.throws(() => priceLine(catalog, { slug: 'nope', qty: 1 }), /Unknown product/);
-  assert.throws(() => priceLine(catalog, { slug: 'smart-sprout', qty: 1 }), /isn't for sale/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-home', qty: 1 }), /isn't for sale/);
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 0 }), /Quantity/);
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1.5 }), /Quantity/);
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 99 }), /Quantity/);
@@ -59,4 +59,10 @@ test('every catalog option has valid choices and integer amounts', () => {
       for (const c of o.choices) assert.ok(Number.isInteger(c.delta ?? 0));
     }
   }
+});
+
+test('Smart Sprout takes pre-orders with a bloom shape', () => {
+  const l = priceLine(catalog, { slug: 'smart-sprout', qty: 1, options: { solid: 'icosa' } });
+  assert.equal(l.product.status, 'preorder');
+  assert.equal(l.options.solid, 'icosa');
 });

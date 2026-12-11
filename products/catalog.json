@@ -4,7 +4,13 @@
   "testMode": true,
   "enabled": true,
   "shipping": {
+    "_readme": "Live rates come from EasyPost once the buyer enters an address (see docs/shop-plan.md). \"rates\" is the US fallback used when EasyPost is not set up or does not answer; other countries get no fallback, so they are never undercharged.",
     "countries": ["US", "CA"],
+    "countriesPlaceholder": true,
+    "calculated": true,
+    "handling": 0,
+    "maxOptions": 3,
+    "packaging": { "weightOz": 4, "placeholder": true },
     "rates": [
       { "id": "standard", "label": "Standard shipping", "amount": 800, "minDays": 3, "maxDays": 8, "placeholder": true }
     ]
@@ -18,6 +24,7 @@
       "placeholder": true,
       "maxQty": 10,
       "image": "/products/glow-flora-clip/images/01.jpg",
+      "ship": { "weightOz": 3, "lengthIn": 6, "widthIn": 4, "heightIn": 3, "hsCode": "940542", "customsDescription": "LED decorative light", "placeholder": true },
       "options": [
         {
           "id": "paper",
@@ -40,6 +47,7 @@
       "placeholder": true,
       "maxQty": 4,
       "image": "/products/glow-flora-home/images/01.jpg",
+      "ship": { "weightOz": 32, "lengthIn": 12, "widthIn": 10, "heightIn": 10, "hsCode": "940542", "customsDescription": "LED decorative lamp", "placeholder": true },
       "options": [
         {
           "id": "blooms",
@@ -72,6 +80,7 @@
       "placeholder": true,
       "maxQty": 4,
       "image": "/products/smart-sprout/images/01.jpg",
+      "ship": { "weightOz": 4, "lengthIn": 6, "widthIn": 4, "heightIn": 3, "hsCode": "940542", "customsDescription": "LED wearable light", "placeholder": true },
       "options": [
         {
           "id": "solid",

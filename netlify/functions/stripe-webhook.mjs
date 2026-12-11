@@ -18,7 +18,13 @@ async function onPaid(key, session) {
     country: session.customer_details?.address?.country,
     items: summary,
     cart: session.metadata?.cart,
+    shipping: session.shipping_cost?.amount_total,
   }));
+  // Dynamic shipping starts at $0. If the rate update never ran, the order
+  // went through with free shipping; flag it so it gets caught before packing.
+  if (session.shipping_cost && !session.shipping_cost.amount_total) {
+    console.warn('[order] paid with $0 shipping, check before shipping', session.id);
+  }
 }
 
 export default async (req) => {

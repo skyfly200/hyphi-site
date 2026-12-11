@@ -13,7 +13,7 @@
  */
 (() => {
   const CATALOG_URL = '/products/catalog.json';
-  const CHECKOUT_URL = '/api/checkout';
+  const CHECKOUT_PAGE = '/checkout/';
   const CART_KEY = 'hyphi-cart-v1';
   const BUYABLE = new Set(['available', 'preorder']);
 
@@ -143,21 +143,12 @@
       checkout.disabled = !lines.length || !catalog.enabled;
     }
 
-    checkout.addEventListener('click', async () => {
+    // The embedded Stripe form on /checkout/ reads the same cart and posts it to /api/checkout.
+    checkout.addEventListener('click', () => {
+      if (!cart.valid().length) return;
       checkout.disabled = true;
-      status.textContent = 'Starting secure checkout…';
-      try {
-        const items = cart.valid().map(({ slug, qty, options }) => ({ slug, qty, options }));
-        const res = await fetch(CHECKOUT_URL, {
-          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.url) throw new Error(data.error || 'Checkout is not available right now.');
-        window.location.assign(data.url);
-      } catch (err) {
-        status.textContent = err.message;
-        checkout.disabled = false;
-      }
+      status.textContent = 'Opening secure checkout…';
+      window.location.assign(CHECKOUT_PAGE);
     });
 
     btn.addEventListener('click', () => { render(); status.textContent = ''; dialog.showModal(); });

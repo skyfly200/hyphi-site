@@ -41,8 +41,29 @@ Netlify env vars to set (test values for now):
 - `STRIPE_WEBHOOK_SECRET` = `whsec_...` (add an endpoint at `https://<site>/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`)
 - `STRIPE_AUTOMATIC_TAX` = `true` only once Stripe Tax is set up
 - `SHOP_LIVE` = leave unset until launch
+- `STRIPE_PUBLISHABLE_KEY` = `pk_test_...` (same Stripe page as the secret key; it must be the same mode)
+- `EASYPOST_API_KEY` = the **Test** key (EasyPost dashboard, Account Settings > API Keys)
+- `SHIP_FROM_ZIP` = the ZIP code parcels ship from (needed for live rates). Optional: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE`, `SHIP_FROM_NAME`. These stay in Netlify, not in this repo, because the repo is public.
 
 Test card: 4242 4242 4242 4242, any future date, any CVC.
+
+## Calculated shipping
+
+Checkout uses Stripe's embedded form on `/checkout/` (`ui_mode: form`), not the hosted page, because only the embedded form and Elements can change shipping options after the buyer types an address.
+
+1. `/api/checkout` creates the session with one $0 "enter your address" shipping placeholder and returns its client secret.
+2. When the address is complete, `checkout/checkout.js` calls `/api/shipping-options` through Stripe's `runServerUpdate`.
+3. That function reads the cart back from Stripe (not from the browser), builds one parcel from each product's `ship` sizes in the catalog, asks EasyPost for rates (with customs data outside the US), and replaces the session's shipping options with up to `maxOptions` rates: the cheapest, then faster ones. `handling` (cents) is added to each.
+4. If EasyPost isn't set up or doesn't answer, US orders fall back to the catalog's flat `rates`. Other countries get no fallback and see an error instead, so they are never undercharged.
+5. The webhook logs a warning for any paid order that still has $0 shipping.
+
+Notes:
+
+- Creating an EasyPost shipment only quotes a rate. Nothing here buys a label or spends money.
+- Customs data is sent uncertified (`customs_certify: false`) because a quote needs no signature. Buying a real label later needs a signer.
+- Every `ship` size, weight, HS code and the country list are placeholders until real parcels are weighed.
+- Apple Pay and Google Pay buttons (Express Checkout) don't work with dynamic shipping, so they are not shown.
+- Test it on a deploy preview with the Stripe and EasyPost **test** keys before anything else.
 
 ## Before launch: decisions for Skyler
 

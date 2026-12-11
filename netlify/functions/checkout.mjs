@@ -1,8 +1,11 @@
-// POST /api/checkout  { items: [{ slug, qty, options }] }  ->  { url }
+// POST /api/checkout  { items: [{ slug, qty, options }] }  ->  { clientSecret, publishableKey }
 //
-// Creates a Stripe Checkout Session. Prices come from products/catalog.json,
-// never from the request. Live keys are refused while the shop is in test
-// mode (see checkKey in lib/pricing.mjs).
+// Creates a Stripe Checkout Session for the embedded form on /checkout/.
+// Prices come from products/catalog.json, never from the request. Live keys
+// are refused while the shop is in test mode (see checkKey in lib/pricing.mjs).
+//
+// Shipping starts as one $0 placeholder; /api/shipping-options replaces it
+// with live EasyPost rates once the buyer finishes their address.
 import catalog from '../../products/catalog.json';
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
@@ -17,6 +20,11 @@ export default async (req) => {
   const key = checkKey(catalog, process.env.STRIPE_SECRET_KEY, process.env);
   if (!key.ok) {
     console.error('[checkout]', key.reason);
+    return json({ error: 'Checkout is not available right now.' }, 503);
+  }
+  const pk = process.env.STRIPE_PUBLISHABLE_KEY ?? '';
+  if (!pk.startsWith(key.live ? 'pk_live_' : 'pk_test_')) {
+    console.error('[checkout] STRIPE_PUBLISHABLE_KEY missing or does not match the secret key mode');
     return json({ error: 'Checkout is not available right now.' }, 503);
   }
 
@@ -36,6 +44,7 @@ export default async (req) => {
   try {
     const session = await stripeRequest(process.env.STRIPE_SECRET_KEY, 'POST', '/checkout/sessions', {
       mode: 'payment',
+      ui_mode: 'form',
       line_items: lines.map(l => ({
         quantity: l.qty,
         price_data: {
@@ -50,17 +59,16 @@ export default async (req) => {
         },
       })),
       shipping_address_collection: { allowed_countries: catalog.shipping.countries },
-      shipping_options: catalog.shipping.rates.map(r => ({
+      // Stripe's docs for dynamic shipping start the session with a $0 rate.
+      // The webhook flags any paid order that still has $0 shipping.
+      shipping_options: [{
         shipping_rate_data: {
           type: 'fixed_amount',
-          display_name: r.label,
-          fixed_amount: { amount: r.amount, currency: catalog.currency },
-          delivery_estimate: {
-            minimum: { unit: 'business_day', value: r.minDays },
-            maximum: { unit: 'business_day', value: r.maxDays },
-          },
+          display_name: 'Shipping (enter your address)',
+          fixed_amount: { amount: 0, currency: catalog.currency },
+          metadata: { source: 'placeholder' },
         },
-      })),
+      }],
       automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === 'true' },
       phone_number_collection: { enabled: false },
       ...(hasPreorder && {
@@ -70,10 +78,9 @@ export default async (req) => {
       metadata: {
         cart: JSON.stringify(lines.map(l => [l.product.slug, l.qty, l.options])).slice(0, 500),
       },
-      success_url: `${origin}/checkout/success/?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${origin}/checkout/cancel/`,
+      return_url: `${origin}/checkout/success/?session_id={CHECKOUT_SESSION_ID}`,
     });
-    return json({ url: session.url, test: !key.live });
+    return json({ clientSecret: session.client_secret, publishableKey: pk, test: !key.live });
   } catch (err) {
     console.error('[checkout] Stripe error', err?.type, err?.message);
     return json({ error: 'Could not start checkout. Please try again.' }, 502);

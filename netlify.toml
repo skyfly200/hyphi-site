@@ -1,0 +1,5 @@
+# Static site, no build step (publish directory stays as set in the Netlify UI).
+# Netlify Functions power the shop's Stripe checkout; see docs/shop-plan.md.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"

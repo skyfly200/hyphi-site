@@ -1,0 +1,68 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { priceLine, priceCart, checkKey } from '../netlify/functions/lib/pricing.mjs';
+
+const catalog = JSON.parse(readFileSync(new URL('../products/catalog.json', import.meta.url)));
+const forSale = { ...catalog, products: catalog.products.map(p => ({ ...p, status: 'available' })) };
+
+test('base price with default options', () => {
+  const l = priceLine(catalog, { slug: 'glow-flora-clip', qty: 2 });
+  assert.equal(l.unitAmount, 3500);
+  assert.deepEqual(l.options, { paper: 'white' });
+});
+
+test('option deltas add to the unit price', () => {
+  const l = priceLine(forSale, { slug: 'glow-flora-home', qty: 1, options: { blooms: '7', pot: 'terracotta' } });
+  assert.equal(l.unitAmount, 14900 + 8000);
+  assert.match(l.description, /7 blooms/);
+});
+
+test('default flag picks the default choice', () => {
+  const l = priceLine(forSale, { slug: 'smart-sprout', qty: 1 });
+  assert.equal(l.options.solid, 'dodeca');
+});
+
+test('client-sent prices are ignored', () => {
+  const l = priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, price: 1, unitAmount: 1 });
+  assert.equal(l.unitAmount, 3500);
+});
+
+test('rejects bad input', () => {
+  assert.throws(() => priceLine(catalog, { slug: 'nope', qty: 1 }), /Unknown product/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-home', qty: 1 }), /isn't for sale/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 0 }), /Quantity/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1.5 }), /Quantity/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 99 }), /Quantity/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, options: { paper: 'gold' } }), /Unknown Bloom paper/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, options: { hack: 'x' } }), /Unknown option/);
+  assert.throws(() => priceCart(catalog, []), /empty/);
+  assert.throws(() => priceCart(catalog, 'x'), /empty/);
+});
+
+test('test-mode guard refuses live keys', () => {
+  assert.equal(checkKey(catalog, undefined, {}).ok, false);
+  assert.equal(checkKey(catalog, 'sk_test_abc', {}).ok, true);
+  assert.equal(checkKey(catalog, 'sk_live_abc', {}).ok, false);
+  assert.equal(checkKey(catalog, 'sk_live_abc', { SHOP_LIVE: 'true' }).ok, false, 'catalog still testMode');
+  assert.equal(checkKey({ ...catalog, testMode: false }, 'sk_live_abc', {}).ok, false, 'env flag missing');
+  assert.equal(checkKey({ ...catalog, testMode: false }, 'sk_live_abc', { SHOP_LIVE: 'true' }).ok, true);
+  assert.equal(checkKey(catalog, 'pk_test_abc', {}).ok, false);
+});
+
+test('every catalog option has valid choices and integer amounts', () => {
+  for (const p of catalog.products) {
+    assert.ok(Number.isInteger(p.price) && p.price > 0, p.slug);
+    for (const o of p.options ?? []) {
+      assert.ok(o.choices.length > 0, `${p.slug}.${o.id}`);
+      assert.ok(o.choices.filter(c => c.default).length <= 1);
+      for (const c of o.choices) assert.ok(Number.isInteger(c.delta ?? 0));
+    }
+  }
+});
+
+test('Smart Sprout takes pre-orders with a bloom shape', () => {
+  const l = priceLine(catalog, { slug: 'smart-sprout', qty: 1, options: { solid: 'icosa' } });
+  assert.equal(l.product.status, 'preorder');
+  assert.equal(l.options.solid, 'icosa');
+});

@@ -647,6 +647,16 @@
       .mc-field-group { flex-direction: column; }
       .button { border-left: none; border-top: 1px solid var(--accent); }
     }
+    /* ── PRODUCT VIDEO SLOT (see products/video-slot.js, media/README.md) ── */
+    .home-video { margin-top: 3rem; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--surface); border: 1px solid var(--border); }
+    .home-video video { width: 100%; height: 100%; display: block; background: #000; }
+    .home-video.is-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+      border-style: dashed; color: var(--sub); font-family: 'DM Mono', monospace; font-size: .7rem;
+      letter-spacing: .15em; text-transform: uppercase; text-align: center; padding: 1rem;
+    }
+    .home-video.is-empty::before { content: '\25B6'; font-size: 1.6rem; color: var(--muted); }
+    .home-video.is-empty code { font-size: .6rem; text-transform: none; opacity: .7; }
   </style>
 </head>
 <body>
@@ -840,6 +850,8 @@
         </div>
       </div>
     </div>
+    <!-- PRODUCT VIDEO: drop the film at media/hyphi-product.mp4 (poster: media/hyphi-product.jpg). -->
+    <div class="video-slot home-video reveal" data-src="media/hyphi-product.mp4" data-poster="media/hyphi-product.jpg" data-label="Hyphi product film"></div>
   </div>
 </section>
 
@@ -1103,5 +1115,6 @@
   document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
 </script>
 
+<script src="products/video-slot.js"></script>
 </body>
 </html>

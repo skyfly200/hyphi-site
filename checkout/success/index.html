@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Order received - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/products/glow-flora-clip/">Glow Flora Clip</a></li>
+    <li><a href="/products/glow-flora-home/">Glow Flora Home</a></li>
+    <li><a href="/products/smart-sprout/">Smart Sprout</a></li>
+  </ul>
+</nav>
+
+<main class="checkout-page order-result" data-state="loading">
+  <!-- success.js asks /api/order-status what happened and shows one of these. -->
+  <section data-show="loading">
+    <h1>One <strong>moment</strong></h1>
+    <p role="status">Confirming your order…</p>
+  </section>
+  <section data-show="paid" hidden>
+    <h1>Thank <strong>you</strong></h1>
+    <p>Your order is in. Stripe is emailing your receipt now, and we will write when it ships. Every piece is built by hand, so pre-orders ship as soon as they are ready.</p>
+    <p>Questions about your order? Reply to the receipt email.</p>
+    <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
+  </section>
+  <section data-show="pending" hidden>
+    <h1>Almost <strong>there</strong></h1>
+    <p>Your payment went through to Stripe and we are confirming it now. You will get a receipt by email once it is done. There is no need to order again.</p>
+    <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
+  </section>
+  <section data-show="shipping" hidden>
+    <h1>Not <strong>charged</strong></h1>
+    <p>We couldn't confirm a shipping price for your order, so we released the hold on your card and nothing was charged. Your bank may show a pending amount for a few days before it disappears.</p>
+    <p>Your cart is still saved. Please try checkout again.</p>
+    <div class="actions"><a class="btn-primary" href="/checkout/">Try checkout again</a><a class="btn-ghost" href="/#products">Back to products</a></div>
+  </section>
+  <section data-show="unpaid" hidden>
+    <h1>Not <strong>finished</strong></h1>
+    <p>This checkout wasn't completed, so nothing was charged. Your cart is still saved.</p>
+    <div class="actions"><a class="btn-primary" href="/checkout/">Go to checkout</a><a class="btn-ghost" href="/#products">Back to products</a></div>
+  </section>
+  <section data-show="error" hidden>
+    <h1>Thank <strong>you</strong></h1>
+    <p>We couldn't load your order details just now. If you finished paying, Stripe will email your receipt, and you don't need to order again.</p>
+    <div class="actions"><button type="button" class="btn-primary" data-retry>Check again</button><a class="btn-ghost" href="/#products">Back to products</a></div>
+  </section>
+</main>
+
+<footer>
+  <a href="/">← Hyphi home</a>
+  <span>© 2026 Hyphi</span>
+</footer>
+
+<script src="/products/shop.js"></script>
+<script src="/checkout/success/success.js"></script>
+</body>
+</html>

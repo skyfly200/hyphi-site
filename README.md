@@ -7,6 +7,14 @@ Static site for [hyphi.art](https://hyphi.art), deployed on Netlify. No build st
 - **Photos:** each `<li data-src="images/NN.jpg" data-label="...">` in a page's `.thumbs` list is one photo slot. Drop a file at that path and it shows up; until then the slot renders a placeholder naming the file it expects.
 - **3D explorer:** set `data-model="models/<name>.glb"` (and optionally `data-poster`) on the page's `.media` div to get a Photos/3D toggle. `<model-viewer>` loads from the CDN only when someone opens 3D.
 
+## Shop (Stripe, test mode)
+
+Prices, options and product status live in `products/catalog.json`. `products/shop.js` renders the buy box/customizer and cart; `netlify/functions/checkout.mjs` re-prices the cart from the same catalog and opens Stripe Checkout; `netlify/functions/stripe-webhook.mjs` records paid orders. Live Stripe keys are refused until `testMode` is `false` in the catalog **and** `SHOP_LIVE=true` is set in Netlify. Full plan, env vars and launch checklist: [docs/shop-plan.md](docs/shop-plan.md).
+
+- Run tests: `npm test` (no dependencies; the functions call the Stripe REST API with `fetch`)
+- Run locally with functions: `npx netlify dev` (needs `STRIPE_SECRET_KEY=sk_test_...` in `.env`)
+- Product video: drop the film at `media/hyphi-product.mp4` (see `media/README.md`).
+
 ## Mailchimp sign-ups and the `PRODUCT` field
 
 Any element with `data-signup="<product-slug>"` opens the sign-up modal (see `products/product.js`). The modal posts to the same Mailchimp audience as the homepage form, plus a hidden `PRODUCT` merge field set to the slug, e.g. `glow-flora-clip`, `glow-flora-home` or `smart-sprout`. The homepage form doesn't send `PRODUCT`, so those subscribers have it blank.

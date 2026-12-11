@@ -105,20 +105,3 @@ export function toStripeOptions(picked, catalog) {
     },
   }));
 }
-
-/** The catalog's flat rates, used for US orders when EasyPost can't answer. */
-export function fallbackOptions(catalog, country) {
-  if (country !== 'US') return [];
-  return catalog.shipping.rates.map(r => ({
-    shipping_rate_data: {
-      type: 'fixed_amount',
-      display_name: r.label,
-      fixed_amount: { amount: r.amount, currency: catalog.currency },
-      delivery_estimate: {
-        minimum: { unit: 'business_day', value: r.minDays },
-        maximum: { unit: 'business_day', value: r.maxDays },
-      },
-      metadata: { source: 'catalog', rate: r.id },
-    },
-  }));
-}

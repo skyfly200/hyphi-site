@@ -54,7 +54,7 @@ Checkout uses Stripe's embedded form on `/checkout/` (`ui_mode: form`), not the 
 1. `/api/checkout` creates the session with one $0 "enter your address" shipping placeholder and returns its client secret.
 2. When the address is complete, `checkout/checkout.js` calls `/api/shipping-options` through Stripe's `runServerUpdate`.
 3. That function reads the cart back from Stripe (not from the browser), builds one parcel from each product's `ship` sizes in the catalog, asks EasyPost for rates (with customs data outside the US), and replaces the session's shipping options with up to `maxOptions` rates: the cheapest, then faster ones. `handling` (cents) is added to each.
-4. If EasyPost isn't set up or doesn't answer, US orders fall back to the catalog's flat `rates`. Other countries get no fallback and see an error instead, so they are never undercharged.
+4. There is no flat-rate fallback. If EasyPost isn't set up, doesn't answer, or has no rate for the address, the function expires the Stripe session so the $0 placeholder can't be paid. The buyer sees an error and a Start over button, and nothing is charged.
 5. The webhook logs a warning for any paid order that still has $0 shipping.
 
 Notes:
@@ -67,7 +67,7 @@ Notes:
 
 ## Before launch: decisions for Skyler
 
-- Real prices (all marked `"placeholder": true`), option names (Clip paper colours, Home bloom counts and pots), shipping countries and rates.
+- Real prices (all marked `"placeholder": true`), option names (Clip paper colours, Home bloom counts and pots), shipping countries.
 - Sales tax: Stripe Tax (0.5% per transaction) vs. manual.
 - Fulfilment: who gets notified per order (email from the webhook, Mailchimp tag for buyers, packing slip).
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).

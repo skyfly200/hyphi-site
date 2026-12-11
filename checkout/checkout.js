@@ -8,12 +8,26 @@
  *    the form with the new shipping choices.
  * This follows Stripe's "Dynamically customize shipping options" guide
  * (embedded form variant).
+ *
+ * If no shipping price can be found, the server expires the session (so the
+ * $0 placeholder can't be paid) and this page hides the form and offers a
+ * Start over button, which makes a fresh session from the same cart.
  */
 (() => {
   const CART_KEY = 'hyphi-cart-v1';
   const BUYABLE = new Set(['available', 'preorder']);
   const status = document.querySelector('.checkout-status');
   const say = (text) => { status.textContent = text; status.hidden = !text; };
+  const stopCheckout = (message) => {
+    document.getElementById('checkout-form').hidden = true;
+    say(message);
+    const again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'btn-primary';
+    again.textContent = 'Start over';
+    again.addEventListener('click', () => location.reload());
+    status.after(again);
+  };
 
   const readCart = () => {
     try { return JSON.parse(localStorage.getItem(CART_KEY)) ?? []; } catch { return []; }
@@ -63,14 +77,13 @@
         addressDone = true;
         say('Finding shipping options…');
         const loaded = await checkout.loadActions();
-        if (loaded.type !== 'success') { addressDone = false; return say('Could not get shipping options. Please try again.'); }
+        if (loaded.type !== 'success') return stopCheckout('Could not get a shipping price, so checkout has stopped and nothing was charged.');
         const actions = loaded.actions;
         try {
           await actions.runServerUpdate(() => updateShipping(actions.getSession().id, value.shippingAddress));
           say(data.test ? 'Test mode: no real charges. Card 4242 4242 4242 4242.' : '');
         } catch (err) {
-          addressDone = false;
-          say(err.message || 'Could not get shipping options. Please try again.');
+          stopCheckout(err.message || 'Could not get a shipping price, so checkout has stopped and nothing was charged.');
         }
       } else if (!st.shippingAddress?.complete && addressDone) {
         addressDone = false;

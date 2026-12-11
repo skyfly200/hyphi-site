@@ -4,16 +4,13 @@
   "testMode": true,
   "enabled": true,
   "shipping": {
-    "_readme": "Live rates come from EasyPost once the buyer enters an address (see docs/shop-plan.md). \"rates\" is the US fallback used when EasyPost is not set up or does not answer; other countries get no fallback, so they are never undercharged.",
+    "_readme": "Live rates come from EasyPost once the buyer enters an address (see docs/shop-plan.md). There is no flat fallback: if EasyPost is not set up or does not answer, checkout stops and the buyer cannot pay.",
     "countries": ["US", "CA"],
     "countriesPlaceholder": true,
     "calculated": true,
     "handling": 0,
     "maxOptions": 3,
-    "packaging": { "weightOz": 4, "placeholder": true },
-    "rates": [
-      { "id": "standard", "label": "Standard shipping", "amount": 800, "minDays": 3, "maxDays": 8, "placeholder": true }
-    ]
+    "packaging": { "weightOz": 4, "placeholder": true }
   },
   "products": [
     {

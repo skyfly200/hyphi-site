@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { priceLine } from '../netlify/functions/lib/pricing.mjs';
 import {
-  parcelFor, customsFor, toEasyPostAddress, fromAddress, pickRates, toStripeOptions, fallbackOptions,
+  parcelFor, customsFor, toEasyPostAddress, fromAddress, pickRates, toStripeOptions,
 } from '../netlify/functions/lib/shipping.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../products/catalog.json', import.meta.url)));
@@ -64,7 +64,6 @@ test('Stripe options in cents with handling and estimates', () => {
   assert.equal(opt.shipping_rate_data.metadata.easypost_rate, 'r1');
 });
 
-test('flat fallback is US only, so other countries are never undercharged', () => {
-  assert.equal(fallbackOptions(catalog, 'US').length, catalog.shipping.rates.length);
-  assert.deepEqual(fallbackOptions(catalog, 'CA'), []);
+test('catalog has no flat shipping fallback', () => {
+  assert.equal(catalog.shipping.rates, undefined);
 });

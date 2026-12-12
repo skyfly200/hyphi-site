@@ -31,7 +31,12 @@ async function onPaid(key, session) {
 }
 
 export default async (req) => {
-  if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  // Opening this URL in a browser lands here. Say plainly that the endpoint is
+  // live, so a browser visit isn't mistaken for a missing function.
+  if (req.method !== 'POST') {
+    return new Response('The Hyphi Stripe webhook is running here. Stripe sends events to it by POST; a browser visit does nothing.\n',
+      { status: 405, headers: { allow: 'POST', 'content-type': 'text/plain; charset=utf-8' } });
+  }
 
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const key = process.env.STRIPE_SECRET_KEY;

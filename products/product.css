@@ -164,6 +164,8 @@ nav {
   list-style: none;
 }
 
+.photo-note { margin-top: .7rem; font-size: .78rem; line-height: 1.5; color: var(--muted); }
+
 .thumbs button {
   position: relative;
   display: block;

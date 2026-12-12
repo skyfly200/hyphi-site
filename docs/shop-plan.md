@@ -89,7 +89,7 @@ Notes:
 
 ## Before launch: decisions for Skyler
 
-- Real prices (all marked `"placeholder": true`), option names (Clip paper colours, Home bloom counts and pots), shipping countries.
+- Real prices (all marked `"placeholder": true`), option names (Clip filament colors and finish prices, Home bloom prices and pots), shipping countries.
 - Sales tax: Stripe Tax (0.5% per transaction) vs. manual.
 - Fulfilment: who gets notified per order (email from the webhook, Mailchimp tag for buyers, packing slip).
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).

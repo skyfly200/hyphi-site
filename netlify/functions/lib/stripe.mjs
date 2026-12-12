@@ -3,6 +3,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 const API = 'https://api.stripe.com/v1';
+// Pinned so the account's default API version can't break checkout. The
+// embedded form (ui_mode: 'form') needs 2026-03-25.dahlia or newer; this one
+// matches the Stripe.js build the checkout page loads (js.stripe.com/endive).
+export const STRIPE_VERSION = '2026-09-30.endive';
 
 /** Stripe's form encoding: a[b][0][c]=v */
 export function formEncode(obj, prefix = '', out = new URLSearchParams()) {
@@ -20,6 +24,7 @@ export async function stripeRequest(key, method, path, params) {
     method,
     headers: {
       authorization: `Bearer ${key}`,
+      'stripe-version': STRIPE_VERSION,
       ...(method !== 'GET' && { 'content-type': 'application/x-www-form-urlencoded' }),
     },
     ...(params && method !== 'GET' && { body: formEncode(params) }),

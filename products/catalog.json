@@ -17,21 +17,33 @@
       "slug": "glow-flora-clip",
       "name": "Glow Flora Clip",
       "status": "available",
-      "price": 3500,
-      "placeholder": true,
+      "price": 3000,
       "maxQty": 10,
       "image": "/products/glow-flora-clip/images/01.jpg",
       "ship": { "weightOz": 3, "lengthIn": 6, "widthIn": 4, "heightIn": 3, "hsCode": "940542", "customsDescription": "LED decorative light", "placeholder": true },
       "options": [
         {
-          "id": "paper",
-          "label": "Bloom paper",
+          "id": "color",
+          "label": "Flower color",
           "type": "swatch",
           "placeholder": true,
+          "_todo": "Placeholder colors carried over from the paper version. Swap in the filament colors Skyler stocks.",
           "choices": [
             { "id": "white",  "label": "White",  "swatch": "#f4efe6", "delta": 0 },
             { "id": "blush",  "label": "Blush",  "swatch": "#f2a7b8", "delta": 0 },
             { "id": "indigo", "label": "Indigo", "swatch": "#4b4fb8", "delta": 0 }
+          ]
+        },
+        {
+          "id": "finish",
+          "label": "Flower finish",
+          "type": "choice",
+          "placeholder": true,
+          "_todo": "Price differences for the glossy finishes are not set yet (all $0).",
+          "choices": [
+            { "id": "textured",    "label": "Textured",           "delta": 0 },
+            { "id": "glossy",      "label": "Glossy",             "delta": 0 },
+            { "id": "holographic", "label": "Glossy holographic", "delta": 0 }
           ]
         }
       ]
@@ -53,8 +65,8 @@
           "placeholder": true,
           "choices": [
             { "id": "3", "label": "3 blooms", "delta": 0 },
-            { "id": "5", "label": "5 blooms", "delta": 4000 },
-            { "id": "7", "label": "7 blooms", "delta": 8000 }
+            { "id": "4", "label": "4 blooms", "delta": 2000 },
+            { "id": "5", "label": "5 blooms", "delta": 4000 }
           ]
         },
         {

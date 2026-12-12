@@ -8,14 +8,14 @@ const forSale = { ...catalog, products: catalog.products.map(p => ({ ...p, statu
 
 test('base price with default options', () => {
   const l = priceLine(catalog, { slug: 'glow-flora-clip', qty: 2 });
-  assert.equal(l.unitAmount, 3500);
-  assert.deepEqual(l.options, { paper: 'white' });
+  assert.equal(l.unitAmount, 3000);
+  assert.deepEqual(l.options, { color: 'white', finish: 'textured' });
 });
 
 test('option deltas add to the unit price', () => {
-  const l = priceLine(forSale, { slug: 'glow-flora-home', qty: 1, options: { blooms: '7', pot: 'terracotta' } });
-  assert.equal(l.unitAmount, 14900 + 8000);
-  assert.match(l.description, /7 blooms/);
+  const l = priceLine(forSale, { slug: 'glow-flora-home', qty: 1, options: { blooms: '5', pot: 'terracotta' } });
+  assert.equal(l.unitAmount, 14900 + 4000);
+  assert.match(l.description, /5 blooms/);
 });
 
 test('default flag picks the default choice', () => {
@@ -25,7 +25,7 @@ test('default flag picks the default choice', () => {
 
 test('client-sent prices are ignored', () => {
   const l = priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, price: 1, unitAmount: 1 });
-  assert.equal(l.unitAmount, 3500);
+  assert.equal(l.unitAmount, 3000);
 });
 
 test('rejects bad input', () => {
@@ -34,7 +34,7 @@ test('rejects bad input', () => {
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 0 }), /Quantity/);
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1.5 }), /Quantity/);
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 99 }), /Quantity/);
-  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, options: { paper: 'gold' } }), /Unknown Bloom paper/);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, options: { color: 'gold' } }), /Unknown Flower color/);
   assert.throws(() => priceLine(catalog, { slug: 'glow-flora-clip', qty: 1, options: { hack: 'x' } }), /Unknown option/);
   assert.throws(() => priceCart(catalog, []), /empty/);
   assert.throws(() => priceCart(catalog, 'x'), /empty/);

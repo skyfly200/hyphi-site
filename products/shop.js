@@ -258,6 +258,11 @@
     } catch {
       return; // No catalog, no shop UI; the static page still works.
     }
+    // Carts saved before a catalog change: drop gone products and options.
+    const saved = cart.read();
+    const tidied = saved.filter(l => productBySlug(l.slug))
+      .map(l => ({ ...l, options: resolve(productBySlug(l.slug), l.options).options }));
+    if (JSON.stringify(tidied) !== JSON.stringify(saved)) cart.write(tidied);
     const slug = document.querySelector('main.product')?.dataset.product;
     const product = slug && productBySlug(slug);
     let cartUi = null;

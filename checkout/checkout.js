@@ -95,9 +95,18 @@
 
     let catalog;
     try { catalog = await (await fetch('/products/catalog.json', { cache: 'no-cache' })).json(); } catch { /* server checks anyway */ }
+    // A cart saved before the catalog changed can hold options that no longer
+    // exist (the Clip's old paper colors). Keep only options the catalog still
+    // has; the rest fall back to the default choice, as on the product page.
+    const tidy = (product, options = {}) => Object.fromEntries((product?.options ?? [])
+      .filter(o => o.choices.some(c => c.id === options[o.id]))
+      .map(o => [o.id, options[o.id]]));
     const items = readCart()
       .filter(l => !catalog || BUYABLE.has(catalog.products.find(p => p.slug === l.slug)?.status))
-      .map(({ slug, qty, options }) => ({ slug, qty, options }));
+      .map(({ slug, qty, options }) => ({
+        slug, qty,
+        options: catalog ? tidy(catalog.products.find(p => p.slug === slug), options) : options,
+      }));
     if (!items.length) return stopCheckout(MSG.empty, { retry: false });
 
     let data;

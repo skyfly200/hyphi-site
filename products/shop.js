@@ -6,7 +6,7 @@
  * the Netlify Function re-prices everything from the same catalog.
  *
  * Customizer: each option in the catalog renders as a row of choices. The
- * current configuration is kept in the URL hash (#paper=blush) so it can be
+ * current configuration is kept in the URL hash (#color=pink) so it can be
  * shared, and every change fires a `hyphi:configure` event on document:
  *   document.addEventListener('hyphi:configure', e => e.detail)  // { slug, options, product }
  * That event is the hook for the 3D viewer (swapModel/swapTexture) later.

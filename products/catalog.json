@@ -26,20 +26,18 @@
           "id": "color",
           "label": "Flower color",
           "type": "swatch",
-          "placeholder": true,
-          "_todo": "Placeholder colors carried over from the paper version. Swap in the filament colors Skyler stocks.",
+          "_todo": "Each new filament color must pass a hinge crack test before it is added (Skyler, Dec 12).",
           "choices": [
-            { "id": "white",  "label": "White",  "swatch": "#f4efe6", "delta": 0 },
-            { "id": "blush",  "label": "Blush",  "swatch": "#f2a7b8", "delta": 0 },
-            { "id": "indigo", "label": "Indigo", "swatch": "#4b4fb8", "delta": 0 }
+            { "id": "white", "label": "White", "swatch": "#f4efe6", "delta": 0 },
+            { "id": "red",   "label": "Red",   "swatch": "#c8202f", "delta": 0 },
+            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 }
           ]
         },
         {
           "id": "finish",
           "label": "Flower finish",
           "type": "choice",
-          "placeholder": true,
-          "_todo": "Price differences for the glossy finishes are not set yet (all $0).",
+          "_readme": "All finishes cost the same (Skyler, Dec 12).",
           "choices": [
             { "id": "textured",    "label": "Textured",           "delta": 0 },
             { "id": "glossy",      "label": "Glossy",             "delta": 0 },

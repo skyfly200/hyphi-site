@@ -108,7 +108,9 @@
       data = await res.json().catch(() => ({}));
       if (!res.ok || !data.clientSecret) {
         // A cart problem (an item sold out, a bad option) can't be fixed by retrying.
-        return stopCheckout(data.error || 'Checkout is not available right now. Please try again later.',
+        // data.detail is Stripe's own reason, sent only while the shop is in test mode.
+        const msg = data.error || 'Checkout is not available right now. Please try again later.';
+        return stopCheckout(data.detail ? `${msg} (Test mode, Stripe says: ${data.detail})` : msg,
           { retry: data.code === 'cart' || data.code === 'closed' ? false : 'Try again' });
       }
     } catch {

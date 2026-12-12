@@ -89,8 +89,11 @@ export default async (req) => {
     });
     return json({ clientSecret: session.client_secret, publishableKey: pk, test: !key.live });
   } catch (err) {
-    console.error('[checkout] Stripe error', err?.type, err?.message);
-    return json({ error: "We couldn't reach our payment provider. Please try again in a moment.", code: 'unavailable' }, 502);
+    console.error('[checkout] Stripe error', err?.status, err?.type, err?.code, err?.param, err?.message);
+    // Test mode only: pass Stripe's own reason to the page so setup problems
+    // can be seen without the function logs. Live mode keeps it generic.
+    const detail = key.live ? undefined : [err?.code, err?.param, err?.message].filter(Boolean).join(' | ');
+    return json({ error: "We couldn't reach our payment provider. Please try again in a moment.", code: 'unavailable', detail }, 502);
   }
 };
 

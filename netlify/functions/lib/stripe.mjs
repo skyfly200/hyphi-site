@@ -28,6 +28,8 @@ export async function stripeRequest(key, method, path, params) {
   if (!res.ok) {
     const err = new Error(data?.error?.message || `Stripe ${res.status}`);
     err.type = data?.error?.type;
+    err.code = data?.error?.code;
+    err.param = data?.error?.param;
     err.status = res.status;
     throw err;
   }

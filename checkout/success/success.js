@@ -126,7 +126,10 @@
   async function demo() {
     const catalog = await catalogReady;
     if (!catalog?.testMode) return check();
+    // Any option can be set in the address, e.g. ?demo&color=red&finish=textured&blooms=3&solid=cube
+    const q = new URLSearchParams(location.search);
     const pick = { 'glow-flora-clip': { color: 'pink', finish: 'holographic' }, 'glow-flora-home': { blooms: '5', pot: 'terracotta' }, 'smart-sprout': { solid: 'icosa' } };
+    for (const opts of Object.values(pick)) for (const k of Object.keys(opts)) if (q.get(k)) opts[k] = q.get(k);
     const items = catalog.products.map(p => ({ name: p.name, details: 'Sample order', qty: 1, amount: p.price, slug: p.slug, options: pick[p.slug] ?? {} }));
     const subtotal = items.reduce((n, i) => n + i.amount, 0);
     const order = { ref: 'DEMO0000', currency: catalog.currency, items, subtotal, shipping: { name: 'Sample shipping', amount: 650 }, tax: 0, total: subtotal + 650 };

@@ -33,7 +33,7 @@ export default async (req) => {
       try {
         const items = await stripeRequest(process.env.STRIPE_SECRET_KEY, 'GET',
           `/checkout/sessions/${encodeURIComponent(sessionId)}/line_items?limit=100&expand%5B%5D=data.price.product`);
-        order = orderSummary(session, items, new URL(req.url).origin);
+        order = orderSummary(session, items, new URL(req.url).origin, catalog);
       } catch (err) {
         console.warn('[order-status] summary failed', err?.status, err?.message);
       }

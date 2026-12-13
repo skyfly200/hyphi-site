@@ -22,11 +22,30 @@ function ownImage(url, origin) {
 }
 
 /**
+ * The product slug and chosen option ids from the line item's product metadata
+ * (set in checkout.mjs), kept only where they match the catalog, so the page
+ * can draw the item as configured.
+ */
+export function configured(product, catalog) {
+  const slug = product?.metadata?.slug;
+  const entry = catalog?.products?.find(p => p.slug === slug);
+  if (!entry) return { slug: null, options: {} };
+  let raw = {};
+  try { raw = JSON.parse(product.metadata.options ?? '{}') ?? {}; } catch { raw = {}; }
+  const options = {};
+  for (const o of entry.options ?? []) {
+    if (o.choices.some(c => c.id === raw[o.id])) options[o.id] = raw[o.id];
+  }
+  return { slug, options };
+}
+
+/**
  * @param session    Checkout Session, shipping_cost.shipping_rate expanded
  * @param lineItems  list from /checkout/sessions/:id/line_items, data.price.product expanded
  * @param origin     the site's origin, to keep product images local
+ * @param catalog    products/catalog.json
  */
-export function orderSummary(session, lineItems, origin) {
+export function orderSummary(session, lineItems, origin, catalog) {
   const items = (lineItems?.data ?? []).map((li) => {
     const product = typeof li.price?.product === 'object' ? li.price.product : null;
     return {
@@ -35,6 +54,7 @@ export function orderSummary(session, lineItems, origin) {
       qty: li.quantity ?? 1,
       amount: li.amount_total ?? 0,
       image: product?.images?.[0] ? ownImage(product.images[0], origin) : null,
+      ...configured(product, catalog),
     };
   });
   const cost = session.shipping_cost;

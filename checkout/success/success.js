@@ -31,7 +31,34 @@
     if (text != null) n.textContent = text;
     return n;
   };
-  function renderOrder(section, order) {
+  // Catalog for the lit previews (colors, shapes). The page works without it.
+  const catalogReady = fetch('/products/catalog.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const glow = (item, catalog, opts) => (window.HyphiGlow && item.slug ? window.HyphiGlow.render(item, catalog, opts) : null);
+
+  /** Each ordered item, drawn as configured and switched on. */
+  function renderStage(section, order, catalog) {
+    const slot = section.querySelector('[data-stage-slot]');
+    if (!slot || !catalog) return;
+    const figures = [];
+    for (const item of order.items) {
+      const art = glow(item, catalog);
+      if (!art) continue;
+      const fig = el('figure', 'glow-item');
+      fig.style.setProperty('--n', figures.length);
+      const cap = el('figcaption');
+      cap.append(el('span', 'glow-name', item.name.replace(/ \(pre-order\)$/, '')));
+      if (item.qty > 1) cap.append(el('span', 'glow-qty', `×${item.qty}`));
+      fig.append(art, cap);
+      figures.push(fig);
+    }
+    if (!figures.length) return;
+    slot.replaceChildren(...figures);
+    slot.dataset.count = String(Math.min(figures.length, 3));
+    main.classList.add('has-stage');
+  }
+
+  function renderOrder(section, order, catalog) {
+    renderStage(section, order, catalog);
     if (order?.ref) for (const r of section.querySelectorAll('[data-ref]')) r.textContent = ` · #${order.ref}`;
     const slot = section.querySelector('[data-order-slot]');
     const tpl = document.getElementById('order-card');
@@ -43,7 +70,9 @@
     for (const item of order.items) {
       const li = el('li', 'order-item');
       const thumb = el('div', 'order-thumb');
-      if (item.image && item.image.startsWith('/')) {
+      const mini = glow(item, catalog, { small: true });
+      if (mini) thumb.append(mini);
+      else if (item.image && item.image.startsWith('/')) {
         const img = el('img');
         img.src = item.image;
         img.alt = '';
@@ -88,10 +117,23 @@
     // A hold released for another reason (not shipping) reads as an unfinished checkout.
     if (data.state === 'not_charged' && data.reason !== 'shipping') return show('unpaid');
     const view = VIEW[data.state] ?? 'error';
-    if (data.order) renderOrder(main.querySelector(`[data-show="${view}"]`), data.order);
+    if (data.order) renderOrder(main.querySelector(`[data-show="${view}"]`), data.order, await catalogReady);
     show(view);
   }
 
+  // Test mode only: /checkout/success/?demo shows a sample paid order with one
+  // of each product, to check the lit previews without placing an order.
+  async function demo() {
+    const catalog = await catalogReady;
+    if (!catalog?.testMode) return check();
+    const pick = { 'glow-flora-clip': { color: 'pink', finish: 'holographic' }, 'glow-flora-home': { blooms: '5', pot: 'terracotta' }, 'smart-sprout': { solid: 'icosa' } };
+    const items = catalog.products.map(p => ({ name: p.name, details: 'Sample order', qty: 1, amount: p.price, slug: p.slug, options: pick[p.slug] ?? {} }));
+    const subtotal = items.reduce((n, i) => n + i.amount, 0);
+    const order = { ref: 'DEMO0000', currency: catalog.currency, items, subtotal, shipping: { name: 'Sample shipping', amount: 650 }, tax: 0, total: subtotal + 650 };
+    renderOrder(main.querySelector('[data-show="paid"]'), order, catalog);
+    show('paid');
+  }
+
   main.querySelector('[data-retry]')?.addEventListener('click', () => { show('loading'); check(); });
-  check();
+  if (new URLSearchParams(location.search).has('demo')) demo(); else check();
 })();

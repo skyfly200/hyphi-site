@@ -67,6 +67,7 @@
     <p role="status">Confirming your order…</p>
   </section>
   <section data-show="paid" hidden>
+    <div class="glow-stage" data-stage-slot></div>
     <p class="order-eyebrow">Order confirmed<span data-ref></span></p>
     <h1>Thank <strong>you</strong></h1>
     <p class="order-lede">Your order is in. Here is what you got and what happens next.</p>
@@ -80,6 +81,7 @@
     <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
   </section>
   <section data-show="pending" hidden>
+    <div class="glow-stage" data-stage-slot></div>
     <p class="order-eyebrow">Confirming payment<span data-ref></span></p>
     <h1>Almost <strong>there</strong></h1>
     <p>Your payment went through to Stripe and we are confirming it now. You will get a receipt by email once it is done. There is no need to order again.</p>
@@ -119,6 +121,8 @@
 </footer>
 
 <script src="/products/shop.js"></script>
+<script src="/products/solids.js"></script>
+<script src="/checkout/success/glow.js"></script>
 <script src="/checkout/success/success.js"></script>
 </body>
 </html>

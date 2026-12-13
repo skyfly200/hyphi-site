@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { orderSummary, orderRef } from '../netlify/functions/lib/summary.mjs';
+import { orderSummary, orderRef, configured } from '../netlify/functions/lib/summary.mjs';
 
 const session = {
   currency: 'usd',
@@ -11,6 +11,10 @@ const session = {
   shipping_cost: { amount_total: 661, shipping_rate: { display_name: 'USPS Ground Advantage' } },
   customer_details: { email: 'buyer@example.com', name: 'Buyer', address: { line1: '1 Main St' } },
 };
+const catalog = { products: [{ slug: 'glow-flora-clip', options: [
+  { id: 'color', choices: [{ id: 'white' }, { id: 'pink' }] },
+  { id: 'finish', choices: [{ id: 'glossy' }, { id: 'textured' }] },
+] }] };
 const lineItems = {
   data: [{
     quantity: 1,
@@ -20,14 +24,15 @@ const lineItems = {
       name: 'Glow Flora Clip',
       description: 'Pink, Glossy',
       images: ['https://hyphi.example/products/glow-flora-clip/images/01.jpg'],
+      metadata: { slug: 'glow-flora-clip', options: '{"color":"pink","finish":"glossy"}' },
     } },
   }],
 };
 
 test('summary has items, shipping and totals', () => {
-  const s = orderSummary(session, lineItems, 'https://hyphi.example');
+  const s = orderSummary(session, lineItems, 'https://hyphi.example', catalog);
   assert.equal(s.ref, '12345XYZ');
-  assert.deepEqual(s.items, [{ name: 'Glow Flora Clip', details: 'Pink, Glossy', qty: 1, amount: 3000, image: '/products/glow-flora-clip/images/01.jpg' }]);
+  assert.deepEqual(s.items, [{ name: 'Glow Flora Clip', details: 'Pink, Glossy', qty: 1, amount: 3000, image: '/products/glow-flora-clip/images/01.jpg', slug: 'glow-flora-clip', options: { color: 'pink', finish: 'glossy' } }]);
   assert.deepEqual(s.shipping, { name: 'USPS Ground Advantage', amount: 661 });
   assert.equal(s.subtotal, 3000);
   assert.equal(s.total, 3661);
@@ -46,4 +51,11 @@ test('images from other sites are dropped', () => {
 test('order ref copes with a missing PaymentIntent', () => {
   assert.equal(orderRef({}), null);
   assert.equal(orderRef({ payment_intent: 'pi_12345678' }), '12345678');
+});
+
+test('configured keeps only options that are in the catalog', () => {
+  const product = { metadata: { slug: 'glow-flora-clip', options: '{"color":"<script>","finish":"textured","extra":"x"}' } };
+  assert.deepEqual(configured(product, catalog), { slug: 'glow-flora-clip', options: { finish: 'textured' } });
+  assert.deepEqual(configured({ metadata: { slug: 'nope' } }, catalog), { slug: null, options: {} });
+  assert.deepEqual(configured({ metadata: { slug: 'glow-flora-clip', options: 'not json' } }, catalog), { slug: 'glow-flora-clip', options: {} });
 });

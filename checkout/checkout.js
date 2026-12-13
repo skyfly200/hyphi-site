@@ -31,6 +31,7 @@
     empty: 'Your cart is empty.',
     shippingNetwork: "We lost the connection while working out shipping, so we stopped checkout before any payment. Please try again.",
     shippingGeneric: "We couldn't get a shipping price, so we stopped checkout before any payment. Please try again.",
+    payFailed: "Your payment didn't go through, and you haven't been charged. Please press Pay again.",
   };
 
   const say = (text) => { status.textContent = text; status.hidden = !text; };
@@ -139,6 +140,24 @@
     const ready = data.test ? 'Test mode: no real charges. Card 4242 4242 4242 4242.' : '';
     say(ready);
 
+    // Stripe needs a confirm handler, or the Pay button does nothing
+    // ("Unhandled checkout form confirm event"). Wait for any shipping quote
+    // still running, so the buyer pays for a real rate, then confirm.
+    let quoting = Promise.resolve();
+    form.on('confirm', async (event) => {
+      try {
+        await quoting;
+        const loaded = await checkout.loadActions();
+        if (loaded.type !== 'success') throw new Error('loadActions failed');
+        const result = await loaded.actions.confirm({ formConfirmEvent: event });
+        // A declined card comes back here; the form shows its own message.
+        if (result?.type === 'error') console.warn('[checkout] confirm', result.error?.message);
+      } catch (err) {
+        console.error('[checkout] confirm failed', err);
+        say(MSG.payFailed);
+      }
+    });
+
     let addressKey = '';
     form.on('change', async ({ value, status: st }) => {
       if (!st?.shippingAddress?.complete) { addressKey = ''; return; }
@@ -149,6 +168,8 @@
       addressKey = k;
       say('Finding shipping options…');
       shippingError = '';
+      let finished;
+      quoting = new Promise(r => { finished = r; });
       try {
         const loaded = await checkout.loadActions();
         if (loaded.type !== 'success') throw new ShownError(MSG.shippingGeneric);
@@ -159,6 +180,8 @@
       } catch (err) {
         console.error('[checkout] shipping update failed', err);
         stopCheckout(shippingError || MSG.shippingGeneric, { retry: 'Start over' });
+      } finally {
+        finished();
       }
     });
   }

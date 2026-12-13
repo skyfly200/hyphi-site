@@ -107,12 +107,12 @@
       // children keep their own opacity.
       svgEl('g', { class: 'lit' },
         svgEl('circle', { r: 96, fill: `url(#${id}-light)`, opacity: '.55' }),
-        svgEl('g', { filter: `url(#${id}-blur)`, opacity: '.75' }, shape.cloneNode(true))),
+        svgEl('g', { filter: `url(#${id}-blur)`, opacity: '.6' }, shape.cloneNode(true))),
       shape,
       surface,
       // Light shining through the petals from the LED in the middle.
       svgEl('g', { class: 'lit' },
-        svgEl('circle', { r: 70, fill: `url(#${id}-light)`, 'clip-path': `url(#${id}-clip)`, style: 'mix-blend-mode:screen' }),
+        svgEl('circle', { r: 58, fill: `url(#${id}-light)`, 'clip-path': `url(#${id}-clip)`, opacity: '.6', style: 'mix-blend-mode:screen' }),
         svgEl('circle', { r: 7, fill: '#fffaf2' })),
     );
     return { svg, label: [color?.label, choice(product, 'finish', options?.finish)?.label].filter(Boolean).join(' · ') };

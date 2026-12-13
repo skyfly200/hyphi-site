@@ -27,19 +27,63 @@
 
 <main class="checkout-page order-result" data-state="loading">
   <!-- success.js asks /api/order-status what happened and shows one of these. -->
+  <div class="bloom" aria-hidden="true">
+    <div class="bloom-halo"></div>
+    <svg viewBox="-100 -100 200 200">
+      <defs>
+        <linearGradient id="petal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffb38f"/>
+          <stop offset="45%" stop-color="#ff6b35"/>
+          <stop offset="100%" stop-color="#7b5cfa"/>
+        </linearGradient>
+        <radialGradient id="core" cx="40%" cy="38%" r="60%">
+          <stop offset="0%" stop-color="#f3c9ff"/>
+          <stop offset="50%" stop-color="#b04bd6"/>
+          <stop offset="100%" stop-color="#3a0a52"/>
+        </radialGradient>
+      </defs>
+      <g class="petals">
+        <path style="--i:0" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:1" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:2" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:3" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:4" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:5" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:6" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:7" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+      </g>
+      <circle class="bloom-core" r="15" fill="url(#core)"/>
+    </svg>
+    <span class="spore" style="--x:-70px;--d:0s"></span>
+    <span class="spore" style="--x:-30px;--d:1.4s"></span>
+    <span class="spore" style="--x:20px;--d:.7s"></span>
+    <span class="spore" style="--x:60px;--d:2.1s"></span>
+    <span class="spore" style="--x:-50px;--d:2.8s"></span>
+    <span class="spore" style="--x:40px;--d:3.5s"></span>
+  </div>
+
   <section data-show="loading">
     <h1>One <strong>moment</strong></h1>
     <p role="status">Confirming your order…</p>
   </section>
   <section data-show="paid" hidden>
+    <p class="order-eyebrow">Order confirmed<span data-ref></span></p>
     <h1>Thank <strong>you</strong></h1>
-    <p>Your order is in. Stripe is emailing your receipt now, and we will write when it ships. Every piece is built by hand, so pre-orders ship as soon as they are ready.</p>
-    <p>Questions about your order? Reply to the receipt email.</p>
+    <p class="order-lede">Your order is in. Here is what you got and what happens next.</p>
+    <div data-order-slot></div>
+    <ol class="next-steps">
+      <li><span class="step-n">01</span><strong>Receipt</strong><span>Stripe is emailing your receipt now.</span></li>
+      <li><span class="step-n">02</span><strong>Built by hand</strong><span>We make and test every piece by hand. Pre-orders ship as soon as they are ready.</span></li>
+      <li><span class="step-n">03</span><strong>On its way</strong><span>We email you when your order ships.</span></li>
+    </ol>
+    <p class="order-help">Questions about your order? Reply to the receipt email.</p>
     <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
   </section>
   <section data-show="pending" hidden>
+    <p class="order-eyebrow">Confirming payment<span data-ref></span></p>
     <h1>Almost <strong>there</strong></h1>
     <p>Your payment went through to Stripe and we are confirming it now. You will get a receipt by email once it is done. There is no need to order again.</p>
+    <div data-order-slot></div>
     <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
   </section>
   <section data-show="shipping" hidden>
@@ -58,6 +102,15 @@
     <p>We couldn't load your order details just now. If you finished paying, Stripe will email your receipt, and you don't need to order again.</p>
     <div class="actions"><button type="button" class="btn-primary" data-retry>Check again</button><a class="btn-ghost" href="/#products">Back to products</a></div>
   </section>
+
+  <!-- Filled by success.js from the order summary; text only, no HTML from the server. -->
+  <template id="order-card">
+    <div class="order-card">
+      <div class="order-card-head"><span>Your order</span><span data-count></span></div>
+      <ul class="order-items"></ul>
+      <dl class="order-totals"></dl>
+    </div>
+  </template>
 </main>
 
 <footer>

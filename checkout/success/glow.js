@@ -59,9 +59,9 @@
     defs.append(svgEl('pattern', { id: `${id}-lines`, width: '4', height: '4', patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(18)' },
       svgEl('rect', { width: '4', height: '1.3', fill: '#000', opacity: '.22' })));
     defs.append(svgEl('linearGradient', { id: `${id}-gloss`, x1: '0', y1: '0', x2: '1', y2: '1' },
-      svgEl('stop', { offset: '0%', 'stop-color': '#fff', 'stop-opacity': '0' }),
-      svgEl('stop', { offset: '45%', 'stop-color': '#fff', 'stop-opacity': '.55' }),
-      svgEl('stop', { offset: '55%', 'stop-color': '#fff', 'stop-opacity': '0' })));
+      svgEl('stop', { offset: '38%', 'stop-color': '#fff', 'stop-opacity': '0' }),
+      svgEl('stop', { offset: '46%', 'stop-color': '#fff', 'stop-opacity': '.5' }),
+      svgEl('stop', { offset: '53%', 'stop-color': '#fff', 'stop-opacity': '0' })));
     defs.append(svgEl('linearGradient', { id: `${id}-holo`, x1: '0', y1: '0', x2: '1', y2: '1' },
       ...['#ff4fd8', '#4fd1ff', '#7dff8a', '#fff36b', '#ff7a4f', '#b44fff'].map((c, i, a) =>
         svgEl('stop', { offset: `${(i / (a.length - 1)) * 100}%`, 'stop-color': c }))));
@@ -96,12 +96,12 @@
     if (finish === 'holographic') {
       // A rainbow sheen only along the shine band, so the filament color stays true elsewhere.
       defs.append(svgEl('linearGradient', { id: `${id}-band`, x1: '0', y1: '0', x2: '1', y2: '1' },
-        svgEl('stop', { offset: '25%', 'stop-color': '#fff', 'stop-opacity': '0' }),
-        svgEl('stop', { offset: '48%', 'stop-color': '#fff', 'stop-opacity': '1' }),
-        svgEl('stop', { offset: '72%', 'stop-color': '#fff', 'stop-opacity': '0' })));
+        svgEl('stop', { offset: '30%', 'stop-color': '#fff', 'stop-opacity': '0' }),
+        svgEl('stop', { offset: '50%', 'stop-color': '#fff', 'stop-opacity': '1' }),
+        svgEl('stop', { offset: '68%', 'stop-color': '#fff', 'stop-opacity': '0' })));
       defs.append(svgEl('mask', { id: `${id}-bandmask` },
         svgEl('rect', { x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-band)` })));
-      surface.append(svgEl('g', { mask: `url(#${id}-bandmask)`, opacity: '.55' },
+      surface.append(svgEl('g', { mask: `url(#${id}-bandmask)`, opacity: '.5' },
         svgEl('rect', { class: 'holo', x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-holo)` })));
     }
     if (finish === 'glossy' || finish === 'holographic') {

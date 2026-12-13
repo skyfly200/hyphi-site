@@ -52,7 +52,7 @@
     const color = choice(product, 'color', options?.color);
     const finish = choice(product, 'finish', options?.finish)?.id ?? 'textured';
     const base = color?.swatch ?? '#f4efe6';
-    const glow = mix(base, '#fff3e0', 0.35);
+    const glow = mix(base, '#fff3e0', 0.15);
 
     const defs = baseDefs(id, glow);
     // 3D printed layer lines for the textured finish.
@@ -94,7 +94,8 @@
     const surface = svgEl('g', { 'clip-path': `url(#${id}-clip)` });
     if (finish === 'textured') surface.append(svgEl('rect', { x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-lines)` }));
     if (finish === 'holographic') {
-      surface.append(svgEl('g', { opacity: '.42' },
+      // Soft-light keeps the filament color and adds a moving rainbow sheen.
+      surface.append(svgEl('g', { opacity: '.6', style: 'mix-blend-mode:soft-light' },
         svgEl('rect', { class: 'holo', x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-holo)` })));
     }
     if (finish === 'glossy' || finish === 'holographic') {
@@ -112,7 +113,7 @@
       surface,
       // Light shining through the petals from the LED in the middle.
       svgEl('g', { class: 'lit' },
-        svgEl('circle', { r: 58, fill: `url(#${id}-light)`, 'clip-path': `url(#${id}-clip)`, opacity: '.6', style: 'mix-blend-mode:screen' }),
+        svgEl('circle', { r: 58, fill: `url(#${id}-light)`, 'clip-path': `url(#${id}-clip)`, opacity: '.45', style: 'mix-blend-mode:screen' }),
         svgEl('circle', { r: 7, fill: '#fffaf2' })),
     );
     return { svg, label: [color?.label, choice(product, 'finish', options?.finish)?.label].filter(Boolean).join(' · ') };

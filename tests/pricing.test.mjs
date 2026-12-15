@@ -72,3 +72,9 @@ test('pre-orders still work when a product is set to preorder', () => {
   assert.equal(l.product.status, 'preorder');
   assert.equal(l.options.solid, 'icosa');
 });
+
+test('at launch only the Clip can be bought', () => {
+  const buyable = catalog.products.filter(p => ['available', 'preorder'].includes(p.status)).map(p => p.slug);
+  assert.deepEqual(buyable, ['glow-flora-clip']);
+  assert.throws(() => priceLine(catalog, { slug: 'glow-flora-home', qty: 1 }), /isn't for sale yet/);
+});

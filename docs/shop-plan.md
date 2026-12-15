@@ -109,6 +109,7 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Shipping countries: decided Dec 15, US and Canada only. Other countries wait on a customs plan.
 - Handling fee: decided Dec 15, none. Packing cost is added into the shipping rate instead.
 - Smart Sprout: decided Dec 15, coming soon with no checkout until a real board quote sets the price.
+- GlowFlora Home: decided Dec 15, coming soon with no checkout until a full product revision (circuit board, case, stem manufacturing).
 - Fulfilment: who gets notified per order (email from the webhook, Mailchimp tag for buyers, packing slip).
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
 - Inventory limits for hand-built runs (the webhook can decrement a count in Netlify Blobs).

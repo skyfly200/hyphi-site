@@ -52,6 +52,7 @@
       "slug": "glow-flora-home",
       "name": "Glow Flora Home",
       "status": "coming-soon",
+      "_statusNote": "Coming soon, no checkout, until a full product revision: circuit board, case and stem manufacturing (Skyler, Dec 15).",
       "price": 14900,
       "placeholder": true,
       "maxQty": 4,

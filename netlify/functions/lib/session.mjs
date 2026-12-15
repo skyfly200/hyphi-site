@@ -1,0 +1,51 @@
+// The Checkout Session that /api/checkout creates, built from priced cart lines.
+// Kept apart from the handler so tests can check exactly what goes to Stripe.
+import { TAX_BEHAVIOR, taxEnabled, taxCode } from './tax.mjs';
+
+export function checkoutParams(catalog, lines, origin, env = {}) {
+  const abs = (path) => (path ? new URL(path, origin).href : undefined);
+  const hasPreorder = lines.some(l => l.product.status === 'preorder');
+  return {
+    mode: 'payment',
+    ui_mode: 'form',
+    line_items: lines.map(l => ({
+      quantity: l.qty,
+      price_data: {
+        currency: catalog.currency,
+        unit_amount: l.unitAmount,
+        tax_behavior: TAX_BEHAVIOR,
+        product_data: {
+          name: l.product.status === 'preorder' ? `${l.product.name} (pre-order)` : l.product.name,
+          ...(l.description && { description: l.description }),
+          ...(l.product.image && { images: [abs(l.product.image)] }),
+          ...(taxCode(l.product.taxCode) && { tax_code: taxCode(l.product.taxCode) }),
+          metadata: { slug: l.product.slug, options: JSON.stringify(l.options) },
+        },
+      },
+    })),
+    shipping_address_collection: { allowed_countries: catalog.shipping.countries },
+    // Stripe's docs for dynamic shipping start the session with a $0 rate.
+    // If it is still chosen at the end, settle() releases the card hold.
+    shipping_options: [{
+      shipping_rate_data: {
+        type: 'fixed_amount',
+        display_name: 'Shipping (enter your address)',
+        fixed_amount: { amount: 0, currency: catalog.currency },
+        tax_behavior: TAX_BEHAVIOR,
+        metadata: { source: 'placeholder' },
+      },
+    }],
+    // Hold the card, capture later in settle() once shipping is checked.
+    payment_intent_data: { capture_method: 'manual' },
+    automatic_tax: { enabled: taxEnabled(env) },
+    phone_number_collection: { enabled: false },
+    ...(hasPreorder && {
+      custom_text: { submit: { message: 'Pre-order items ship as soon as they are built. We will email you with updates.' } },
+    }),
+    // Compact cart for fulfilment; Stripe metadata values max out at 500 chars.
+    metadata: {
+      cart: JSON.stringify(lines.map(l => [l.product.slug, l.qty, l.options])).slice(0, 500),
+    },
+    return_url: `${origin}/checkout/success/?session_id={CHECKOUT_SESSION_ID}`,
+  };
+}

@@ -40,7 +40,7 @@ Netlify env vars to set (test values for now):
 
 - `STRIPE_SECRET_KEY` = `sk_test_...` (Stripe dashboard, test mode, Developers > API keys)
 - `STRIPE_WEBHOOK_SECRET` = `whsec_...` (add an endpoint at `https://<site>/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`). **Required:** the webhook is what captures payment when a buyer closes the tab before the success page loads. Without it, those holds expire and the order is never charged.
-- `STRIPE_AUTOMATIC_TAX` = `true` only once Stripe Tax is set up
+- `STRIPE_AUTOMATIC_TAX` = `true` only once Stripe Tax is set up in the same Stripe mode (see Sales tax below). If it is on before that, Stripe refuses to open the checkout.
 - `SHOP_LIVE` = leave unset until launch
 - `STRIPE_PUBLISHABLE_KEY` = `pk_test_...` (same Stripe page as the secret key; it must be the same mode)
 - `EASYPOST_API_KEY` = the **Test** key (EasyPost dashboard, Account Settings > API Keys)
@@ -87,10 +87,25 @@ Notes:
 - Apple Pay and Google Pay buttons (Express Checkout) don't work with dynamic shipping, so they are not shown.
 - Test it on a deploy preview with the Stripe and EasyPost **test** keys before anything else.
 
+## Sales tax
+
+Stripe Tax works out sales tax from the buyer's shipping address and adds it on top of the price (`tax_behavior: exclusive` on every item and shipping rate, in `lib/session.mjs` and `lib/shipping.mjs`). Tax shows as its own line in the embedded form, on the success page and in the order summary.
+
+The code is ready. These steps are Skyler's, in the Stripe Dashboard, first in test mode:
+
+1. Settings > Tax: accept Stripe Tax and its pricing, and enter the head office address.
+2. Pick the preset product tax code and the preset shipping tax code from Stripe's list. The catalog can override one product with `"taxCode": "txcd_..."`, and shipping with `shipping.taxCode`. The code does not guess codes.
+3. Add a registration for each place the shop collects tax (Colorado at first). Stripe charges no tax where there is no registration.
+4. In Netlify, set `STRIPE_AUTOMATIC_TAX=true` for deploy previews, then test a checkout to a Colorado address.
+5. Repeat steps 1 to 3 in live mode before launch.
+
+The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax calculates tax; it does not file returns.
+
 ## Before launch: decisions for Skyler
 
 - Real prices (all marked `"placeholder": true`), option names (Clip filament colors and finish prices, Home bloom prices and pots), shipping countries.
-- Sales tax: Stripe Tax (0.5% per transaction) vs. manual.
+- Sales tax: decided Dec 15, Stripe Tax (see Sales tax).
+- Shipping countries: decided Dec 15, US and Canada only. Other countries wait on a customs plan.
 - Fulfilment: who gets notified per order (email from the webhook, Mailchimp tag for buyers, packing slip).
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
 - Inventory limits for hand-built runs (the webhook can decrement a count in Netlify Blobs).

@@ -3,6 +3,7 @@
 // Everything here is pure so it can be tested without network calls.
 
 /** One parcel for the whole order: summed weight, largest box. */
+import { TAX_BEHAVIOR, taxCode } from './tax.mjs';
 export function parcelFor(catalog, lines) {
   let weight = catalog.shipping?.packaging?.weightOz ?? 0;
   let box = { length: 0, width: 0, height: 0 };
@@ -99,6 +100,8 @@ export function toStripeOptions(picked, catalog, quotedFor) {
       type: 'fixed_amount',
       display_name: label(r),
       fixed_amount: { amount: r.cents + handling, currency: catalog.currency },
+      tax_behavior: TAX_BEHAVIOR,
+      ...(taxCode(catalog.shipping?.taxCode) && { tax_code: taxCode(catalog.shipping.taxCode) }),
       ...(r.days && {
         delivery_estimate: {
           minimum: { unit: 'business_day', value: r.days },

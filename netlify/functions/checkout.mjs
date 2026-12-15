@@ -9,10 +9,14 @@
 // only a card hold (capture_method=manual): lib/settle.mjs captures it once it
 // sees a real EasyPost rate, or releases it if the placeholder was paid.
 //
+// Sales tax: Stripe Tax adds it when STRIPE_AUTOMATIC_TAX=true (see lib/tax.mjs).
+//
 // Errors reply { error, code } with code closed | unavailable | cart | bad_request.
 import catalog from '../../products/catalog.json';
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
+import { checkoutParams } from './lib/session.mjs';
+import { isTaxSetupError } from './lib/tax.mjs';
 
 const CLOSED = 'Checkout is not available right now. Please try again later.';
 const json = (body, status = 200) =>
@@ -43,53 +47,16 @@ export default async (req) => {
   }
 
   const origin = new URL(req.url).origin;
-  const abs = (path) => (path ? new URL(path, origin).href : undefined);
-  const hasPreorder = lines.some(l => l.product.status === 'preorder');
 
   try {
-    const session = await stripeRequest(process.env.STRIPE_SECRET_KEY, 'POST', '/checkout/sessions', {
-      mode: 'payment',
-      ui_mode: 'form',
-      line_items: lines.map(l => ({
-        quantity: l.qty,
-        price_data: {
-          currency: catalog.currency,
-          unit_amount: l.unitAmount,
-          product_data: {
-            name: l.product.status === 'preorder' ? `${l.product.name} (pre-order)` : l.product.name,
-            ...(l.description && { description: l.description }),
-            ...(l.product.image && { images: [abs(l.product.image)] }),
-            metadata: { slug: l.product.slug, options: JSON.stringify(l.options) },
-          },
-        },
-      })),
-      shipping_address_collection: { allowed_countries: catalog.shipping.countries },
-      // Stripe's docs for dynamic shipping start the session with a $0 rate.
-      // If it is still chosen at the end, settle() releases the card hold.
-      shipping_options: [{
-        shipping_rate_data: {
-          type: 'fixed_amount',
-          display_name: 'Shipping (enter your address)',
-          fixed_amount: { amount: 0, currency: catalog.currency },
-          metadata: { source: 'placeholder' },
-        },
-      }],
-      // Hold the card, capture later in settle() once shipping is checked.
-      payment_intent_data: { capture_method: 'manual' },
-      automatic_tax: { enabled: process.env.STRIPE_AUTOMATIC_TAX === 'true' },
-      phone_number_collection: { enabled: false },
-      ...(hasPreorder && {
-        custom_text: { submit: { message: 'Pre-order items ship as soon as they are built. We will email you with updates.' } },
-      }),
-      // Compact cart for fulfilment; Stripe metadata values max out at 500 chars.
-      metadata: {
-        cart: JSON.stringify(lines.map(l => [l.product.slug, l.qty, l.options])).slice(0, 500),
-      },
-      return_url: `${origin}/checkout/success/?session_id={CHECKOUT_SESSION_ID}`,
-    });
+    const session = await stripeRequest(process.env.STRIPE_SECRET_KEY, 'POST', '/checkout/sessions',
+      checkoutParams(catalog, lines, origin, process.env));
     return json({ clientSecret: session.client_secret, publishableKey: pk, test: !key.live });
   } catch (err) {
     console.error('[checkout] Stripe error', err?.status, err?.type, err?.code, err?.param, err?.message);
+    if (isTaxSetupError(err)) {
+      console.error('[checkout] STRIPE_AUTOMATIC_TAX is on but Stripe Tax is not set up in this Stripe mode. Finish Dashboard > Settings > Tax, or unset the variable.');
+    }
     // Test mode only: pass Stripe's own reason to the page so setup problems
     // can be seen without the function logs. Live mode keeps it generic.
     const detail = key.live ? undefined : [err?.code, err?.param, err?.message].filter(Boolean).join(' | ');

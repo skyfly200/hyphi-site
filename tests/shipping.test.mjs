@@ -20,7 +20,9 @@ test('one parcel: weights add up, biggest box wins', () => {
   const pkg = catalog.shipping.packaging.weightOz;
   const p = parcelFor(catalog, [clip(2), sprout(1)]);
   assert.equal(p.weight, Math.ceil(pkg + 2 * clip().product.ship.weightOz + sprout().product.ship.weightOz));
-  assert.deepEqual([p.length, p.width, p.height], [6, 4, 3]);
+  const boxes = [clip().product.ship, sprout().product.ship].map((s) => [s.lengthIn, s.widthIn, s.heightIn]);
+  const biggest = boxes.reduce((a, b) => (b[0] * b[1] * b[2] > a[0] * a[1] * a[2] ? b : a));
+  assert.deepEqual([p.length, p.width, p.height], biggest);
 });
 
 test('customs lines carry line totals and no certification', () => {

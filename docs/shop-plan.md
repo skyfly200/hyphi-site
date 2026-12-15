@@ -44,6 +44,7 @@ Netlify env vars to set (test values for now):
 - `SHOP_LIVE` = leave unset until launch
 - `STRIPE_PUBLISHABLE_KEY` = `pk_test_...` (same Stripe page as the secret key; it must be the same mode)
 - `EASYPOST_API_KEY` = the **Test** key (EasyPost dashboard, Account Settings > API Keys)
+- `SHIP_PACKAGING_CENTS` = packing cost added into shipping, in cents: one number for all products, or JSON by product slug, for example `{"glow-flora-clip": 90}` (that value is an example). Kept in Netlify because it is a cost. Unset means no packing cost is added.
 - `SHIP_FROM_ZIP` = the ZIP code parcels ship from (needed for live rates). Optional: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE`, `SHIP_FROM_NAME`. These stay in Netlify, not in this repo, because the repo is public.
 
 Test card: 4242 4242 4242 4242, any future date, any CVC.
@@ -54,7 +55,7 @@ Checkout uses Stripe's embedded form on `/checkout/` (`ui_mode: form`), not the 
 
 1. `/api/checkout` creates the session with one $0 "enter your address" shipping placeholder and returns its client secret.
 2. When the address is complete, `checkout/checkout.js` calls `/api/shipping-options` through Stripe's `runServerUpdate`.
-3. That function reads the cart back from Stripe (not from the browser), builds one parcel from each product's `ship` sizes in the catalog, asks EasyPost for rates (with customs data outside the US), and replaces the session's shipping options with up to `maxOptions` rates: the cheapest, then faster ones. `handling` (cents) is added to each.
+3. That function reads the cart back from Stripe (not from the browser), builds one parcel from each product's `ship` sizes in the catalog, asks EasyPost for rates (with customs data outside the US), and replaces the session's shipping options with up to `maxOptions` rates: the cheapest, then faster ones. Packing is built into each rate: the order's packing cost from `SHIP_PACKAGING_CENTS` (one box per order, so its highest product cost, once) plus `handling` (0) is added to each. There is no separate handling fee (Skyler, Dec 15).
 4. There is no flat-rate fallback. If EasyPost isn't set up, doesn't answer, or has no rate for the address, the function expires the Stripe session so the $0 placeholder can't be paid. The buyer sees a plain message for what went wrong and a button to start over, and nothing is charged.
 5. If step 2 never runs (script blocked, network drop, someone driving Stripe.js by hand), the card hold below catches it.
 
@@ -106,6 +107,8 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Real prices (all marked `"placeholder": true`), option names (Clip filament colors and finish prices, Home bloom prices and pots), shipping countries.
 - Sales tax: decided Dec 15, Stripe Tax (see Sales tax).
 - Shipping countries: decided Dec 15, US and Canada only. Other countries wait on a customs plan.
+- Handling fee: decided Dec 15, none. Packing cost is added into the shipping rate instead.
+- Smart Sprout: decided Dec 15, coming soon with no checkout until a real board quote sets the price.
 - Fulfilment: who gets notified per order (email from the webhook, Mailchimp tag for buyers, packing slip).
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
 - Inventory limits for hand-built runs (the webhook can decrement a count in Netlify Blobs).

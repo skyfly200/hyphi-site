@@ -19,6 +19,31 @@ export function parcelFor(catalog, lines) {
 }
 
 /**
+ * Packing cost (cents) added to every shipping rate, so the buyer pays for the
+ * box and insert as part of shipping, with no separate handling line (Skyler,
+ * Dec 15). The amounts are Hyphi's own costs, so they live in Netlify, not in
+ * this public repo: SHIP_PACKAGING_CENTS is either one number for every
+ * product, or JSON by product slug, e.g. {"glow-flora-clip": 90}. One order
+ * ships in one box (see parcelFor), so it pays its highest packing cost once,
+ * plus any flat catalog handling. Unset or unreadable means 0.
+ */
+export function packagingCents(catalog, lines, env = {}) {
+  const raw = String(env.SHIP_PACKAGING_CENTS ?? '').trim();
+  let bySlug = {};
+  let flat = 0;
+  if (/^\d+$/.test(raw)) flat = Number(raw);
+  else if (raw) {
+    try { bySlug = JSON.parse(raw) ?? {}; } catch { console.warn('[shipping] SHIP_PACKAGING_CENTS is not a number or JSON; using 0'); }
+  }
+  const cents = (slug) => {
+    const v = Number(bySlug[slug] ?? flat);
+    return Number.isInteger(v) && v >= 0 ? v : 0;
+  };
+  const box = Math.max(0, ...lines.map(({ product }) => cents(product.slug)));
+  return box + (Number(catalog.shipping?.handling) || 0);
+}
+
+/**
  * Customs data for a rate quote. customs_certify stays false: a quote needs
  * no signature. Buying a real label later needs Skyler to certify and sign.
  * value is the line total in dollars, weight the line total in ounces.
@@ -93,8 +118,8 @@ export function pickRates(rates, currency, max = 3) {
  * quotedFor (from postalKey in settle.mjs) is stored on each rate, so the
  * capture step can check the rate was priced for the address the buyer kept.
  */
-export function toStripeOptions(picked, catalog, quotedFor) {
-  const handling = catalog.shipping?.handling ?? 0;
+export function toStripeOptions(picked, catalog, quotedFor, extraCents) {
+  const handling = extraCents ?? (catalog.shipping?.handling ?? 0);
   return picked.map(r => ({
     shipping_rate_data: {
       type: 'fixed_amount',

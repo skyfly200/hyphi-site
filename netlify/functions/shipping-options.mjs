@@ -17,7 +17,7 @@ import { stripeRequest } from './lib/stripe.mjs';
 import { easypostRates, easypostErrorCode } from './lib/easypost.mjs';
 import { postalKey } from './lib/settle.mjs';
 import {
-  parcelFor, customsFor, toEasyPostAddress, fromAddress, pickRates, toStripeOptions,
+  parcelFor, customsFor, toEasyPostAddress, fromAddress, pickRates, toStripeOptions, packagingCents,
 } from './lib/shipping.mjs';
 
 const json = (body, status = 200) =>
@@ -98,7 +98,7 @@ export default async (req) => {
       ...(to.country !== 'US' && { customs_info: customsFor(catalog, lines) }),
     });
     options = toStripeOptions(pickRates(rates, catalog.currency, catalog.shipping.maxOptions ?? 3),
-      catalog, postalKey(to.country, to.zip));
+      catalog, postalKey(to.country, to.zip), packagingCents(catalog, lines, env));
   } catch (err) {
     console.error('[shipping] EasyPost error', err?.status, err?.code, err?.message);
     return stop(easypostErrorCode(err));

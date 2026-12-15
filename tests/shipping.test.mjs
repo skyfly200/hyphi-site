@@ -7,8 +7,10 @@ import {
 } from '../netlify/functions/lib/shipping.mjs';
 
 const catalog = JSON.parse(readFileSync(new URL('../products/catalog.json', import.meta.url)));
+// Shipping logic is tested with every product buyable; the real statuses are tested in pricing.test.mjs.
+const forSale = (c) => ({ ...c, products: c.products.map(p => ({ ...p, status: 'available' })) });
 const clip = (qty = 1) => priceLine(catalog, { slug: 'glow-flora-clip', qty, options: {} });
-const sprout = (qty = 1) => priceLine(catalog, { slug: 'smart-sprout', qty, options: { solid: 'icosa' } });
+const sprout = (qty = 1) => priceLine(forSale(catalog), { slug: 'smart-sprout', qty, options: { solid: 'icosa' } });
 
 test('every product has a shipping size', () => {
   for (const p of catalog.products) {
@@ -68,4 +70,19 @@ test('Stripe options in cents with handling and estimates', () => {
 
 test('catalog has no flat shipping fallback', () => {
   assert.equal(catalog.shipping.rates, undefined);
+});
+
+test('packing cost is built into every shipping rate, once per order', async () => {
+  const { packagingCents } = await import('../netlify/functions/lib/shipping.mjs');
+  const env = { SHIP_PACKAGING_CENTS: '{"glow-flora-clip": 50}' };
+  assert.equal(packagingCents(catalog, [clip()], {}), 0, 'unset adds nothing');
+  assert.equal(packagingCents(catalog, [clip(2)], env), 50, 'one box per order');
+  assert.equal(packagingCents(catalog, [sprout()], env), 0, 'no cost set for this product');
+  assert.equal(packagingCents(catalog, [clip(), sprout()], env), 50);
+  assert.equal(packagingCents(catalog, [clip(), sprout()], { SHIP_PACKAGING_CENTS: '40' }), 40, 'one number for all');
+  assert.equal(packagingCents(catalog, [clip()], { SHIP_PACKAGING_CENTS: 'oops' }), 0);
+  assert.equal(packagingCents(catalog, [clip()], { SHIP_PACKAGING_CENTS: '{"glow-flora-clip": -5}' }), 0);
+  const [opt] = toStripeOptions(pickRates(rates, 'usd', 1), catalog, 'US:80302', packagingCents(catalog, [clip()], env));
+  assert.equal(opt.shipping_rate_data.fixed_amount.amount, 603 + 50);
+  assert.equal(catalog.shipping.handling, 0);
 });

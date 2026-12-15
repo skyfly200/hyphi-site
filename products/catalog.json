@@ -10,6 +10,7 @@
     "_countriesNote": "US and Canada only at launch (Skyler, Dec 15). Other countries wait on a customs plan",
     "calculated": true,
     "handling": 0,
+    "_handlingNote": "No handling fee (Skyler, Dec 15). Packing cost is added into the shipping rate instead, from SHIP_PACKAGING_CENTS in Netlify (see docs/shop-plan.md).",
     "maxOptions": 3,
     "packaging": { "weightOz": 3, "placeholder": true, "_note": "Box and tape per order. 3 oz fits the Clip's 8 x 4 x 4 in box (estimate)." }
   },
@@ -83,7 +84,8 @@
     {
       "slug": "smart-sprout",
       "name": "Smart Sprout",
-      "status": "preorder",
+      "status": "coming-soon",
+      "_statusNote": "Coming soon, no checkout, until a real JLC quote sets the price (Skyler, Dec 15). Pre-order support stays in the code.",
       "price": 19900,
       "placeholder": true,
       "maxQty": 4,

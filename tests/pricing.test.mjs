@@ -61,8 +61,14 @@ test('every catalog option has valid choices and integer amounts', () => {
   }
 });
 
-test('Smart Sprout takes pre-orders with a bloom shape', () => {
-  const l = priceLine(catalog, { slug: 'smart-sprout', qty: 1, options: { solid: 'icosa' } });
+test('Smart Sprout is coming soon: no checkout until it is priced', () => {
+  assert.equal(catalog.products.find(p => p.slug === 'smart-sprout').status, 'coming-soon');
+  assert.throws(() => priceLine(catalog, { slug: 'smart-sprout', qty: 1 }), /isn't for sale yet/);
+});
+
+test('pre-orders still work when a product is set to preorder', () => {
+  const pre = { ...catalog, products: catalog.products.map(p => (p.slug === 'smart-sprout' ? { ...p, status: 'preorder' } : p)) };
+  const l = priceLine(pre, { slug: 'smart-sprout', qty: 1, options: { solid: 'icosa' } });
   assert.equal(l.product.status, 'preorder');
   assert.equal(l.options.solid, 'icosa');
 });

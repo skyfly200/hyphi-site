@@ -86,6 +86,7 @@ export function setupShare(button, beforeCopy) {
  * @param {Record<string, {name, what, explode: number[]}>} o.partInfo   parts in label order
  * @param {object} o.state          page state; the stage reads and writes mode, explode, xray, labels, selected
  * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
+ * @param {number} [o.yaw]          turn of the whole product about z, in radians
  * @param {THREE.Vector3} o.cameraStart
  * @param {() => THREE.Material[]} o.xrayMaterials  materials that turn see-through with "See through the case"
  * @param {(mode) => void} o.onMode  called after the mode changes
@@ -142,6 +143,7 @@ export function createStage(o) {
   }
 
   const device = new THREE.Group();
+  device.rotation.z = o.yaw ?? 0;          // turn the product so its front faces the start view
   scene.add(device);
   const parts = {};
   for (const id of Object.keys(partInfo)) {
@@ -326,7 +328,7 @@ export function createStage(o) {
     for (const [id, p] of Object.entries(parts)) {
       const el = tagEls[id];
       if (!p.ready) { el.hidden = true; continue; }
-      v3.copy(p.anchor).sub(p.home).add(p.group.position).project(camera);
+      v3.copy(p.anchor).sub(p.home).add(p.group.position).applyMatrix4(device.matrixWorld).project(camera);
       const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1;
       el.hidden = off;
       if (!off) el.style.transform = `translate(${((v3.x + 1) / 2) * w}px, ${((1 - v3.y) / 2) * h}px) translate(-50%, -50%)`;
@@ -407,13 +409,15 @@ export function createStage(o) {
     placeTags();
   }
 
-  return {
+  const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
     busy, busyText, showError,
     applyExplode, applyXray, applySelection, setMode, select, fit, refit, resize,
     start() { resize(); requestAnimationFrame(frame); },
   };
+  if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests
+  return api;
 }
 
 // ---------------------------------------------------------------- worker client

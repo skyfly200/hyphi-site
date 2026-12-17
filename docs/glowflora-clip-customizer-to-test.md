@@ -5,7 +5,7 @@ Page: `/customizer/glowflora-clip/`. Built on the shared stage (`customizer/shar
 ## What it is
 - Case (changed Dec 17, Skyler: the case is a Blender file with two parts): "Cover V2.blend" from the current Hyphi Drive folder (Jun 19 2026). Baked to 5 GLB files with its booleans applied: Front (28.5 mm round body with a neck, logo and HYPHI cut into the face), Back (slides on rails and snaps with spring arms and nubs), Switch Cover, and the Logo and HYPHI inlays. The hidden QR code and spiral are left out.
 - Orientation: neck up, logo to the front, back cover to the back. The stem leaves through the round hole in the top of the neck.
-- Drawn in the page (not in Cover V2): the folded lily (4 outer and 4 inner creased petals), the LED filament ring, the calyx heat shrink, the stem, a CR2032 coin cell inside the round body, and an alligator clip on the back cover.
+- Drawn in the page (not in Cover V2): the folded lily (4 outer and 4 inner creased petals), the LED filament ring, the calyx heat shrink, the stem, the battery holder with its leads, a CR2032 coin cell, and an alligator clip on the back cover.
 - Stem: 150 mm tube from the hole in the top of the neck. Poses: straight, gentle curve, S curve, nodding, and the 90 degree shipping bend. The pose is a preview only and does not go in the cart.
 - Finish: textured (grain and layer lines), glossy (clear coat), glossy holographic (iridescent).
 - Switch: the on/off box turns the glow on or off and slides the switch cover 2 mm along its channel. Which end is on is a guess. Surroundings: daylight, dusk, night.
@@ -23,8 +23,9 @@ Page: `/customizer/glowflora-clip/`. Built on the shared stage (`customizer/shar
 ## Needs a person
 - [ ] Case orientation and which way the clip faces, next to a real Clip.
 - [x] Is Cover V2 the case that ships? Yes, Skyler confirmed Dec 17.
-- [ ] What is inside the case, and which way the switch slides for on. The page draws a CR2032 coin cell, from the product page.
-- [ ] How the clip attaches now. Cover V2 has no clip, so the page draws a steel alligator clip on the back cover, as in the product photo.
+- [ ] Battery holder size and shape next to a real one. The page draws it to fill the inside of Cover V2, round at the bottom with the switch at the top (see below).
+- [ ] Which way the switch slides for on.
+- [ ] Clip angle and how far the jaws reach past the case, next to a real Clip.
 - [ ] The product page says "Runs on a single CR2032 coin cell" and "On/off switch built into the battery holder". Not changed.
 - [ ] Flower shape and size next to a real folded lily (drawn, not scanned).
 - [ ] Colours and holographic finish next to real prints.
@@ -59,3 +60,11 @@ Needs a person:
 - Checked: desktop and phone shots, take apart (front, back, switch, coin cell and clip each move out), clip opening, switch off, night view. No console errors.
 - axe: no violations in home, customize, how and control. Cart and the row, quick button and menu tests pass. The status line reads "CR2032 coin cell · On · Dusk".
 - The case is to scale, so it is small next to the 150 mm stem and the flower. Zoom in to see it.
+
+## Battery holder and angled clip (Dec 17)
+Skyler's notes: the clip goes on at an angle, opposite the stem and clear of the switch, stuck across the back with 3M tape, and it is the Smart Sprout clip. Inside is the stock battery holder; the switch cover slots onto its switch. The holder's red and black leads are twisted around the aluminium wire, and the wire is glued to the base of the holder.
+- Battery holder: the black CR2032 holder with a built-in switch from the AliExpress order of March 2026 ("25PCS Battery Holder Coin Cel...", black). The mail has no size, so it is drawn to fill the inside of Cover V2: 23.2 mm wide, round at the bottom, flat at the top, 5.8 mm thick. Its switch nub sits in the switch cover's slot (Cover V2 "Switch Cover Slot Cut", 2 x 2 mm) and slides with it.
+- Leads: red and black, from the top left of the holder, up the wire channel in the case ("Stem Wire Clearance Cutaway"), out of the stem hole, twisted around the aluminium wire. A glue blob holds the wire end at the holder base.
+- Clip: no Smart Sprout clip model was found (repo, Drive or the Smart Sprout page), so it is drawn as a stock 45 mm steel alligator hair clip. It sits at 45 degrees on a 1.1 mm foam tape pad: jaws past the lower left of the case (seen from the front), lever at the upper right, away from the switch.
+- Take apart: front, back, holder, switch cover, coin cell and clip each move out. The switch cover lifts straight up off the holder's nub. 10 parts in all.
+- Checked: back, front, see-through, take apart (two angles), clip open and phone shots. No console errors. axe: no violations in home, customize, how and control. Cart and nav tests pass.

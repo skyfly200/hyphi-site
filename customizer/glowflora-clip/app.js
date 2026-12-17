@@ -1,6 +1,7 @@
 // Glow Flora Clip full-page 3D customizer.
 // The case (front, back, switch cover and the inlaid logo) is Cover V2.blend (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
-// The flower, stem, LED filament, calyx, coin cell and alligator clip are drawn here from the assembly steps and photos.
+// The flower, stem, LED filament, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
+// the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
 // Units are mm, z up. The front of the Clip faces -y.
 import * as THREE from "three";
 import { $, reduceMotion, fillSelect, hashState, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
@@ -36,9 +37,10 @@ const PART_INFO = {
   stem: { name: "Stem", what: "Aluminium wire twisted with the LED leads, under black heat shrink. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
   front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
-  switch: { name: "Switch", what: "Slide the switch cover along the top of the case to turn the flower on and off.", explode: [0, -4, 14] },
-  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell powers the LED filament. Runtime is still being measured.", explode: [24, -12, 0] },
-  clip: { name: "Alligator clip", what: "A steel clip on the back cover. Squeeze the top to open it, and clip the flower onto bags, costumes, tents and gear.", explode: [0, 44, 0] },
+  switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
+  holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads are twisted around the aluminium wire, and the wire is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
+  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the LED filament. Runtime is still being measured.", explode: [26, -10, -6] },
+  clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Smart Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
 };
 
 // ---------------------------------------------------------------- state + URL
@@ -68,6 +70,13 @@ const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.
 const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
 const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.22, metalness: 0.95 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
+const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 });
+const holderMat = new THREE.MeshStandardMaterial({ color: 0x141417, roughness: 0.6 });
+const nubMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 });
+const redMat = new THREE.MeshStandardMaterial({ color: 0xc4231f, roughness: 0.5 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.5 });
+const alMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.35, metalness: 0.85 });
+const glueMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.3, transparent: true, opacity: 0.85 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.45 });
 const calyxMat = stemMat.clone();
 const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
@@ -112,7 +121,7 @@ const stage = createStage({
   },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], battery: [cellMat], clip: [steelMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -143,15 +152,60 @@ async function loadCase() {
 function applySwitch() {
   // the CAD has the switch cover at the +x end of its channel; call that on
   switchSlide.position.x = state.power ? 0 : -SWITCH_TRAVEL;
+  holderNub.position.x = switchSlide.position.x;
   markDirty();
 }
 
-// coin cell, inside the round body between the front and back covers
+// ---------------------------------------------------------------- battery holder, leads and coin cell
+// Drawn in Cover V2's CAD frame. The holder fills the inside of the case: round at the bottom, square at the top,
+// where its slide switch pokes up into the switch channel. The switch cover's slot (x 3..5, z 2.5..4.5) takes the nub.
+const holderNub = new THREE.Group();
+{
+  const cs = coverSpace();
+  const R = 11.6, TOP = 18.2, Z0 = 0.9, H = 5.8;
+  const outline = new THREE.Shape();
+  outline.moveTo(-R, TOP);
+  outline.lineTo(-R, 0);
+  outline.absarc(0, 0, R, Math.PI, 2 * Math.PI, false);
+  outline.lineTo(R, TOP);
+  outline.lineTo(-R, TOP);
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: H, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2, curveSegments: 48 }), holderMat);
+  body.position.z = Z0;
+  cs.add(body);
+  // switch housing on top of the holder, and its sliding nub
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 4), holderMat);
+  housing.position.set(3.5, TOP + 0.5, 3.5);
+  cs.add(housing);
+  const nub = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.6, 1.9), nubMat);
+  nub.position.set(4, TOP + 2.3, 3.5);
+  holderNub.add(nub);
+  cs.add(holderNub);
+  // red and black leads: out of the top left of the holder, up the wire channel, out of the stem hole,
+  // twisted around the aluminium wire. The wire's end is glued to the base of the holder.
+  const tube = (pts, r, mat) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, r, 8, false), mat);
+  const lead = (dx, dz, mat) => {
+    const pts = [new THREE.Vector3(-9 + dx, 12, 3.5 + dz), new THREE.Vector3(-11.6 + dx, 13.5, 3.5 + dz), new THREE.Vector3(-12 + dx, 17.5, 3.5 + dz), new THREE.Vector3(-9.5, 20.2, 3.5)];
+    for (let i = 0; i <= 12; i++) {   // twist around the aluminium wire, up the stem
+      const a = i * 1.1 + (mat === redMat ? 0 : Math.PI);
+      pts.push(new THREE.Vector3(-8 + Math.cos(a) * 0.7, 21 + i * 0.75, 3.5 + Math.sin(a) * 0.7));
+    }
+    return tube(pts, 0.38, mat);
+  };
+  cs.add(lead(0.5, 0.7, redMat), lead(-0.2, -0.7, blackMat));
+  cs.add(tube([new THREE.Vector3(-10.4, 15.6, 3.5), new THREE.Vector3(-8.6, 19, 3.5), new THREE.Vector3(-8, 22, 3.5), new THREE.Vector3(-8, 30, 3.5)], 0.55, alMat));
+  const glue = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), glueMat);
+  glue.scale.set(1.3, 1, 0.8);
+  glue.position.set(-10.2, 15.8, 3.5);
+  cs.add(glue);
+  parts.holder.group.add(cs);
+  parts.holder.ready = true;
+}
+// coin cell, in the holder
 {
   const cs = coverSpace();
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 3.2, 64), cellMat);
   cell.rotation.x = Math.PI / 2;        // cylinder axis to CAD z
-  cell.position.z = 3.6;
+  cell.position.z = 3.8;
   cs.add(cell);
   parts.battery.group.add(cs);
   parts.battery.ready = true;
@@ -159,53 +213,65 @@ function applySwitch() {
 parts.front.anchor.set(-9, -1, CASE_Z - 7);
 parts.back.anchor.set(12, BACK_Y, CASE_Z - 9);
 parts.switch.anchor.set(-4, 3.5, CASE_Z + 25);
+parts.holder.anchor.set(-11, 3.5, CASE_Z - 6);
 parts.battery.anchor.set(4, 3.5, CASE_Z + 4);
 
 // ---------------------------------------------------------------- alligator clip on the back cover
+// The Smart Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws
+// point down and away from the stem (which leaves the top right, seen from the front) and its lever stays off the switch.
 const clipJaw = new THREE.Group();
 {
-  const g = parts.clip.group;
-  const Y0 = BACK_Y;
-  const HINGE = new THREE.Vector3(0, Y0 + 3.4, CASE_Z + 10);
-  const JAW = 22, LEVER = 13;
-  const bar = (from, to, w = 7, t = 0.6) => {
+  const mount = new THREE.Group();
+  mount.position.set(0, 0, CASE_Z);
+  mount.rotation.y = Math.PI / 4;          // local +z (lever) to the upper right as seen from the front
+  parts.clip.group.add(mount);
+  const TAPE = 1.1;
+  const Y0 = BACK_Y + TAPE;
+  const HINGE = new THREE.Vector3(0, Y0 + 3, 6);
+  const JAW = 30, LEVER = 14, W = 6;
+  const bar = (from, to, w = W, t = 0.6) => {
     const v = new THREE.Vector3().subVectors(to, from);
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, v.length()), steelMat);
     m.position.copy(from).addScaledVector(v, 0.5);
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.normalize());
     return m;
   };
-  // fixed jaw, glued along the back cover
-  g.add(bar(new THREE.Vector3(0, Y0 + 0.3, HINGE.z - JAW), new THREE.Vector3(0, Y0 + 0.3, HINGE.z + LEVER)));
-  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.9), steelMat);
-    tooth.position.set(sx * 3.1, Y0 + 1.1, HINGE.z - JAW + 1 + i * 1.8);
-    g.add(tooth);
+  // foam tape pad under the fixed jaw, on the case only
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(W + 2, TAPE, 24), tapeMat);
+  tape.position.set(0, BACK_Y + TAPE / 2, -2);
+  mount.add(tape);
+  // fixed jaw on the tape
+  mount.add(bar(new THREE.Vector3(0, Y0 + 0.3, HINGE.z - JAW), new THREE.Vector3(0, Y0 + 0.3, HINGE.z + LEVER)));
+  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1, 0.8), steelMat);
+    tooth.position.set(sx * 2.6, Y0 + 1, HINGE.z - JAW + 1 + i * 1.6);
+    mount.add(tooth);
   }
   // hinge: rivet and spring
-  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 9, 16), steelMat);
+  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, W + 2, 16), steelMat);
   rivet.rotation.z = Math.PI / 2;
   rivet.position.copy(HINGE);
-  g.add(rivet);
-  for (const sx of [-2.2, 2.2]) {
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.4, 8, 24), steelMat);
+  mount.add(rivet);
+  for (const sx of [-1.8, 1.8]) {
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.35, 8, 24), steelMat);
     coil.rotation.y = Math.PI / 2;
     coil.position.copy(HINGE).add(new THREE.Vector3(sx, 0, 0));
-    g.add(coil);
+    mount.add(coil);
   }
-  for (const sx of [-3.2, 3.2]) g.add(bar(new THREE.Vector3(sx, Y0 + 0.6, HINGE.z), new THREE.Vector3(sx, HINGE.y, HINGE.z), 0.6, 1.6));
+  for (const sx of [-W / 2, W / 2]) mount.add(bar(new THREE.Vector3(sx, Y0 + 0.6, HINGE.z), new THREE.Vector3(sx, HINGE.y, HINGE.z), 0.6, 1.6));
   // moving jaw: tip down to the teeth, lever up and away from the case
   clipJaw.position.copy(HINGE);
   const O = new THREE.Vector3();
-  clipJaw.add(bar(O, new THREE.Vector3(0, -2.4, -JAW)));
-  clipJaw.add(bar(O, new THREE.Vector3(0, 3.6, LEVER)));
-  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 0.9), steelMat);
-    tooth.position.set(sx * 3.1, -2.5 + (i * 1.8 / JAW) * 2.4, -JAW + 0.5 + i * 1.8);
+  clipJaw.add(bar(O, new THREE.Vector3(0, -2.1, -JAW)));
+  clipJaw.add(bar(O, new THREE.Vector3(0, 3.2, LEVER)));
+  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.8), steelMat);
+    tooth.position.set(sx * 2.6, -2.2 + (i * 1.6 / JAW) * 2.1, -JAW + 0.5 + i * 1.6);
     clipJaw.add(tooth);
   }
-  g.add(clipJaw);
-  parts.clip.anchor.set(0, Y0 + 10, HINGE.z + 12);
+  mount.add(clipJaw);
+  // label point: the lever end, upper right of the back
+  parts.clip.anchor.set(14, Y0 + 9, CASE_Z + 14);
   parts.clip.ready = true;
 }
 function applyClipOpen() {

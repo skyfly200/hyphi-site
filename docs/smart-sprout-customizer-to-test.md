@@ -4,7 +4,14 @@ Page: `/customizer/smart-sprout/`. Engine files are unchanged from the bundle (b
 
 ## Checked in the cloud
 - Page scripts parse (`node --check`); every element id that `app.js` uses exists in `index.html`.
-- Results from the deploy preview are in the PR description.
+- Headless Chromium (software WebGL), local static server, Dec 17:
+  - Desktop 1440 x 900 and phone 390 x 844: page loads with no console errors or failed requests.
+  - Case and ornament both grow; changing the bloom shape regrows it and updates the link.
+  - All three modes work: take apart, see-through case, part labels, light effects, collapsed sheet on phone.
+  - axe-core (WCAG 2.1 AA and best practice): no violations in any mode.
+  - Add to cart stays off with "Smart Sprout is coming soon. Orders are not open yet."
+  - The product page's "Customize in 3D" button links to `/customizer/smart-sprout/`.
+- Fixed after the first run: the first camera fit ran before the ornament arrived and cut it off; the drawer and the phone sheet covered the model. The view now refits as parts arrive (until you move it) and centres the model in the part of the screen you can see.
 
 ## Needs a person
 - [ ] Phone (real touch): one finger turns, two fingers zoom and pan, the page does not scroll, the bottom sheet opens and closes.

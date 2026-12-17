@@ -30,13 +30,13 @@
   <canvas id="canvas" aria-label="3D view of your Smart Sprout. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
   <div id="tags" class="cz-tags" hidden></div>
 
-  <div class="cz-modes" role="tablist" aria-label="What to do">
+  <div class="cz-modes" id="modes" role="tablist" aria-label="What to do">
     <button type="button" role="tab" id="tab-customize" aria-controls="panel-customize" aria-selected="true">Customize</button>
     <button type="button" role="tab" id="tab-how" aria-controls="panel-how" aria-selected="false" tabindex="-1">How it works</button>
     <button type="button" role="tab" id="tab-control" aria-controls="panel-control" aria-selected="false" tabindex="-1">Control</button>
   </div>
 
-  <div class="cz-viewtools" role="toolbar" aria-label="View">
+  <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
     <button type="button" id="v-fit" title="Fit the whole Smart Sprout in view (Home)">Fit</button>
     <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
     <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>

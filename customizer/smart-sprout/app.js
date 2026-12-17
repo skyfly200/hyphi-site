@@ -102,6 +102,8 @@ controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, 
 controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
 controls.target.set(0, 0, 25);
 controls.addEventListener("change", () => (dirty = true));
+// until the person moves the view, keep refitting as parts arrive
+controls.addEventListener("start", () => (userMoved = true));
 
 scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1420, 1.1));
 const key = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -148,8 +150,24 @@ function resize() {
   if (!w || !h) return;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.updateProjectionMatrix();
+  applyViewOffset();
   dirty = true;
+}
+// The drawer (wide screens) or the sheet (phones) covers part of the canvas.
+// Shift the projection so the middle of the view sits in the part you can see.
+function freeRect() {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const panel = $("panel").getBoundingClientRect();
+  const top = Math.max($("modes").getBoundingClientRect().bottom, 0) + 8;
+  if (innerWidth > 720) return { x0: 0, y0: top, x1: Math.min(W, panel.left - 8), y1: H, W, H };
+  const tools = $("viewtools").getBoundingClientRect().bottom + 8;
+  return { x0: 0, y0: tools, x1: W, y1: Math.max(tools + 120, Math.min(H, panel.top)), W, H };
+}
+function applyViewOffset() {
+  const r = freeRect();
+  if (!r.W || !r.H) return;
+  camera.setViewOffset(r.W, r.H, r.W / 2 - (r.x0 + r.x1) / 2, r.H / 2 - (r.y0 + r.y1) / 2, r.W, r.H);
+  camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(canvas);
 
@@ -340,7 +358,7 @@ function buildOrnament() {
   applyXray();
   applySelection();
   updateLights(performance.now());
-  if (!fitted) fit(true);
+  if (!userMoved) { fitted = false; fit(true); }
   dirty = true;
 }
 
@@ -435,6 +453,7 @@ const animated = () => state.power && !reduceMotion.matches && ["breathe", "rain
 
 // ---------------------------------------------------------------- camera
 let fitted = false;
+let userMoved = false;
 let tween = null;
 function visibleBox() {
   const box = new THREE.Box3();
@@ -445,17 +464,14 @@ function moveCamera(dir, instant) {
   const box = visibleBox();
   if (box.isEmpty()) return;
   const sphere = box.getBoundingSphere(new THREE.Sphere());
-  const fov = THREE.MathUtils.degToRad(camera.fov / 2);
-  const fovH = Math.atan(Math.tan(fov) * camera.aspect);
+  // fit the model in the part of the canvas that the drawer or sheet does not cover
+  const r = freeRect();
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const fov = Math.atan(tanV * Math.max(0.2, (r.y1 - r.y0) / (r.H || 1)));
+  const fovH = Math.atan(tanV * camera.aspect * Math.max(0.2, (r.x1 - r.x0) / (r.W || 1)));
   const dist = (sphere.radius / Math.sin(Math.min(fov, fovH))) * 1.08;
   const toPos = sphere.center.clone().add(dir.clone().normalize().multiplyScalar(dist));
   const toTarget = sphere.center.clone();
-  // keep the drawer from covering the model on wide screens: aim a little to the left of centre
-  if (innerWidth > 720) {
-    const right = new THREE.Vector3().crossVectors(dir, camera.up).normalize();
-    toTarget.addScaledVector(right, -sphere.radius * 0.35 * Math.min(1, 360 / innerWidth * 2.2));
-    toPos.addScaledVector(right, -sphere.radius * 0.35 * Math.min(1, 360 / innerWidth * 2.2));
-  }
   camera.near = Math.max(0.5, dist / 100);
   camera.far = dist * 20;
   camera.updateProjectionMatrix();
@@ -474,15 +490,15 @@ function fit(instant) {
   fitted = true;
   moveCamera(dir, instant);
 }
-$("v-fit").onclick = () => fit();
-$("v-front").onclick = () => moveCamera(VIEWS.front);
-$("v-side").onclick = () => moveCamera(VIEWS.side);
-$("v-top").onclick = () => moveCamera(VIEWS.top);
+$("v-fit").onclick = () => { userMoved = true; fit(); };
+$("v-front").onclick = () => { userMoved = true; moveCamera(VIEWS.front); };
+$("v-side").onclick = () => { userMoved = true; moveCamera(VIEWS.side); };
+$("v-top").onclick = () => { userMoved = true; moveCamera(VIEWS.top); };
 addEventListener("keydown", (e) => {
   if (e.target.closest?.("input, select, textarea")) return;
   const map = { Numpad1: e.ctrlKey ? "back" : "front", Numpad3: e.ctrlKey ? "left" : "side", Numpad7: e.ctrlKey ? "bottom" : "top" };
-  if (map[e.code]) { e.preventDefault(); moveCamera(VIEWS[map[e.code]]); }
-  else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); fit(); }
+  if (map[e.code]) { e.preventDefault(); userMoved = true; moveCamera(VIEWS[map[e.code]]); }
+  else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); userMoved = true; fit(); }
 });
 
 // ---------------------------------------------------------------- tap to pick a part
@@ -611,6 +627,8 @@ $("sheet-toggle").onclick = () => {
   const collapsed = $("panel").classList.toggle("collapsed");
   $("stage").classList.toggle("sheet-collapsed", collapsed);
   $("sheet-toggle").setAttribute("aria-expanded", String(!collapsed));
+  applyViewOffset();
+  if (!userMoved) { fitted = false; fit(); }
 };
 
 // customize controls
@@ -730,8 +748,10 @@ resize();
 
 busy("Loading the parts");
 loadStaticParts()
-  .then(() => { applyExplode(); if (!fitted) fit(true); })
+  .then(() => { applyExplode(); if (!userMoved) { fitted = false; fit(true); } })
   .catch((err) => showError("Some parts did not load.", err, () => location.reload()))
   .finally(() => busy(""));
 growOrnament();
 growCase();
+// when the parts are pulled apart, zoom out to keep them in view, unless the person has framed the view
+$("explode").addEventListener("change", () => { if (!userMoved) fit(); });

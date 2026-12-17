@@ -33,3 +33,21 @@ Page: `/customizer/glowflora-clip/`. Built on the shared stage (`customizer/shar
 ## Not built yet
 - A 3D scan or model of the folded flower.
 - A smart Clip with colour control.
+
+## Tesla-style layout (Dec 17, all three customizers)
+
+Skyler asked for the feel of the Tesla app. The shared stage now has:
+
+- A grey studio sweep behind the product and a glossy floor with a soft reflection.
+- The product name at the top left, with a menu to switch product, and a live status line under it.
+- Four round quick buttons under the product (power, a product action, take apart, fit view).
+- An overview of four rows (Customize, How it works, Lights, Order). Each row opens its settings with a back button. Escape also goes back.
+- A link with no mode opens on the overview rows.
+
+Checked headless (Dec 17): desktop 1440 x 900 and phone 390 x 844 for all three, no page errors; axe finds no violations in the overview and the three detail views; cart still saves the right options; rows, back, Escape, product menu and quick buttons work.
+
+Needs a person:
+
+- [ ] On a real phone: the sheet height, the quick buttons above it and the grab bar to hide the sheet.
+- [ ] Is the floor reflection strong enough, or too strong, on a real screen?
+- [ ] Does the studio grey read well on a bright phone screen?

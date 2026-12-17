@@ -30,11 +30,18 @@
   <canvas id="canvas" aria-label="3D view of your GlowFlora Home. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
   <div id="tags" class="cz-tags" hidden></div>
 
-  <div class="cz-modes" id="modes" role="tablist" aria-label="What to do">
-    <button type="button" role="tab" id="tab-customize" aria-controls="panel-customize" aria-selected="true">Customize</button>
-    <button type="button" role="tab" id="tab-how" aria-controls="panel-how" aria-selected="false" tabindex="-1">How it works</button>
-    <button type="button" role="tab" id="tab-control" aria-controls="panel-control" aria-selected="false" tabindex="-1">Control</button>
-  </div>
+  <header class="cz-hero" id="hero">
+    <div class="cz-switch">
+      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu">GlowFlora Home<span data-icon="down"></span></button></h1>
+      <ul class="cz-menu" id="product-menu" hidden>
+          <li><a href="/customizer/smart-sprout/">Smart Sprout</a></li>
+          <li><a href="/customizer/glowflora-home/" aria-current="page">GlowFlora Home</a></li>
+          <li><a href="/customizer/glowflora-clip/">Glow Flora Clip</a></li>
+      </ul>
+    </div>
+    <p class="cz-status" id="status"><span id="status-text"></span></p>
+  </header>
+
 
   <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
     <button type="button" id="v-fit" title="Fit the whole GlowFlora Home in view (Home)">Fit</button>
@@ -43,18 +50,33 @@
     <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
   </div>
 
+  <div class="cz-quick" id="quick" role="toolbar" aria-label="Quick actions">
+    <button type="button" class="cz-qa" data-quick-toggle="power"><span class="cz-ico" data-icon="power"></span><span>Lights</span></button>
+    <button type="button" class="cz-qa" data-quick-click="seed-random"><span class="cz-ico" data-icon="seed"></span><span>New seed</span></button>
+    <button type="button" class="cz-qa" data-quick-range="explode"><span class="cz-ico" data-icon="apart"></span><span>Take apart</span></button>
+    <button type="button" class="cz-qa" data-quick-fit><span class="cz-ico" data-icon="fit"></span><span>Fit view</span></button>
+  </div>
+
   <div class="cz-busy" id="busy" role="status" aria-live="polite" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
   <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
 
   <aside class="cz-panel" id="panel" aria-label="Settings">
-    <button type="button" class="cz-sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body">
-      <span class="cz-sheet-title" id="sheet-title">Customize</span><span class="cz-sheet-icon" aria-hidden="true"></span>
-    </button>
+    <button type="button" class="cz-sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" aria-label="Hide the settings"></button>
+    <div class="cz-detail-head" id="detail-head" hidden>
+      <button type="button" id="panel-back" aria-label="Back to all sections"><span data-icon="back"></span></button>
+      <h2 id="sheet-title" tabindex="-1">Customize</h2>
+    </div>
     <div class="cz-panel-body" id="panel-body">
 
+      <div class="cz-rows" id="panel-home" role="group" aria-label="GlowFlora Home sections">
+        <button type="button" class="cz-rowbtn" data-open="customize"><span class="cz-ico" data-icon="customize"></span><span><span class="cz-row-t">Customize</span><span class="cz-row-s" id="row-customize-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="how"><span class="cz-ico" data-icon="how"></span><span><span class="cz-row-t">How it works</span><span class="cz-row-s" id="row-how-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="control"><span class="cz-ico" data-icon="control"></span><span><span class="cz-row-t">Lights</span><span class="cz-row-s" id="row-control-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="customize" data-scroll-to="sum-h"><span class="cz-ico" data-icon="order"></span><span><span class="cz-row-t">Order</span><span class="cz-row-s" id="row-order-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+      </div>
+
       <!-- Customize -->
-      <section role="tabpanel" id="panel-customize" aria-labelledby="tab-customize">
-        <h1 class="cz-h1">GlowFlora <strong>Home</strong></h1>
+      <section role="region" id="panel-customize" aria-labelledby="sheet-title" hidden>
         <p class="cz-lede">Generatively grown. Uniquely yours. One seed grows the pattern round the case and across the top.</p>
 
         <fieldset class="cz-group">
@@ -91,7 +113,7 @@
         </fieldset>
 
         <div class="cz-group cz-summary" aria-labelledby="sum-h">
-          <h2 id="sum-h" class="cz-h2">Your design</h2>
+          <h2 id="sum-h" class="cz-h2" tabindex="-1">Your design</h2>
           <dl id="summary"></dl>
           <div class="cz-row cz-actions">
             <button type="button" id="share">Copy link</button>
@@ -102,8 +124,7 @@
       </section>
 
       <!-- How it works -->
-      <section role="tabpanel" id="panel-how" aria-labelledby="tab-how" hidden>
-        <h2 class="cz-h2">How it <strong>works</strong></h2>
+      <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
         <p class="cz-lede">Pull it apart and tap a part to learn what it does.</p>
         <fieldset class="cz-group">
           <legend>View</legend>
@@ -117,8 +138,7 @@
       </section>
 
       <!-- Control -->
-      <section role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
-        <h2 class="cz-h2">Try the <strong>lights</strong></h2>
+      <section role="region" id="panel-control" aria-labelledby="sheet-title" hidden>
         <p class="cz-lede">A simulation of the two light zones, as the app controls them: the blooms, and the glow ring at the base.</p>
         <fieldset class="cz-group">
           <legend>Power</legend>

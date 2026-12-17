@@ -98,6 +98,15 @@ const stage = createStage({
   xrayMaterials: () => [caseMat, capMat],
   animated: () => false,
   saveState: () => writeHash(),
+  describe: () => {
+    const room = ROOMS.find(([id]) => id === state.room)?.[1] ?? state.room;
+    return {
+      status: `CR2032 coin cell · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
+      customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)}`,
+      control: `${state.power ? "On" : "Off"} · ${room}`,
+      order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
+    };
+  },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
 const PART_MATS = { flower: [petalMat], led: [ledMat], calyx: [calyxMat], stem: [stemMat], case: [caseMat], switch: [switchMat], battery: [cellMat], cap: [capMat], clip: [steelMat] };
@@ -387,6 +396,7 @@ function renderSummary() {
   ];
   if (catalogProduct?.price) rows.push(["Price", `$${(catalogProduct.price / 100).toFixed(2)} each`]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
+  stage.refreshInfo();
 }
 function fillOptions() {
   checkChoices();

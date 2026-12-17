@@ -1,4 +1,4 @@
-// POST /api/checkout  { items: [{ slug, qty, options }] }  ->  { clientSecret, publishableKey }
+// POST /api/checkout  { items: [{ slug, qty, options }], newsletter? }  ->  { clientSecret, publishableKey }
 //
 // Creates a Stripe Checkout Session for the embedded form on /checkout/.
 // Prices come from products/catalog.json, never from the request. Live keys
@@ -9,6 +9,10 @@
 // only a card hold (capture_method=manual): lib/settle.mjs captures it once it
 // sees a real EasyPost rate, or releases it if the placeholder was paid.
 //
+// Order record: a `pending` row goes into Neon (lib/orders.mjs) as soon as
+// the session exists; the webhook marks it paid. If the database is down the
+// checkout still works and the webhook rebuilds the row from session metadata.
+//
 // Sales tax: Stripe Tax adds it when STRIPE_AUTOMATIC_TAX=true (see lib/tax.mjs).
 //
 // Errors reply { error, code } with code closed | unavailable | cart | bad_request.
@@ -17,6 +21,8 @@ import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
 import { checkoutParams } from './lib/session.mjs';
 import { isTaxSetupError } from './lib/tax.mjs';
+import { db } from './lib/db.mjs';
+import { createPendingOrder } from './lib/orders.mjs';
 
 const CLOSED = 'Checkout is not available right now. Please try again later.';
 const json = (body, status = 200) =>
@@ -37,10 +43,11 @@ export default async (req) => {
     return json({ error: CLOSED, code: 'closed' }, 503);
   }
 
-  let lines;
+  let lines, newsletter;
   try {
     const body = await req.json();
     lines = priceCart(catalog, body?.items);
+    newsletter = body?.newsletter === true;
   } catch (err) {
     if (err instanceof CartError) return json({ error: err.message, code: 'cart' }, 400);
     return json({ error: 'Something went wrong reading your cart. Please try again.', code: 'bad_request' }, 400);
@@ -50,7 +57,14 @@ export default async (req) => {
 
   try {
     const session = await stripeRequest(process.env.STRIPE_SECRET_KEY, 'POST', '/checkout/sessions',
-      checkoutParams(catalog, lines, origin, process.env));
+      checkoutParams(catalog, lines, origin, process.env, { newsletter }));
+    if (process.env.DATABASE_URL) {
+      try {
+        await createPendingOrder(db(), { sessionId: session.id, livemode: session.livemode, currency: catalog.currency, lines, newsletter });
+      } catch (err) {
+        console.error('[checkout] pending order not recorded; the webhook will rebuild it', err?.code, err?.message);
+      }
+    }
     return json({ clientSecret: session.client_secret, publishableKey: pk, test: !key.live });
   } catch (err) {
     console.error('[checkout] Stripe error', err?.status, err?.type, err?.code, err?.param, err?.message);

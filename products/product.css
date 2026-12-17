@@ -853,3 +853,7 @@ nav:has(.cart-btn) .nav-links { margin-left: auto; }
 .checkout-status.is-error { color: var(--text, inherit); border-left: 3px solid var(--accent); padding: .8rem 1rem; text-align: left; background: rgba(255, 107, 53, .08); }
 .checkout-status:focus { outline: none; }
 .checkout-actions { justify-content: center; margin-top: 1.4rem; }
+
+/* Newsletter opt-in in the cart (unticked by default) */
+.cart-optin { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 1rem; font-size: .8rem; line-height: 1.5; color: var(--sub); cursor: pointer; }
+.cart-optin input { margin-top: .2rem; accent-color: var(--accent); flex-shrink: 0; }

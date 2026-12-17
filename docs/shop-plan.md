@@ -19,7 +19,7 @@ The site stays a static Netlify site with no build step. Selling adds three thin
 |---|---|---|
 | `available` | price, options, qty | Add to cart |
 | `preorder` | same, Stripe page says it ships when built | Pre-order |
-| `coming-soon` | customizer only, no price | Get updates (Mailchimp) |
+| `coming-soon` | customizer only, no price | Get updates (`/api/subscribe`, double opt-in) |
 
 Today: Clip `available`, Home and Smart Sprout `coming-soon`. Flip one line to open a product.
 
@@ -39,7 +39,7 @@ The checkout function refuses `sk_live_` keys unless **both** switches are flipp
 Netlify env vars to set (test values for now):
 
 - `STRIPE_SECRET_KEY` = `sk_test_...` (Stripe dashboard, test mode, Developers > API keys)
-- `STRIPE_WEBHOOK_SECRET` = `whsec_...` (add an endpoint at `https://<site>/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`). **Required:** the webhook is what captures payment when a buyer closes the tab before the success page loads. Without it, those holds expire and the order is never charged.
+- `STRIPE_WEBHOOK_SECRET` = `whsec_...` (add an endpoint at `https://<site>/api/stripe-webhook` for `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `payment_intent.payment_failed`). **Required:** the webhook is what captures payment when a buyer closes the tab before the success page loads. Without it, those holds expire and the order is never charged.
 - `STRIPE_AUTOMATIC_TAX` = `true` only once Stripe Tax is set up in the same Stripe mode (see Sales tax below). If it is on before that, Stripe refuses to open the checkout.
 - `SHOP_LIVE` = leave unset until launch
 - `STRIPE_PUBLISHABLE_KEY` = `pk_test_...` (same Stripe page as the secret key; it must be the same mode)
@@ -48,6 +48,54 @@ Netlify env vars to set (test values for now):
 - `SHIP_FROM_ZIP` = the ZIP code parcels ship from (needed for live rates). Optional: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE`, `SHIP_FROM_NAME`. These stay in Netlify, not in this repo, because the repo is public.
 
 Test card: 4242 4242 4242 4242, any future date, any CVC.
+
+Email list and order records (see "Orders and email" below):
+
+- `DATABASE_URL` = Neon connection string (pooled is fine). Use a separate Neon branch for deploy previews.
+- `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` (default "Hyphi"), `BREVO_LIST_ID`
+- `BREVO_WEBHOOK_TOKEN` = a long random string; Brevo sends it back on every webhook call
+- `ADMIN_TOKEN` = a long random string (24+ characters) for `/admin/`
+- `SITE_URL` = `https://hyphi.art` (links in emails; deploy previews can leave it unset)
+- `MAIL_FOOTER_ADDRESS` = postal address for the footer of order emails
+
+`.env.example` lists every name. Values never go in the repo.
+
+## Orders and email
+
+Neon (Postgres) is the record; Stripe takes payment; Brevo sends email. Schema: `db/migrations/001_shop.sql`, applied with `DATABASE_URL=... npm run db:migrate`.
+
+| Table | What it holds |
+| --- | --- |
+| `subscribers` | Email list with consent (time, IP, user agent, source), status `pending`/`confirmed`/`unsubscribed`/`bounced`/`erased`, product interests, tags |
+| `orders`, `order_items` | One row per Checkout Session; prices as charged; shipping address; tracking; email-sent stamps |
+| `stripe_events` | Every Stripe webhook event once, `processed_at` set when handled |
+| `brevo_events` | Every Brevo webhook event once |
+
+### Sign-up (double opt-in)
+
+1. A form posts to `/api/subscribe`. The person is saved as `pending` with their consent details, and Brevo emails a confirm link. The reply is the same for every address, so the form never shows who is on the list. A 10-minute window stops repeat emails.
+2. The link opens `/subscribe/confirm/`. The person presses the button (an email scanner opening the link does not count). `/api/confirm` sets `confirmed`.
+3. The site adds the contact to the Brevo list (`BREVO_LIST_ID`) with `SOURCE`, `INTERESTS` and `CUSTOMER`. Brevo's welcome automation starts on list join (`email/brevo/README.md`).
+4. Unsubscribes, spam reports and hard bounces in Brevo come back through `/api/brevo-webhook` and are written to Neon.
+
+Who gets what: a bounced address gets nothing. An unsubscribed address gets no marketing but still gets receipts and shipping notices for its own orders.
+
+### Orders
+
+1. `/api/checkout` writes a `pending` order with its priced lines before the buyer pays. The cart's newsletter box (unticked by default) goes on the order.
+2. The webhook captures the hold (`settle()`), marks the order `paid`, and sends the order confirmation once. If the buyer ticked the box, they get the confirm-your-email message; they are not added to the list until they click it.
+3. `/admin/` (needs `ADMIN_TOKEN`): orders to pack, "Packed", "Ship + email" with carrier and tracking (sends the shipping email once), subscriber CSV, erase a person, resync to Brevo.
+4. Expired checkouts and released holds set `cancelled`. Refunds set `refunded_cents`; a full refund sets `refunded`.
+
+Every step is safe to repeat. Events are logged once; status changes check the current status; each email is claimed with a timestamp before it is sent and released if the send fails.
+
+### Tests
+
+`npm test` runs the unit tests. The database tests need a scratch Postgres 16 and the `pg` package outside the repo:
+
+```
+PG_MODULE=/path/to/node_modules/pg/lib/index.js TEST_DATABASE_URL=postgres://localhost/hyphi_test npm test
+```
 
 ## Calculated shipping
 
@@ -110,13 +158,14 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Handling fee: decided Dec 15, none. Packing cost is added into the shipping rate instead.
 - Smart Sprout: decided Dec 15, coming soon with no checkout until a real board quote sets the price.
 - GlowFlora Home: decided Dec 15, coming soon with no checkout until a full product revision (circuit board, case, stem manufacturing).
-- Fulfilment: who gets notified per order (email from the webhook, Mailchimp tag for buyers, packing slip).
+- Fulfilment: decided Dec 17, Neon records plus Brevo order and shipping emails (see Orders and email).
+- Email: decided Dec 17, Brevo replaces Mailchimp; Neon holds the list. Open: sender address, postal address, double vs single opt-in (built as double).
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
-- Inventory limits for hand-built runs (the webhook can decrement a count in Netlify Blobs).
+- Inventory limits for hand-built runs: open question (a `batches` table in Neon is the planned shape; built as manual for now).
 
 ## Next PRs
 
-1. Order notifications + inventory caps (Netlify Blobs) from the webhook.
+1. Inventory caps per batch (Neon `batches` table), once Skyler picks the rule.
 2. Policy pages (shipping, returns, privacy) linked from Checkout and the footer.
 3. Port the 3D viewer from `3d-products` onto product pages and drive it from `hyphi:configure`.
 4. Smart Sprout options beyond shape once the prototype settles (stem, controller, diffuser).

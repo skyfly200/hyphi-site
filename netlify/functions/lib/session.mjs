@@ -2,7 +2,7 @@
 // Kept apart from the handler so tests can check exactly what goes to Stripe.
 import { TAX_BEHAVIOR, taxEnabled, taxCode } from './tax.mjs';
 
-export function checkoutParams(catalog, lines, origin, env = {}) {
+export function checkoutParams(catalog, lines, origin, env = {}, { newsletter = false } = {}) {
   const abs = (path) => (path ? new URL(path, origin).href : undefined);
   const hasPreorder = lines.some(l => l.product.status === 'preorder');
   return {
@@ -45,6 +45,9 @@ export function checkoutParams(catalog, lines, origin, env = {}) {
     // Compact cart for fulfilment; Stripe metadata values max out at 500 chars.
     metadata: {
       cart: JSON.stringify(lines.map(l => [l.product.slug, l.qty, l.options])).slice(0, 500),
+      // The buyer ticked "email me updates" (unticked by default). They still get
+      // the double opt-in email before joining the list.
+      ...(newsletter && { newsletter: 'yes' }),
     },
     return_url: `${origin}/checkout/success/?session_id={CHECKOUT_SESSION_ID}`,
   };

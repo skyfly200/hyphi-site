@@ -113,7 +113,8 @@
     let data;
     try {
       const res = await fetch('/api/checkout', {
-        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ items }),
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ items, newsletter: localStorage.getItem('hyphi-newsletter-optin') === 'yes' }),
       });
       data = await res.json().catch(() => ({}));
       if (!res.ok || !data.clientSecret) {

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Shop admin - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/products/product.css">
+  <style>
+    main.admin { max-width: 1100px; margin: 0 auto; padding: 6rem 1.5rem 4rem; }
+    .admin h1 { margin-bottom: 1rem; }
+    .admin section { margin: 2rem 0; }
+    .admin h2 { font-family: 'DM Mono', monospace; font-size: .75rem; letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: .8rem; }
+    .admin input, .admin select { background: var(--surface); color: var(--text); border: 1px solid var(--border); padding: .5rem .7rem; font: inherit; }
+    .admin button { background: var(--accent); color: var(--bg); border: 0; padding: .5rem .9rem; cursor: pointer; font-family: 'DM Mono', monospace; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; }
+    .admin button.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    .admin table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .admin th, .admin td { text-align: left; padding: .55rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    .admin th { color: var(--sub); font-weight: 400; }
+    .admin .row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
+    .admin .stats { display: flex; gap: 1.5rem; flex-wrap: wrap; color: var(--sub); }
+    .admin .stats b { color: var(--text); font-weight: 500; }
+    .admin .msg { min-height: 1.3em; color: var(--sub); margin-top: .5rem; }
+    .admin small { color: var(--sub); display: block; }
+    .admin .test { color: #3dffc0; }
+  </style>
+</head>
+<body>
+<main class="admin">
+  <h1>Shop <strong>admin</strong></h1>
+
+  <section id="login">
+    <h2>Sign in</h2>
+    <form class="row" id="login-form">
+      <input type="password" id="token" placeholder="ADMIN_TOKEN" autocomplete="current-password" size="40" required>
+      <button>Open</button>
+    </form>
+    <p class="msg" id="login-msg">The token is the ADMIN_TOKEN value in Netlify. It stays in this tab only.</p>
+  </section>
+
+  <div id="app" hidden>
+    <section>
+      <h2>Overview</h2>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section>
+      <h2>Orders</h2>
+      <div class="row">
+        <select id="status-filter">
+          <option value="">All</option><option value="paid" selected>Paid (to pack)</option><option value="fulfilled">Packed</option>
+          <option value="shipped">Shipped</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option><option value="refunded">Refunded</option>
+        </select>
+        <button class="ghost" id="reload">Reload</button>
+      </div>
+      <p class="msg" id="orders-msg"></p>
+      <table><thead><tr><th>Order</th><th>Buyer / ship to</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody id="orders"></tbody></table>
+    </section>
+
+    <section>
+      <h2>Email list</h2>
+      <div class="row">
+        <select id="csv-status"><option value="">All (except erased)</option><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="unsubscribed">Unsubscribed</option><option value="bounced">Bounced</option></select>
+        <button id="csv">Download CSV</button>
+        <button class="ghost" id="resync">Resync to Brevo</button>
+      </div>
+      <form class="row" id="erase-form" style="margin-top:1rem">
+        <input type="email" id="erase-email" placeholder="email to erase" required size="30">
+        <button class="ghost">Erase person</button>
+      </form>
+      <p class="msg" id="list-msg"></p>
+    </section>
+  </div>
+</main>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'hyphi-admin-token';
+  let token = sessionStorage.getItem(KEY) || '';
+  const money = (c, cur = 'usd') => new Intl.NumberFormat('en-US', { style: 'currency', currency: cur.toUpperCase() }).format((c || 0) / 100);
+  const ref = (id) => `H-${String(id).padStart(5, '0')}`;
+  const h = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
+
+  async function api(path, opts = {}) {
+    const res = await fetch(`/api/admin/${path}`, { ...opts, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(opts.headers || {}) } });
+    if (res.status === 401) { sessionStorage.removeItem(KEY); token = ''; $('app').hidden = true; $('login').hidden = false; throw new Error('Wrong token'); }
+    if (path.endsWith('.csv')) { if (!res.ok) throw new Error(`HTTP ${res.status}`); return res.blob(); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+
+  async function loadSummary() {
+    const s = await api('summary');
+    const subs = Object.entries(s.subscribers).map(([k, v]) => h('span', {}, `${k} `, h('b', { textContent: v })));
+    const orders = s.orders.map(o => h('span', {}, `${o.status} `, h('b', { textContent: `${o.n} (${money(o.cents)})` })));
+    $('stats').replaceChildren(h('span', { className: s.test ? 'test' : '', textContent: s.test ? 'Stripe TEST mode' : 'Stripe LIVE' }), ...subs, ...orders);
+  }
+
+  function actions(o) {
+    const cell = h('div', { className: 'row' });
+    if (o.status === 'paid') {
+      const b = h('button', { className: 'ghost', textContent: 'Packed' });
+      b.onclick = () => run(`orders/${o.id}/fulfil`, {}, `${ref(o.id)} marked packed`);
+      cell.append(b);
+    }
+    if (['paid', 'fulfilled', 'shipped'].includes(o.status)) {
+      const carrier = h('select', {}, ...['USPS', 'UPS', 'FedEx', 'DHL', 'Canada Post'].map(c => h('option', { value: c, textContent: c, selected: c === o.tracking_carrier })));
+      const num = h('input', { placeholder: 'tracking #', size: 16, value: o.tracking_number || '' });
+      const b = h('button', { textContent: o.status === 'shipped' ? 'Update' : 'Ship + email' });
+      b.onclick = () => {
+        if (!num.value.trim()) return num.focus();
+        const resend = o.status === 'shipped' && confirm('Email the buyer the new tracking too?');
+        run(`orders/${o.id}/ship`, { carrier: carrier.value, number: num.value.trim(), resend }, `${ref(o.id)} shipped`);
+      };
+      cell.append(carrier, num, b);
+    }
+    return cell;
+  }
+
+  async function loadOrders() {
+    $('orders-msg').textContent = 'Loading…';
+    const st = $('status-filter').value;
+    const { orders } = await api(`orders${st ? `?status=${st}` : ''}`);
+    $('orders').replaceChildren(...orders.map(o => {
+      const a = o.shipping_address || {};
+      return h('tr', {},
+        h('td', {}, ref(o.id), h('small', { textContent: new Date(o.created_at).toLocaleString() }), o.livemode ? null : h('small', { className: 'test', textContent: 'test' })),
+        h('td', {}, o.email || '—', h('small', { textContent: [o.shipping_name, a.line1, a.line2, [a.city, a.state, a.postal_code].filter(Boolean).join(' '), a.country].filter(Boolean).join(', ') }),
+          o.shipping_service ? h('small', { textContent: o.shipping_service }) : null),
+        h('td', {}, ...o.items.map(i => h('div', {}, `${i.qty} × ${i.name}`, i.description ? h('small', { textContent: i.description }) : null))),
+        h('td', { textContent: money(o.total_cents, o.currency) }),
+        h('td', {}, o.status, o.tracking_number ? h('small', { textContent: `${o.tracking_carrier || ''} ${o.tracking_number}` }) : null,
+          o.refunded_cents ? h('small', { textContent: `refunded ${money(o.refunded_cents, o.currency)}` }) : null,
+          o.newsletter_opt_in ? h('small', { textContent: 'opted in to email' }) : null),
+        h('td', {}, actions(o)));
+    }));
+    $('orders-msg').textContent = orders.length ? '' : 'No orders here.';
+  }
+
+  async function run(path, body, done) {
+    $('orders-msg').textContent = 'Working…';
+    try {
+      const r = await api(path, { method: 'POST', body: JSON.stringify(body) });
+      await Promise.all([loadOrders(), loadSummary()]);
+      $('orders-msg').textContent = `${done}${r.emailed === false ? ' (no email sent)' : r.emailed ? ', buyer emailed' : ''}.`;
+    } catch (e) { $('orders-msg').textContent = e.message; }
+  }
+
+  async function open() {
+    try {
+      await Promise.all([loadSummary(), loadOrders()]);
+      $('login').hidden = true; $('app').hidden = false;
+    } catch (e) { $('login-msg').textContent = e.message; }
+  }
+
+  $('login-form').onsubmit = (e) => { e.preventDefault(); token = $('token').value.trim(); sessionStorage.setItem(KEY, token); open(); };
+  $('status-filter').onchange = () => loadOrders().catch(e => { $('orders-msg').textContent = e.message; });
+  $('reload').onclick = () => open();
+  $('csv').onclick = async () => {
+    try {
+      const st = $('csv-status').value;
+      const blob = await api(`subscribers.csv${st ? `?status=${st}` : ''}`);
+      const a = h('a', { href: URL.createObjectURL(blob), download: `hyphi-subscribers-${new Date().toISOString().slice(0, 10)}.csv` });
+      a.click(); URL.revokeObjectURL(a.href);
+    } catch (e) { $('list-msg').textContent = e.message; }
+  };
+  $('resync').onclick = async () => {
+    try { const r = await api('subscribers/resync', { method: 'POST', body: '{}' }); $('list-msg').textContent = `Synced ${r.synced} of ${r.candidates} waiting.`; }
+    catch (e) { $('list-msg').textContent = e.message; }
+  };
+  $('erase-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const email = $('erase-email').value.trim();
+    if (!confirm(`Erase ${email} from the list and Brevo? Orders are kept. This cannot be undone.`)) return;
+    try { const r = await api('subscribers/erase', { method: 'POST', body: JSON.stringify({ email }) }); $('list-msg').textContent = r.erased ? 'Erased.' : 'Not on the list (Brevo checked too).'; $('erase-form').reset(); loadSummary(); }
+    catch (err) { $('list-msg').textContent = err.message; }
+  };
+  if (token) open();
+})();
+</script>
+</body>
+</html>

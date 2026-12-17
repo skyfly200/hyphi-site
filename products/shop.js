@@ -15,6 +15,8 @@
   const CATALOG_URL = '/products/catalog.json';
   const CHECKOUT_PAGE = '/checkout/';
   const CART_KEY = 'hyphi-cart-v1';
+  // The "email me updates" box in the cart. Unticked by default; /checkout/ reads it.
+  const OPTIN_KEY = 'hyphi-newsletter-optin';
   const BUYABLE = new Set(['available', 'preorder']);
 
   const el = (tag, attrs = {}, ...kids) => {
@@ -97,6 +99,9 @@
     const subtotal = el('span');
     const status = el('p', { class: 'cart-status', role: 'status' });
     const checkout = el('button', { type: 'button', class: 'btn-primary cart-checkout' }, 'Checkout');
+    const optin = el('input', { type: 'checkbox', id: 'cart-optin' });
+    optin.checked = localStorage.getItem(OPTIN_KEY) === 'yes';
+    optin.addEventListener('change', () => localStorage.setItem(OPTIN_KEY, optin.checked ? 'yes' : 'no'));
     const note = catalog.testMode
       ? el('p', { class: 'test-note' }, 'Test mode: no real charges. Pay with card 4242 4242 4242 4242, any future date, any CVC.')
       : null;
@@ -110,6 +115,8 @@
         el('div', { class: 'cart-foot' },
           el('p', { class: 'cart-subtotal' }, 'Subtotal ', subtotal),
           el('p', { class: 'cart-fine' }, 'Shipping and any tax are added at checkout.'),
+          el('label', { class: 'cart-optin', for: 'cart-optin' }, optin,
+            el('span', {}, 'Email me about new Hyphi products and launches. We will send a link to confirm first.')),
           checkout,
           status)));
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });

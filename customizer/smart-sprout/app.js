@@ -1,13 +1,9 @@
 // Smart Sprout full-page 3D customizer.
 // Geometry for the case and the ornament comes from the customizer worker (../web/worker.js, unchanged).
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
+// The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-
-const $ = (id) => document.getElementById(id);
-const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-
+import { $, reduceMotion, randomSeed, fillSelect, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 // ---------------------------------------------------------------- data
 const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
 const SHAPE_FALLBACK = [
@@ -36,184 +32,45 @@ const PART_INFO = {
   usb: { name: "USB cover", what: "Soft TPU cover over the USB-C charging port.", explode: [16, 0, 0] },
 };
 
-// ---------------------------------------------------------------- worker
-const worker = new Worker(new URL("../web/worker.js", import.meta.url), { type: "module" });
-let nextId = 1;
-const pending = new Map();
-worker.onmessage = (ev) => {
-  const msg = ev.data;
-  const job = pending.get(msg.id);
-  if (!job) return;
-  if (msg.type === "progress") { job.progress?.(msg); return; }
-  pending.delete(msg.id);
-  if (msg.type === "error") job.reject(new Error(msg.message));
-  else job.resolve(msg);
-};
-worker.onerror = (e) => showError("The 3D engine could not start in this browser.", e);
-function call(type, payload = {}, progress) {
-  const id = nextId++;
-  return new Promise((resolve, reject) => {
-    pending.set(id, { resolve, reject, progress });
-    worker.postMessage({ id, type, ...payload });
-  });
-}
-
 // ---------------------------------------------------------------- state + URL
 const state = {
   solid: "dodeca", seed: "", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", mode: "customize",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
   explode: 0, xray: false, flat: false, labels: true, selected: null,
 };
-const HASH_KEYS = { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", mode: "mode" };
-
+const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", mode: "mode" });
 function readHash() {
-  const p = new URLSearchParams(location.hash.slice(1));
-  for (const [k, s] of Object.entries(HASH_KEYS)) if (p.has(k)) state[s] = p.get(k);
+  hash.read();
   if (!SHAPES[state.solid]) state.solid = "dodeca";
   if (!CASE_COLOURS[state.caseColour]) state.caseColour = "sage";
   if (!STEM_COLOURS[state.stemColour]) state.stemColour = "natural";
-  if (!["customize", "how", "control"].includes(state.mode)) state.mode = "customize";
 }
-function writeHash() {
-  const p = new URLSearchParams();
-  for (const [k, s] of Object.entries(HASH_KEYS)) p.set(k, state[s]);
-  history.replaceState(null, "", `#${p}`);
-}
-function randomSeed() {
-  const b = crypto.getRandomValues(new Uint8Array(8));
-  return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-}
+const writeHash = hash.write;
 
-// ---------------------------------------------------------------- scene
-const canvas = $("canvas");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0a0a0f);
-
-const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
-camera.up.set(0, 0, 1);
-camera.position.set(140, -190, 120);
-const controls = new OrbitControls(camera, canvas);
-controls.enableDamping = !reduceMotion.matches;
-controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
-controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-controls.target.set(0, 0, 25);
-controls.addEventListener("change", () => (dirty = true));
-// until the person moves the view, keep refitting as parts arrive
-controls.addEventListener("start", () => (userMoved = true));
-
-scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1420, 1.1));
-const key = new THREE.DirectionalLight(0xffffff, 2.2);
-key.position.set(80, -120, 160);
-scene.add(key);
-const rim = new THREE.DirectionalLight(0x9d86ff, 1.0);
-rim.position.set(-120, 140, 60);
-scene.add(rim);
-
-// soft floor shadow
-{
-  const c = document.createElement("canvas");
-  c.width = c.height = 128;
-  const g = c.getContext("2d");
-  const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-  grad.addColorStop(0, "rgba(0,0,0,0.55)");
-  grad.addColorStop(1, "rgba(0,0,0,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(130, 70), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
-  floor.position.z = -4.8;
-  scene.add(floor);
-}
-
-const device = new THREE.Group();
-scene.add(device);
-const parts = {};
-for (const id of Object.keys(PART_INFO)) {
-  const g = new THREE.Group();
-  g.name = id;
-  g.userData.part = id;
-  device.add(g);
-  parts[id] = { group: g, home: new THREE.Vector3(), anchor: new THREE.Vector3(), materials: new Set(), ready: false };
-}
-
+// ---------------------------------------------------------------- stage
 const caseMat = new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 });
 const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 });
+const stage = createStage({
+  partInfo: PART_INFO,
+  state,
+  floor: [130, 70, -4.8],
+  xrayMaterials: () => [caseMat],
+  onMode: (mode) => { if (mode !== "how" && state.flat) { state.flat = false; $("flat").checked = false; if (ornFaces) buildOrnament(); } },
+  animated: () => animated(),
+  tick: (t) => updateLights(t),
+  saveState: () => writeHash(),
+});
+const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit } = stage;
+const markDirty = stage.markDirty;
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
-
-let dirty = true;
-function resize() {
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  if (!w || !h) return;
-  renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  applyViewOffset();
-  dirty = true;
-}
-// The drawer (wide screens) or the sheet (phones) covers part of the canvas.
-// Shift the projection so the middle of the view sits in the part you can see.
-function freeRect() {
-  const W = canvas.clientWidth, H = canvas.clientHeight;
-  const panel = $("panel").getBoundingClientRect();
-  const top = Math.max($("modes").getBoundingClientRect().bottom, 0) + 8;
-  if (innerWidth > 720) return { x0: 0, y0: top, x1: Math.min(W, panel.left - 8), y1: H, W, H };
-  const tools = $("viewtools").getBoundingClientRect().bottom + 8;
-  return { x0: 0, y0: tools, x1: W, y1: Math.max(tools + 120, Math.min(H, panel.top)), W, H };
-}
-function applyViewOffset() {
-  const r = freeRect();
-  if (!r.W || !r.H) return;
-  camera.setViewOffset(r.W, r.H, r.W / 2 - (r.x0 + r.x1) / 2, r.H / 2 - (r.y0 + r.y1) / 2, r.W, r.H);
-  camera.updateProjectionMatrix();
-}
-new ResizeObserver(resize).observe(canvas);
-
-// ---------------------------------------------------------------- busy / error
-let busyCount = 0;
-function busy(text) {
-  if (text) { busyCount++; $("busy-text").textContent = text; $("busy").hidden = false; }
-  else if (--busyCount <= 0) { busyCount = 0; $("busy").hidden = true; }
-}
-function busyText(text) { if (busyCount) $("busy-text").textContent = text; }
-let retry = null;
-function showError(text, err, again) {
-  console.error(err);
-  $("error-text").textContent = text;
-  $("error-retry").hidden = !again;
-  retry = again;
-  $("error").hidden = false;
-}
-$("error-retry").onclick = () => { $("error").hidden = true; retry?.(); };
+const call = workerClient(new URL("../web/worker.js", import.meta.url), (e) => showError("The 3D engine could not start in this browser.", e));
 const STEP_WORDS = { "texture maps": "Growing the texture", "cutting the top": "Cutting the top pattern" };
 
-// ---------------------------------------------------------------- geometry helpers
-function geometryOf(m, matrix) {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(m.positions), 3));
-  geo.setIndex(new THREE.BufferAttribute(m.indices, 1));
-  if (matrix) geo.applyMatrix4(matrix);
-  const flat = geo.toNonIndexed();
-  flat.computeVertexNormals();
-  geo.dispose();
-  return flat;
-}
-function clear(group) {
-  for (const child of [...group.children]) {
-    child.traverse((o) => o.geometry?.dispose());
-    group.remove(child);
-  }
-}
-
 // ---------------------------------------------------------------- static parts (GLB)
-const loader = new GLTFLoader();
-function loadGlb(name) {
-  return new Promise((resolve, reject) => loader.load(new URL(`./models/${name}.glb`, import.meta.url).href, (g) => resolve(g.scene), undefined, reject));
-}
+const glb = (name) => loadGlb(new URL(`./models/${name}.glb`, import.meta.url).href);
 async function loadStaticParts() {
-  const [board, stem, base, usb] = await Promise.all(["pcb", "stem", "slide_base", "usb_cover"].map(loadGlb));
+  const [board, stem, base, usb] = await Promise.all(["pcb", "stem", "slide_base", "usb_cover"].map(glb));
   // board: OBJ frame (x 0..14, y -50.9..0, top at z 0) -> case frame
   board.rotation.z = Math.PI / 2;
   board.position.set(BOARD.ox, BOARD.oy, BOARD.top);
@@ -241,7 +98,7 @@ async function loadStaticParts() {
   parts.base.anchor.set(-14, 0, -4.2);
   parts.usb.anchor.set(30, 0, 4);
   for (const id of ["board", "stem", "base", "usb"]) parts[id].ready = true;
-  dirty = true;
+  markDirty();
 }
 
 // ---------------------------------------------------------------- case (worker)
@@ -270,7 +127,7 @@ async function growCase() {
     caseInfo = r.info;
     applyXray();
     renderSummary();
-    dirty = true;
+    markDirty();
   } catch (err) {
     if (job === caseJob) showError("The case texture did not grow.", err, growCase);
   } finally {
@@ -287,19 +144,6 @@ const ornLight = new THREE.PointLight(0xffffff, 0, 90, 1.6);
 const caseLight = new THREE.PointLight(0xffffff, 0, 60, 1.6);
 caseLight.position.set(0, 0, 3);
 scene.add(caseLight);
-const glowTexture = (() => {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d");
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.25, "rgba(255,255,255,0.55)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-})();
-
 async function growOrnament() {
   const job = ++ornJob;
   busy("Growing the bloom");
@@ -358,42 +202,8 @@ function buildOrnament() {
   applyXray();
   applySelection();
   updateLights(performance.now());
-  if (!userMoved) { fitted = false; fit(true); }
-  dirty = true;
-}
-
-// ---------------------------------------------------------------- explode / x-ray / selection
-function applyExplode() {
-  const t = state.explode;
-  for (const [id, p] of Object.entries(parts)) {
-    const e = PART_INFO[id].explode;
-    p.group.position.set(p.home.x + e[0] * t, p.home.y + e[1] * t, p.home.z + e[2] * t);
-  }
-  dirty = true;
-}
-function applyXray() {
-  const see = state.xray && state.mode === "how";
-  caseMat.transparent = see;
-  caseMat.opacity = see ? 0.22 : 1;
-  caseMat.depthWrite = !see;
-  caseMat.needsUpdate = true;
-  dirty = true;
-}
-function applySelection() {
-  const sel = state.mode === "how" ? state.selected : null;
-  for (const [id, p] of Object.entries(parts)) {
-    for (const m of p.materials) {
-      if (m.userData.baseOpacity == null) m.userData.baseOpacity = m.opacity;
-      const fade = sel && id !== sel;
-      if (m === caseMat) { applyXray(); if (fade) { m.transparent = true; m.opacity = 0.15; m.depthWrite = false; } continue; }
-      m.transparent = fade || m.userData.baseOpacity < 1;
-      m.opacity = fade ? 0.15 : m.userData.baseOpacity;
-      m.depthWrite = !fade;
-      m.needsUpdate = true;
-    }
-  }
-  document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part === sel)));
-  dirty = true;
+  refit();
+  markDirty();
 }
 
 // ---------------------------------------------------------------- lights (simulation)
@@ -447,137 +257,14 @@ function updateLights(t) {
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);
   caseLight.intensity = glow ? 500 * k : 0;
   caseMat.emissive.copy(caseLight.color).multiplyScalar(glow ? 0.08 * k : 0);
-  dirty = true;
+  markDirty();
 }
 const animated = () => state.power && !reduceMotion.matches && ["breathe", "rainbow", "chase", "sparkle"].includes(state.effect);
-
-// ---------------------------------------------------------------- camera
-let fitted = false;
-let userMoved = false;
-let tween = null;
-function visibleBox() {
-  const box = new THREE.Box3();
-  for (const p of Object.values(parts)) if (p.ready) box.expandByObject(p.group);
-  return box;
-}
-function moveCamera(dir, instant) {
-  const box = visibleBox();
-  if (box.isEmpty()) return;
-  const sphere = box.getBoundingSphere(new THREE.Sphere());
-  // fit the model in the part of the canvas that the drawer or sheet does not cover
-  const r = freeRect();
-  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const fov = Math.atan(tanV * Math.max(0.2, (r.y1 - r.y0) / (r.H || 1)));
-  const fovH = Math.atan(tanV * camera.aspect * Math.max(0.2, (r.x1 - r.x0) / (r.W || 1)));
-  const dist = (sphere.radius / Math.sin(Math.min(fov, fovH))) * 1.08;
-  const toPos = sphere.center.clone().add(dir.clone().normalize().multiplyScalar(dist));
-  const toTarget = sphere.center.clone();
-  camera.near = Math.max(0.5, dist / 100);
-  camera.far = dist * 20;
-  camera.updateProjectionMatrix();
-  if (instant || reduceMotion.matches) {
-    camera.position.copy(toPos);
-    controls.target.copy(toTarget);
-    tween = null;
-  } else {
-    tween = { t0: performance.now(), fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget };
-  }
-  dirty = true;
-}
-const VIEWS = { iso: new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
-function fit(instant) {
-  const dir = fitted ? camera.position.clone().sub(controls.target) : VIEWS.iso.clone();
-  fitted = true;
-  moveCamera(dir, instant);
-}
-$("v-fit").onclick = () => { userMoved = true; fit(); };
-$("v-front").onclick = () => { userMoved = true; moveCamera(VIEWS.front); };
-$("v-side").onclick = () => { userMoved = true; moveCamera(VIEWS.side); };
-$("v-top").onclick = () => { userMoved = true; moveCamera(VIEWS.top); };
-addEventListener("keydown", (e) => {
-  if (e.target.closest?.("input, select, textarea")) return;
-  const map = { Numpad1: e.ctrlKey ? "back" : "front", Numpad3: e.ctrlKey ? "left" : "side", Numpad7: e.ctrlKey ? "bottom" : "top" };
-  if (map[e.code]) { e.preventDefault(); userMoved = true; moveCamera(VIEWS[map[e.code]]); }
-  else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); userMoved = true; fit(); }
-});
-
-// ---------------------------------------------------------------- tap to pick a part
-const ray = new THREE.Raycaster();
-let downAt = null;
-canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
-canvas.addEventListener("pointerup", (e) => {
-  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
-  if (state.mode !== "how") return;
-  const r = canvas.getBoundingClientRect();
-  ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-  const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3);
-  let o = hit?.object;
-  while (o && !o.userData.part) o = o.parent;
-  select(o?.userData.part ?? null);
-});
-function select(id) {
-  state.selected = state.selected === id ? null : id;
-  applySelection();
-  if (state.selected) document.querySelector(`.cz-parts [data-part="${state.selected}"]`)?.scrollIntoView({ block: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
-}
-
-// labels that follow the parts
-const tagEls = {};
-for (const [id, info] of Object.entries(PART_INFO)) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "cz-tag";
-  b.dataset.part = id;
-  b.textContent = info.name;
-  b.setAttribute("aria-pressed", "false");
-  b.onclick = () => select(id);
-  $("tags").append(b);
-  tagEls[id] = b;
-}
-const v3 = new THREE.Vector3();
-function placeTags() {
-  const show = state.mode === "how" && state.labels;
-  $("tags").hidden = !show;
-  if (!show) return;
-  const w = canvas.clientWidth, h = canvas.clientHeight;
-  for (const [id, p] of Object.entries(parts)) {
-    const el = tagEls[id];
-    if (!p.ready) { el.hidden = true; continue; }
-    v3.copy(p.anchor).sub(p.home).add(p.group.position).project(camera);
-    const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1;
-    el.hidden = off;
-    if (!off) el.style.transform = `translate(${((v3.x + 1) / 2) * w}px, ${((1 - v3.y) / 2) * h}px) translate(-50%, -50%)`;
-  }
-}
-
-// ---------------------------------------------------------------- loop
-function frame(t) {
-  requestAnimationFrame(frame);
-  if (document.hidden) return;
-  if (tween) {
-    const k = Math.min(1, (t - tween.t0) / 650);
-    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-    camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
-    controls.target.lerpVectors(tween.fromTarget, tween.toTarget, e);
-    if (k >= 1) tween = null;
-    dirty = true;
-  }
-  if (controls.update()) dirty = true;
-  if (animated()) updateLights(t);
-  if (!dirty) return;
-  dirty = false;
-  renderer.render(scene, camera);
-  placeTags();
-}
-requestAnimationFrame(frame);
 
 // ---------------------------------------------------------------- UI
 let catalogProduct = null;
 const seedValue = () => state.seed.trim() || "hyphi";
 
-function fillSelect(sel, entries, value) {
-  sel.replaceChildren(...entries.map(([v, label]) => new Option(label, v, false, v === value)));
-}
 function shapeMeta() {
   const o = catalogProduct?.options?.find((x) => x.id === "solid");
   const c = o?.choices.find((x) => x.id === state.solid);
@@ -596,41 +283,6 @@ function renderSummary() {
   $("back-link").href = `/products/smart-sprout/#solid=${state.solid}`;
 }
 
-function setMode(mode) {
-  state.mode = mode;
-  for (const [m, tab] of [["customize", "tab-customize"], ["how", "tab-how"], ["control", "tab-control"]]) {
-    const on = m === mode;
-    $(tab).setAttribute("aria-selected", String(on));
-    $(tab).tabIndex = on ? 0 : -1;
-    $(`panel-${m}`).hidden = !on;
-  }
-  $("sheet-title").textContent = { customize: "Customize", how: "How it works", control: "Control" }[mode];
-  if (mode !== "how" && state.explode) { state.explode = 0; $("explode").value = 0; $("explode-out").textContent = "0%"; applyExplode(); }
-  if (mode !== "how" && state.flat) { state.flat = false; $("flat").checked = false; if (ornFaces) buildOrnament(); }
-  applyXray();
-  applySelection();
-  writeHash();
-  dirty = true;
-}
-const tabs = ["tab-customize", "tab-how", "tab-control"];
-tabs.forEach((id, i) => {
-  $(id).onclick = () => setMode(["customize", "how", "control"][i]);
-  $(id).onkeydown = (e) => {
-    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (!d) return;
-    const next = tabs[(i + d + tabs.length) % tabs.length];
-    $(next).focus();
-    $(next).click();
-  };
-});
-$("sheet-toggle").onclick = () => {
-  const collapsed = $("panel").classList.toggle("collapsed");
-  $("stage").classList.toggle("sheet-collapsed", collapsed);
-  $("sheet-toggle").setAttribute("aria-expanded", String(!collapsed));
-  applyViewOffset();
-  if (!userMoved) { fitted = false; fit(); }
-};
-
 // customize controls
 let seedTimer = 0;
 $("seed").addEventListener("input", () => {
@@ -646,41 +298,17 @@ $("seed-random").onclick = () => {
 $("solid").onchange = () => { state.solid = $("solid").value; shapeMeta(); writeHash(); renderSummary(); growOrnament(); };
 $("opattern").onchange = () => { state.opattern = $("opattern").value; writeHash(); growOrnament(); };
 $("pattern").onchange = () => { state.pattern = $("pattern").value; writeHash(); growCase(); };
-$("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); dirty = true; };
+$("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
 $("stem-colour").onchange = () => {
   state.stemColour = $("stem-colour").value;
   for (const m of parts.stem.materials) if (m.userData.stemBody) m.color.setHex(STEM_COLOURS[state.stemColour][1]);
-  writeHash(); dirty = true;
+  writeHash(); markDirty();
 };
-$("share").onclick = async () => {
-  writeHash();
-  try {
-    await navigator.clipboard.writeText(location.href);
-    $("share").textContent = "Link copied";
-  } catch {
-    $("share").textContent = "Copy the address bar";
-  }
-  setTimeout(() => ($("share").textContent = "Copy link"), 2500);
-};
+setupShare($("share"), writeHash);
 
-// how-it-works controls
-$("explode").oninput = () => { state.explode = $("explode").value / 100; $("explode-out").textContent = `${$("explode").value}%`; applyExplode(); };
-$("xray").onchange = () => { state.xray = $("xray").checked; applyXray(); applySelection(); };
+
+// how-it-works: the flat view of the bloom (explode, see-through, labels and the part list are in the stage)
 $("flat").onchange = () => { state.flat = $("flat").checked; if (ornFaces) buildOrnament(); };
-$("labels").onchange = () => { state.labels = $("labels").checked; dirty = true; };
-$("parts").replaceChildren(...Object.entries(PART_INFO).map(([id, info]) => {
-  const li = document.createElement("li");
-  const b = document.createElement("button");
-  b.type = "button";
-  b.dataset.part = id;
-  b.setAttribute("aria-pressed", "false");
-  b.innerHTML = `<span class="name"></span><span class="what"></span>`;
-  b.querySelector(".name").textContent = info.name;
-  b.querySelector(".what").textContent = info.what;
-  b.onclick = () => select(id);
-  li.append(b);
-  return li;
-}));
 
 // control controls
 function syncColourInput() {
@@ -695,7 +323,7 @@ $("colour").oninput = () => { state.colour = $("colour").value; updateLights(per
 $("brightness").oninput = () => { state.brightness = $("brightness").value / 100; $("brightness-out").textContent = `${$("brightness").value}%`; updateLights(performance.now()); };
 $("speed").oninput = () => { state.speed = $("speed").value / 100; $("speed-out").textContent = `${$("speed").value}%`; updateLights(performance.now()); };
 $("case-glow").onchange = () => { state.caseGlow = $("case-glow").checked; updateLights(performance.now()); };
-const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; controls.enableDamping = !reduceMotion.matches; updateLights(performance.now()); };
+const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", syncMotion);
 
 // cart: only when the shop sells Smart Sprout. The cart carries the catalog options (bloom shape) only.
@@ -744,14 +372,12 @@ syncColourInput();
 syncMotion();
 setMode(state.mode);
 setupCart();
-resize();
+stage.start();
 
 busy("Loading the parts");
 loadStaticParts()
-  .then(() => { applyExplode(); if (!userMoved) { fitted = false; fit(true); } })
+  .then(() => { applyExplode(); refit(); })
   .catch((err) => showError("Some parts did not load.", err, () => location.reload()))
   .finally(() => busy(""));
 growOrnament();
 growCase();
-// when the parts are pulled apart, zoom out to keep them in view, unless the person has framed the view
-$("explode").addEventListener("change", () => { if (!userMoved) fit(); });

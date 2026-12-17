@@ -1,6 +1,6 @@
 // Glow Flora Clip full-page 3D customizer.
-// The case, LED module and clip are the GlowFlora Clip Mico files (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
-// The flower, stem, LED filament and calyx are drawn here from the assembly steps and photos.
+// The case (front, back, switch cover and the inlaid logo) is Cover V2.blend (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
+// The flower, stem, LED filament, calyx, coin cell and alligator clip are drawn here from the assembly steps and photos.
 // Units are mm, z up. The front of the Clip faces -y.
 import * as THREE from "three";
 import { $, reduceMotion, fillSelect, hashState, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
@@ -9,16 +9,16 @@ import { $, reduceMotion, fillSelect, hashState, clear, glowTexture, loadGlb, se
 const CASE_Z = 20;              // centre of the round case, in the world
 const STEM_L = 150;             // flexible stem, case to flower (about 9 in overall with the case and flower)
 const STEM_R = 1.5;             // heat shrink over the aluminium wire and the LED leads
-// Mico CAD: the round case lies flat in x-y with its cover on +z, the clip under it along x,
-// the hinge and the squeeze ends at +x and the wire slot at +x.
-// Stand it up: hinge end up, cover to the front (-y), clip to the back.
-const MICO = new THREE.Matrix4().set(
-  0, -1, 0, 0,
-  0, 0, -1, 0,
-  1, 0, 0, CASE_Z,
+// Cover V2 CAD: the case lies face down in x-y, the round body centred on the origin, the neck and
+// the stem hole at +y, the front (logo) face at z = -0.4 and the back at z = +8.2.
+// Stand it up: neck up, logo to the front (-y). The x axis turns over so this stays a rotation.
+const COVER = new THREE.Matrix4().set(
+  -1, 0, 0, 0,
+  0, 0, 1, 0,
+  0, 1, 0, CASE_Z,
   0, 0, 0, 1);
-const HINGE_X = 23, HINGE_Z = -7;   // clip hinge axis (along CAD y)
-const CLIP_OPEN_MAX = 0.3;           // radians the lower jaw turns at 100%
+const SWITCH_TRAVEL = 2;          // the switch cover is 10 mm wide in a 12 mm channel (on/off direction is a guess)
+const BACK_Y = 8.2;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
 const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
@@ -31,13 +31,14 @@ const WARM = new THREE.Color(0xffb35c);   // LED filament, about 2200 K
 
 const PART_INFO = {
   flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 60] },
-  led: { name: "LED filament", what: "A flexible COB LED filament curled into the heart of the flower. The module in the case powers it. No driver board and no firmware.", explode: [0, 0, 30] },
+  led: { name: "LED filament", what: "A flexible COB LED filament curled into the heart of the flower. It runs straight from the coin cell. No driver board and no firmware.", explode: [0, 0, 30] },
   calyx: { name: "Calyx", what: "A short piece of heat shrink that holds the base of the flower onto the stem and covers the solder joints.", explode: [0, 0, 15] },
   stem: { name: "Stem", what: "Aluminium wire twisted with the LED leads, under black heat shrink. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
-  cover: { name: "Cover", what: "The round top cover fits over the base and closes the case, about 15 mm across.", explode: [-18, -26, 6] },
-  module: { name: "LED module", what: "A small LED module with a magnetic switch built in. A magnet switches the flower on and off.", explode: [16, -16, -4] },
-  case: { name: "Case base", what: "Printed base that holds the LED module. A slot in its side lets the LED leads out to the stem.", explode: [0, 0, 0] },
-  clip: { name: "Clip", what: "A hinged clip on the back of the case. Squeeze the top ends together to open the jaws, and clip the flower onto bags, costumes, tents and gear.", explode: [0, 26, 0] },
+  front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
+  back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
+  switch: { name: "Switch", what: "Slide the switch cover along the top of the case to turn the flower on and off.", explode: [0, -4, 14] },
+  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell powers the LED filament. Runtime is still being measured.", explode: [24, -12, 0] },
+  clip: { name: "Alligator clip", what: "A steel clip on the back cover. Squeeze the top to open it, and clip the flower onto bags, costumes, tents and gear.", explode: [0, 44, 0] },
 };
 
 // ---------------------------------------------------------------- state + URL
@@ -62,9 +63,11 @@ const writeHash = hash.write;
 
 // ---------------------------------------------------------------- materials (one per part, so a picked part can stand out)
 const caseMat = new THREE.MeshStandardMaterial({ color: 0x44444e, roughness: 0.55 });
-const coverMat = caseMat.clone();
-const moduleMat = new THREE.MeshStandardMaterial({ color: 0xe6e3da, roughness: 0.5 });
-const clipMat = new THREE.MeshStandardMaterial({ color: 0x3a3a42, roughness: 0.6 });
+const backMat = caseMat.clone();
+const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.5 });
+const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
+const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.22, metalness: 0.95 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.45 });
 const calyxMat = stemMat.clone();
 const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
@@ -95,13 +98,13 @@ const stage = createStage({
   state,
   floor: [160, 120, -0.2],
   cameraStart: new THREE.Vector3(170, -330, 210),
-  xrayMaterials: () => [caseMat, coverMat],
+  xrayMaterials: () => [caseMat, backMat, inlayMat],
   animated: () => false,
   saveState: () => writeHash(),
   describe: () => {
     const room = ROOMS.find(([id]) => id === state.room)?.[1] ?? state.room;
     return {
-      status: `Magnetic switch · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
+      status: `CR2032 coin cell · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
       customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)}`,
       control: `${state.power ? "On" : "Off"} · ${room}`,
       order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
@@ -109,44 +112,104 @@ const stage = createStage({
   },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat], calyx: [calyxMat], stem: [stemMat], cover: [coverMat], module: [moduleMat], case: [caseMat], clip: [clipMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], battery: [cellMat], clip: [steelMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
-function micoSpace() {
+function coverSpace() {
   const g = new THREE.Group();
   g.matrixAutoUpdate = false;
-  g.matrix.copy(MICO);
+  g.matrix.copy(COVER);
   return g;
 }
 
-// ---------------------------------------------------------------- case, module and clip (GLB)
-// the lower jaw turns on the hinge; the hinge axis is CAD y through (HINGE_X, HINGE_Z)
-const clipJaw = new THREE.Group();
-clipJaw.position.set(HINGE_X, 0, HINGE_Z);
+// ---------------------------------------------------------------- case (GLB)
+const switchSlide = new THREE.Group();   // slides along CAD x in the switch channel
 async function loadCase() {
-  const files = [["cover", "mico_top", coverMat], ["module", "mico_module", moduleMat], ["case", "mico_base", caseMat],
-    ["clip", "mico_clip_top", clipMat], ["clip", "mico_clip_hinge", clipMat], ["clip", "mico_clip_bottom", clipMat]];
+  const files = [["front", "cover_front", caseMat], ["front", "cover_logo", inlayMat], ["front", "cover_name", inlayMat],
+    ["back", "cover_back", backMat], ["switch", "cover_switch", switchMat]];
   const roots = await Promise.all(files.map(([, f]) => loadGlb(new URL(`./models/${f}.glb`, import.meta.url).href)));
-  const clipSpace = micoSpace();
-  files.forEach(([part, file, mat], i) => {
+  files.forEach(([part, , mat], i) => {
     roots[i].traverse((o) => { if (o.isMesh) o.material = mat; });
-    if (file === "mico_clip_bottom") { roots[i].position.set(-HINGE_X, 0, -HINGE_Z); clipJaw.add(roots[i]); }
-    else if (part === "clip") clipSpace.add(roots[i]);
-    else { const ms = micoSpace(); ms.add(roots[i]); parts[part].group.add(ms); }
+    if (part === "switch") switchSlide.add(roots[i]);
+    else { const cs = coverSpace(); cs.add(roots[i]); parts[part].group.add(cs); }
   });
-  clipSpace.add(clipJaw);
-  parts.clip.group.add(clipSpace);
-  for (const id of ["cover", "module", "case", "clip"]) parts[id].ready = true;
-  applyClipOpen();
+  const ss = coverSpace();
+  ss.add(switchSlide);
+  parts.switch.group.add(ss);
+  for (const id of ["front", "back", "switch"]) parts[id].ready = true;
+  applySwitch();
   markDirty();
 }
-parts.cover.anchor.set(-9, -5, CASE_Z + 7);
-parts.module.anchor.set(8, -3, CASE_Z - 6);
-parts.case.anchor.set(-9, 1, CASE_Z - 9);
-parts.clip.anchor.set(0, 9, CASE_Z + 30);
+function applySwitch() {
+  // the CAD has the switch cover at the +x end of its channel; call that on
+  switchSlide.position.x = state.power ? 0 : -SWITCH_TRAVEL;
+  markDirty();
+}
+
+// coin cell, inside the round body between the front and back covers
+{
+  const cs = coverSpace();
+  const cell = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 3.2, 64), cellMat);
+  cell.rotation.x = Math.PI / 2;        // cylinder axis to CAD z
+  cell.position.z = 3.6;
+  cs.add(cell);
+  parts.battery.group.add(cs);
+  parts.battery.ready = true;
+}
+parts.front.anchor.set(-9, -1, CASE_Z - 7);
+parts.back.anchor.set(12, BACK_Y, CASE_Z - 9);
+parts.switch.anchor.set(-4, 3.5, CASE_Z + 25);
+parts.battery.anchor.set(4, 3.5, CASE_Z + 4);
+
+// ---------------------------------------------------------------- alligator clip on the back cover
+const clipJaw = new THREE.Group();
+{
+  const g = parts.clip.group;
+  const Y0 = BACK_Y;
+  const HINGE = new THREE.Vector3(0, Y0 + 3.4, CASE_Z + 10);
+  const JAW = 22, LEVER = 13;
+  const bar = (from, to, w = 7, t = 0.6) => {
+    const v = new THREE.Vector3().subVectors(to, from);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, v.length()), steelMat);
+    m.position.copy(from).addScaledVector(v, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.normalize());
+    return m;
+  };
+  // fixed jaw, glued along the back cover
+  g.add(bar(new THREE.Vector3(0, Y0 + 0.3, HINGE.z - JAW), new THREE.Vector3(0, Y0 + 0.3, HINGE.z + LEVER)));
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.9), steelMat);
+    tooth.position.set(sx * 3.1, Y0 + 1.1, HINGE.z - JAW + 1 + i * 1.8);
+    g.add(tooth);
+  }
+  // hinge: rivet and spring
+  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 9, 16), steelMat);
+  rivet.rotation.z = Math.PI / 2;
+  rivet.position.copy(HINGE);
+  g.add(rivet);
+  for (const sx of [-2.2, 2.2]) {
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.4, 8, 24), steelMat);
+    coil.rotation.y = Math.PI / 2;
+    coil.position.copy(HINGE).add(new THREE.Vector3(sx, 0, 0));
+    g.add(coil);
+  }
+  for (const sx of [-3.2, 3.2]) g.add(bar(new THREE.Vector3(sx, Y0 + 0.6, HINGE.z), new THREE.Vector3(sx, HINGE.y, HINGE.z), 0.6, 1.6));
+  // moving jaw: tip down to the teeth, lever up and away from the case
+  clipJaw.position.copy(HINGE);
+  const O = new THREE.Vector3();
+  clipJaw.add(bar(O, new THREE.Vector3(0, -2.4, -JAW)));
+  clipJaw.add(bar(O, new THREE.Vector3(0, 3.6, LEVER)));
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.0, 0.9), steelMat);
+    tooth.position.set(sx * 3.1, -2.5 + (i * 1.8 / JAW) * 2.4, -JAW + 0.5 + i * 1.8);
+    clipJaw.add(tooth);
+  }
+  g.add(clipJaw);
+  parts.clip.anchor.set(0, Y0 + 10, HINGE.z + 12);
+  parts.clip.ready = true;
+}
 function applyClipOpen() {
-  // opening drops the jaw tips (CAD -x end) away from the upper jaw
-  clipJaw.rotation.y = -state.clipOpen * CLIP_OPEN_MAX;
+  clipJaw.rotation.x = state.clipOpen * 0.42;
   markDirty();
 }
 
@@ -255,7 +318,7 @@ function buildStem() {
   const [px, py] = POSE_DIR[state.pose];
   const N = 60;
   const pts = [];
-  const p = new THREE.Vector3(0, -0.5, CASE_Z + 6.5);   // out of the wire slot at the top of the case
+  const p = new THREE.Vector3(8, 3.5, CASE_Z + 22.5);   // out of the stem hole in the top of the neck
   pts.push(p.clone());
   for (let i = 0; i < N; i++) {
     const a = fn((i + 0.5) / N, b);
@@ -364,7 +427,7 @@ $("bend").oninput = () => {
 };
 $("bend").addEventListener("change", () => refit(false));
 $("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $("clip-open-out").textContent = `${$("clip-open").value}%`; applyClipOpen(); };
-$("power").onchange = () => { state.power = $("power").checked; applyGlow(); };
+$("power").onchange = () => { state.power = $("power").checked; applySwitch(); applyGlow(); };
 $("room").onchange = () => { state.room = $("room").value; applyGlow(); };
 setupShare($("share"), writeHash);
 

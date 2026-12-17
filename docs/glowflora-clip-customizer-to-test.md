@@ -22,7 +22,7 @@ Page: `/customizer/glowflora-clip/`. Built on the shared stage (`customizer/shar
 
 ## Needs a person
 - [ ] Case orientation and which way the clip faces, next to a real Clip.
-- [ ] Is Cover V2 the case that ships? Its Drive folder also has "Cover v2 - Front", "Back", "Logo", "HYPHI" and "Switch" STLs.
+- [x] Is Cover V2 the case that ships? Yes, Skyler confirmed Dec 17.
 - [ ] What is inside the case, and which way the switch slides for on. The page draws a CR2032 coin cell, from the product page.
 - [ ] How the clip attaches now. Cover V2 has no clip, so the page draws a steel alligator clip on the back cover, as in the product photo.
 - [ ] The product page says "Runs on a single CR2032 coin cell" and "On/off switch built into the battery holder". Not changed.

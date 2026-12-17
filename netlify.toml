@@ -3,3 +3,14 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Smart Sprout 3D customizer (static engine under /customizer/, see customizer/README.md)
+[[headers]]
+  for = "/customizer/vendor/manifold-3d/*.wasm"
+  [headers.values]
+    Content-Type = "application/wasm"
+    Cache-Control = "public, max-age=31536000, immutable"
+[[headers]]
+  for = "/customizer/assets/v4.2/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

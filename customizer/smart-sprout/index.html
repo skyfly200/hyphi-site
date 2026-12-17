@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Customize Smart Sprout in 3D · Hyphi</title>
+  <meta name="description" content="Grow your own Smart Sprout: pick a bloom shape, seed the case and ornament patterns, see how it works and try the lights, all in 3D.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body class="cz">
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <a class="cz-back" href="/products/smart-sprout/" id="back-link">Smart Sprout page</a>
+</nav>
+
+<main class="cz-stage" id="stage">
+  <canvas id="canvas" aria-label="3D view of your Smart Sprout. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
+  <div id="tags" class="cz-tags" hidden></div>
+
+  <div class="cz-modes" role="tablist" aria-label="What to do">
+    <button type="button" role="tab" id="tab-customize" aria-controls="panel-customize" aria-selected="true">Customize</button>
+    <button type="button" role="tab" id="tab-how" aria-controls="panel-how" aria-selected="false" tabindex="-1">How it works</button>
+    <button type="button" role="tab" id="tab-control" aria-controls="panel-control" aria-selected="false" tabindex="-1">Control</button>
+  </div>
+
+  <div class="cz-viewtools" role="toolbar" aria-label="View">
+    <button type="button" id="v-fit" title="Fit the whole Smart Sprout in view (Home)">Fit</button>
+    <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
+    <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
+    <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
+  </div>
+
+  <div class="cz-busy" id="busy" role="status" aria-live="polite" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+  <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+
+  <aside class="cz-panel" id="panel" aria-label="Settings">
+    <button type="button" class="cz-sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body">
+      <span class="cz-sheet-title" id="sheet-title">Customize</span><span class="cz-sheet-icon" aria-hidden="true"></span>
+    </button>
+    <div class="cz-panel-body" id="panel-body">
+
+      <!-- Customize -->
+      <section role="tabpanel" id="panel-customize" aria-labelledby="tab-customize">
+        <h1 class="cz-h1">Smart <strong>Sprout</strong></h1>
+        <p class="cz-lede">Generatively grown. Uniquely yours. One seed grows the case texture and the ornament windows.</p>
+
+        <fieldset class="cz-group">
+          <legend>Seed</legend>
+          <label for="seed" class="cz-label">Any word, name or 0x address</label>
+          <div class="cz-row">
+            <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200">
+            <button type="button" id="seed-random">New seed</button>
+          </div>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Bloom</legend>
+          <label for="solid" class="cz-label">Bloom shape</label>
+          <select id="solid"></select>
+          <p class="cz-hint" id="solid-meta"></p>
+          <label for="opattern" class="cz-label">Window pattern</label>
+          <select id="opattern">
+            <option value="auto">Chosen by the seed</option>
+            <option value="none">Clear windows</option>
+            <option value="voronoi">Voronoi</option>
+            <option value="pebbles">Pebbles</option>
+            <option value="hyphae">Hyphae</option>
+            <option value="contours">Contours</option>
+            <option value="truchet">Truchet</option>
+            <option value="moire">Moire</option>
+          </select>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Case</legend>
+          <label for="pattern" class="cz-label">Case texture</label>
+          <select id="pattern">
+            <option value="auto">Chosen by the seed</option>
+            <option value="voronoi">Voronoi</option>
+            <option value="pebbles">Pebbles</option>
+            <option value="hyphae">Hyphae</option>
+            <option value="contours">Contours</option>
+            <option value="truchet">Truchet</option>
+            <option value="moire">Moire</option>
+            <option value="reaction">Reaction (slow to grow)</option>
+          </select>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Preview colours</legend>
+          <label for="case-colour" class="cz-label">Case</label>
+          <select id="case-colour"></select>
+          <label for="stem-colour" class="cz-label">Stem</label>
+          <select id="stem-colour"></select>
+          <p class="cz-hint">For the preview only. Filament colours for orders are not set yet.</p>
+        </fieldset>
+
+        <div class="cz-group cz-summary" aria-labelledby="sum-h">
+          <h2 id="sum-h" class="cz-h2">Your design</h2>
+          <dl id="summary"></dl>
+          <div class="cz-row cz-actions">
+            <button type="button" id="share">Copy link</button>
+            <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+          </div>
+          <p class="cz-hint" id="cart-reason" role="status">Checking if orders are open.</p>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section role="tabpanel" id="panel-how" aria-labelledby="tab-how" hidden>
+        <h2 class="cz-h2">How it <strong>works</strong></h2>
+        <p class="cz-lede">Pull it apart and tap a part to learn what it does.</p>
+        <fieldset class="cz-group">
+          <legend>View</legend>
+          <label for="explode" class="cz-label">Take apart <output id="explode-out" for="explode">0%</output></label>
+          <input type="range" id="explode" min="0" max="100" step="1" value="0">
+          <label class="cz-check"><input type="checkbox" id="xray"> See through the case</label>
+          <label class="cz-check"><input type="checkbox" id="flat"> Show the ornament as it prints (flat)</label>
+          <label class="cz-check"><input type="checkbox" id="labels" checked> Show part labels</label>
+        </fieldset>
+        <ul class="cz-parts" id="parts"></ul>
+        <p class="cz-hint">Part positions in this view are approximate. They come from the CAD parts, not from a measured assembly.</p>
+      </section>
+
+      <!-- Control -->
+      <section role="tabpanel" id="panel-control" aria-labelledby="tab-control" hidden>
+        <h2 class="cz-h2">Try the <strong>lights</strong></h2>
+        <p class="cz-lede">A simulation of the light effects. One LED lights each face of the bloom, and 14 LEDs on the board light the case.</p>
+        <fieldset class="cz-group">
+          <legend>Lights</legend>
+          <label class="cz-check"><input type="checkbox" id="power" checked> Lights on</label>
+          <label for="effect" class="cz-label">Effect</label>
+          <select id="effect">
+            <option value="seed">Seed colours</option>
+            <option value="solid">One colour</option>
+            <option value="breathe">Breathe</option>
+            <option value="rainbow">Rainbow</option>
+            <option value="chase">Chase</option>
+            <option value="sparkle">Sparkle</option>
+          </select>
+          <label for="colour" class="cz-label">Colour</label>
+          <input type="color" id="colour" value="#ff6b35">
+          <p class="cz-hint" id="colour-reason">Seed colours come from your seed. Pick another effect to choose a colour.</p>
+          <label for="brightness" class="cz-label">Brightness <output id="brightness-out" for="brightness">80%</output></label>
+          <input type="range" id="brightness" min="5" max="100" step="1" value="80">
+          <label for="speed" class="cz-label">Speed <output id="speed-out" for="speed">50%</output></label>
+          <input type="range" id="speed" min="0" max="100" step="1" value="50">
+          <label class="cz-check"><input type="checkbox" id="case-glow" checked> Light the case</label>
+          <p class="cz-hint" id="motion-note" hidden>Your device asks for less motion, so effects show one still frame.</p>
+        </fieldset>
+        <p class="cz-hint">Controlling a real Smart Sprout from this page is not built yet.</p>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<script src="/products/shop.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

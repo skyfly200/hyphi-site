@@ -86,3 +86,9 @@ test('packing cost is built into every shipping rate, once per order', async () 
   assert.equal(opt.shipping_rate_data.fixed_amount.amount, 603 + 50);
   assert.equal(catalog.shipping.handling, 0);
 });
+
+test('label: carrier account names and upper-case service codes read cleanly', async () => {
+  const { label } = await import('../netlify/functions/lib/shipping.mjs');
+  assert.equal(label({ carrier: 'FedExDefault', service: 'FEDEX_GROUND' }), 'FedEx Ground');
+  assert.equal(label({ carrier: 'USPS', service: 'GroundAdvantage' }), 'USPS Ground Advantage');
+});

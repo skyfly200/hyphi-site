@@ -93,7 +93,15 @@ export function fromAddress(env) {
   };
 }
 
-const label = (r) => `${r.carrier} ${String(r.service).replace(/([a-z])([A-Z])/g, '$1 $2')}`;
+// Readable carrier and service names: "FedExDefault" + "FEDEX_GROUND" reads
+// "FedEx Ground", "USPS" + "GroundAdvantage" reads "USPS Ground Advantage".
+export const label = (r) => {
+  const carrier = String(r.carrier).replace(/Default$/, '');
+  let words = String(r.service).replace(/([a-z])([A-Z])/g, '$1 $2').split(/[_\s]+/).filter(Boolean);
+  if (words.length > 1 && words[0].toLowerCase() === carrier.toLowerCase()) words = words.slice(1);
+  const service = words.map(w => (w === w.toUpperCase() && w.length > 2 ? w[0] + w.slice(1).toLowerCase() : w)).join(' ');
+  return `${carrier} ${service}`;
+};
 
 /**
  * Pick up to maxOptions rates: the cheapest first, then each next one only

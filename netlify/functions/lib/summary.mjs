@@ -52,7 +52,8 @@ export function orderSummary(session, lineItems, origin, catalog) {
       name: product?.name ?? li.description ?? 'Item',
       details: product?.description ?? null,
       qty: li.quantity ?? 1,
-      amount: li.amount_total ?? 0,
+      // Before tax, so the lines add up to the subtotal; tax has its own row.
+      amount: li.amount_subtotal ?? li.amount_total ?? 0,
       image: product?.images?.[0] ? ownImage(product.images[0], origin) : null,
       ...configured(product, catalog),
     };
@@ -64,7 +65,7 @@ export function orderSummary(session, lineItems, origin, catalog) {
     currency: session.currency ?? 'usd',
     items,
     subtotal: session.amount_subtotal ?? 0,
-    shipping: cost ? { name: rate?.display_name ?? 'Shipping', amount: cost.amount_total ?? 0 } : null,
+    shipping: cost ? { name: rate?.display_name ?? 'Shipping', amount: cost.amount_subtotal ?? cost.amount_total ?? 0 } : null,
     tax: session.total_details?.amount_tax ?? 0,
     total: session.amount_total ?? 0,
   };

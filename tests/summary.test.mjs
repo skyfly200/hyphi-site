@@ -59,3 +59,14 @@ test('configured keeps only options that are in the catalog', () => {
   assert.deepEqual(configured({ metadata: { slug: 'nope' } }, catalog), { slug: null, options: {} });
   assert.deepEqual(configured({ metadata: { slug: 'glow-flora-clip', options: 'not json' } }, catalog), { slug: 'glow-flora-clip', options: {} });
 });
+
+test('item and shipping rows show amounts before tax, so they add up to the subtotal', () => {
+  const taxed = { ...session, amount_total: 3905, total_details: { amount_tax: 160 },
+    shipping_cost: { amount_subtotal: 745, amount_total: 745, shipping_rate: { display_name: 'USPS Ground Advantage' } } };
+  const items = { data: [{ ...lineItems.data[0], amount_subtotal: 3000, amount_total: 3160 }] };
+  const s = orderSummary(taxed, items, 'https://hyphi.example', catalog);
+  assert.equal(s.items[0].amount, 3000);
+  assert.equal(s.shipping.amount, 745);
+  assert.equal(s.tax, 160);
+  assert.equal(s.subtotal + s.shipping.amount + s.tax, s.total);
+});

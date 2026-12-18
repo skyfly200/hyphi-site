@@ -87,6 +87,12 @@ const stage = createStage({
   animated: () => animated(),
   tick: (t) => updateLights(t),
   saveState: () => writeHash(),
+  describe: () => ({
+    status: `${bloomLabel()} · Lights ${state.power ? "on" : "off"}`, on: state.power,
+    customize: `${potLabel()} pot · ${patternInfo ? PATTERN_NAMES[patternInfo.side] ?? patternInfo.side : "pattern growing"}`,
+    control: state.power ? `Blooms ${$("f-effect").selectedOptions[0]?.text ?? ""} · Ring ${$("r-effect").selectedOptions[0]?.text ?? ""}` : "Off",
+    order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
+  }),
 });
 const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit, markDirty } = stage;
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
@@ -447,6 +453,7 @@ function renderSummary() {
   ];
   if (patternInfo?.digest) rows.push(["Fingerprint", patternInfo.digest.slice(0, 16)]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
+  stage.refreshInfo();
   $("back-link").href = `/products/glow-flora-home/`;
 }
 function fillOptions() {

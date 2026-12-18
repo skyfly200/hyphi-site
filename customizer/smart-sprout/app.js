@@ -59,6 +59,15 @@ const stage = createStage({
   animated: () => animated(),
   tick: (t) => updateLights(t),
   saveState: () => writeHash(),
+  describe: () => {
+    const shape = $("solid").selectedOptions[0]?.text ?? SHAPES[state.solid];
+    return {
+      status: `${shape} · Lights ${state.power ? "on" : "off"}`, on: state.power,
+      customize: `${shape} · ${CASE_COLOURS[state.caseColour]?.[0] ?? state.caseColour} case`,
+      control: state.power ? $("effect").selectedOptions[0]?.text ?? "On" : "Off",
+      order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
+    };
+  },
 });
 const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit } = stage;
 const markDirty = stage.markDirty;
@@ -280,6 +289,7 @@ function renderSummary() {
   ];
   if (caseInfo?.topDigest) rows.push(["Fingerprint", caseInfo.topDigest.slice(0, 16)]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
+  stage.refreshInfo();
   $("back-link").href = `/products/smart-sprout/#solid=${state.solid}`;
 }
 

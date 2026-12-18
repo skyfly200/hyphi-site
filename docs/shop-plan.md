@@ -159,7 +159,7 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Smart Sprout: decided Dec 15, coming soon with no checkout until a real board quote sets the price.
 - GlowFlora Home: decided Dec 15, coming soon with no checkout until a full product revision (circuit board, case, stem manufacturing).
 - Fulfilment: decided Dec 17, Neon records plus Brevo order and shipping emails (see Orders and email).
-- Email: decided Dec 17, Brevo replaces Mailchimp; Neon holds the list. Postal address: a PO Box or private mailbox, never a home address; marketing email is blocked until it is set. Sender: decided Dec 18, hello@hyphi.art (BREVO_SENDER_EMAIL). Open: double vs single opt-in (built as double).
+- Email: decided Dec 17, Brevo replaces Mailchimp; Neon holds the list. Postal address: a PO Box or private mailbox, never a home address; marketing email is blocked until it is set. Sender: decided Dec 18, hello@hyphi.art (BREVO_SENDER_EMAIL). Opt-in: decided Dec 18, double opt-in for new signups; people moved from Mailchimp keep their existing consent.
 - Mailchimp move: `db/import-mailchimp.mjs` keeps signup dates, sources and opt-outs, and flags people with no welcome on record for a decision on the admin page. Imported people never join the Brevo welcome list (see email/brevo/README.md).
 - Merge: decided Dec 17, PR 14 waits until the email backend is built to the v3 plan and tested.
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).

@@ -45,7 +45,7 @@ const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
 const PART_INFO = {
   flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 60] },
   led: { name: "Light", what: LIGHTS[0].what, explode: [0, 0, 30] },
-  calyx: { name: "Calyx", what: "A short piece of heat shrink that holds the base of the flower onto the stem and covers the solder joints.", explode: [0, 0, 15] },
+  calyx: { name: "Calyx", what: "A short piece of heat shrink that holds the base of the flower onto the stem. Under it, hot glue covers the solder joints where the stem leads meet the light.", explode: [0, 0, 15] },
   stem: { name: "Stem", what: "Aluminium wire twisted with the red and black LED leads, all the way up to the flower, under black heat shrink. Turn on See through the case to see the wires inside. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
   front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
@@ -95,6 +95,7 @@ const calyxMat = stemMat.clone();
 const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
 const epoxyMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.25, transparent: true, opacity: 0.45, emissive: 0x000000 });
 const dieMats = [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 }));
+const ledGlueMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.25, transparent: true, opacity: 0.6 });
 const tabMat = new THREE.MeshStandardMaterial({ color: 0xc59a52, roughness: 0.35, metalness: 0.8 });
 const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35, metalness: 0.85 });
 // the wires inside the stem: their own materials, so they stand out with the stem and not with the holder
@@ -143,7 +144,7 @@ const stage = createStage({
   },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat], calyx: [calyxMat], stem: [stemMat, stemAlMat, stemRedMat, stemBlackMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat, stemAlMat, stemRedMat, stemBlackMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -179,6 +180,8 @@ function applySwitch() {
 }
 
 // ---------------------------------------------------------------- battery holder, leads and coin cell
+// The red and black leads are wound tight around the 0.9 mm aluminium wire, so the turns touch and the wire barely shows.
+const LEAD_R = 0.34, LEAD_COIL = 0.45 + LEAD_R * 0.92, LEAD_PITCH = 4 * LEAD_R * 1.02;
 // Points on a helix of radius r around part of a curve (u0..u1), one turn every `pitch` mm.
 function twistPoints(curve, u0, u1, r, phase, pitch) {
   const len = curve.getLength() * (u1 - u0);
@@ -233,8 +236,8 @@ const holderNub = new THREE.Group();
   cs.add(tube(wire, 0.45, alMat, 96));
   const leadIn = (dz, mat) => [new THREE.Vector3(-11.4, 12.4, 3.6 + dz), new THREE.Vector3(-12.2, 13.2, 3.6 + dz * 0.9)];
   for (const [mat, phase, dz] of [[redMat, 0, 0.6], [blackMat, Math.PI, -0.6]]) {
-    const pts = leadIn(dz).concat(twistPoints(wire, 0.17, 1, 0.75, phase, 3.2));
-    cs.add(tube(new THREE.CatmullRomCurve3(pts), 0.32, mat, 160));
+    const pts = leadIn(dz).concat(twistPoints(wire, 0.17, 1, LEAD_COIL, phase, LEAD_PITCH));
+    cs.add(tube(new THREE.CatmullRomCurve3(pts), LEAD_R, mat, pts.length * 2));
   }
   const glue = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), glueMat);
   glue.scale.set(0.9, 1.6, 1.1);
@@ -265,7 +268,8 @@ parts.battery.anchor.set(4, 3.5, CASE_Z + 4);
 const clipJaw = new THREE.Group();
 {
   const mount = new THREE.Group();
-  mount.position.set(0, 0, CASE_Z);
+  // raised so the lever end just clears the top corner on the stem side, where a finger can reach it
+  mount.position.set(-1, 0, CASE_Z + 8);
   mount.rotation.y = Math.PI / 4;          // local +z (lever) to the upper right as seen from the front
   parts.clip.group.add(mount);
   const TAPE = 1.1;
@@ -314,7 +318,7 @@ const clipJaw = new THREE.Group();
   }
   mount.add(clipJaw);
   // label point: the lever end, upper right of the back
-  parts.clip.anchor.set(14, Y0 + 9, CASE_Z + 14);
+  parts.clip.anchor.set(13, Y0 + 9, CASE_Z + 22);
   parts.clip.ready = true;
 }
 function applyClipOpen() {
@@ -407,6 +411,20 @@ const strip = (pts, w = 1, t = 0.45) => {
   g.computeVertexNormals();
   return new THREE.Mesh(g, ledMat);
 };
+// a lumpy blob of hot glue over the solder joints where the stem leads meet the light
+const hotGlue = (z, r) => {
+  const g = new THREE.SphereGeometry(r, 40, 28);
+  const pos = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const k = 1 + 0.05 * Math.sin(v.x * 1.3 + v.z * 1.7) + 0.04 * Math.cos(v.y * 1.9 + v.z);
+    pos.setXYZ(i, v.x * k * 1.05, v.y * k * 1.05, v.z * k * (v.z > 0 ? 0.7 : 0.9));
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, ledGlueMat);
+  m.position.z = z;
+  return m;
+};
 const tab = (x, z, w = 1.6) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 1.8), tabMat); m.position.set(x, 0, z); return m; };
 const legs = (xs, z0, z1, r = 0.22, mat = legMat) => xs.map((x) => {
   const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 6), mat);
@@ -423,6 +441,7 @@ function buildLight() {
     lightBody.add(strip([V(-1.4, 0, 4.6), V(-3.6, 0, 7.5), V(-3.6, 0, 11.6), V(-1.6, 0, 14), V(1.6, 0, 14), V(3.6, 0, 11.6), V(3.6, 0, 7.5), V(1.4, 0, 4.6)]));
     lightBody.add(tab(-1.4, 3.9), tab(1.4, 3.9), ...legs([-1.2, 1.2], 0, 3.2, 0.25, stemRedMat));
     lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.add(hotGlue(2.6, 2.6));
   } else if (L.id === "single") {
     // 25 mm, both tabs at the bottom end: it coils up from the stem with a free tip
     const pts = [];
@@ -431,6 +450,7 @@ function buildLight() {
     lightBody.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.55, 10, false), ledMat));
     lightBody.add(tab(0, 3.7, 2.2), ...legs([-0.6, 0.6], 0, 3, 0.22, stemRedMat));
     lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.add(hotGlue(2.5, 2.2));
   } else {
     // 5 mm through-hole package: flange, body, dome; legs down into the calyx
     const flange = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 1, 28), epoxyMat);
@@ -439,7 +459,7 @@ function buildLight() {
     body.rotation.x = Math.PI / 2; body.position.z = 8.3;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), epoxyMat);
     dome.rotation.x = Math.PI / 2; dome.position.z = 11.1;
-    lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 6.5));
+    lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 6.5), hotGlue(2.4, 2.6));
     // the tiny chips inside the dome: three for the animated LED, one for the colour cycler
     const n = L.id === "chase" ? 3 : 1;
     for (let i = 0; i < n; i++) {
@@ -499,7 +519,8 @@ function buildStem() {
   stemWires = new THREE.Group();
   stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.45, 6, false), stemAlMat));
   for (const [m, phase] of [[stemRedMat, 0], [stemBlackMat, Math.PI]]) {
-    stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(twistPoints(curve, 0, 1, 0.75, phase, 4)), 900, 0.32, 6, false), m));
+    const pts = twistPoints(curve, 0, 1, LEAD_COIL, phase, LEAD_PITCH);
+    stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, LEAD_R, 6, false), m));
   }
   parts.stem.group.add(stemWires);
   const tip = curve.getPoint(1);

@@ -88,3 +88,12 @@ Needs a person:
 - Real lengths and how each light top sits in the flower.
 - The animated 5 mm LED: which part it is and what its pattern looks like.
 - The product page still names only the LED filament. I did not change it.
+
+## Clip height, tight lead coil, hot glue (Dec 18, later)
+
+- Skyler confirmed the wire bend over the holder corner as drawn.
+- The clip is moved up 8 mm and in 1 mm, so its lever end just shows past the top corner on the stem side, where a finger can reach it.
+- The red and black leads are wound tight around the aluminium wire, with the turns touching, inside the case and up the whole stem.
+- A blob of hot glue covers the solder joints at the base of each light top.
+
+Needs a person: is 8 mm the right height for the clip lever on the real case?

@@ -97,3 +97,11 @@ Needs a person:
 - A blob of hot glue covers the solder joints at the base of each light top.
 
 Needs a person: is 8 mm the right height for the clip lever on the real case?
+
+## Clip, joints and lead twist (Dec 18, latest)
+
+- The clip sits a little further out and up (mount z +9.4), so its lever edge is just past the top corner and clear of the stem.
+- Hot glue and the filament's soldered lead stubs show only when the Clip is assembled (Take apart at 0). Taken apart, the light shows on its own.
+- The red and black leads come straight up out of the top of the holder beside the wire's bend and twist from that bend up the stem. Along the case the aluminium wire runs bare.
+- The twist is now a middle setting (2.4 mm per turn): close turns with a little aluminium showing between them.
+- To check: open the How view, tick See through, look at the top of the holder from the front and back; drag Take apart and see the glue and lead stubs go.

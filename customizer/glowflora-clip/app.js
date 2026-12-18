@@ -50,7 +50,7 @@ const PART_INFO = {
   front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
   switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
-  holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads are twisted around the aluminium wire, and the wire is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
+  holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
   battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [26, -10, -6] },
   clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Smart Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
 };
@@ -180,8 +180,8 @@ function applySwitch() {
 }
 
 // ---------------------------------------------------------------- battery holder, leads and coin cell
-// The red and black leads are wound tight around the 0.9 mm aluminium wire, so the turns touch and the wire barely shows.
-const LEAD_R = 0.34, LEAD_COIL = 0.45 + LEAD_R * 0.92, LEAD_PITCH = 4 * LEAD_R * 1.02;
+// The red and black leads are wound around the 0.9 mm aluminium wire: close turns with a little of the wire showing between them.
+const LEAD_R = 0.34, LEAD_COIL = 0.45 + LEAD_R * 0.92, LEAD_PITCH = 2.4;
 // Points on a helix of radius r around part of a curve (u0..u1), one turn every `pitch` mm.
 function twistPoints(curve, u0, u1, r, phase, pitch) {
   const len = curve.getLength() * (u1 - u0);
@@ -226,7 +226,8 @@ const holderNub = new THREE.Group();
   cs.add(holderNub);
   // The aluminium wire comes down the stem, bends over the top left corner of the holder (beside the switch housing)
   // and runs down the wire channel on the left side, where its end is glued to the base of the holder.
-  // The red and black leads leave the side of the holder and twist around the wire up into the stem.
+  // The red and black leads come straight up out of the top of the holder beside the wire's bend. From the bend they
+  // twist around the wire up into the stem; along the case the wire runs bare.
   const tube = (pts, r, mat, n = 64) => new THREE.Mesh(new THREE.TubeGeometry(pts instanceof THREE.Curve ? pts : new THREE.CatmullRomCurve3(pts), n, r, 8, false), mat);
   const wire = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-12.4, 10.6, 3.6), new THREE.Vector3(-12.45, 13, 3.6), new THREE.Vector3(-12.45, 17.6, 3.6),
@@ -234,9 +235,11 @@ const holderNub = new THREE.Group();
     new THREE.Vector3(-8.3, 19.7, 3.6), new THREE.Vector3(-8, 20.8, 3.5), new THREE.Vector3(-8, 22.6, 3.5),
   ], false, "centripetal");
   cs.add(tube(wire, 0.45, alMat, 96));
-  const leadIn = (dz, mat) => [new THREE.Vector3(-11.4, 12.4, 3.6 + dz), new THREE.Vector3(-12.2, 13.2, 3.6 + dz * 0.9)];
-  for (const [mat, phase, dz] of [[redMat, 0, 0.6], [blackMat, Math.PI, -0.6]]) {
-    const pts = leadIn(dz).concat(twistPoints(wire, 0.17, 1, LEAD_COIL, phase, LEAD_PITCH));
+  let uBend = 0.5;
+  while (uBend < 1 && wire.getPointAt(uBend).y < 19.75) uBend += 0.005;
+  const leadIn = (dx) => [new THREE.Vector3(-7.2 + dx, TOP + 0.3, 3.5), new THREE.Vector3(-7.25 + dx, 19.1, 3.5)];
+  for (const [mat, phase, dx] of [[redMat, 0, 0.5], [blackMat, Math.PI, -0.3]]) {
+    const pts = leadIn(dx).concat(twistPoints(wire, uBend, 1, LEAD_COIL, phase, LEAD_PITCH));
     cs.add(tube(new THREE.CatmullRomCurve3(pts), LEAD_R, mat, pts.length * 2));
   }
   const glue = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), glueMat);
@@ -269,7 +272,7 @@ const clipJaw = new THREE.Group();
 {
   const mount = new THREE.Group();
   // raised so the lever end just clears the top corner on the stem side, where a finger can reach it
-  mount.position.set(-1, 0, CASE_Z + 8);
+  mount.position.set(0, 0, CASE_Z + 9.4);
   mount.rotation.y = Math.PI / 4;          // local +z (lever) to the upper right as seen from the front
   parts.clip.group.add(mount);
   const TAPE = 1.1;
@@ -318,7 +321,7 @@ const clipJaw = new THREE.Group();
   }
   mount.add(clipJaw);
   // label point: the lever end, upper right of the back
-  parts.clip.anchor.set(13, Y0 + 9, CASE_Z + 22);
+  parts.clip.anchor.set(14, Y0 + 9, CASE_Z + 23.5);
   parts.clip.ready = true;
 }
 function applyClipOpen() {
@@ -423,6 +426,7 @@ const hotGlue = (z, r) => {
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, ledGlueMat);
   m.position.z = z;
+  m.userData.joint = true;
   return m;
 };
 const tab = (x, z, w = 1.6) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 1.8), tabMat); m.position.set(x, 0, z); return m; };
@@ -432,6 +436,9 @@ const legs = (xs, z0, z1, r = 0.22, mat = legMat) => xs.map((x) => {
   m.position.set(x, 0, (z0 + z1) / 2);
   return m;
 });
+// Solder joints and hot glue only exist on the assembled light: taken apart, each part shows on its own.
+let joints = [];
+scene.onBeforeRender = () => { const together = state.explode < 0.02; for (const m of joints) m.visible = together; };
 function buildLight() {
   for (const c of [...lightBody.children]) { c.geometry?.dispose(); lightBody.remove(c); }
   const L = lightOf();
@@ -441,6 +448,7 @@ function buildLight() {
     lightBody.add(strip([V(-1.4, 0, 4.6), V(-3.6, 0, 7.5), V(-3.6, 0, 11.6), V(-1.6, 0, 14), V(1.6, 0, 14), V(3.6, 0, 11.6), V(3.6, 0, 7.5), V(1.4, 0, 4.6)]));
     lightBody.add(tab(-1.4, 3.9), tab(1.4, 3.9), ...legs([-1.2, 1.2], 0, 3.2, 0.25, stemRedMat));
     lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.children.at(-1).userData.joint = lightBody.children.at(-2).userData.joint = true;
     lightBody.add(hotGlue(2.6, 2.6));
   } else if (L.id === "single") {
     // 25 mm, both tabs at the bottom end: it coils up from the stem with a free tip
@@ -450,6 +458,7 @@ function buildLight() {
     lightBody.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.55, 10, false), ledMat));
     lightBody.add(tab(0, 3.7, 2.2), ...legs([-0.6, 0.6], 0, 3, 0.22, stemRedMat));
     lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.children.at(-1).userData.joint = lightBody.children.at(-2).userData.joint = true;
     lightBody.add(hotGlue(2.5, 2.2));
   } else {
     // 5 mm through-hole package: flange, body, dome; legs down into the calyx
@@ -468,6 +477,7 @@ function buildLight() {
       lightBody.add(d);
     }
   }
+  joints = lightBody.children.filter((m) => m.userData.joint);
   PART_INFO.led.what = L.what;
   const card = document.querySelector('#parts [data-part="led"] .what');
   if (card) card.textContent = L.what;

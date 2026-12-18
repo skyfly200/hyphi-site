@@ -170,4 +170,4 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 1. Policy pages (shipping, returns, privacy) linked from Checkout and the footer.
 2. Port the 3D viewer from `3d-products` onto product pages and drive it from `hyphi:configure`.
 3. Smart Sprout options beyond shape once the prototype settles (stem, controller, diffuser).
-5. Product video: drop the render at `media/hyphi-product.mp4`; slots on the homepage and each product page pick it up.
+4. Product video: drop the render at `media/hyphi-product.mp4`; slots on the homepage and each product page pick it up.

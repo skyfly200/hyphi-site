@@ -23,4 +23,8 @@ Short form, for fields with a small character limit:
 
 1. Add the blurb to the GlowFlora Home project on OSHWLab.
 2. Add the blurb to each new OSHWLab project and order.
-3. Check that the license on each OSHWLab project matches the wiki (hardware design files: CC BY-SA 4.0). A non-commercial license (NC) does not meet the Open Source Hardware Definition, so a product with an NC design must not show the open hardware badge.
+3. Change the license of GlowFlora Home on OSHWLab from CC BY-NC-SA 4.0 to CC BY-SA 4.0. Skyler decided this on Dec 18, 2026: the project was never meant to be non-commercial. Until it changes, the site's open hardware badge on GlowFlora Home does not match its OSHWLab license.
+
+## Publishing rule
+
+Publish every Hyphi hardware design under CC BY-SA 4.0, the same license the wiki states for hardware design files. Do not use a non-commercial (NC) or no-derivatives (ND) license. Those do not meet the Open Source Hardware Definition, and a product with such a design must not show the open hardware badge.

@@ -97,3 +97,14 @@ test('open hardware pillar links OSHWLab designs and the SparkFun talk', () => {
   const home = readFileSync(new URL('../products/glow-flora-home/index.html', import.meta.url), 'utf8');
   assert.ok(home.includes('https://oshwlab.com/skyfly200/glow-flora-home'));
 });
+
+test('Clip build steps carry no first-Clip note (Skyler: steps still match)', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('class="build-note"'));
+});
+
+test('open hardware doc names CC BY-SA 4.0 and rules out NC', () => {
+  const doc = readFileSync(new URL('../docs/open-hardware-links.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('CC BY-SA 4.0'));
+  assert.match(doc, /Do not use a non-commercial/);
+});

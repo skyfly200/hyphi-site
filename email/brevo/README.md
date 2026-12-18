@@ -24,7 +24,7 @@ Other options:
 
 1. **Sender and domain.** Senders, Domains and Dedicated IPs: add `hyphi.art`. Add the
    SPF, DKIM and DMARC records Brevo shows at Porkbun. Add the sender
-   (for example hello@hyphi.art) and verify it.
+   hello@hyphi.art (Skyler decided Dec 18) and verify it.
 2. **Lists.** Contacts, Lists: make two lists.
    - "Hyphi updates": everyone who may get campaigns. Put its ID in `BREVO_LIST_ID`.
    - "Hyphi welcome": only new site signups. Put its ID in `BREVO_WELCOME_LIST_ID`.

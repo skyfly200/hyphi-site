@@ -122,7 +122,7 @@
         // data.detail is Stripe's own reason, sent only while the shop is in test mode.
         const msg = data.error || 'Checkout is not available right now. Please try again later.';
         return stopCheckout(data.detail ? `${msg} (Test mode, Stripe says: ${data.detail})` : msg,
-          { retry: data.code === 'cart' || data.code === 'closed' ? false : 'Try again' });
+          { retry: ['cart', 'closed', 'sold_out'].includes(data.code) ? false : 'Try again' });
       }
     } catch {
       return stopCheckout(MSG.offline);

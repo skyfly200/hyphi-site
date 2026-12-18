@@ -9,6 +9,8 @@
 //   POST /api/admin/subscribers/resync          push confirmed, unsynced contacts to Brevo
 //   GET  /api/admin/review                      people flagged for a decision (e.g. no welcome on record)
 //   POST /api/admin/subscribers/review          { email, action: 'welcome' | 'dismiss' }
+//   GET  /api/admin/batches                     each product's batch size, units taken, units left
+//   POST /api/admin/batches                     { slug, cap (whole number, or null to remove), restart?, note? }
 //
 // Without ADMIN_TOKEN every route answers 503, so nothing is open by default.
 import { db } from './lib/db.mjs';
@@ -18,8 +20,10 @@ import { mailingAddress, campaignBatches } from './lib/campaign.mjs';
 import { listOrders, markFulfilled } from './lib/orders.mjs';
 import { subscriberCounts, listSubscribers, eraseSubscriber, normalizeEmail, toCsv, reviewList } from './lib/subscribers.mjs';
 import { json, readBody } from './lib/http.mjs';
+import { batchState, setBatch } from './lib/batches.mjs';
 
 const STATUSES = new Set(['pending', 'paid', 'fulfilled', 'shipped', 'cancelled', 'refunded', 'confirmed', 'unsubscribed', 'bounced']);
+const isLive = (env) => /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? '');
 const status = (url) => (STATUSES.has(url.searchParams.get('status')) ? url.searchParams.get('status') : null);
 
 export async function route(req, { db, brevo, env }) {
@@ -37,7 +41,12 @@ export async function route(req, { db, brevo, env }) {
       recipients: subscribers.confirmed ?? 0, days: campaignBatches(subscribers.confirmed ?? 0),
       welcomeList: !!brevo.welcomeListId,
     };
-    return json({ subscribers, orders, review, campaign, test: !/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? '') });
+    return json({ subscribers, orders, review, campaign, test: !isLive(env) });
+  }
+  if (req.method === 'GET' && path === 'batches') {
+    // The admin page joins this with /products/catalog.json for names.
+    const state = await batchState(db, { live: isLive(env) });
+    return json({ batches: Object.fromEntries(state) });
   }
   if (req.method === 'GET' && path === 'review') return json({ people: await reviewList(db) });
   if (req.method === 'GET' && path === 'orders') return json({ orders: await listOrders(db, { status: status(url) }) });
@@ -73,6 +82,18 @@ export async function route(req, { db, brevo, env }) {
       return json({ dismissed: rows.length > 0 });
     }
     return json({ error: 'action must be welcome or dismiss' }, 400);
+  }
+  if (path === 'batches') {
+    const slug = String(body.slug ?? '');
+    if (!/^[a-z0-9-]{1,60}$/.test(slug)) return json({ error: 'Unknown product' }, 400);
+    const cap = body.cap === null || body.cap === '' ? null : Number(body.cap);
+    try {
+      const batch = await setBatch(db, slug, { cap, restart: body.restart === true, note: body.note ? String(body.note).slice(0, 200) : undefined });
+      return json({ batch });
+    } catch (err) {
+      if (err instanceof RangeError) return json({ error: err.message }, 400);
+      throw err;
+    }
   }
   if (path === 'subscribers/resync') {
     // Imported people wait until a separate welcome list exists (see lib/flows.mjs contactLists).

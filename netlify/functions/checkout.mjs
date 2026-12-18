@@ -15,7 +15,12 @@
 //
 // Sales tax: Stripe Tax adds it when STRIPE_AUTOMATIC_TAX=true (see lib/tax.mjs).
 //
-// Errors reply { error, code } with code closed | unavailable | cart | bad_request.
+// Batch caps: if Skyler set a batch size for a product (lib/batches.mjs), a
+// cart that would go past it is refused with code sold_out. The buyer never
+// sees how many are left. If the database can't be read the check is skipped
+// and the sale goes through (logged), as with the pending order row.
+//
+// Errors reply { error, code } with code closed | unavailable | cart | sold_out | bad_request.
 import catalog from '../../products/catalog.json';
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
@@ -23,6 +28,7 @@ import { checkoutParams } from './lib/session.mjs';
 import { isTaxSetupError } from './lib/tax.mjs';
 import { db } from './lib/db.mjs';
 import { createPendingOrder } from './lib/orders.mjs';
+import { batchState, checkLines, batchMessage } from './lib/batches.mjs';
 
 const CLOSED = 'Checkout is not available right now. Please try again later.';
 const json = (body, status = 200) =>
@@ -51,6 +57,15 @@ export default async (req) => {
   } catch (err) {
     if (err instanceof CartError) return json({ error: err.message, code: 'cart' }, 400);
     return json({ error: 'Something went wrong reading your cart. Please try again.', code: 'bad_request' }, 400);
+  }
+
+  if (process.env.DATABASE_URL) {
+    try {
+      const batch = checkLines(await batchState(db(), { live: key.live }), lines);
+      if (!batch.ok) return json({ error: batchMessage(batch), code: 'sold_out', slug: batch.slug }, 409);
+    } catch (err) {
+      console.error('[checkout] batch check skipped: database error', err?.code, err?.message);
+    }
   }
 
   const origin = new URL(req.url).origin;

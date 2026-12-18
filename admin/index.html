@@ -74,6 +74,13 @@
       <p class="msg" id="campaign-msg"></p>
     </section>
 
+    <section>
+      <h2>Batches</h2>
+      <p class="msg">Set how many of each product this batch holds. Shoppers never see the number; at zero left the product shows Sold out and checkout refuses it. Paid orders and checkouts started in the last 24 hours count. Leave the size empty for no cap.</p>
+      <table><thead><tr><th>Product</th><th>Batch size</th><th>Taken</th><th>Left</th><th>Action</th></tr></thead><tbody id="batches"></tbody></table>
+      <p class="msg" id="batch-msg"></p>
+    </section>
+
     <section id="review-section" hidden>
       <h2>Needs your decision</h2>
       <p class="msg">People who joined in Mailchimp with no welcome email on record. Nothing is sent unless you press Send welcome.</p>
@@ -111,6 +118,31 @@
       : `Campaigns and the welcome email are blocked: ${c.reason}`;
     $('review-section').hidden = !s.review;
     if (s.review) loadReview();
+  }
+
+  async function loadBatches() {
+    const [{ batches }, catalog] = await Promise.all([api('batches'), fetch('/products/catalog.json').then(r => r.json())]);
+    $('batches').replaceChildren(...catalog.products.map(p => {
+      const b = batches[p.slug];
+      const size = h('input', { type: 'number', min: 0, step: 1, size: 6, value: b ? b.cap : '', placeholder: 'no cap' });
+      const save = h('button', { textContent: 'Save' });
+      const fresh = h('button', { className: 'ghost', textContent: 'Start new batch' });
+      save.onclick = () => saveBatch(p, size.value, false);
+      fresh.onclick = () => { if (confirm(`Start a new batch of ${p.name}? Orders so far stop counting.`)) saveBatch(p, size.value, true); };
+      return h('tr', {}, h('td', {}, p.name, h('small', { textContent: p.status })),
+        h('td', {}, size), h('td', { textContent: b ? b.taken : '—' }),
+        h('td', { textContent: b ? (b.left <= 0 ? `${b.left} (sold out)` : b.left) : '—' }),
+        h('td', {}, h('div', { className: 'row' }, save, b ? fresh : null)));
+    }));
+  }
+
+  async function saveBatch(p, value, restart) {
+    const cap = value === '' ? null : Number(value);
+    try {
+      await api('batches', { method: 'POST', body: JSON.stringify({ slug: p.slug, cap, restart }) });
+      $('batch-msg').textContent = cap === null ? `${p.name}: no cap.` : `${p.name}: batch size ${cap}${restart ? ', new batch started' : ''}.`;
+      loadBatches();
+    } catch (e) { $('batch-msg').textContent = e.message; }
   }
 
   async function loadReview() {
@@ -182,7 +214,7 @@
 
   async function open() {
     try {
-      await Promise.all([loadSummary(), loadOrders()]);
+      await Promise.all([loadSummary(), loadOrders(), loadBatches()]);
       $('login').hidden = true; $('app').hidden = false;
     } catch (e) { $('login-msg').textContent = e.message; }
   }

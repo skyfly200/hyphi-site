@@ -163,12 +163,11 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Mailchimp move: `db/import-mailchimp.mjs` keeps signup dates, sources and opt-outs, and flags people with no welcome on record for a decision on the admin page. Imported people never join the Brevo welcome list (see email/brevo/README.md).
 - Merge: decided Dec 17, PR 14 waits until the email backend is built to the v3 plan and tested.
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
-- Inventory limits for hand-built runs: open question (a `batches` table in Neon is the planned shape; built as manual for now).
+- Batch caps: decided Dec 18, each product sells from a batch whose size Skyler sets in /admin/. Shoppers never see the size or what is left; at zero the page shows Sold out and checkout refuses the product. Paid, packed and shipped orders count, plus checkouts started in the last 24 hours. No size set means no cap. Built in `netlify/functions/lib/batches.mjs` and migration 003.
 
 ## Next PRs
 
-1. Inventory caps per batch (Neon `batches` table), once Skyler picks the rule.
-2. Policy pages (shipping, returns, privacy) linked from Checkout and the footer.
-3. Port the 3D viewer from `3d-products` onto product pages and drive it from `hyphi:configure`.
-4. Smart Sprout options beyond shape once the prototype settles (stem, controller, diffuser).
+1. Policy pages (shipping, returns, privacy) linked from Checkout and the footer.
+2. Port the 3D viewer from `3d-products` onto product pages and drive it from `hyphi:configure`.
+3. Smart Sprout options beyond shape once the prototype settles (stem, controller, diffuser).
 5. Product video: drop the render at `media/hyphi-product.mp4`; slots on the homepage and each product page pick it up.

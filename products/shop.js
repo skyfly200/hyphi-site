@@ -221,6 +221,14 @@
     if (buyable) {
       box.prepend(price);
       box.append(summary, el('div', { class: 'buy-row' }, el('label', { class: 'qty-field' }, 'Qty', qty), add));
+      // Batch caps (Skyler, Dec 18): sizes are private, so the page only learns "sold out".
+      fetch('/api/availability').then(r => r.json()).then(({ soldOut }) => {
+        if (!soldOut?.includes(product.slug)) return;
+        add.disabled = true; qty.disabled = true;
+        add.textContent = 'Sold out';
+        box.append(el('p', { class: 'buy-note' }, 'This batch is sold out. Get updates to hear when the next one opens.'));
+        actions.querySelector('.btn-ghost[data-signup]')?.classList.replace('btn-ghost', 'btn-primary');
+      }).catch(() => {});
       // The primary "Get updates" button becomes secondary once you can buy.
       actions.querySelector('.btn-primary[data-signup]')?.classList.replace('btn-primary', 'btn-ghost');
     } else {

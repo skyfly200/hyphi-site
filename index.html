@@ -424,6 +424,40 @@
 
     .pillar-links a:hover { color: var(--accent); }
 
+    .pillar-talk { margin-top: 1.1rem; max-width: 480px; }
+    .talk-frame {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #05080a;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+      overflow: hidden;
+      padding: .7rem;
+      color: var(--sub);
+    }
+    .talk-frame:hover, .talk-frame:focus-visible { border-color: var(--accent); outline: none; }
+    .talk-play {
+      position: absolute; top: 50%; left: 50%;
+      width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem;
+      border-radius: 50%;
+      border: 1px solid var(--accent);
+    }
+    .talk-play::after {
+      content: ''; position: absolute; top: 50%; left: 54%;
+      transform: translate(-50%, -50%);
+      border-style: solid; border-width: .55rem 0 .55rem .9rem;
+      border-color: transparent transparent transparent var(--accent);
+    }
+    .talk-hint { font-family: 'DM Mono', monospace; font-size: .6rem; letter-spacing: .15em; text-transform: uppercase; }
+    .pillar-talk iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 4px; display: block; }
+    .pillar-talk figcaption { font-size: .78rem; line-height: 1.6; color: var(--sub); margin-top: .5rem; }
+    .pillar-talk figcaption a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
     /* ── OPEN SOURCE ── */
     .open-source {
       position: relative;
@@ -959,7 +993,16 @@
           <p>Every schematic, PCB layout, and BOM is published. Build it yourself, mod it, or give back to the community.</p>
           <ul class="pillar-links">
             <li><a href="https://wiki.hyphi.art/open-source" target="_blank" rel="noopener">Licenses</a></li>
+            <li><a href="https://oshwlab.com/skyfly200/glow-flora-home" target="_blank" rel="noopener">GlowFlora Home on OSHWLab</a></li>
+            <li><a href="https://oshwlab.com/skyfly200" target="_blank" rel="noopener">All Hyphi designs on OSHWLab</a></li>
           </ul>
+          <figure class="pillar-talk" id="oshw-talk">
+            <button type="button" class="talk-frame" data-video="Rfu_MKgu2Ik" aria-label="Play Nathan Seidle's TEDxBoulder 2012 talk">
+              <span class="talk-play" aria-hidden="true"></span>
+              <span class="talk-hint">Play the talk (loads YouTube)</span>
+            </button>
+            <figcaption>Why share designs instead of patenting them. Nathan Seidle, founder of SparkFun, at TEDxBoulder 2012. <a href="https://tedxboulder.com/speakers/nathan-seidle" target="_blank" rel="noopener">Speaker page</a></figcaption>
+          </figure>
         </div>
       </div>
       <div class="pillar-row">
@@ -1254,6 +1297,20 @@
       }
     });
   })();
+</script>
+<script>
+  // Load YouTube only when the visitor asks for the talk.
+  document.querySelectorAll('.talk-frame[data-video]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(btn.dataset.video) + '?autoplay=1';
+      f.title = btn.getAttribute('aria-label');
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      f.loading = 'lazy';
+      btn.replaceWith(f);
+    });
+  });
 </script>
 </body>
 </html>

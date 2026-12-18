@@ -85,3 +85,15 @@ test('home page shows the Clip build steps and links the full guide', () => {
   assert.ok(block.includes('https://wiki.hyphi.art/diy/build-clip'));
   assert.ok(html.includes('href="#build-clip"'));
 });
+
+test('open hardware pillar links OSHWLab designs and the SparkFun talk', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('href="https://oshwlab.com/skyfly200/glow-flora-home"'));
+  assert.ok(html.includes('href="https://oshwlab.com/skyfly200"'));
+  assert.ok(html.includes('data-video="Rfu_MKgu2Ik"'));
+  assert.ok(html.includes('https://tedxboulder.com/speakers/nathan-seidle'));
+  // YouTube loads only on click: no iframe in the static HTML.
+  assert.ok(!/<iframe[^>]*youtube/.test(html));
+  const home = readFileSync(new URL('../products/glow-flora-home/index.html', import.meta.url), 'utf8');
+  assert.ok(home.includes('https://oshwlab.com/skyfly200/glow-flora-home'));
+});

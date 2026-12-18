@@ -21,6 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="products/badges.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -429,6 +430,15 @@
       z-index: 1;
       padding: 8rem 2rem;
     }
+
+    .badge-legend-intro {
+      margin-top: 1.6rem;
+      font-family: 'DM Mono', monospace;
+      font-size: .72rem;
+      letter-spacing: .06em;
+      color: var(--sub);
+    }
+    [data-badge-legend] { margin-top: .8rem; }
 
     .open-source-inner {
       max-width: 1080px;
@@ -914,7 +924,7 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon">🔧</span>
+        <span class="pillar-icon"><span class="badge-mark" style="--mark:url('/media/badges/repair-symbol.svg');width:1.9rem;height:1.9rem;color:#4daaef" role="img" aria-label="Open repair symbol"></span></span>
         <div class="pillar-text">
           <h3>Right to Repair</h3>
           <p>Modular, documented, and built to last. Not another cheap disposable item. We stand with the <a href="https://www.fulu.org/" target="_blank" rel="noopener">FULU Foundation</a> in the fight for your right to repair.</p>
@@ -933,6 +943,8 @@
       <h2 class="about-heading">Built in the <em>open</em></h2>
       <p>Every Hyphi product is designed to be understood, modified, and repaired. We publish our schematics, firmware, and specs because the best hardware belongs to its community.</p>
       <p>Open hardware is not just a license. It's a commitment to the people who build, hack, and create with our tools.</p>
+      <p class="badge-legend-intro">Look for these marks on each product page. They say how it is built and what it is made of.</p>
+      <ul data-badge-legend aria-label="Product badges"></ul>
     </div>
   </div>
 </section>
@@ -1036,6 +1048,7 @@
   <span class="footer-copy">© 2025 Hyphi</span>
 </footer>
 
+<script src="products/badges.js"></script>
 <script>
   /* ── PARTICLE BG ── */
   const canvas = document.getElementById('bg');

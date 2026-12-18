@@ -440,6 +440,47 @@
     }
     [data-badge-legend] { margin-top: .8rem; }
 
+    /* Clip build steps under the Ethos section. */
+    .build-guide {
+      max-width: 1080px;
+      margin: 5rem auto 0;
+      padding: 2.2rem 2.4rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      scroll-margin-top: 6rem;
+    }
+    .build-guide h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.9rem;
+      font-weight: 400;
+      letter-spacing: .03em;
+      margin-bottom: .6rem;
+    }
+    .build-guide h4 {
+      font-family: 'DM Mono', monospace;
+      font-size: .62rem;
+      font-weight: 400;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 .5rem;
+    }
+    .build-intro, .build-fix, .build-note { font-size: .9rem; line-height: 1.7; color: var(--sub); max-width: 720px; }
+    .build-fix strong { color: var(--text); font-weight: 500; }
+    .build-note { font-size: .78rem; margin-top: .4rem; }
+    .build-cols {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 2.5rem;
+      margin: 1.8rem 0;
+    }
+    .build-kit ul { list-style: none; margin: 0 0 1.4rem; padding: 0; font-size: .82rem; line-height: 1.75; color: var(--sub); }
+    .build-steps { margin: 0; padding-left: 1.3rem; font-size: .88rem; line-height: 1.7; color: var(--sub); }
+    .build-steps li { margin-bottom: .7rem; padding-left: .3rem; }
+    .build-steps li::marker { color: var(--accent); font-family: 'DM Mono', monospace; }
+    .build-steps strong { color: var(--text); font-weight: 500; }
+
     .open-source-inner {
       max-width: 1080px;
       margin: 0 auto;
@@ -657,6 +698,8 @@
       .open-source-inner { grid-template-columns: 1fr; gap: 3rem; }
       .open-source-inner .about-body { order: -1; }
       .open-source-inner .pillars-mini { order: 1; }
+      .build-guide { padding: 1.6rem 1.3rem; margin-top: 3rem; }
+      .build-cols { grid-template-columns: 1fr; gap: 1.2rem; }
       .hero { justify-content: flex-start; }
       .hero-wordmark { font-size: 3.2rem; }
       .hero-orb { width: 200px; height: 200px; margin-top: -100px; margin-left: -100px; }
@@ -914,6 +957,9 @@
         <div class="pillar-text">
           <h3>Open Source Hardware</h3>
           <p>Every schematic, PCB layout, and BOM is published. Build it yourself, mod it, or give back to the community.</p>
+          <ul class="pillar-links">
+            <li><a href="https://wiki.hyphi.art/open-source" target="_blank" rel="noopener">Licenses</a></li>
+          </ul>
         </div>
       </div>
       <div class="pillar-row">
@@ -928,6 +974,10 @@
         <div class="pillar-text">
           <h3>Right to Repair</h3>
           <p>Modular, documented, and built to last. Not another cheap disposable item. We stand with the <a href="https://www.fulu.org/" target="_blank" rel="noopener">FULU Foundation</a> in the fight for your right to repair.</p>
+          <ul class="pillar-links">
+            <li><a href="#build-clip">Clip build steps</a></li>
+            <li><a href="https://wiki.hyphi.art/diy/" target="_blank" rel="noopener">Build and fix guides</a></li>
+          </ul>
         </div>
       </div>
       <div class="pillar-row">
@@ -943,9 +993,56 @@
       <h2 class="about-heading">Built in the <em>open</em></h2>
       <p>Every Hyphi product is designed to be understood, modified, and repaired. We publish our schematics, firmware, and specs because the best hardware belongs to its community.</p>
       <p>Open hardware is not just a license. It's a commitment to the people who build, hack, and create with our tools.</p>
-      <p class="badge-legend-intro">Look for these marks on each product page. They say how it is built and what it is made of.</p>
+      <p class="badge-legend-intro">Look for these marks on each product page. They say how it is built and what it is made of. Open one to see the docs behind it.</p>
       <ul data-badge-legend aria-label="Product badges"></ul>
     </div>
+  </div>
+
+  <!-- Clip build steps, from the Hyphi wiki guide (wiki.hyphi.art/diy/build-clip), shortened. -->
+  <div class="build-guide reveal" id="build-clip">
+    <span class="section-tag">Make one or fix yours</span>
+    <h3>Build a GlowFlora Clip</h3>
+    <p class="build-intro">A Clip is an LED filament, a coin cell holder with a switch, and a flower on a short stem. You can build one in about an hour. Use the same steps to open yours, fix it or change it.</p>
+    <div class="build-cols">
+      <div class="build-kit">
+        <h4>Parts</h4>
+        <ul>
+          <li>LED filament</li>
+          <li>CR2032 holder with switch</li>
+          <li>CR2032 coin cell</li>
+          <li>Alligator clip</li>
+          <li>Flower (the guide folds a 10 cm paper lily)</li>
+          <li>Twist tie or 24 AWG steel wire</li>
+          <li>Heat shrink tube</li>
+          <li>Hot glue</li>
+        </ul>
+        <h4>Tools</h4>
+        <ul>
+          <li>Soldering iron</li>
+          <li>Hot glue gun</li>
+          <li>Scissors</li>
+          <li>Heat gun or lighter</li>
+          <li>Printed soldering jig (optional)</li>
+        </ul>
+      </div>
+      <ol class="build-steps">
+        <li><strong>Make the stem.</strong> Tin the holder's two wires and twist them together with the twist tie. Glue the tie to the back of the holder, clear of the lid and switch. Shrink a tube over the twist and leave 5 to 10 mm of wire past its end.</li>
+        <li><strong>Make the flower.</strong> Fold it, then cut about 5 mm off its base so the wires can pass through.</li>
+        <li><strong>Add the collar.</strong> Slide a 12 mm piece of heat shrink onto the stem now. You cannot add it later.</li>
+        <li><strong>Fit the flower.</strong> Slide it loosely down the stem. Do not glue it yet.</li>
+        <li><strong>Test the polarity.</strong> Switch on and touch the filament's leads to the wires. If it does not light, turn the filament around. Note which lead is positive.</li>
+        <li><strong>Solder.</strong> Hold the parts in the jig. Tin the filament's ends, then solder each wire fast so the filament does not get too hot.</li>
+        <li><strong>Relieve the strain.</strong> Cover the joints and wire ends with hot glue.</li>
+        <li><strong>Fix the flower.</strong> Put a small bead of glue on the stem just above the tube. Push the flower's base onto it and hold until it sets.</li>
+        <li><strong>Close the joint.</strong> Slide the 12 mm collar up over the joint between stem and flower and shrink it.</li>
+      </ol>
+    </div>
+    <p class="build-fix"><strong>If it does not work:</strong> no light, check the battery direction and the filament polarity. Flicker, reheat the joint. Dim, fit a new CR2032.</p>
+    <p class="build-note">These steps follow the first Clip, with a paper lily. Shop Clips have a printed flower and case.</p>
+    <ul class="pillar-links">
+      <li><a href="https://wiki.hyphi.art/diy/build-clip" target="_blank" rel="noopener">Full guide with photos and the jig file</a></li>
+      <li><a href="https://wiki.hyphi.art/diy/" target="_blank" rel="noopener">All build guides</a></li>
+    </ul>
   </div>
 </section>
 

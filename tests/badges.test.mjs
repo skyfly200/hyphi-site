@@ -55,3 +55,33 @@ test('badge text makes no certification-style claims', () => {
     assert.ok(!src.toLowerCase().includes(word), word);
   }
 });
+
+test('home legend shows only badges a product uses', () => {
+  const { inUse } = loadBadges();
+  const catalog = JSON.parse(read('products/catalog.json'));
+  const ids = JSON.parse(JSON.stringify(inUse(catalog)));
+  assert.ok(ids.includes('right-to-repair'));
+  // Held back by Skyler: recycled PETG until a topper ships; reused batteries unanswered.
+  assert.ok(!ids.includes('recycled-petg'));
+  assert.ok(!ids.includes('reused-batteries'));
+});
+
+test('badge links go to the Hyphi wiki', () => {
+  const badges = loadBadges();
+  for (const [id, def] of Object.entries(badges)) {
+    if (typeof def !== 'object' || !def.href) continue;
+    assert.match(def.href, /^https:\/\/wiki\.hyphi\.art\//, id);
+    assert.ok(def.linkLabel, `${id}: no link label`);
+  }
+  assert.ok(badges['right-to-repair'].href);
+});
+
+test('home page shows the Clip build steps and links the full guide', () => {
+  const html = read('index.html');
+  const block = html.slice(html.indexOf('id="build-clip"'));
+  assert.ok(html.includes('id="build-clip"'));
+  const steps = block.slice(block.indexOf('<ol class="build-steps">'), block.indexOf('</ol>'));
+  assert.equal((steps.match(/<li>/g) || []).length, 9);
+  assert.ok(block.includes('https://wiki.hyphi.art/diy/build-clip'));
+  assert.ok(html.includes('href="#build-clip"'));
+});

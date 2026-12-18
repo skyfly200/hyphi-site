@@ -18,7 +18,10 @@
  *   for products whose design files are published under an open license (the
  *   Open Source Hardware Definition). It is not the OSHWA certification mark.
  *
- * The home page fills any element with data-badge-legend with every badge.
+ * The home page fills any element with data-badge-legend with the badges that
+ * at least one catalog product uses, so a held-back badge (recycled PETG until
+ * a topper ships) does not show. There, a badge with an href links to the
+ * matching page on the Hyphi wiki.
  */
 (() => {
   const icon = (paths) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -31,11 +34,15 @@
       label: 'Right to repair',
       text: 'Designed to be opened, fixed and kept running, not thrown away.',
       icon: mark('repair-symbol.svg'),
+      href: 'https://wiki.hyphi.art/diy/',
+      linkLabel: 'Build and fix guides on the Hyphi wiki',
     },
     'open-hardware': {
       label: 'Open hardware',
       text: 'Design files are published under an open license, so anyone can study, make and change it.',
       icon: mark('oshw-gear.svg'),
+      href: 'https://wiki.hyphi.art/open-source',
+      linkLabel: 'What Hyphi publishes and under which licenses',
     },
     'recycled-petg': {
       label: 'Recycled PETG',
@@ -79,32 +86,55 @@
     .filter(b => b && BADGES[b.id]);
   window.HyphiBadges.entries = entries;
 
-  function renderList(list, ul) {
+  /** Badge ids that at least one catalog product uses, in BADGES order. */
+  const inUse = (catalog) => {
+    const used = new Set();
+    for (const p of (catalog && catalog.products) || []) for (const b of entries(p.badges)) used.add(b.id);
+    return Object.keys(BADGES).filter(id => used.has(id));
+  };
+  window.HyphiBadges.inUse = inUse;
+
+  function renderList(list, ul, { links = false } = {}) {
     for (const b of list) {
       const def = BADGES[b.id];
       const li = document.createElement('li');
       const desc = b.note || def.text;
       li.title = desc;
       li.dataset.badge = b.id;
-      li.innerHTML = def.icon;
+      // With links on, the badge itself opens its wiki page in a new tab.
+      let box = li;
+      if (links && def.href) {
+        box = document.createElement('a');
+        box.href = def.href;
+        box.target = '_blank';
+        box.rel = 'noopener';
+        box.title = `${desc} ${def.linkLabel}.`;
+        li.append(box);
+        li.classList.add('has-link');
+      }
+      box.insertAdjacentHTML('beforeend', def.icon);
       const label = document.createElement('span');
       label.textContent = def.label;
       const sr = document.createElement('span');
       sr.className = 'sr-only';
       sr.textContent = `: ${desc}`;
-      li.append(label, sr);
+      box.append(label, sr);
       ul.append(li);
     }
     return ul;
   }
 
-  function mountLegend() {
-    for (const ul of document.querySelectorAll('[data-badge-legend]')) {
-      if (ul.children.length) continue;
+  async function mountLegend() {
+    const lists = [...document.querySelectorAll('[data-badge-legend]')].filter(ul => !ul.children.length);
+    if (!lists.length || typeof fetch !== 'function') return;
+    let catalog;
+    try { catalog = await (await fetch('/products/catalog.json')).json(); } catch { return; }
+    const ids = inUse(catalog);
+    for (const ul of lists) {
       ul.classList.add('product-badges');
-      renderList(Object.keys(BADGES).map(id => ({ id })), ul);
-      mountCredits(Object.keys(BADGES));
+      renderList(ids.map(id => ({ id })), ul, { links: true });
     }
+    mountCredits(ids);
   }
 
   async function mountProduct() {

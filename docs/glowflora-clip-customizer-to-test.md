@@ -68,3 +68,23 @@ Skyler's notes: the clip goes on at an angle, opposite the stem and clear of the
 - Clip: no Smart Sprout clip model was found (repo, Drive or the Smart Sprout page), so it is drawn as a stock 45 mm steel alligator hair clip. It sits at 45 degrees on a 1.1 mm foam tape pad: jaws past the lower left of the case (seen from the front), lever at the upper right, away from the switch.
 - Take apart: front, back, holder, switch cover, coin cell and clip each move out. The switch cover lifts straight up off the holder's nub. 10 parts in all.
 - Checked: back, front, see-through, take apart (two angles), clip open and phone shots. No console errors. axe: no violations in home, customize, how and control. Cart and nav tests pass.
+
+## Wire, stem wiring and light tops (Dec 18)
+
+Changed:
+- The aluminium wire now comes down the stem, bends over the top corner of the battery holder beside the switch housing, and runs down the wire channel on the side of the holder. Its end is glued at the base.
+- The red and black leads leave the side of the holder and twist around the wire, then go all the way up the stem to the light, inside the heat shrink. Turn on "See through the case and stem" in How it works to see them.
+- New "Light top" choice in Customize, saved in the link (`light=`), not in the cart:
+  - Double-ended filament: about 40 mm, a tab at each end, curled into a loop (AliExpress, warm, 40 mm).
+  - Single-ended filament: 25 mm, both tabs at one end, coiled up (AliExpress "3V LED Same End Filament", 2200 K).
+  - 5 mm animated LED: through-hole, several LEDs inside that light in turn. No order was found for this part, so its colour and pattern are a guess.
+  - 5 mm colour-cycling LED: through-hole, slow RGB cycle (SparkFun COM-11450).
+- The two 5 mm LEDs animate when the switch is on. With reduced motion turned on, they hold a steady glow.
+
+Checked in the cloud: no console errors in 15 views; axe has no violations in all four panels; each light type updates the link, status line and part card; bend and pose changes rebuild the stem wires.
+
+Needs a person:
+- Is the wire bend at the right corner? I drew it over the top corner on the stem side, next to the switch housing.
+- Real lengths and how each light top sits in the flower.
+- The animated 5 mm LED: which part it is and what its pattern looks like.
+- The product page still names only the LED filament. I did not change it.

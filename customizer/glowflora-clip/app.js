@@ -1,6 +1,6 @@
 // Glow Flora Clip full-page 3D customizer.
 // The case (front, back, switch cover and the inlaid logo) is Cover V2.blend (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
-// The flower, stem, LED filament, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
+// The flower, stem, light top, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
 // the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
 // Units are mm, z up. The front of the Clip faces -y.
 import * as THREE from "three";
@@ -28,33 +28,46 @@ const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S cur
 const POSE_IDS = POSES.map(([id]) => id);
 const ROOMS = [["day", "Daylight"], ["dusk", "Dusk"], ["night", "Night"]];
 const ROOM_LIGHT = { day: 1, dusk: 0.6, night: 0.15 };
-const WARM = new THREE.Color(0xffb35c);   // LED filament, about 2200 K
+// Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the effect LEDs are 5 mm through-hole parts.
+const LIGHTS = [
+  { id: "double", label: "Double-ended filament", color: 0xffb35c, kind: "Warm white, steady",
+    what: "A flexible COB LED filament, about 40 mm long, with a solder tab at each end. It is curled into a loop in the heart of the flower and runs straight from the coin cell." },
+  { id: "single", label: "Single-ended filament", color: 0xff9a3c, kind: "2200 K warm, steady",
+    what: "A 25 mm flexible LED filament with both solder tabs at one end, so it can coil up from the stem with nothing to wire at its tip. It runs straight from the coin cell." },
+  { id: "chase", label: "5 mm animated LED", color: 0xffc27a, kind: "Its LEDs light one after another", animated: true,
+    what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The colour and pattern drawn here are a guess." },
+  { id: "rgb", label: "5 mm colour-cycling LED", color: 0xff3030, kind: "Slowly cycles through colours", animated: true,
+    what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colours by itself. No firmware on the Clip." },
+];
+const LIGHT_IDS = LIGHTS.map((l) => l.id);
+const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
 
 const PART_INFO = {
   flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 60] },
-  led: { name: "LED filament", what: "A flexible COB LED filament curled into the heart of the flower. It runs straight from the coin cell. No driver board and no firmware.", explode: [0, 0, 30] },
+  led: { name: "Light", what: LIGHTS[0].what, explode: [0, 0, 30] },
   calyx: { name: "Calyx", what: "A short piece of heat shrink that holds the base of the flower onto the stem and covers the solder joints.", explode: [0, 0, 15] },
-  stem: { name: "Stem", what: "Aluminium wire twisted with the LED leads, under black heat shrink. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
+  stem: { name: "Stem", what: "Aluminium wire twisted with the red and black LED leads, all the way up to the flower, under black heat shrink. Turn on See through the case to see the wires inside. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
   front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
   switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
   holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads are twisted around the aluminium wire, and the wire is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
-  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the LED filament. Runtime is still being measured.", explode: [26, -10, -6] },
+  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [26, -10, -6] },
   clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Smart Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
 };
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", mode: "customize",
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", mode: "customize",
   power: true, room: "dusk", clipOpen: 0,
   explode: 0, xray: false, labels: true, selected: null,
 };
-const hash = hashState(state, { color: "color", finish: "finish", pose: "pose", bend: "bend", mode: "mode" });
+const hash = hashState(state, { color: "color", finish: "finish", pose: "pose", bend: "bend", light: "light", mode: "mode" });
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
   hash.read();
   if (!POSE_IDS.includes(state.pose)) state.pose = "curve";
+  if (!LIGHT_IDS.includes(state.light)) state.light = "double";
   const b = Number(state.bend); state.bend = String(Number.isFinite(b) ? Math.min(1, Math.max(0, b)) : 0.35);
 }
 function checkChoices() {
@@ -80,6 +93,14 @@ const glueMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.3
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.45 });
 const calyxMat = stemMat.clone();
 const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
+const epoxyMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.25, transparent: true, opacity: 0.45, emissive: 0x000000 });
+const dieMats = [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 }));
+const tabMat = new THREE.MeshStandardMaterial({ color: 0xc59a52, roughness: 0.35, metalness: 0.8 });
+const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35, metalness: 0.85 });
+// the wires inside the stem: their own materials, so they stand out with the stem and not with the holder
+const stemAlMat = alMat.clone();
+const stemRedMat = redMat.clone();
+const stemBlackMat = blackMat.clone();
 const petalMat = new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, side: THREE.DoubleSide, roughness: 0.85 });
 
 // small noise map for the textured print finish
@@ -107,21 +128,22 @@ const stage = createStage({
   state,
   floor: [160, 120, -0.2],
   cameraStart: new THREE.Vector3(170, -330, 210),
-  xrayMaterials: () => [caseMat, backMat, inlayMat],
-  animated: () => false,
+  xrayMaterials: () => [caseMat, backMat, inlayMat, stemMat, calyxMat],
+  animated: () => state.power && !!lightOf().animated && !reduceMotion.matches,
+  tick: (t) => paintGlow(t),
   saveState: () => writeHash(),
   describe: () => {
     const room = ROOMS.find(([id]) => id === state.room)?.[1] ?? state.room;
     return {
-      status: `CR2032 coin cell · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
-      customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)}`,
+      status: `CR2032 coin cell · ${lightOf().label} · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
+      customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)} · ${lightOf().label}`,
       control: `${state.power ? "On" : "Off"} · ${room}`,
       order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
     };
   },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat], calyx: [calyxMat], stem: [stemMat, stemAlMat, stemRedMat, stemBlackMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -157,6 +179,25 @@ function applySwitch() {
 }
 
 // ---------------------------------------------------------------- battery holder, leads and coin cell
+// Points on a helix of radius r around part of a curve (u0..u1), one turn every `pitch` mm.
+function twistPoints(curve, u0, u1, r, phase, pitch) {
+  const len = curve.getLength() * (u1 - u0);
+  const n = Math.max(8, Math.ceil(len / pitch * 12));
+  const up = new THREE.Vector3(0, 0, 1), side = new THREE.Vector3(1, 0, 0);
+  const pts = [];
+  let normal = null;
+  for (let i = 0; i <= n; i++) {
+    const u = Math.min(1, u0 + (u1 - u0) * (i / n));
+    const p = curve.getPointAt(u), t = curve.getTangentAt(u).normalize();
+    // carry the normal along the curve so the twist does not flip
+    if (!normal) normal = new THREE.Vector3().crossVectors(t, Math.abs(t.z) < 0.9 ? up : side).normalize();
+    else normal.sub(t.clone().multiplyScalar(normal.dot(t))).normalize();
+    const bin = new THREE.Vector3().crossVectors(t, normal);
+    const a = phase + (len * i / n / pitch) * Math.PI * 2;
+    pts.push(p.add(normal.clone().multiplyScalar(Math.cos(a) * r)).add(bin.multiplyScalar(Math.sin(a) * r)));
+  }
+  return pts;
+}
 // Drawn in Cover V2's CAD frame. The holder fills the inside of the case: round at the bottom, square at the top,
 // where its slide switch pokes up into the switch channel. The switch cover's slot (x 3..5, z 2.5..4.5) takes the nub.
 const holderNub = new THREE.Group();
@@ -180,22 +221,24 @@ const holderNub = new THREE.Group();
   nub.position.set(4, TOP + 2.3, 3.5);
   holderNub.add(nub);
   cs.add(holderNub);
-  // red and black leads: out of the top left of the holder, up the wire channel, out of the stem hole,
-  // twisted around the aluminium wire. The wire's end is glued to the base of the holder.
-  const tube = (pts, r, mat) => new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, r, 8, false), mat);
-  const lead = (dx, dz, mat) => {
-    const pts = [new THREE.Vector3(-9 + dx, 12, 3.5 + dz), new THREE.Vector3(-11.6 + dx, 13.5, 3.5 + dz), new THREE.Vector3(-12 + dx, 17.5, 3.5 + dz), new THREE.Vector3(-9.5, 20.2, 3.5)];
-    for (let i = 0; i <= 12; i++) {   // twist around the aluminium wire, up the stem
-      const a = i * 1.1 + (mat === redMat ? 0 : Math.PI);
-      pts.push(new THREE.Vector3(-8 + Math.cos(a) * 0.7, 21 + i * 0.75, 3.5 + Math.sin(a) * 0.7));
-    }
-    return tube(pts, 0.38, mat);
-  };
-  cs.add(lead(0.5, 0.7, redMat), lead(-0.2, -0.7, blackMat));
-  cs.add(tube([new THREE.Vector3(-10.4, 15.6, 3.5), new THREE.Vector3(-8.6, 19, 3.5), new THREE.Vector3(-8, 22, 3.5), new THREE.Vector3(-8, 30, 3.5)], 0.55, alMat));
-  const glue = new THREE.Mesh(new THREE.SphereGeometry(1.6, 16, 12), glueMat);
-  glue.scale.set(1.3, 1, 0.8);
-  glue.position.set(-10.2, 15.8, 3.5);
+  // The aluminium wire comes down the stem, bends over the top left corner of the holder (beside the switch housing)
+  // and runs down the wire channel on the left side, where its end is glued to the base of the holder.
+  // The red and black leads leave the side of the holder and twist around the wire up into the stem.
+  const tube = (pts, r, mat, n = 64) => new THREE.Mesh(new THREE.TubeGeometry(pts instanceof THREE.Curve ? pts : new THREE.CatmullRomCurve3(pts), n, r, 8, false), mat);
+  const wire = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-12.4, 10.6, 3.6), new THREE.Vector3(-12.45, 13, 3.6), new THREE.Vector3(-12.45, 17.6, 3.6),
+    new THREE.Vector3(-12.2, 18.75, 3.6), new THREE.Vector3(-11.3, 19.15, 3.6), new THREE.Vector3(-9.3, 19.2, 3.6),
+    new THREE.Vector3(-8.3, 19.7, 3.6), new THREE.Vector3(-8, 20.8, 3.5), new THREE.Vector3(-8, 22.6, 3.5),
+  ], false, "centripetal");
+  cs.add(tube(wire, 0.45, alMat, 96));
+  const leadIn = (dz, mat) => [new THREE.Vector3(-11.4, 12.4, 3.6 + dz), new THREE.Vector3(-12.2, 13.2, 3.6 + dz * 0.9)];
+  for (const [mat, phase, dz] of [[redMat, 0, 0.6], [blackMat, Math.PI, -0.6]]) {
+    const pts = leadIn(dz).concat(twistPoints(wire, 0.17, 1, 0.75, phase, 3.2));
+    cs.add(tube(new THREE.CatmullRomCurve3(pts), 0.32, mat, 160));
+  }
+  const glue = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), glueMat);
+  glue.scale.set(0.9, 1.6, 1.1);
+  glue.position.set(-12.3, 11.6, 3.6);
   cs.add(glue);
   parts.holder.group.add(cs);
   parts.holder.ready = true;
@@ -343,18 +386,73 @@ const flowerGroup = new THREE.Group();
   flowerGroup.add(body);
   parts.flower.group.add(flowerGroup);
 }
-// LED filament curled into a small ring in the heart of the flower
+// The light top in the heart of the flower. It is rebuilt when the light type changes.
 const ledGroup = new THREE.Group();
-const ledRing = new THREE.Mesh(new THREE.TorusGeometry(3.4, 0.75, 10, 40), ledMat);
-ledRing.position.z = 9;
-ledGroup.add(ledRing);
-for (const sx of [-0.8, 0.8]) {
-  const lead = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 9, 6), new THREE.MeshStandardMaterial({ color: 0xc08a4a, metalness: 0.7, roughness: 0.4 }));
-  lead.rotation.x = Math.PI / 2;
-  lead.position.set(sx, 0, 3.5);
-  ledGroup.add(lead);
-}
+const lightBody = new THREE.Group();
+ledGroup.add(lightBody);
 parts.led.group.add(ledGroup);
+const strip = (pts, w = 1, t = 0.45) => {
+  // a flat flexible filament strip, about 2 mm wide: a tube squashed thin in the plane it is curled in
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 1, 10, false);
+  const pos = g.attributes.position, c = new THREE.CatmullRomCurve3(pts);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const seg = Math.floor(i / 11), u = seg / 160;
+    const centre = c.getPointAt(Math.min(1, u));
+    v.fromBufferAttribute(pos, i).sub(centre);
+    // squash the offset in y (strip thickness) and keep x/z (width)
+    const flat = new THREE.Vector3(v.x * t, v.y * w, v.z * t);   // thin across the loop, wide out of its plane
+    pos.setXYZ(i, centre.x + flat.x, centre.y + flat.y, centre.z + flat.z);
+  }
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, ledMat);
+};
+const tab = (x, z, w = 1.6) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 1.8), tabMat); m.position.set(x, 0, z); return m; };
+const legs = (xs, z0, z1, r = 0.22, mat = legMat) => xs.map((x) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 6), mat);
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x, 0, (z0 + z1) / 2);
+  return m;
+});
+function buildLight() {
+  for (const c of [...lightBody.children]) { c.geometry?.dispose(); lightBody.remove(c); }
+  const L = lightOf();
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (L.id === "double") {
+    // about 40 mm, bent into a loop: one tab at each end, both soldered at the base
+    lightBody.add(strip([V(-1.4, 0, 4.6), V(-3.6, 0, 7.5), V(-3.6, 0, 11.6), V(-1.6, 0, 14), V(1.6, 0, 14), V(3.6, 0, 11.6), V(3.6, 0, 7.5), V(1.4, 0, 4.6)]));
+    lightBody.add(tab(-1.4, 3.9), tab(1.4, 3.9), ...legs([-1.2, 1.2], 0, 3.2, 0.25, stemRedMat));
+    lightBody.children.at(-1).material = stemBlackMat;
+  } else if (L.id === "single") {
+    // 25 mm, both tabs at the bottom end: it coils up from the stem with a free tip
+    const pts = [];
+    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 3; pts.push(V(Math.sin(a) * 2.6, Math.cos(a) * 2.6 - 2.6, 4.6 + i / 40 * 10)); }
+    pts[0] = V(0, 0, 4.4);
+    lightBody.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.55, 10, false), ledMat));
+    lightBody.add(tab(0, 3.7, 2.2), ...legs([-0.6, 0.6], 0, 3, 0.22, stemRedMat));
+    lightBody.children.at(-1).material = stemBlackMat;
+  } else {
+    // 5 mm through-hole package: flange, body, dome; legs down into the calyx
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 1, 28), epoxyMat);
+    flange.rotation.x = Math.PI / 2; flange.position.z = 5;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 5.6, 28, 1, true), epoxyMat);
+    body.rotation.x = Math.PI / 2; body.position.z = 8.3;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), epoxyMat);
+    dome.rotation.x = Math.PI / 2; dome.position.z = 11.1;
+    lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 6.5));
+    // the tiny chips inside the dome: three for the animated LED, one for the colour cycler
+    const n = L.id === "chase" ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const d = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.4), dieMats[i]);
+      d.position.set(n === 1 ? 0 : (i - 1) * 1.1, 0, n === 1 ? 7.6 : 7.2 + i * 1.3);
+      lightBody.add(d);
+    }
+  }
+  PART_INFO.led.what = L.what;
+  const card = document.querySelector('#parts [data-part="led"] .what');
+  if (card) card.textContent = L.what;
+  markDirty();
+}
 const glowLight = new THREE.PointLight(0xffb35c, 0, 140, 1.6);
 glowLight.position.set(0, 0, 9);
 ledGroup.add(glowLight);
@@ -378,6 +476,7 @@ const POSE_FN = {
 };
 const POSE_DIR = { straight: [1, 0], curve: [1, 0], s: [1, 0], droop: [0.55, -0.83], ship: [0, 1] };
 let stemMesh = null;
+let stemWires = null;
 function buildStem() {
   const fn = POSE_FN[state.pose];
   const b = Number(state.bend);
@@ -395,6 +494,14 @@ function buildStem() {
   if (stemMesh) { stemMesh.geometry.dispose(); parts.stem.group.remove(stemMesh); }
   stemMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, STEM_R, 12, false), stemMat);
   parts.stem.group.add(stemMesh);
+  // the aluminium wire and the twisted red and black leads, all the way up inside the heat shrink
+  if (stemWires) { stemWires.traverse((m) => m.geometry?.dispose()); parts.stem.group.remove(stemWires); }
+  stemWires = new THREE.Group();
+  stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.45, 6, false), stemAlMat));
+  for (const [m, phase] of [[stemRedMat, 0], [stemBlackMat, Math.PI]]) {
+    stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(twistPoints(curve, 0, 1, 0.75, phase, 4)), 900, 0.32, 6, false), m));
+  }
+  parts.stem.group.add(stemWires);
   const tip = curve.getPoint(1);
   const dir = curve.getTangent(1).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -440,18 +547,49 @@ function applyFlower() {
 }
 const baseLights = [];
 scene.traverse((o) => { if (o.isLight && !o.isPointLight) baseLights.push([o, o.intensity]); });
-function applyGlow() {
+const BLACK = new THREE.Color(0);
+const hsl = new THREE.Color();
+// The colour and level of the light right now. The animated parts change these every frame.
+function lightNow(t) {
+  const L = lightOf();
+  const base = new THREE.Color(L.color);
+  const still = reduceMotion.matches || !state.power;
+  if (L.id === "rgb") {
+    if (still) return { color: base, level: 1, dies: [1, 0, 0] };
+    hsl.setHSL(((t / 1000) / 15) % 1, 1, 0.5);   // slow cycle: about 15 s round the colour wheel
+    return { color: hsl.clone(), level: 1, dies: [1, 0, 0] };
+  }
+  if (L.id === "chase") {
+    if (still) return { color: base, level: 1, dies: [1, 1, 1] };
+    const step = (t / 1000) * 3;                 // three chips, about a third of a second each
+    const dies = [0, 1, 2].map((i) => { const d = ((step - i) % 3 + 3) % 3; return d < 1 ? 1 - d * 0.6 : 0.08; });
+    return { color: base, level: 0.55 + 0.45 * Math.max(...dies), dies };
+  }
+  return { color: base, level: 1, dies: [0, 0, 0] };
+}
+function paintGlow(t = performance.now()) {
   const on = state.power;
   const room = ROOM_LIGHT[state.room] ?? 0.4;
-  for (const [l, i] of baseLights) l.intensity = i * room;
-  // the thin print glows in its own colour, a little warmer
-  const tint = new THREE.Color(swatch()).lerp(WARM, 0.15);
-  petalMat.emissive.copy(on ? tint : new THREE.Color(0)).multiplyScalar(on ? 0.1 + 0.3 * (1 - room) : 0);
-  ledMat.emissive.copy(on ? WARM : new THREE.Color(0)).multiplyScalar(on ? 2.2 : 0);
-  glowLight.intensity = on ? 900 : 0;
+  const { color, level, dies } = lightNow(t);
+  const k = on ? level : 0;
+  // the thin print glows in its own colour, tinted by the light
+  const tint = new THREE.Color(swatch()).lerp(color, 0.5);
+  petalMat.emissive.copy(tint).multiplyScalar(on ? (0.1 + 0.3 * (1 - room)) * k : 0);
+  ledMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 2.2 * k : 0);
+  epoxyMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 0.5 * k : 0);
+  dieMats.forEach((m, i) => m.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 4 * dies[i] : 0));
+  glowLight.intensity = on ? 900 * k : 0;
   glowLight.color.copy(tint);
-  glowSprite.material.color.copy(on ? tint : new THREE.Color(0)).multiplyScalar(on ? 0.35 + 0.5 * (1 - room) : 0);
+  glowSprite.material.color.copy(on ? tint : BLACK).multiplyScalar(on ? (0.35 + 0.5 * (1 - room)) * k : 0);
   markDirty();
+}
+function applyGlow() {
+  const room = ROOM_LIGHT[state.room] ?? 0.4;
+  for (const [l, i] of baseLights) l.intensity = i * room;
+  const L = lightOf();
+  $("glow-colour").value = `#${new THREE.Color(L.color).getHexString()}`;
+  $("glow-reason").textContent = `The Clip has no firmware, so the light you fit sets the glow. ${L.label}: ${L.kind.charAt(0).toLowerCase() + L.kind.slice(1)}. A smart Clip with colour control is in design.`;
+  paintGlow();
 }
 
 // ---------------------------------------------------------------- UI
@@ -461,6 +599,7 @@ function renderSummary() {
     ["Colour", label(choices("color", COLOR_FALLBACK), state.color)],
     ["Finish", label(choices("finish", FINISH_FALLBACK), state.finish)],
     ["Pose", `${POSES.find(([id]) => id === state.pose)[1]}, preview`],
+    ["Light", `${lightOf().label}, preview`],
   ];
   if (catalogProduct?.price) rows.push(["Price", `$${(catalogProduct.price / 100).toFixed(2)} each`]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
@@ -493,6 +632,7 @@ $("bend").oninput = () => {
 };
 $("bend").addEventListener("change", () => refit(false));
 $("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $("clip-open-out").textContent = `${$("clip-open").value}%`; applyClipOpen(); };
+$("light").onchange = () => { state.light = $("light").value; buildLight(); applyGlow(); writeHash(); renderSummary(); };
 $("power").onchange = () => { state.power = $("power").checked; applySwitch(); applyGlow(); };
 $("room").onchange = () => { state.room = $("room").value; applyGlow(); };
 setupShare($("share"), writeHash);
@@ -536,6 +676,8 @@ checkChoices();
 writeHash();
 fillSelect($("pose"), POSES, state.pose);
 fillSelect($("room"), ROOMS, state.room);
+fillSelect($("light"), LIGHTS.map((l) => [l.id, l.label]), state.light);
+buildLight();
 fillOptions();
 syncBend();
 renderSummary();
@@ -550,4 +692,4 @@ loadCase()
   .then(() => { applyExplode(); applySelection(); refit(); })
   .catch((err) => showError("The case did not load.", err, () => location.reload()))
   .finally(() => busy(""));
-reduceMotion.addEventListener("change", markDirty);
+reduceMotion.addEventListener("change", () => paintGlow());

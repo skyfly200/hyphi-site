@@ -71,6 +71,14 @@
         <button class="ghost">Erase person</button>
       </form>
       <p class="msg" id="list-msg"></p>
+      <p class="msg" id="campaign-msg"></p>
+    </section>
+
+    <section id="review-section" hidden>
+      <h2>Needs your decision</h2>
+      <p class="msg">People who joined in Mailchimp with no welcome email on record. Nothing is sent unless you press Send welcome.</p>
+      <table><thead><tr><th>Email</th><th>Joined</th><th>Note</th><th>Action</th></tr></thead><tbody id="review"></tbody></table>
+      <p class="msg" id="review-msg"></p>
     </section>
   </div>
 </main>
@@ -97,6 +105,29 @@
     const subs = Object.entries(s.subscribers).map(([k, v]) => h('span', {}, `${k} `, h('b', { textContent: v })));
     const orders = s.orders.map(o => h('span', {}, `${o.status} `, h('b', { textContent: `${o.n} (${money(o.cents)})` })));
     $('stats').replaceChildren(h('span', { className: s.test ? 'test' : '', textContent: s.test ? 'Stripe TEST mode' : 'Stripe LIVE' }), ...subs, ...orders);
+    const c = s.campaign || {};
+    $('campaign-msg').textContent = c.ready
+      ? `Campaigns: ready. ${c.recipients} confirmed; at the free plan's 300 a day that is ${c.days} day(s) of sending.`
+      : `Campaigns and the welcome email are blocked: ${c.reason}`;
+    $('review-section').hidden = !s.review;
+    if (s.review) loadReview();
+  }
+
+  async function loadReview() {
+    const { people } = await api('review');
+    $('review').replaceChildren(...people.map(p => {
+      const send = h('button', { textContent: 'Send welcome' });
+      const skip = h('button', { className: 'ghost', textContent: 'Dismiss' });
+      send.onclick = () => { if (confirm(`Send the welcome email to ${p.email}?`)) reviewAct(p.email, 'welcome'); };
+      skip.onclick = () => reviewAct(p.email, 'dismiss');
+      return h('tr', {}, h('td', { textContent: p.email }), h('td', { textContent: p.signup_at ? new Date(p.signup_at).toLocaleDateString() : '' }),
+        h('td', {}, h('small', { textContent: p.review_note })), h('td', {}, h('div', { className: 'row' }, send, skip)));
+    }));
+  }
+
+  async function reviewAct(email, action) {
+    try { await api('subscribers/review', { method: 'POST', body: JSON.stringify({ email, action }) }); $('review-msg').textContent = action === 'welcome' ? `Welcome sent to ${email}.` : `Dismissed ${email}.`; loadSummary(); }
+    catch (e) { $('review-msg').textContent = e.message; }
   }
 
   function actions(o) {

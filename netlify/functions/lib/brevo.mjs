@@ -2,7 +2,9 @@
 // contact upserts. Neon stays the record; Brevo only sends.
 //
 // Env: BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_SENDER_NAME (default "Hyphi"),
-//      BREVO_LIST_ID (newsletter list; its welcome automation fires on join).
+//      BREVO_LIST_ID (newsletter list: everyone who may get campaigns),
+//      BREVO_WELCOME_LIST_ID (welcome list: its automation sends the welcome email.
+//      The site adds only its own new signups to it, never imported contacts).
 // Without BREVO_API_KEY nothing is sent: calls log and return { skipped: true },
 // so local and preview runs work before Brevo is set up.
 import { timingSafeEqual } from 'node:crypto';
@@ -18,6 +20,7 @@ export function brevoConfig(env = process.env) {
     key: env.BREVO_API_KEY || null,
     sender: { email: env.BREVO_SENDER_EMAIL || null, name: env.BREVO_SENDER_NAME || 'Hyphi' },
     listId: env.BREVO_LIST_ID ? Number(env.BREVO_LIST_ID) : null,
+    welcomeListId: env.BREVO_WELCOME_LIST_ID ? Number(env.BREVO_WELCOME_LIST_ID) : null,
   };
 }
 

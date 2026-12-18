@@ -24,9 +24,9 @@ export async function subscribe({ db, brevo, env, origin, fetch }, input) {
 }
 
 /**
- * Confirm click: mark confirmed, then add the contact to the Brevo list, which
- * starts the welcome automation. A Brevo failure leaves brevo_synced_at NULL
- * for the admin "resync" button; the person is still confirmed.
+ * Confirm click: mark confirmed, then add the contact to the Brevo list and the
+ * welcome list, which starts the welcome automation. A Brevo failure leaves
+ * brevo_synced_at NULL for the admin "resync" button; the person is still confirmed.
  */
 export async function confirm({ db, brevo, fetch }, token) {
   const r = await confirmToken(db, token);
@@ -34,17 +34,53 @@ export async function confirm({ db, brevo, fetch }, token) {
   return r.state;
 }
 
+/**
+ * Lists a subscriber belongs on. Site signups get the welcome list once
+ * (BREVO_WELCOME_LIST_ID; without it the newsletter list is the welcome trigger).
+ * Imported people (Mailchimp move) never get the welcome list, and are only
+ * pushed at all once a separate welcome list exists, so adding them to the
+ * newsletter list can't start the welcome automation.
+ */
+export function contactLists(brevo, sub) {
+  if (sub.imported_from && !brevo.welcomeListId) return null;
+  const welcome = !sub.imported_from && !sub.welcome_sent_at;
+  const listIds = [brevo.listId, welcome ? brevo.welcomeListId : null].filter(Boolean);
+  return { listIds, welcome };
+}
+
 export async function syncContact({ db, brevo, fetch }, sub) {
+  const lists = contactLists(brevo, sub);
+  if (!lists) {
+    console.warn('[brevo] imported contact not synced: set BREVO_WELCOME_LIST_ID first', sub.id);
+    return false;
+  }
   try {
     const res = await upsertContact(brevo, {
-      email: sub.email, attributes: brevoAttributes(sub), listIds: brevo.listId ? [brevo.listId] : [],
+      email: sub.email, attributes: brevoAttributes(sub), listIds: lists.listIds,
     }, fetch);
-    if (!res.skipped) await markSynced(db, sub.id, res.id);
+    if (!res.skipped) await markSynced(db, sub.id, res.id, lists.welcome && lists.listIds.length > 0);
     return !res.skipped;
   } catch (err) {
     console.error('[brevo] contact sync failed', sub.id, err?.status, err?.message);
     return false;
   }
+}
+
+/**
+ * Admin: send a flagged (or any confirmed, imported) person the welcome email
+ * by adding them to the welcome list. Only on Skyler's click.
+ */
+export async function sendCatchUpWelcome({ db, brevo, fetch }, email) {
+  if (!brevo.welcomeListId) throw Object.assign(new Error('Set BREVO_WELCOME_LIST_ID first'), { status: 409 });
+  const [sub] = await db.query(`SELECT * FROM subscribers WHERE email = $1`, [email]);
+  if (!sub || sub.status !== 'confirmed') throw Object.assign(new Error('Only confirmed subscribers can get a welcome'), { status: 409 });
+  const res = await upsertContact(brevo, {
+    email: sub.email, attributes: brevoAttributes(sub), listIds: [brevo.listId, brevo.welcomeListId].filter(Boolean),
+  }, fetch);
+  if (res.skipped) throw Object.assign(new Error('Brevo is not set up'), { status: 503 });
+  await markSynced(db, sub.id, res.id, true);
+  await db.query(`UPDATE subscribers SET review_note = NULL WHERE id = $1`, [sub.id]);
+  return { welcomed: true };
 }
 
 /**

@@ -7,13 +7,16 @@
 //   POST /api/admin/orders/:id/ship             { carrier, number, resend? } -> shipped + shipping email
 //   POST /api/admin/subscribers/erase           { email } anonymize in Neon, delete in Brevo
 //   POST /api/admin/subscribers/resync          push confirmed, unsynced contacts to Brevo
+//   GET  /api/admin/review                      people flagged for a decision (e.g. no welcome on record)
+//   POST /api/admin/subscribers/review          { email, action: 'welcome' | 'dismiss' }
 //
 // Without ADMIN_TOKEN every route answers 503, so nothing is open by default.
 import { db } from './lib/db.mjs';
 import { brevoConfig, deleteContact, webhookAuthorized } from './lib/brevo.mjs';
-import { ship, syncContact } from './lib/flows.mjs';
+import { ship, syncContact, sendCatchUpWelcome } from './lib/flows.mjs';
+import { mailingAddress, campaignBatches } from './lib/campaign.mjs';
 import { listOrders, markFulfilled } from './lib/orders.mjs';
-import { subscriberCounts, listSubscribers, eraseSubscriber, normalizeEmail, toCsv } from './lib/subscribers.mjs';
+import { subscriberCounts, listSubscribers, eraseSubscriber, normalizeEmail, toCsv, reviewList } from './lib/subscribers.mjs';
 import { json, readBody } from './lib/http.mjs';
 
 const STATUSES = new Set(['pending', 'paid', 'fulfilled', 'shipped', 'cancelled', 'refunded', 'confirmed', 'unsubscribed', 'bounced']);
@@ -26,12 +29,21 @@ export async function route(req, { db, brevo, env }) {
 
   if (req.method === 'GET' && path === 'summary') {
     const orders = await db.query(`SELECT status, count(*)::int AS n, COALESCE(sum(total_cents), 0)::int AS cents FROM orders GROUP BY status`);
-    return json({ subscribers: await subscriberCounts(db), orders, test: !/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? '') });
+    const subscribers = await subscriberCounts(db);
+    const [{ n: review }] = await db.query(`SELECT count(*)::int AS n FROM subscribers WHERE review_note IS NOT NULL AND status <> 'erased'`);
+    const addr = mailingAddress(env);
+    const campaign = {
+      ready: addr.ok, reason: addr.ok ? null : addr.reason,
+      recipients: subscribers.confirmed ?? 0, days: campaignBatches(subscribers.confirmed ?? 0),
+      welcomeList: !!brevo.welcomeListId,
+    };
+    return json({ subscribers, orders, review, campaign, test: !/^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? '') });
   }
+  if (req.method === 'GET' && path === 'review') return json({ people: await reviewList(db) });
   if (req.method === 'GET' && path === 'orders') return json({ orders: await listOrders(db, { status: status(url) }) });
   if (req.method === 'GET' && path === 'subscribers.csv') {
     const rows = await listSubscribers(db, { status: status(url) });
-    return new Response(toCsv(rows, ['email', 'status', 'source', 'interests', 'tags', 'consent_at', 'confirmed_at', 'unsubscribed_at', 'created_at']), {
+    return new Response(toCsv(rows, ['email', 'status', 'source', 'source_detail', 'interests', 'tags', 'signup_at', 'consent_at', 'confirmed_at', 'unsubscribed_at', 'created_at']), {
       headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="hyphi-subscribers.csv"', 'cache-control': 'no-store' },
     });
   }
@@ -52,8 +64,20 @@ export async function route(req, { db, brevo, env }) {
     await deleteContact(brevo, email);
     return json({ erased: !!row });
   }
+  if (path === 'subscribers/review') {
+    const email = normalizeEmail(body.email);
+    if (!email) return json({ error: 'Valid email required' }, 400);
+    if (body.action === 'welcome') return json(await sendCatchUpWelcome({ db, brevo }, email));
+    if (body.action === 'dismiss') {
+      const rows = await db.query(`UPDATE subscribers SET review_note = NULL WHERE email = $1 RETURNING id`, [email]);
+      return json({ dismissed: rows.length > 0 });
+    }
+    return json({ error: 'action must be welcome or dismiss' }, 400);
+  }
   if (path === 'subscribers/resync') {
-    const subs = await db.query(`SELECT * FROM subscribers WHERE status = 'confirmed' AND brevo_synced_at IS NULL ORDER BY id LIMIT 50`);
+    // Imported people wait until a separate welcome list exists (see lib/flows.mjs contactLists).
+    const subs = await db.query(`SELECT * FROM subscribers WHERE status = 'confirmed' AND brevo_synced_at IS NULL
+                                 AND ($1 OR imported_from IS NULL) ORDER BY id LIMIT 50`, [!!brevo.welcomeListId]);
     let synced = 0;
     for (const s of subs) if (await syncContact({ db, brevo }, s)) synced++;
     return json({ candidates: subs.length, synced });

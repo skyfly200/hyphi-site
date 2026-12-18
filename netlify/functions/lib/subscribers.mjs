@@ -102,9 +102,16 @@ export function brevoAttributes(sub) {
   };
 }
 
-export async function markSynced(db, id, contactId) {
-  await db.query(`UPDATE subscribers SET brevo_synced_at = now(), brevo_contact_id = COALESCE($2, brevo_contact_id) WHERE id = $1`,
-    [id, contactId ?? null]);
+export async function markSynced(db, id, contactId, welcomed = false) {
+  await db.query(`UPDATE subscribers SET brevo_synced_at = now(), brevo_contact_id = COALESCE($2, brevo_contact_id),
+                    welcome_sent_at = CASE WHEN $3 THEN COALESCE(welcome_sent_at, now()) ELSE welcome_sent_at END
+                  WHERE id = $1`, [id, contactId ?? null, welcomed]);
+}
+
+/** Rows marked for Skyler's decision (e.g. joined in Mailchimp with no welcome on record). */
+export async function reviewList(db) {
+  return db.query(`SELECT email, status, source_detail, signup_at, review_note FROM subscribers
+                   WHERE review_note IS NOT NULL AND status <> 'erased' ORDER BY signup_at NULLS LAST`);
 }
 
 /** Tag a confirmed subscriber as a customer. Returns the row if they are one, else null. */
@@ -169,7 +176,7 @@ export async function subscriberCounts(db) {
 
 export async function listSubscribers(db, { status } = {}) {
   return db.query(
-    `SELECT email, status, source, interests, tags, consent_at, confirmed_at, unsubscribed_at, created_at
+    `SELECT email, status, source, source_detail, interests, tags, signup_at, consent_at, confirmed_at, unsubscribed_at, created_at
      FROM subscribers WHERE ($1::text IS NULL OR status = $1) AND status <> 'erased' ORDER BY created_at`, [status ?? null]);
 }
 

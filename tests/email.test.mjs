@@ -54,7 +54,8 @@ test('webhook bearer check', () => {
 
 test('brevoConfig reads env names only', () => {
   const c = brevoConfig({ BREVO_API_KEY: 'k', BREVO_SENDER_EMAIL: 's@x.co', BREVO_LIST_ID: '3' });
-  assert.deepEqual(c, { key: 'k', sender: { email: 's@x.co', name: 'Hyphi' }, listId: 3 });
+  assert.deepEqual(c, { key: 'k', sender: { email: 's@x.co', name: 'Hyphi' }, listId: 3, welcomeListId: null });
+  assert.equal(brevoConfig({ BREVO_WELCOME_LIST_ID: '4' }).welcomeListId, 4);
 });
 
 const order = { id: 12, currency: 'usd', subtotal_cents: 6000, shipping_cents: 650, tax_cents: 0, total_cents: 6650,

@@ -1,0 +1,20 @@
+# Static site, no build step (publish directory stays as set in the Netlify UI).
+# Netlify Functions power the shop's Stripe checkout; see docs/shop-plan.md.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+# Shop admin and email-confirm pages: never indexed, cached or framed.
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
+
+[[headers]]
+  for = "/subscribe/*"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+    Referrer-Policy = "no-referrer"

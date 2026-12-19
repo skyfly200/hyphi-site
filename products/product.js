@@ -111,15 +111,12 @@
 
 /* Sign-up modal.
  *
- * Any [data-signup="<product>"] link opens a Mailchimp sign-up dialog. The
- * product is sent as the PRODUCT merge field, so the audience needs a text
- * field with that merge tag (Audience → Settings → Audience fields). Without
- * JS the link falls back to the homepage sign-up form.
+ * Any [data-signup="<product>"] link opens a sign-up dialog that posts to
+ * /api/subscribe (Neon list, Brevo email, double opt-in). The product slug is
+ * stored as an interest, so launch emails can go to the people waiting on it.
+ * Without JS the link falls back to the homepage sign-up form.
  */
 (() => {
-  const MC_ACTION = 'https://art.us6.list-manage.com/subscribe/post?u=ac305ca222d2841ab524e6ea3&id=4baeb2e2b3&f_id=00d41de2f0';
-  const MC_HONEYPOT = 'b_ac305ca222d2841ab524e6ea3_4baeb2e2b3';
-
   const triggers = document.querySelectorAll('[data-signup]');
   if (!triggers.length) return;
 
@@ -130,29 +127,28 @@
     <button type="button" class="signup-close" aria-label="Close">×</button>
     <p class="signup-eyebrow">Be early</p>
     <h2 id="signup-modal-title">Get <strong></strong> updates</h2>
-    <p class="signup-copy">News on this product, plus new releases and deals. No spam.</p>
-    <form method="post" target="_blank" novalidate>
-      <input type="hidden" name="PRODUCT">
+    <p class="signup-copy" role="status" aria-live="polite">News on this product, plus new releases and deals. No spam.</p>
+    <form novalidate>
       <div style="position:absolute;left:-5000px" aria-hidden="true">
-        <input type="text" name="${MC_HONEYPOT}" tabindex="-1" value="">
+        <input type="text" name="website" tabindex="-1" value="" autocomplete="off">
       </div>
       <div class="signup-field">
-        <input type="email" name="EMAIL" placeholder="your@email.com" autocomplete="email" required aria-label="Email">
+        <input type="email" name="email" placeholder="your@email.com" autocomplete="email" required aria-label="Email">
         <button type="submit">Notify me</button>
       </div>
     </form></div>`;
   document.body.append(dialog);
 
   const form = dialog.querySelector('form');
-  form.action = MC_ACTION;
-  const productField = form.elements.PRODUCT;
-  const email = form.elements.EMAIL;
+  const email = form.elements.email;
+  const button = form.querySelector('button');
   const copy = dialog.querySelector('.signup-copy');
   const defaultCopy = copy.textContent;
+  let interest = '';
 
   triggers.forEach(el => el.addEventListener('click', e => {
     e.preventDefault();
-    productField.value = el.dataset.signup;
+    interest = el.dataset.signup;
     copy.textContent = defaultCopy;
     dialog.querySelector('h2 strong').textContent =
       el.dataset.signupName || document.querySelector('.info h1')?.textContent.trim() || 'Hyphi';
@@ -164,12 +160,23 @@
   // Click on the backdrop closes it.
   dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
-  form.addEventListener('submit', e => {
-    if (!email.checkValidity()) { e.preventDefault(); email.reportValidity(); return; }
-    // Mailchimp opens in a new tab; leave a thank-you here.
-    setTimeout(() => {
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!email.checkValidity()) { email.reportValidity(); return; }
+    button.disabled = true;
+    try {
+      const res = await fetch('/api/subscribe', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: email.value, source: 'product', interest, website: form.elements.website.value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error);
       form.reset();
-      copy.textContent = 'Thanks! Check the new tab to confirm your subscription.';
-    }, 0);
+      copy.textContent = 'Almost there: check your inbox for a link to confirm.';
+    } catch (err) {
+      copy.textContent = err.message || 'Something went wrong. Please try again in a minute.';
+    } finally {
+      button.disabled = false;
+    }
   });
 })();

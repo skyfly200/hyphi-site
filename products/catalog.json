@@ -1,0 +1,113 @@
+{
+  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch.",
+  "currency": "usd",
+  "testMode": true,
+  "enabled": true,
+  "shipping": {
+    "_readme": "Live rates come from EasyPost once the buyer enters an address (see docs/shop-plan.md). There is no flat fallback: if EasyPost is not set up or does not answer, checkout stops and the buyer cannot pay.",
+    "countries": ["US", "CA"],
+    "countriesPlaceholder": false,
+    "_countriesNote": "US and Canada only at launch (Skyler, Dec 15). Other countries wait on a customs plan",
+    "calculated": true,
+    "handling": 0,
+    "_handlingNote": "No handling fee (Skyler, Dec 15). Packing cost is added into the shipping rate instead, from SHIP_PACKAGING_CENTS in Netlify (see docs/shop-plan.md).",
+    "maxOptions": 3,
+    "packaging": { "weightOz": 3, "placeholder": true, "_note": "Box and tape per order. 3 oz fits the Clip's 8 x 4 x 4 in box (estimate)." }
+  },
+  "products": [
+    {
+      "slug": "glow-flora-clip",
+      "name": "Glow Flora Clip",
+      "status": "available",
+      "price": 3000,
+      "maxQty": 10,
+      "image": "/products/glow-flora-clip/images/01.jpg",
+      "ship": { "weightOz": 1.3, "lengthIn": 8, "widthIn": 4, "heightIn": 4, "hsCode": "940542", "customsDescription": "LED decorative light", "placeholder": true, "_note": "Clip 16.5 g (weighed Dec 15) plus a printed cradle of about 20 g. Ships with one stem bend of about 90 degrees in an 8 x 4 x 4 in box, flower held clear of the walls. About 4.3 oz packed with the box. Confirm the fit with the folded flower's 3D model and a real pack." },
+      "options": [
+        {
+          "id": "color",
+          "label": "Flower color",
+          "type": "swatch",
+          "_todo": "Each new filament color must pass a hinge crack test before it is added (Skyler, Dec 12).",
+          "choices": [
+            { "id": "white", "label": "White", "swatch": "#f4efe6", "delta": 0 },
+            { "id": "red",   "label": "Red",   "swatch": "#c8202f", "delta": 0 },
+            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 }
+          ]
+        },
+        {
+          "id": "finish",
+          "label": "Flower finish",
+          "type": "choice",
+          "_readme": "All finishes cost the same (Skyler, Dec 12).",
+          "choices": [
+            { "id": "textured",    "label": "Textured",           "delta": 0 },
+            { "id": "glossy",      "label": "Glossy",             "delta": 0 },
+            { "id": "holographic", "label": "Glossy holographic", "delta": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "glow-flora-home",
+      "name": "Glow Flora Home",
+      "status": "coming-soon",
+      "_statusNote": "Coming soon, no checkout, until a full product revision: circuit board, case and stem manufacturing (Skyler, Dec 15).",
+      "price": 14900,
+      "placeholder": true,
+      "maxQty": 4,
+      "image": "/products/glow-flora-home/images/01.jpg",
+      "ship": { "weightOz": 32, "lengthIn": 12, "widthIn": 10, "heightIn": 10, "hsCode": "940542", "customsDescription": "LED decorative lamp", "placeholder": true },
+      "options": [
+        {
+          "id": "blooms",
+          "label": "Blooms",
+          "type": "choice",
+          "placeholder": true,
+          "choices": [
+            { "id": "3", "label": "3 blooms", "delta": 0 },
+            { "id": "4", "label": "4 blooms", "delta": 2000 },
+            { "id": "5", "label": "5 blooms", "delta": 4000 }
+          ]
+        },
+        {
+          "id": "pot",
+          "label": "Pot",
+          "type": "swatch",
+          "placeholder": true,
+          "choices": [
+            { "id": "black",      "label": "Matte black", "swatch": "#1b1b22", "delta": 0 },
+            { "id": "terracotta", "label": "Terracotta",  "swatch": "#c4693f", "delta": 0 }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "smart-sprout",
+      "name": "Smart Sprout",
+      "status": "coming-soon",
+      "_statusNote": "Coming soon, no checkout, until a real JLC quote sets the price (Skyler, Dec 15). Pre-order support stays in the code.",
+      "price": 19900,
+      "placeholder": true,
+      "maxQty": 4,
+      "image": "/products/smart-sprout/images/01.jpg",
+      "ship": { "weightOz": 4, "lengthIn": 6, "widthIn": 4, "heightIn": 3, "hsCode": "940542", "customsDescription": "LED wearable light", "placeholder": true },
+      "options": [
+        {
+          "id": "solid",
+          "label": "Bloom shape",
+          "type": "choice",
+          "preview": "solid",
+          "note": "From the V2 LED flex layouts. One LED per face; edge length sized to fit the stem.",
+          "choices": [
+            { "id": "tetra",  "label": "Tetrahedron",  "meta": "4 faces · 4 LEDs · 32 mm edge", "delta": 0 },
+            { "id": "cube",   "label": "Cube",         "meta": "6 faces · 6 LEDs · 23 mm edge", "delta": 0 },
+            { "id": "octa",   "label": "Octahedron",   "meta": "8 faces · 8 LEDs · 28 mm edge", "delta": 0 },
+            { "id": "dodeca", "label": "Dodecahedron", "meta": "12 faces · 12 LEDs · 14 mm edge", "delta": 0, "default": true },
+            { "id": "icosa",  "label": "Icosahedron",  "meta": "20 faces · 20 LEDs · 21 mm edge",  "delta": 0 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Order received - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/products/glow-flora-clip/">Glow Flora Clip</a></li>
+    <li><a href="/products/glow-flora-home/">Glow Flora Home</a></li>
+    <li><a href="/products/smart-sprout/">Smart Sprout</a></li>
+  </ul>
+</nav>
+
+<main class="checkout-page order-result" data-state="loading">
+  <!-- success.js asks /api/order-status what happened and shows one of these. -->
+  <div class="bloom" aria-hidden="true">
+    <div class="bloom-halo"></div>
+    <svg viewBox="-100 -100 200 200">
+      <defs>
+        <linearGradient id="petal" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffb38f"/>
+          <stop offset="45%" stop-color="#ff6b35"/>
+          <stop offset="100%" stop-color="#7b5cfa"/>
+        </linearGradient>
+        <radialGradient id="core" cx="40%" cy="38%" r="60%">
+          <stop offset="0%" stop-color="#f3c9ff"/>
+          <stop offset="50%" stop-color="#b04bd6"/>
+          <stop offset="100%" stop-color="#3a0a52"/>
+        </radialGradient>
+      </defs>
+      <g class="petals">
+        <path style="--i:0" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:1" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:2" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:3" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:4" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:5" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:6" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+        <path style="--i:7" d="M0 -12 C 18 -30 16 -66 0 -82 C -16 -66 -18 -30 0 -12 Z"/>
+      </g>
+      <circle class="bloom-core" r="15" fill="url(#core)"/>
+    </svg>
+    <span class="spore" style="--x:-70px;--d:0s"></span>
+    <span class="spore" style="--x:-30px;--d:1.4s"></span>
+    <span class="spore" style="--x:20px;--d:.7s"></span>
+    <span class="spore" style="--x:60px;--d:2.1s"></span>
+    <span class="spore" style="--x:-50px;--d:2.8s"></span>
+    <span class="spore" style="--x:40px;--d:3.5s"></span>
+  </div>
+
+  <section data-show="loading">
+    <h1>One <strong>moment</strong></h1>
+    <p role="status">Confirming your order…</p>
+  </section>
+  <section data-show="paid" hidden>
+    <div class="glow-stage" data-stage-slot></div>
+    <p class="order-eyebrow">Order confirmed<span data-ref></span></p>
+    <h1>Thank <strong>you</strong></h1>
+    <p class="order-lede">Your order is in. Here is what you got and what happens next.</p>
+    <div data-order-slot></div>
+    <ol class="next-steps">
+      <li><span class="step-n">01</span><strong>Receipt</strong><span>Stripe is emailing your receipt now.</span></li>
+      <li><span class="step-n">02</span><strong>Built by hand</strong><span>We make and test every piece by hand. Pre-orders ship as soon as they are ready.</span></li>
+      <li><span class="step-n">03</span><strong>On its way</strong><span>We email you when your order ships.</span></li>
+    </ol>
+    <p class="order-help">Questions about your order? Reply to the receipt email.</p>
+    <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
+  </section>
+  <section data-show="pending" hidden>
+    <div class="glow-stage" data-stage-slot></div>
+    <p class="order-eyebrow">Confirming payment<span data-ref></span></p>
+    <h1>Almost <strong>there</strong></h1>
+    <p>Your payment went through to Stripe and we are confirming it now. You will get a receipt by email once it is done. There is no need to order again.</p>
+    <div data-order-slot></div>
+    <div class="actions"><a class="btn-primary" href="/#products">Keep exploring</a></div>
+  </section>
+  <section data-show="shipping" hidden>
+    <h1>Not <strong>charged</strong></h1>
+    <p>We couldn't confirm a shipping price for your order, so we released the hold on your card and nothing was charged. Your bank may show a pending amount for a few days before it disappears.</p>
+    <p>Your cart is still saved. Please try checkout again.</p>
+    <div class="actions"><a class="btn-primary" href="/checkout/">Try checkout again</a><a class="btn-ghost" href="/#products">Back to products</a></div>
+  </section>
+  <section data-show="unpaid" hidden>
+    <h1>Not <strong>finished</strong></h1>
+    <p>This checkout wasn't completed, so nothing was charged. Your cart is still saved.</p>
+    <div class="actions"><a class="btn-primary" href="/checkout/">Go to checkout</a><a class="btn-ghost" href="/#products">Back to products</a></div>
+  </section>
+  <section data-show="error" hidden>
+    <h1>Thank <strong>you</strong></h1>
+    <p>We couldn't load your order details just now. If you finished paying, Stripe will email your receipt, and you don't need to order again.</p>
+    <div class="actions"><button type="button" class="btn-primary" data-retry>Check again</button><a class="btn-ghost" href="/#products">Back to products</a></div>
+  </section>
+
+  <!-- Filled by success.js from the order summary; text only, no HTML from the server. -->
+  <template id="order-card">
+    <div class="order-card">
+      <div class="order-card-head"><span>Your order</span><span data-count></span></div>
+      <ul class="order-items"></ul>
+      <dl class="order-totals"></dl>
+    </div>
+  </template>
+</main>
+
+<footer>
+  <a href="/">← Hyphi home</a>
+  <span>© 2026 Hyphi</span>
+</footer>
+
+<script src="/products/shop.js"></script>
+<script src="/products/solids.js"></script>
+<script src="/checkout/success/glow.js"></script>
+<script src="/checkout/success/success.js"></script>
+</body>
+</html>

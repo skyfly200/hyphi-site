@@ -129,7 +129,8 @@
     if (view.dataset.tab !== id) view.replaceChildren(h('p', { className: 'sub' }, 'Loading…'));
     view.dataset.tab = id;
     try {
-      const [nodes] = await Promise.all([VIEWS[id](), refresh()]);
+      const fresh = refresh();   // the views show counts from it
+      const [nodes] = await Promise.all([VIEWS[id](fresh), fresh]);
       if (mine === drawing) view.replaceChildren(...nodes.flat().filter(Boolean));
     } catch (e) {
       if (e instanceof SignedOut || mine !== drawing) return;
@@ -216,8 +217,8 @@
   }
 
   const VIEWS = {
-    async orders() {
-      const { orders } = await api(`orders?view=${orderView}`);
+    async orders(fresh) {
+      const [{ orders }] = await Promise.all([api(`orders?view=${orderView}`), fresh]);
       return [
         h('div', { className: 'seg', role: 'group', 'aria-label': 'Which orders' }, ORDER_VIEWS.map(([id, label]) =>
           h('button', { type: 'button', 'aria-pressed': String(id === orderView), onclick: () => { orderView = id; show(); } }, label,
@@ -226,8 +227,8 @@
       ];
     },
 
-    async preorders() {
-      const [{ waiting, interest }, { orders }] = await Promise.all([api('preorders'), api('orders?view=preorder')]);
+    async preorders(fresh) {
+      const [{ waiting, interest }, { orders }] = await Promise.all([api('preorders'), api('orders?view=preorder'), fresh]);
       const open = catalog.products.filter(p => p.status === 'preorder').map(p => p.name);
       return [
         h('p', { className: 'sub' }, open.length ? `Open for pre-order now: ${open.join(', ')}.` : 'No product is open for pre-order now. Paid pre-orders wait here until you release them.'),

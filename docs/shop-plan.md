@@ -138,6 +138,7 @@ The table `product_terms` holds the brand's own terms for each product (line, fo
 `/admin/` needs a personal sign-in: email and password, then a cookie for 30 days (`lib/auth.mjs`). Five wrong passwords lock the account for 15 minutes.
 
 - **First sign-in, or a forgotten password:** `DATABASE_URL=... SITE_URL=https://hyphi.art npm run admin:invite` prints a setup link. It works once, for 7 days. The link is a key to the shop. Do not post it.
+- **Sample orders:** `/admin/?sample` shows the page with made-up orders (`admin/sample.js`). It works on previews without a database, and is off on hyphi.art.
 - **Orders:** To pack, Packed, Shipped, Refunded, Not paid. Each item shows its design, "Open in 3D" and "Design file". "Ship and email buyer" sends the shipping email once. Refunds are made in Stripe; the order links there.
 - **Pre-orders:** a paid order with a pre-order item waits here and cannot be packed or shipped until it is released, one order or a whole product at a time. It also shows how many confirmed subscribers asked about each product. This works while no product is on pre-order. To open pre-orders for a product, set its status to `preorder` in `catalog.json`.
 - **Designs:** the latest saved designs, and per product how many were saved, shared, put in a cart and ordered.

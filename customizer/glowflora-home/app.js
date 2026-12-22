@@ -140,6 +140,16 @@ const stage = createStage({
   }),
 });
 const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit, markDirty } = stage;
+// When a setting changes, zoom in on what it changes: the pattern on the base, or the blooms.
+const ELEVATION = { side: 18, top: 58, both: 32 };
+function featureBase(face = "both") {
+  const box = new THREE.Box3().expandByObject(parts.shell.group).expandByObject(parts.lid.group);
+  if (face === "side") box.max.z -= 18;     // the wall, without most of the lid
+  stage.focus(box, ELEVATION[face]);
+}
+function featureBlooms() {
+  stage.focus(new THREE.Box3().expandByObject(parts.blooms.group), 20);
+}
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
 for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band", bandMat], ["board", boardMat], ["stems", stemMat], ["blooms", petalMat]]) parts[id].materials.add(m);
 
@@ -393,30 +403,49 @@ function buildBlooms() {
   const n = Number(state.blooms);
   const branches = new THREE.Group();
   branches.userData.branches = true;
-  const start = new THREE.Vector3(0, 0, 134);
+  // One stem rises from the nut. The top bloom ends the stem, leaning a little; the others branch off lower down.
+  // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out.
+  const BASE_Z = 134, TOP_Z = 228 + 8 * (n - 3);
   let top = new THREE.Vector3();
-  for (let k = 0; k < n; k++) {
-    const a = (2 * Math.PI * k) / n + 0.35;
-    const reach = 34 + 14 * ((k * 7) % 3);
-    const h = 228 + 34 * ((k * 5) % n) / n + 14 * (k % 2);
-    const tip = new THREE.Vector3(reach * Math.cos(a), reach * Math.sin(a), h);
-    const curve = new THREE.CatmullRomCurve3([start, new THREE.Vector3(0, 0, 150), new THREE.Vector3(tip.x * 0.35, tip.y * 0.35, 170 + (h - 170) * 0.3), new THREE.Vector3(tip.x * 0.85, tip.y * 0.85, h - 34), tip]);
+  const arc = (start, az, tilt0, tilt1, len) => {
+    // a curve whose lean from vertical goes evenly from tilt0 to tilt1 along its length
+    const pts = [start.clone()], dir = new THREE.Vector3(Math.cos(az), Math.sin(az), 0);
+    const p = start.clone(), N = 24;
+    for (let i = 1; i <= N; i++) {
+      const t = THREE.MathUtils.lerp(tilt0, tilt1, (i - 0.5) / N);
+      p.addScaledVector(dir, (Math.sin(t) * len) / N).add(new THREE.Vector3(0, 0, (Math.cos(t) * len) / N));
+      pts.push(p.clone());
+    }
+    return new THREE.CatmullRomCurve3(pts);
+  };
+  const stems = [];
+  const lead = 0.35;   // azimuth of the top bloom's lean
+  stems.push(arc(new THREE.Vector3(0, 0, BASE_Z), lead, 0, deg(18), TOP_Z - BASE_Z + 4));
+  for (let k = 0; k < n - 1; k++) {
+    // spread round the main stem: with 3 blooms, the two branches lean left and right of the top bloom
+    const a = n === 3 ? lead + Math.PI * (k ? 1.88 : 1.12) : lead + (2 * Math.PI * (k + 0.5)) / (n - 1);
+    const u = (k + 1) / n;                                       // up the main stem
+    const start = stems[0].getPointAt(Math.min(0.85, 0.28 + 0.6 * u));
+    const len = 40 + 12 * (1 - u);                               // lower branches reach further
+    stems.push(arc(start, a, deg(20), deg(58 + 10 * (1 - u)), len));
+  }
+  for (const curve of stems) {
     branches.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 3, 10, false), stemMat));
+    const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize();
     const b = bloomMesh();
     b.position.copy(tip);
-    // face the bloom along the stem end, tipped out a little
-    const dir = curve.getTangent(1).normalize();
+    // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     parts.blooms.group.add(b);
     const light = new THREE.PointLight(0xffffff, 0, 120, 1.6);
     light.position.copy(tip).addScaledVector(dir, 10);
     parts.blooms.group.add(light);
     bloomLights.push(light);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    s.position.copy(tip).addScaledVector(dir, 6);
-    s.scale.setScalar(34);
-    parts.blooms.group.add(s);
-    bloomSprites.push(s);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    sp.position.copy(tip).addScaledVector(dir, 6);
+    sp.scale.setScalar(34);
+    parts.blooms.group.add(sp);
+    bloomSprites.push(sp);
     if (tip.z > top.z) top = tip;
   }
   parts.stems.group.add(branches);
@@ -566,13 +595,16 @@ let seedTimer = 0;
 const regrow = () => { syncSize(); writeHash(); renderSummary(); growPattern(); };
 $("seed").addEventListener("input", () => {
   state.seed = $("seed").value;
+  featureBase();
   clearTimeout(seedTimer);
   seedTimer = setTimeout(regrow, 600);
 });
-$("seed-random").onclick = () => { state.seed = randomSeed(); $("seed").value = state.seed; regrow(); };
-$("side-pattern").onchange = () => { state.sidePattern = $("side-pattern").value; regrow(); };
-$("top-pattern").onchange = () => { state.topPattern = $("top-pattern").value; regrow(); };
+$("seed-random").onclick = () => { state.seed = randomSeed(); $("seed").value = state.seed; featureBase(); regrow(); };
+$("side-pattern").onchange = () => { state.sidePattern = $("side-pattern").value; featureBase("side"); regrow(); };
+$("top-pattern").onchange = () => { state.topPattern = $("top-pattern").value; featureBase("top"); regrow(); };
 let scaleTimer = 0;
+$("scale").addEventListener("change", () => featureBase());
+$("depth").addEventListener("change", () => featureBase("side"));
 $("scale").oninput = () => {
   state.scale = String($("scale").value / 10);
   $("scale-out").textContent = `${Number(state.scale).toFixed(1)}x`;
@@ -586,9 +618,9 @@ $("depth").oninput = () => {
   cancelAnimationFrame(depthFrame);
   depthFrame = requestAnimationFrame(() => { buildCase(); writeHash(); });
 };
-$("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); renderSummary(); buildBlooms(); refit(); };
-$("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); renderSummary(); };
-$("paper").onchange = () => { state.paper = $("paper").value; petalMat.color.setHex(PAPERS[state.paper][1]); writeHash(); markDirty(); };
+$("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); renderSummary(); buildBlooms(); featureBlooms(); };
+$("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); renderSummary(); featureBase(); };
+$("paper").onchange = () => { state.paper = $("paper").value; petalMat.color.setHex(PAPERS[state.paper][1]); writeHash(); markDirty(); featureBlooms(); };
 setupShare($("share"), hash);
 
 // control

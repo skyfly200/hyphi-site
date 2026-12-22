@@ -46,3 +46,11 @@ Differences from the print files:
 - The skin and inner wall of the shell are separate surfaces, not one solid.
 
 To check: open the customizer with `#seed=glowflora&sp=<option>&tp=<option>` and compare with `hardware/glowflora-home/v2s-shell-redesign/renders/gfh_v2s_E4_7patterns_hero_2026-12-22b.jpg`.
+
+## Zoom to the change, and stems that bend out (Dec 22, later)
+
+Skyler: the view should zoom in on what a setting changes, above all the pattern when the seed changes; and the stems bend straight out from where they join, so the flowers face out, with no S bend back up.
+
+- A new seed, a pattern, size, depth or pot change zooms to the base (side pattern: low view; top pattern: high view; the rest: a 3/4 view). Blooms or paper zoom to the flowers. The camera keeps its direction round the planter. Fit view goes back to the whole planter. (`focus()` in `shared/stage.js`.)
+- Stems: one stem rises from the nut and ends in the top bloom, leaning about 18 degrees. The other blooms branch off it lower down, and each branch only leans further out along its length (20 to 58-68 degrees), so its bloom faces out. Reference: the event photo of the Planter.
+- Checked: desktop 1300 x 850 and phone 390 x 844, no console errors.

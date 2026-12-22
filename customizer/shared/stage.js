@@ -314,8 +314,7 @@ export function createStage(o) {
     for (const p of Object.values(parts)) if (p.ready) box.expandByObject(p.group);
     return box;
   }
-  function moveCamera(dir, instant) {
-    const box = visibleBox();
+  function moveCamera(dir, instant, box = visibleBox()) {
     if (box.isEmpty()) return;
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     // fit the model in the part of the canvas that the drawer or sheet does not cover
@@ -343,6 +342,18 @@ export function createStage(o) {
     const dir = fitted ? camera.position.clone().sub(controls.target) : VIEWS.iso.clone();
     fitted = true;
     moveCamera(dir, instant);
+  }
+  /**
+   * Zoom in on part of the product, to show what a setting just changed. box: what to show (world space).
+   * elevation: view angle above the horizon in degrees; the camera keeps its current direction round the product.
+   */
+  function focus(box, elevation = 30) {
+    if (!box || box.isEmpty()) return;
+    const d = camera.position.clone().sub(controls.target);
+    const az = Math.atan2(d.y, d.x), el = THREE.MathUtils.degToRad(elevation);
+    userMoved = true;            // keep the close view; Fit view goes back to the whole product
+    fitted = true;
+    moveCamera(new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)), false, box);
   }
   /** Fit again from the start view, unless the person has framed the view themselves. */
   function refit(instant = true) {
@@ -575,7 +586,7 @@ export function createStage(o) {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
     busy, busyText, showError,
-    applyExplode, applyXray, applySelection, setMode, select, fit, refit, resize, refreshInfo,
+    applyExplode, applyXray, applySelection, setMode, select, fit, refit, focus, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests

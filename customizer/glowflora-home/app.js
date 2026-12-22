@@ -1,4 +1,4 @@
-// Hyphi Root full-page 3D customizer.
+// Hyphi Planter full-page 3D customizer.
 // Case parts are the current CAD rebuild (hardware/glowflora-home/v2-rebuild, "v2r"), baked to GLB in ./models.
 // The shell and the lid are drawn here as surfaces of revolution, so the seeded pattern can be pressed into them
 // and so a new case profile (the tapered redesign) only needs new numbers below.
@@ -515,7 +515,7 @@ $("speed").oninput = () => { state.speed = $("speed").value / 100; $("speed-out"
 const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", syncMotion);
 
-// cart: only when the shop sells Hyphi Root. The whole design goes with it; blooms and pot set the price.
+// cart: only when the shop sells Hyphi Planter. The whole design goes with it; blooms and pot set the price.
 async function setupCart() {
   const reason = $("cart-reason");
   try {
@@ -527,7 +527,7 @@ async function setupCart() {
     renderSummary();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
-      reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Root is coming soon. Orders are not open yet." : "Hyphi Root is not on sale right now.";
+      reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Planter is coming soon. Orders are not open yet." : "Hyphi Planter is not on sale right now.";
       return;
     }
     $("add-cart").disabled = false;

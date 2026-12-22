@@ -3,7 +3,7 @@
  * window.HyphiGlow.render(item, catalog, { small }) returns an element that
  * shows the product the buyer configured, switched on:
  *   - Hyphi Stem: origami lily in the chosen filament color and finish
- *   - Hyphi Root: 3 to 5 blooms on stems in the chosen pot color
+ *   - Hyphi Planter: 3 to 5 blooms on stems in the chosen pot color
  *   - Hyphi Sprout: the chosen bloom shape, using products/solids.js
  * These are drawings, not photos. Colors come from products/catalog.json,
  * never from the server, and all SVG is built with DOM calls.
@@ -125,7 +125,7 @@
     return { svg, label: [color?.label, choice(product, 'finish', options?.finish)?.label].filter(Boolean).join(' · ') };
   }
 
-  /* ── Hyphi Root: blooms on stems in a pot ── */
+  /* ── Hyphi Planter: blooms on stems in a pot ── */
   const HOME_LAYOUT = {
     3: [[-42, -42, -24], [8, -78, 4], [46, -30, 30]],
     4: [[-52, -30, -32], [-14, -78, -8], [26, -66, 14], [54, -18, 36]],

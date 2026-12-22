@@ -1,7 +1,7 @@
-// Hyphi Root pattern worker: grows the side and top height maps from a seed with the shared
+// Hyphi Planter pattern worker: grows the side and top height maps from a seed with the shared
 // pattern engine (../src/patterns.js and ../src/seed.js, unchanged). Height 1 = surface, lower = groove.
 //
-// The engine draws at Hyphi Sprout size (cells about 2 mm). Hyphi Root is 106 mm across, so the
+// The engine draws at Hyphi Sprout size (cells about 2 mm). Hyphi Planter is 106 mm across, so the
 // pattern is drawn in "pattern units" and every unit is SCALE mm on the case.
 //
 // Sides: the round shell is unrolled into a strip, s = arc length (0 .. 2 pi R) by z. The strip ends meet

@@ -3,13 +3,13 @@
 
 .names h1 { font: 400 clamp(3.2rem, 9vw, 6.4rem)/.95 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1.6rem; }
 .names h2 { font: 400 clamp(2rem, 4.5vw, 2.8rem)/1.05 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1rem; }
-.names p, .names li { max-width: 62ch; color: var(--quiet); }
+.names p { max-width: 62ch; color: var(--quiet); }
 .names p { text-wrap: pretty; }
 .names p + p { margin-top: .9rem; }
 .names .lead { font-size: 1.25rem; line-height: 1.55; color: var(--text); }
 .names .since { margin-top: 1.4rem; color: var(--text); }
 .names section { margin-top: 4.5rem; scroll-margin-top: 5.5rem; }
-.names p a, .names li a { color: var(--text); text-decoration-color: var(--accent); text-underline-offset: .25em; }
+.names p a { color: var(--text); text-decoration-color: var(--accent); text-underline-offset: .25em; }
 .names a:hover { color: var(--accent); }
 .names a:focus-visible, .renamed a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
@@ -32,11 +32,6 @@
 .pairs .new a { display: inline-block; }
 .pairs .tag { display: none; }
 .names .after { margin-top: 1.2rem; }
-
-.names ul { margin: 0; padding-left: 1.2rem; }
-.names li { padding-left: .3rem; margin-top: .7rem; }
-.names li::marker { color: var(--accent); }
-.names li b { font-weight: 500; color: var(--text); }
 
 @media (max-width: 820px) {
   .names { padding: 7rem 1rem 3.5rem; }

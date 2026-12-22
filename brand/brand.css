@@ -49,8 +49,29 @@
 .brand .grid th span, .brand .sz th span { font-size: .85rem; color: var(--quiet); }
 .brand .grid { table-layout: fixed; }
 .brand .grid img { width: 100%; max-width: 112px; height: auto; }
-.brand .sz .dim img { opacity: .28; }
+/* accepted and not accepted: always an icon or a word with the color */
+.brand .ic { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 2.2; flex: none; }
+.brand .tg { display: inline-flex; align-items: center; gap: .4rem; font: 500 .8rem/1.3 'DM Sans', sans-serif; margin-bottom: .7rem; }
+.brand .y { --mk: #2fbf7f; --mkt: #5fe3a8; } .brand .n { --mk: #ff4d5e; --mkt: #ff8b96; }
+.brand .tg, .brand .cl .ic { color: var(--mkt); }
+.brand .bxk { border: 2px solid var(--mk); border-radius: var(--r); padding: .9rem; text-align: center; background: #0a0a0f; }
+.brand .bxk > span { display: block; font-size: .9rem; line-height: 1.4; color: var(--quiet); }
+.brand .sz td { border: 0; padding: .3rem .25rem !important; } .brand .sz tbody th { border: 0; }
+.brand .cl { display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; min-height: 6.7rem; padding: .3rem; border: 2px solid var(--mk); border-radius: 6px; background: #0a0a0f; }
+.brand .cl .ic { width: 13px; height: 13px; position: absolute; right: 5px; bottom: 5px; }
+.brand .zoom, .brand .fm { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1rem 0 1.6rem; }
+.brand .zoom img { image-rendering: pixelated; width: 100%; max-width: 160px; height: auto; display: block; margin: 0 auto .6rem; }
+.brand .fm b { display: block; font: 400 1.6rem/1.2 'Bebas Neue', sans-serif; letter-spacing: .04em; }
+.brand .ov { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4rem; margin: 1.6rem 0; }
+.brand .ov img { width: 100%; max-width: 330px; height: auto; display: block; margin: 0 auto .8rem; }
+.brand .spc { max-width: 560px; margin: 1.6rem auto; } .brand .spc svg { width: 100%; height: auto; display: block; }
+.brand .right { display: grid; grid-template-columns: 230px 1fr; gap: 2rem; align-items: center; }
+.brand .right img { width: 100%; max-width: 170px; height: auto; display: block; margin: 0 auto; }
+.brand .d3.two3 { grid-template-columns: 1fr 1fr; } .brand .d3 .bxk img { margin-bottom: .7rem; }
+.brand .bw > img { max-width: 360px; border-radius: var(--r); }
+.brand .endw { text-align: center; margin: 1.6rem 0; }
 .brand .sz img { max-width: none; vertical-align: middle; }
+.brand .mm { table-layout: fixed; } .brand .mm th:first-child { width: 26%; }
 .brand .mm td, .brand .mm thead th:not(:first-child) { text-align: center; }
 .brand .sc { overflow-x: auto; }
 
@@ -59,8 +80,9 @@
 .brand .d { background: #0a0a0f; border: 1px solid var(--border); }
 .brand .l { background: #fff; color: #0a0a0f; border: 1px solid #fff; }
 .brand .chips span { display: block; font-size: .85rem; margin-top: .6rem; }
-.brand .cnt { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; margin: 1.4rem 0; text-align: center; }
-.brand .cnt img { width: 100%; max-width: 120px; height: auto; margin: 0 auto; display: block; }
+.brand .cnt { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; margin: 1.4rem 0; text-align: center; }
+.brand .cnt > div { grid-column: span 2; } .brand .cnt > div:nth-child(-n+2) { grid-column: span 3; }
+.brand .cnt img { width: 100%; max-width: 170px; height: auto; margin: 0 auto; display: block; }
 .brand .cnt b { display: block; font: 400 1.7rem/1.3 'Bebas Neue', sans-serif; }
 .brand .cnt span { font-size: .85rem; line-height: 1.35; color: var(--quiet); display: block; }
 .brand .op { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; margin: 1.6rem 0; text-align: center; }
@@ -77,6 +99,7 @@
 .brand .no { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 2.2rem 0 1.6rem; }
 .brand .no div { text-align: center; }
 .brand .no .bx { display: grid; place-items: center; height: 150px; background: #0a0a0f; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; }
+.brand .no .bxk .bx { border: 0; height: 130px; }
 .brand .no img { width: 92px; height: 92px; }
 .brand .no b { display: block; font-weight: 400; font-size: .95rem; margin-top: .5rem; }
 
@@ -135,7 +158,10 @@
   .brand .kb { margin-top: 1.4rem; }
   .brand .rule { grid-template-columns: 1fr; gap: .6rem; }
   .brand .chips, .brand .no, .brand .op { grid-template-columns: 1fr 1fr; }
-  .brand .cnt { grid-template-columns: repeat(3, 1fr); }
+  .brand .cnt { gap: .6rem; } .brand .cnt .bxk { padding: .6rem .3rem; } .brand .tg { font-size: .74rem; gap: .25rem; }
+  .brand .ov, .brand .zoom, .brand .fm { gap: .6rem; } .brand .ov .bxk, .brand .zoom .bxk { padding: .6rem .4rem; } .brand .fm { grid-template-columns: 1fr; }
+  .brand .right { grid-template-columns: 1fr; gap: 1rem; } .brand .d3.two3 { grid-template-columns: 1fr; }
+  .brand .cl { min-height: 5rem; padding: .2rem .2rem 1rem; }
   .brand .sws.six { grid-template-columns: repeat(3, 1fr); }
   .brand .sws, .brand .ph, .brand .d3 { gap: .6rem; }
   .brand .nm div { padding: 1.2rem .8rem; }

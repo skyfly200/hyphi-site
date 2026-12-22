@@ -43,7 +43,7 @@ This replaces the Dec 18 rule (CC BY-SA 4.0 for everything) and the first Dec 22
 
 The geometry generators in the project files (amanitagen, crystalgen, flowergen, fungigen, morel_topper, htm_model, the Smart Sprout pattern JS) use only libraries with permissive licenses: numpy, SciPy, scikit-image, Shapely (BSD), trimesh (MIT), manifold3d (Apache 2.0), Pillow (HPND). These fit MIT.
 
-The six Blender render scripts import `bpy` or `mathutils`: render_amanita.py, render_crystal.py, render_flower.py, render_fungi.py, render_topper.py, topper-mount blrender.py. Blender's license page says scripts that use its Python API must be shared under a GPL-compatible license when published. So these cannot be published as MIT. Skyler decides: publish these six under GPL 3.0 beside the MIT generators, or render without Blender.
+The six Blender render scripts (render_amanita.py, render_crystal.py, render_flower.py, render_fungi.py, render_topper.py, topper-mount blrender.py) import `bpy` or `mathutils`. Blender's license page asks that published scripts using its Python API carry a GPL-compliant license. The FSF lists the Expat license (the MIT text) as GPL-compatible, so MIT works for these too. None of the six copies Blender's own code: each is a short script (80 to 189 lines) that only calls the API.
 
 ## Wiki pages that still state an old rule
 

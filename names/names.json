@@ -1,0 +1,9 @@
+{
+  "_readme": "The one place for the name change. 'changed' is the day the new names go live, as YYYY-MM-DD: set it on launch day, not before. An empty 'new' means that the name is not chosen yet. Fill it in here once and the names page and the product page both show it.",
+  "changed": "",
+  "products": {
+    "glow-flora-clip": { "old": "GlowFlora Clip", "new": "Hyphi Stem" },
+    "smart-sprout":    { "old": "Smart Sprout",   "new": "Hyphi Sprout" },
+    "glow-flora-home": { "old": "GlowFlora Home", "new": "Hyphi Planter" }
+  }
+}

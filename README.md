@@ -2,6 +2,15 @@
 
 Static site for [hyphi.art](https://hyphi.art), deployed on Netlify. No build step: `index.html` is the homepage and each product page lives at `products/<slug>/index.html`, sharing `products/product.css` and `products/product.js`.
 
+## Name changes
+
+`/names/` ties each old product name to its new one. `names/names.json` is the one place to set:
+
+- `changed`: the day the new names go live (`YYYY-MM-DD`). Set it on launch day. Until then the page shows a dashed "the date we set at launch".
+- `new`: a product's new name. Empty means not chosen yet, and the page and the product page say "New name to come".
+
+`names/names.js` also adds one line under each product page's title: "Now called ..." while the title has the old name, and "Formerly ..." once the title has the new one. Run `node --test tests/names.test.mjs` after a change.
+
 ## Product pages
 
 - **Photos:** each `<li data-src="images/NN.jpg" data-label="...">` in a page's `.thumbs` list is one photo slot. Drop a file at that path and it shows up; until then the slot renders a placeholder naming the file it expects.

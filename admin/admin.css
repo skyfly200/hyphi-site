@@ -50,6 +50,7 @@ button:disabled { opacity: .5; cursor: default; }
 .n.hot { background: var(--accent); color: #0a0a0f; }
 .mode { flex: none; font: 400 .72rem/1 'DM Mono', monospace; color: var(--mint); border: 1px solid currentColor; border-radius: 99px; padding: .45em .8em; }
 
+.sample-note { padding: .4rem 1rem; text-align: center; font-size: .85rem; color: var(--mint); border-bottom: 1px solid var(--border); }
 #view { max-width: 60rem; margin: 0 auto; padding: 1.25rem max(1rem, env(safe-area-inset-left)) 5rem; }
 #view > * + * { margin-top: 1rem; }
 h2 { font: 400 1.9rem/1.1 'Bebas Neue', sans-serif; letter-spacing: .03em; }
@@ -80,6 +81,10 @@ h3 { font-size: 1rem; font-weight: 500; }
 .link:hover { text-decoration: underline; }
 address { font-style: normal; font-size: .92rem; overflow-wrap: anywhere; }
 details.more summary { cursor: pointer; color: var(--sub); min-height: 44px; display: flex; align-items: center; font-size: .9rem; }
+details.more summary { list-style: none; gap: .5rem; }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: ''; flex: none; width: .45em; height: .45em; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+details.more[open] summary::before { transform: rotate(45deg); }
 details.more[open] summary { color: var(--text); }
 details.more > div { display: grid; gap: .6rem; }
 .grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }

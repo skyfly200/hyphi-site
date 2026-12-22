@@ -116,7 +116,6 @@
     }));
     $('tabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('mode').hidden = !summary?.test;
-    if (SAMPLE) $('mode').textContent = 'Sample orders';
   }
   async function refresh() { summary = await api('summary'); drawTabs(); }
 
@@ -139,6 +138,7 @@
   }
   async function start(email) {
     $('gate').hidden = true; $('app').hidden = false; $('who').textContent = email;
+    $('sample-note').hidden = !SAMPLE;
     catalog ??= await fetch('/products/catalog.json').then(r => r.json()).catch(() => ({ products: [] }));
     show();
   }
@@ -205,7 +205,7 @@
       const form = h('div', { className: 'row' }, carrier, num,
         o.status === 'shipped' ? [action('Save', send(false)), action('Save and email again', send(true), { confirm: 'Email the buyer?' })]
           : action('Ship and email buyer', send(false), { primary: true, confirm: summary?.email === false ? null : 'Email the buyer?' }));
-      if (o.status === 'paid') kids.push(h('div', { className: 'row' }, action('Packed', post('fulfil', {}, `${ref(o.id)} is packed`), { primary: true })));
+      if (o.status === 'paid') kids.push(h('div', { className: 'row' }, action('Mark as packed', post('fulfil', {}, `${ref(o.id)} is packed`), { primary: true })));
       kids.push(o.status === 'fulfilled' ? form : h('details', { className: 'more' }, h('summary', {}, o.status === 'shipped' ? 'Change tracking' : 'Ship it now'), h('div', {}, form)));
     }
     const notes = h('textarea', { value: o.notes ?? '', maxLength: 2000, 'aria-label': `Private note on ${ref(o.id)}`, placeholder: 'Only you see this' });

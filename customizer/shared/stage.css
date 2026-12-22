@@ -238,4 +238,4 @@ body.cz { overscroll-behavior: none; }
 .cz-note button { min-height: 44px; padding: 0 .7rem; background: none; border: 0; color: var(--focus); }
 .cz-note button:hover { text-decoration: underline; }
 .cz-note .cz-note-x { min-width: 44px; padding: 0; color: var(--text); font-size: 1.2rem; }
-@media (max-width: 720px) { .cz-note { left: 1rem; right: 1rem; max-width: none; } }
+@media (max-width: 720px) { .cz-note { left: 1rem; right: 4.8rem; max-width: none; }  /* clear of the view buttons */ }

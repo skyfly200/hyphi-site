@@ -61,7 +61,7 @@ const state = {
   power: true, room: "dusk", clipOpen: 0,
   explode: 0, xray: false, labels: true, selected: null,
 };
-const hash = hashState(state, { color: "color", finish: "finish", pose: "pose", bend: "bend", light: "light", mode: "mode" });
+const hash = hashState(state, { color: "color", finish: "finish", pose: "pose", bend: "bend", light: "light", mode: "mode" }, "glow-flora-clip");
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -666,7 +666,7 @@ $("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $(
 $("light").onchange = () => { state.light = $("light").value; buildLight(); applyGlow(); writeHash(); renderSummary(); };
 $("power").onchange = () => { state.power = $("power").checked; applySwitch(); applyGlow(); };
 $("room").onchange = () => { state.room = $("room").value; applyGlow(); };
-setupShare($("share"), writeHash);
+setupShare($("share"), hash);
 
 // cart: the Clip is on sale, so this adds the colour and finish from catalog.json
 async function setupCart() {
@@ -686,13 +686,13 @@ async function setupCart() {
     }
     $("add-cart").disabled = false;
     $("add-cart").textContent = catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart";
-    reason.textContent = "Your colour and finish go in the cart. You bend the stem yourself when it arrives.";
+    reason.textContent = "Your colour and finish go in the cart, with the light and pose you picked as a note for us. You bend the stem yourself when it arrives.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
       const max = catalogProduct.maxQty ?? 10;
       const n = Math.max(1, Math.min(max, parseInt($("qty").value, 10) || 1));
       $("qty").value = n;
-      window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish }, n);
+      window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish }, n, hash.settings());
       reason.textContent = n === 1 ? "Added 1 Clip to your cart." : `Added ${n} Clips to your cart.`;
       document.querySelector(".cart-btn")?.click();
     };

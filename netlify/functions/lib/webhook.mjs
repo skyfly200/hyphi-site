@@ -52,7 +52,7 @@ export async function handleEvent(event, deps) {
 
 /**
  * Verify, log once, handle. Returns { status, body } for the HTTP reply.
- * deps: { key, secret, db (or null), brevo, env, origin, catalog }
+ * deps: { key, secret, db (or null), brevo, env, origin, catalog, schema }
  */
 export async function processWebhook(raw, signature, deps) {
   if (!verifySignature(raw, signature, deps.secret)) {

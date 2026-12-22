@@ -1,4 +1,4 @@
-// POST /api/checkout  { items: [{ slug, qty, options }], newsletter? }  ->  { clientSecret, publishableKey }
+// POST /api/checkout  { items: [{ slug, qty, options, design? }], newsletter? }  ->  { clientSecret, publishableKey }
 //
 // Creates a Stripe Checkout Session for the embedded form on /checkout/.
 // Prices come from products/catalog.json, never from the request. Live keys
@@ -8,6 +8,10 @@
 // with live EasyPost rates once the buyer finishes their address. Payment is
 // only a card hold (capture_method=manual): lib/settle.mjs captures it once it
 // sees a real EasyPost rate, or releases it if the placeholder was paid.
+//
+// Design: `design` is the customizer's settings (seed, patterns, ...). It is
+// checked against products/design-schema.json and stored with the order line
+// (lib/designs.mjs). It never changes the price.
 //
 // Order record: a `pending` row goes into Neon (lib/orders.mjs) as soon as
 // the session exists; the webhook marks it paid. If the database is down the
@@ -22,12 +26,14 @@
 //
 // Errors reply { error, code } with code closed | unavailable | cart | sold_out | bad_request.
 import catalog from '../../products/catalog.json';
+import schema from '../../products/design-schema.json';
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
 import { checkoutParams } from './lib/session.mjs';
 import { isTaxSetupError } from './lib/tax.mjs';
 import { db } from './lib/db.mjs';
 import { createPendingOrder } from './lib/orders.mjs';
+import { attachDesigns } from './lib/designs.mjs';
 import { batchState, checkLines, batchMessage } from './lib/batches.mjs';
 
 const CLOSED = 'Checkout is not available right now. Please try again later.';
@@ -52,7 +58,7 @@ export default async (req) => {
   let lines, newsletter;
   try {
     const body = await req.json();
-    lines = priceCart(catalog, body?.items);
+    lines = attachDesigns({ catalog, schema }, priceCart(catalog, body?.items), body.items);
     newsletter = body?.newsletter === true;
   } catch (err) {
     if (err instanceof CartError) return json({ error: err.message, code: 'cart' }, 400);

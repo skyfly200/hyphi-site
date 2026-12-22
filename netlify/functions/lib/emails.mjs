@@ -75,11 +75,11 @@ export function confirmSubscription({ confirmUrl }, env = process.env) {
     subject,
     html: frame({ env, title: subject, preview: 'One click to confirm, then you are in.', body:
       h1('Confirm your <span style="color:#ff6b35;">email</span>') +
-      p('Someone, hopefully you, asked to get Hyphi updates at this address: first word on small-batch launches and notes from the bench.') +
+      p('Someone, hopefully you, asked to get Hyphi updates at this address: a rare note when there is something really cool to share.') +
       button(confirmUrl, 'Confirm my email') +
       small(`If the button doesn't work, paste this link into your browser:<br><a href="${esc(confirmUrl)}" style="color:${C.accent};word-break:break-all;">${esc(confirmUrl)}</a>`) +
       small("Didn't ask for this? Ignore this email and you won't hear from us again. The link expires in 7 days.") }),
-    text: `Confirm your Hyphi updates\n\nSomeone, hopefully you, asked to get Hyphi updates at this address.\n\nConfirm here: ${confirmUrl}\n\nDidn't ask for this? Ignore this email and you won't hear from us again. The link expires in 7 days.\n\n${footerText(env)}`,
+    text: `Confirm your Hyphi updates\n\nSomeone, hopefully you, asked to get Hyphi updates at this address: a rare note when there is something really cool to share.\n\nConfirm here: ${confirmUrl}\n\nDidn't ask for this? Ignore this email and you won't hear from us again. The link expires in 7 days.\n\n${footerText(env)}`,
   };
 }
 

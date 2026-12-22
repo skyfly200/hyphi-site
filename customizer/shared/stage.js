@@ -6,10 +6,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MODES, hashState } from "./design-state.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-export const MODES = ["home", "customize", "how", "control"];
+export { MODES, hashState };
 
 // line icons for the hero, rows and quick actions (24 x 24, stroke only)
 const ICONS = {
@@ -35,22 +36,6 @@ export function randomSeed() {
 }
 export function fillSelect(sel, entries, value) {
   sel.replaceChildren(...entries.map(([v, label]) => new Option(label, v, false, v === value)));
-}
-/** URL hash <-> state, for the keys a page shares in its link. */
-export function hashState(state, keys) {
-  return {
-    read() {
-      const p = new URLSearchParams(location.hash.slice(1));
-      for (const [k, s] of Object.entries(keys)) if (p.has(k)) state[s] = p.get(k);
-      // no mode in the link: open on the overview rows
-      if (!MODES.includes(state.mode) || !p.has("mode")) state.mode = "home";
-    },
-    write() {
-      const p = new URLSearchParams();
-      for (const [k, s] of Object.entries(keys)) p.set(k, state[s]);
-      history.replaceState(null, "", `#${p}`);
-    },
-  };
 }
 export function geometryOf(m, matrix) {
   const geo = new THREE.BufferGeometry();
@@ -85,9 +70,10 @@ export function loadGlb(url) {
   return new Promise((resolve, reject) => loader.load(url, (g) => resolve(g.scene), undefined, reject));
 }
 /** Copy link button: keeps the design in the URL. */
-export function setupShare(button, beforeCopy) {
+export function setupShare(button, hash) {
   button.onclick = async () => {
-    beforeCopy?.();
+    hash.write();
+    hash.shared();
     try {
       await navigator.clipboard.writeText(location.href);
       button.textContent = "Link copied";

@@ -10,6 +10,7 @@
 // details: only the outcome, a short reason the page can show, and for a paid
 // or pending order a summary of what was bought (see lib/summary.mjs).
 import catalog from '../../products/catalog.json';
+import schema from '../../products/design-schema.json';
 import { checkKey } from './lib/pricing.mjs';
 import { settle } from './lib/settle.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
@@ -34,7 +35,7 @@ export default async (req) => {
     // stay with the webhook, so a slow mail send never holds up this page.
     if (process.env.DATABASE_URL && (state === 'paid' || state === 'not_charged')) {
       try {
-        if (state === 'paid') await markPaid(db(), session, catalog);
+        if (state === 'paid') await markPaid(db(), session, catalog, schema);
         else await markCancelled(db(), sessionId, reason ?? 'payment cancelled');
       } catch (err) {
         console.warn('[order-status] order record not updated; the webhook will', err?.code, err?.message);

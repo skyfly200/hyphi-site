@@ -1,9 +1,9 @@
 // The multi-step flows that tie Neon, Brevo and Stripe together. Each function
 // takes its dependencies as arguments, so tests run them against a local
 // Postgres and a mocked Brevo.
-import { sendEmail, upsertContact } from './brevo.mjs';
+import { sendEmail, upsertContact, blockContact } from './brevo.mjs';
 import { confirmSubscription as confirmEmail, orderConfirmation, orderShipped, orderRef } from './emails.mjs';
-import { requestSubscription, confirmToken, brevoAttributes, markSynced, tagCustomer, mayEmail } from './subscribers.mjs';
+import { requestSubscription, confirmToken, brevoAttributes, markSynced, tagCustomer, mayEmail, unsubscribeEmail } from './subscribers.mjs';
 import { markPaid, claimEmail, releaseEmail, orderItems, markShipped, getOrder } from './orders.mjs';
 
 export const siteUrl = (env, origin) => String(env.SITE_URL || origin || '').replace(/\/+$/, '');
@@ -30,8 +30,31 @@ export async function subscribe({ db, brevo, env, origin, fetch }, input) {
  */
 export async function confirm({ db, brevo, fetch }, token) {
   const r = await confirmToken(db, token);
-  if (r.state === 'confirmed') await syncContact({ db, brevo, fetch }, r.subscriber);
+  if (r.state === 'confirmed') await syncContact({ db, brevo, fetch }, r.subscriber, { unblock: true });
   return r.state;
+}
+
+/**
+ * Unsubscribe from our own page. Neon is updated first, so nothing on the site
+ * emails them again, then Brevo. If Brevo is down, brevo_synced_at stays empty
+ * and the admin page's "Sync with Brevo" finishes it.
+ */
+export async function unsubscribe({ db, brevo, fetch }, email) {
+  const sub = await unsubscribeEmail(db, email);
+  if (sub) await syncUnsubscribe({ db, brevo, fetch }, sub);
+  return !!sub;
+}
+
+export async function syncUnsubscribe({ db, brevo, fetch }, sub) {
+  try {
+    const res = await blockContact(brevo, sub.email, fetch);
+    if (res.skipped) return false;
+    await db.query('UPDATE subscribers SET brevo_synced_at = now() WHERE id = $1', [sub.id]);
+    return true;
+  } catch (err) {
+    console.error('[brevo] unsubscribe not synced', sub.id, err?.status, err?.message);
+    return false;
+  }
 }
 
 /**
@@ -48,7 +71,7 @@ export function contactLists(brevo, sub) {
   return { listIds, welcome };
 }
 
-export async function syncContact({ db, brevo, fetch }, sub) {
+export async function syncContact({ db, brevo, fetch }, sub, { unblock = false } = {}) {
   const lists = contactLists(brevo, sub);
   if (!lists) {
     console.warn('[brevo] imported contact not synced: set BREVO_WELCOME_LIST_ID first', sub.id);
@@ -56,7 +79,7 @@ export async function syncContact({ db, brevo, fetch }, sub) {
   }
   try {
     const res = await upsertContact(brevo, {
-      email: sub.email, attributes: brevoAttributes(sub), listIds: lists.listIds,
+      email: sub.email, attributes: brevoAttributes(sub), listIds: lists.listIds, unblock,
     }, fetch);
     if (!res.skipped) await markSynced(db, sub.id, res.id, lists.welcome && lists.listIds.length > 0);
     return !res.skipped;
@@ -89,8 +112,8 @@ export async function sendCatchUpWelcome({ db, brevo, fetch }, email) {
  * confirmation claim). Throws only when the confirmation
  * email failed, so the Stripe webhook returns 500 and Stripe retries.
  */
-export async function recordPaid({ db, brevo, env, origin, fetch, catalog }, session) {
-  const { order, newlyPaid } = await markPaid(db, session, catalog);
+export async function recordPaid({ db, brevo, env, origin, fetch, catalog, schema }, session) {
+  const { order, newlyPaid } = await markPaid(db, session, catalog, schema);
   if (!order) return { order: null };
 
   // The confirmation claim also gates the newsletter step, so it runs once
@@ -132,7 +155,7 @@ export async function recordPaid({ db, brevo, env, origin, fetch, catalog }, ses
 export async function ship({ db, brevo, env, fetch }, id, { carrier, number, resend = false }) {
   if (!number) throw Object.assign(new Error('Tracking number is required'), { status: 400 });
   const order = await markShipped(db, id, { carrier, number });
-  if (!order) throw Object.assign(new Error('Order is not paid, or does not exist'), { status: 409 });
+  if (!order) throw Object.assign(new Error('This order is not paid yet, or it is a pre-order that is still waiting'), { status: 409 });
   if (resend) await releaseEmail(db, id, 'shipping_email_at');
   let emailed = false;
   if (order.email && await claimEmail(db, id, 'shipping_email_at')) {

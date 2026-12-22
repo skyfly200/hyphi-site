@@ -2,12 +2,13 @@
  *
  * Product pages mark themselves with <main class="product" data-product="<slug>">.
  * Prices and options come from /products/catalog.json. The cart lives in
- * localStorage and only ever sends {slug, qty, options} to /api/checkout;
- * the Netlify Function re-prices everything from the same catalog.
+ * localStorage and only ever sends {slug, qty, options, design} to /api/checkout;
+ * the Netlify Function re-prices everything from the same catalog. `design` is
+ * the customizer's settings (seed, patterns, ...); it never changes the price.
  *
  * Customizer: each option in the catalog renders as a row of choices. The
  * current configuration is kept in the URL hash (#color=pink) so it can be
- * shared, and every change fires a `hyphi:configure` event on document:
+ * shared, it is remembered in this browser (products/designs.js), and every change fires a `hyphi:configure` event on document:
  *   document.addEventListener('hyphi:configure', e => e.detail)  // { slug, options, product }
  * That event is the hook for the 3D viewer (swapModel/swapTexture) later.
  */
@@ -18,6 +19,9 @@
   // The "email me updates" box in the cart. Unticked by default; /checkout/ reads it.
   const OPTIN_KEY = 'hyphi-newsletter-optin';
   const BUYABLE = new Set(['available', 'preorder']);
+
+  const track = (name, params) => window.HyphiTrack?.(name, params);
+  const designs = window.HyphiDesigns;
 
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
@@ -62,15 +66,19 @@
       localStorage.setItem(CART_KEY, JSON.stringify(lines));
       document.dispatchEvent(new CustomEvent('hyphi:cart', { detail: lines }));
     },
-    key: (slug, options) => `${slug}|${JSON.stringify(Object.entries(options).sort())}`,
-    add(slug, options, qty = 1) {
+    // Two seeds are two pieces, so the design is part of what makes a line.
+    key: (slug, options, design = {}) => `${slug}|${JSON.stringify(Object.entries({ ...design, ...options }).map(([a, b]) => [a, String(b)]).sort())}`,
+    add(slug, options, qty = 1, design = null) {
       const lines = cart.read();
-      const k = cart.key(slug, options);
+      const k = cart.key(slug, options, design);
       const max = productBySlug(slug)?.maxQty ?? 10;
-      const hit = lines.find(l => cart.key(l.slug, l.options) === k);
+      const hit = lines.find(l => cart.key(l.slug, l.options, l.design) === k);
       if (hit) hit.qty = Math.min(max, hit.qty + qty);
-      else lines.push({ slug, options, qty: Math.min(max, qty) });
+      else lines.push({ slug, options, qty: Math.min(max, qty), ...(design && { design }) });
       cart.write(lines);
+      designs?.send(slug, { ...design, ...options }, 'cart');
+      const p = productBySlug(slug);
+      if (p) track('add_to_cart', gaCart([{ slug, options, qty }]));
     },
     set(i, qty) {
       const lines = cart.read();
@@ -86,6 +94,15 @@
     clear() { cart.write([]); },
   };
   window.HyphiCart = cart;
+
+  /** Cart lines in Google Analytics' own shape. Options only, never the seed. */
+  function gaCart(lines) {
+    const items = lines.map((l) => {
+      const p = productBySlug(l.slug), r = resolve(p, l.options);
+      return { item_id: p.slug, item_name: p.name, item_variant: r.description, price: r.unit / 100, quantity: l.qty };
+    });
+    return { currency: catalog.currency.toUpperCase(), value: items.reduce((s, i) => s + i.price * i.quantity, 0), items };
+  }
 
   /* ── Nav cart button + drawer ── */
   function mountCart() {
@@ -116,7 +133,7 @@
           el('p', { class: 'cart-subtotal' }, 'Subtotal ', subtotal),
           el('p', { class: 'cart-fine' }, 'Shipping and any tax are added at checkout.'),
           el('label', { class: 'cart-optin', for: 'cart-optin' }, optin,
-            el('span', {}, 'Email me about new Hyphi products and launches. We will send a link to confirm first.')),
+            el('span', {}, 'Email me when there is something really cool to share. It is rare, and you can leave in one step. We will send a link to confirm first.')),
           checkout,
           status)));
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
@@ -133,12 +150,15 @@
       lines.forEach(l => {
         const p = productBySlug(l.slug);
         const r = resolve(p, l.options);
-        const i = all.findIndex(x => cart.key(x.slug, x.options) === cart.key(l.slug, l.options));
+        const i = all.findIndex(x => cart.key(x.slug, x.options, x.design) === cart.key(l.slug, l.options, l.design));
         total += r.unit * l.qty;
         list.append(el('li', {},
           el('div', { class: 'cart-line-main' },
             el('a', { href: `/products/${p.slug}/` }, p.name, p.status === 'preorder' ? ' (pre-order)' : ''),
-            r.description ? el('small', {}, r.description) : null),
+            r.description ? el('small', {}, r.description) : null,
+            l.design?.seed ? el('small', {}, `Seed: ${l.design.seed}`) : null,
+            l.design && p.customizer
+              ? el('a', { class: 'cart-edit', href: `${p.customizer}#${new URLSearchParams({ ...l.design, ...l.options })}` }, 'See it in 3D') : null),
           el('div', { class: 'qty' },
             el('button', { type: 'button', 'aria-label': `One fewer ${p.name}`, onclick: () => cart.set(i, l.qty - 1) }, '−'),
             el('span', { 'aria-label': 'Quantity' }, String(l.qty)),
@@ -155,6 +175,7 @@
       if (!cart.valid().length) return;
       checkout.disabled = true;
       status.textContent = 'Opening secure checkout…';
+      track('begin_checkout', gaCart(cart.valid()));
       window.location.assign(CHECKOUT_PAGE);
     });
 
@@ -179,7 +200,8 @@
     if (!info || !actions) return;
 
     const buyable = catalog.enabled && BUYABLE.has(product.status);
-    let state = resolve(product, readHash(product)).options;
+    // The link wins, then the design this visitor was working on.
+    let state = resolve(product, { ...designs?.current(product.slug)?.settings, ...readHash(product) }).options;
 
     const box = el('section', { class: 'buy', 'aria-label': buyable ? 'Configure and buy' : 'Configure' });
     const price = el('p', { class: 'buy-price' });
@@ -192,7 +214,8 @@
       o.choices.forEach(c => {
         const id = `opt-${o.id}-${c.id}`;
         const input = el('input', { type: 'radio', name: o.id, id, value: c.id });
-        input.addEventListener('change', () => { state = { ...state, [o.id]: c.id }; update(true); });
+        input.addEventListener('change', () => { state = { ...state, [o.id]: c.id }; update(true);
+          track('customizer_change', { product: product.slug, option: o.id, choice: c.id, surface: 'product_page' }); });
         row.append(el('label', { for: id, class: 'choice', title: c.meta || c.label },
           input,
           o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.swatch}` }) : null,
@@ -214,7 +237,7 @@
       product.status === 'preorder' ? 'Pre-order' : 'Add to cart');
     add.addEventListener('click', () => {
       const n = Math.max(1, Math.min(product.maxQty ?? 10, parseInt(qty.value, 10) || 1));
-      cart.add(product.slug, state, n);
+      cart.add(product.slug, state, n, { ...designs?.current(product.slug)?.settings, ...state });
       drawer?.open();
     });
 
@@ -254,11 +277,15 @@
         preview.canvas.setAttribute('aria-label', `${product.name} as a ${c.label.toLowerCase()} with ${c.meta || ''}`);
       }
       if (fromUser && product.options?.length) {
-        history.replaceState(null, '', `#${new URLSearchParams(state)}`);
+        // Straight from the prototype: Google's tag wraps history.replaceState
+        // and would count every change as a page view.
+        History.prototype.replaceState.call(history, null, '', `#${new URLSearchParams(state)}`);
+        designs?.merge(product.slug, state);
       }
       document.dispatchEvent(new CustomEvent('hyphi:configure', { detail: { slug: product.slug, options: { ...state }, product } }));
     }
     update(false);
+    track('view_item', gaCart([{ slug: product.slug, options: state, qty: 1 }]));
   }
 
   function mountTestBanner() {

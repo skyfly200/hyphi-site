@@ -227,3 +227,15 @@ body.cz { overscroll-behavior: none; }
   .cz-title svg { transition: none; }
   .cz-spinner { animation: none; border-top-color: var(--border); border-color: var(--mint); }
 }
+
+/* one quiet line about a saved or shared design, under the hero */
+.cz-note {
+  position: absolute; z-index: 21; top: 9.6rem; left: 2rem; max-width: min(26rem, calc(100vw - var(--panel-w) - 4rem));
+  display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .4rem; padding: .3rem .3rem .3rem .9rem;
+  background: var(--glass); backdrop-filter: blur(14px); border: 1px solid var(--hair); border-radius: 12px; font-size: .85rem; line-height: 1.35;
+}
+.cz-note span { flex: 1 1 auto; }
+.cz-note button { min-height: 44px; padding: 0 .7rem; background: none; border: 0; color: var(--focus); }
+.cz-note button:hover { text-decoration: underline; }
+.cz-note .cz-note-x { min-width: 44px; padding: 0; color: var(--text); font-size: 1.2rem; }
+@media (max-width: 720px) { .cz-note { left: 1rem; right: 1rem; max-width: none; } }

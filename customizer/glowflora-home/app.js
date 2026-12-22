@@ -52,7 +52,7 @@ const state = {
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "rainbow", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0, xray: false, labels: true, selected: null,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", mode: "mode" });
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", mode: "mode" }, "glow-flora-home");
 const okPattern = (p) => PATTERN_NAMES[p] != null;
 function readHash() {
   hash.read();
@@ -488,7 +488,7 @@ $("depth").oninput = () => {
 $("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); renderSummary(); buildBlooms(); refit(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); renderSummary(); };
 $("paper").onchange = () => { state.paper = $("paper").value; petalMat.color.setHex(PAPERS[state.paper][1]); writeHash(); markDirty(); };
-setupShare($("share"), writeHash);
+setupShare($("share"), hash);
 
 // control
 for (const sel of document.querySelectorAll("[data-effects]")) fillSelect(sel, EFFECTS, "solid");
@@ -515,7 +515,7 @@ $("speed").oninput = () => { state.speed = $("speed").value / 100; $("speed-out"
 const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", syncMotion);
 
-// cart: only when the shop sells GlowFlora Home. The cart carries the catalog options (blooms, pot) only.
+// cart: only when the shop sells GlowFlora Home. The whole design goes with it; blooms and pot set the price.
 async function setupCart() {
   const reason = $("cart-reason");
   try {
@@ -531,10 +531,10 @@ async function setupCart() {
       return;
     }
     $("add-cart").disabled = false;
-    reason.textContent = "Your blooms and pot colour go in the cart. Save the link to keep your seed.";
+    reason.textContent = "Your whole design goes in the cart: seed, patterns, blooms and pot.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      window.HyphiCart.add("glow-flora-home", { blooms: state.blooms, pot: state.pot }, 1);
+      window.HyphiCart.add("glow-flora-home", { blooms: state.blooms, pot: state.pot }, 1, hash.settings());
       reason.textContent = "Added to your cart.";
       document.querySelector(".cart-btn")?.click();
     };

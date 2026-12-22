@@ -119,6 +119,18 @@
     const view = VIEW[data.state] ?? 'error';
     if (data.order) renderOrder(main.querySelector(`[data-show="${view}"]`), data.order, await catalogReady);
     show(view);
+    if (data.state === 'paid' && data.order) trackPurchase(data.order);
+  }
+
+  /** One purchase event per order, even if the page is opened again. No name, email, address or seed. */
+  function trackPurchase(order) {
+    const key = `hyphi-tracked-${order.ref}`;
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { /* still send it */ }
+    window.HyphiTrack?.('purchase', {
+      transaction_id: order.ref, currency: order.currency.toUpperCase(), value: order.total / 100,
+      tax: order.tax / 100, shipping: (order.shipping?.amount ?? 0) / 100,
+      items: order.items.map(i => ({ item_id: i.slug, item_name: i.name, price: i.amount / 100 / i.qty, quantity: i.qty })),
+    });
   }
 
   // Test mode only: /checkout/success/?demo shows a sample paid order with one

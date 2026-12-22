@@ -7,23 +7,26 @@
 // guarded by the current status, and emails are claimed with a timestamp
 // column before sending, so a retry never double-sends.
 import { priceCart } from './pricing.mjs';
+import { attachDesigns, storeDesigns } from './designs.mjs';
 
 /** Insert a pending order for a new Checkout Session. Does nothing if it exists. */
 export async function createPendingOrder(db, { sessionId, livemode, currency, lines, newsletter = false }) {
   const subtotal = lines.reduce((s, l) => s + l.unitAmount * l.qty, 0);
+  await storeDesigns(db, lines.map(l => l.design));
   const items = lines.map(l => ({
     product_slug: l.product.slug, product_name: l.product.name, config: l.options ?? {},
     description: l.description || null, quantity: l.qty, unit_price_cents: l.unitAmount,
+    design_id: l.design?.id ?? null, preorder: l.product.status === 'preorder',
   }));
   const rows = await db.query(
     `WITH o AS (
        INSERT INTO orders (stripe_checkout_session_id, livemode, currency, subtotal_cents, total_cents, newsletter_opt_in)
        VALUES ($1, $2, $3, $4, $4, $5)
        ON CONFLICT (stripe_checkout_session_id) DO NOTHING RETURNING id)
-     INSERT INTO order_items (order_id, product_slug, product_name, config, description, quantity, unit_price_cents)
-     SELECT o.id, x.product_slug, x.product_name, x.config, x.description, x.quantity, x.unit_price_cents
+     INSERT INTO order_items (order_id, product_slug, product_name, config, description, quantity, unit_price_cents, design_id, preorder)
+     SELECT o.id, x.product_slug, x.product_name, x.config, x.description, x.quantity, x.unit_price_cents, x.design_id, x.preorder
      FROM o, jsonb_to_recordset($6::jsonb)
-       AS x(product_slug text, product_name text, config jsonb, description text, quantity int, unit_price_cents int)
+       AS x(product_slug text, product_name text, config jsonb, description text, quantity int, unit_price_cents int, design_id text, preorder boolean)
      RETURNING order_id`,
     [sessionId, !!livemode, currency, subtotal, !!newsletter, JSON.stringify(items)]);
   return rows[0]?.order_id ?? null;
@@ -49,10 +52,16 @@ export function sessionFacts(session) {
 }
 
 /** Lines from the session's `cart` metadata, for a paid session with no pending row. */
-function linesFromMetadata(catalog, session) {
+function linesFromMetadata(catalog, schema, session) {
   try {
     const cart = JSON.parse(session.metadata?.cart ?? '[]');
-    return priceCart(catalog, cart.map(([slug, qty, options]) => ({ slug, qty, options })));
+    const lines = priceCart(catalog, cart.map(([slug, qty, options]) => ({ slug, qty, options })));
+    if (!schema) return lines;
+    // lib/session.mjs puts each line's design settings in metadata design_0, design_1, ...
+    const designs = lines.map((_, i) => {
+      try { return { design: JSON.parse(session.metadata[`design_${i}`]) }; } catch { return {}; }
+    });
+    return attachDesigns({ catalog, schema }, lines, designs);
   } catch (err) {
     console.warn('[orders] could not rebuild lines from metadata', session.id, err?.message);
     return [];
@@ -64,13 +73,13 @@ function linesFromMetadata(catalog, session) {
  * If checkout never wrote a pending row (DB was down then), the row is
  * rebuilt from the session's cart metadata, re-priced from the catalog.
  */
-export async function markPaid(db, session, catalog) {
+export async function markPaid(db, session, catalog, schema) {
   const f = sessionFacts(session);
   const exists = await db.query(`SELECT id FROM orders WHERE stripe_checkout_session_id = $1`, [session.id]);
   if (!exists.length) {
     await createPendingOrder(db, {
       sessionId: session.id, livemode: session.livemode, currency: session.currency,
-      lines: linesFromMetadata(catalog, session), newsletter: f.newsletter,
+      lines: linesFromMetadata(catalog, schema, session), newsletter: f.newsletter,
     });
   }
   const [paid] = await db.query(
@@ -135,26 +144,90 @@ export async function orderBySession(db, sessionId) {
   return order ?? null;
 }
 
-export async function listOrders(db, { status, limit = 100 } = {}) {
+// A paid order with a pre-order item waits until it is released.
+const WAITING = `(o.preorder_released_at IS NULL AND EXISTS (SELECT 1 FROM order_items w WHERE w.order_id = o.id AND w.preorder))`;
+
+/** The lists on the admin page. */
+export const VIEWS = {
+  pack: `o.status = 'paid' AND NOT ${WAITING}`,
+  preorder: `o.status = 'paid' AND ${WAITING}`,
+  packed: `o.status = 'fulfilled'`,
+  shipped: `o.status = 'shipped'`,
+  unpaid: `o.status IN ('pending', 'cancelled')`,
+  refunded: `o.status = 'refunded'`,
+  all: 'true',
+};
+
+export async function listOrders(db, { view = 'all', limit = 200 } = {}) {
+  const where = Object.hasOwn(VIEWS, view) ? VIEWS[view] : VIEWS.all;
+  // Work to do comes oldest first; everything else newest first.
+  const order = view === 'pack' || view === 'preorder' ? 'o.created_at' : 'o.created_at DESC';
   return db.query(
-    `SELECT o.*, COALESCE(json_agg(json_build_object('name', i.product_name, 'description', i.description, 'qty', i.quantity))
+    `SELECT o.*, o.status = 'paid' AND ${WAITING} AS waiting,
+            COALESCE(json_agg(json_build_object('slug', i.product_slug, 'name', i.product_name, 'description', i.description,
+              'qty', i.quantity, 'cents', i.unit_price_cents, 'preorder', i.preorder, 'design', i.design_id,
+              'settings', d.settings, 'details', d.details, 'fingerprint', d.fingerprint) ORDER BY i.id)
               FILTER (WHERE i.id IS NOT NULL), '[]') AS items
-     FROM orders o LEFT JOIN order_items i ON i.order_id = o.id
-     WHERE ($1::text IS NULL OR o.status = $1)
-     GROUP BY o.id ORDER BY o.created_at DESC LIMIT $2`, [status ?? null, Math.min(Number(limit) || 100, 500)]);
+     FROM orders o LEFT JOIN order_items i ON i.order_id = o.id LEFT JOIN designs d ON d.id = i.design_id
+     WHERE ${where}
+     GROUP BY o.id ORDER BY ${order} LIMIT $1`, [limit]);
 }
 
-/** Paid -> fulfilled (packed). */
-export async function markFulfilled(db, id) {
-  const [row] = await db.query(`UPDATE orders SET status = 'fulfilled' WHERE id = $1 AND status = 'paid' RETURNING *`, [id]);
+/** Orders and money per view, for the page's tabs. */
+export async function orderCounts(db) {
+  const cols = Object.entries(VIEWS).map(([k, sql]) => `count(*) FILTER (WHERE ${sql})::int AS "${k}"`).join(', ');
+  const [row] = await db.query(
+    `SELECT ${cols}, COALESCE(sum(o.total_cents - o.refunded_cents) FILTER (WHERE o.status IN ('paid', 'fulfilled', 'shipped')), 0)::int AS net_cents
+     FROM orders o`);
+  return row;
+}
+
+/** Waiting pre-orders per product, and how many people asked for updates on each. */
+export async function preorderSummary(db) {
+  const waiting = await db.query(
+    `SELECT i.product_slug AS slug, max(i.product_name) AS name, count(DISTINCT o.id)::int AS orders, sum(i.quantity)::int AS units, min(o.created_at) AS oldest
+     FROM orders o JOIN order_items i ON i.order_id = o.id
+     WHERE i.preorder AND ${VIEWS.preorder} GROUP BY i.product_slug ORDER BY oldest`);
+  const interest = await db.query(
+    `SELECT slug, count(*)::int AS people FROM subscribers, unnest(interests) AS slug
+     WHERE status = 'confirmed' GROUP BY slug ORDER BY people DESC`);
+  return { waiting, interest };
+}
+
+/** The pre-order is ready to build or pack: move it to the orders to pack. */
+export async function releasePreorder(db, id) {
+  const [row] = await db.query(
+    `UPDATE orders o SET preorder_released_at = now() WHERE o.id = $1 AND ${VIEWS.preorder} RETURNING o.id`, [id]);
   return row ?? null;
 }
 
-/** Paid or fulfilled -> shipped, with tracking. Re-running updates the tracking only. */
+/** Release every waiting order that has this product. Returns how many. */
+export async function releaseProduct(db, slug) {
+  const rows = await db.query(
+    `UPDATE orders o SET preorder_released_at = now()
+     WHERE ${VIEWS.preorder} AND EXISTS (SELECT 1 FROM order_items p WHERE p.order_id = o.id AND p.preorder AND p.product_slug = $1)
+     RETURNING o.id`, [slug]);
+  return rows.length;
+}
+
+/** Skyler's own note on an order. Buyers never see it. */
+export async function setNotes(db, id, notes) {
+  const [row] = await db.query(`UPDATE orders SET notes = $2 WHERE id = $1 RETURNING id, notes`,
+    [id, String(notes ?? '').trim().slice(0, 2000) || null]);
+  return row ?? null;
+}
+
+/** Paid -> fulfilled (packed). A waiting pre-order must be released first. */
+export async function markFulfilled(db, id) {
+  const [row] = await db.query(`UPDATE orders o SET status = 'fulfilled' WHERE o.id = $1 AND ${VIEWS.pack} RETURNING o.*`, [id]);
+  return row ?? null;
+}
+
+/** Paid (and not a waiting pre-order) or fulfilled -> shipped, with tracking. Re-running updates the tracking only. */
 export async function markShipped(db, id, { carrier, number }) {
   const [row] = await db.query(
-    `UPDATE orders SET status = 'shipped', shipped_at = COALESCE(shipped_at, now()), tracking_carrier = $2, tracking_number = $3
-     WHERE id = $1 AND status IN ('paid', 'fulfilled', 'shipped') RETURNING *`,
+    `UPDATE orders o SET status = 'shipped', shipped_at = COALESCE(shipped_at, now()), tracking_carrier = $2, tracking_number = $3
+     WHERE o.id = $1 AND (o.status IN ('fulfilled', 'shipped') OR (${VIEWS.pack})) RETURNING o.*`,
     [id, String(carrier ?? '').slice(0, 40) || null, String(number ?? '').slice(0, 80)]);
   return row ?? null;
 }

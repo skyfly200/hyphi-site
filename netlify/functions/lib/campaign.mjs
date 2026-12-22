@@ -1,7 +1,7 @@
 // Marketing email gate: every marketing email (welcome automation, launch
-// campaigns) needs a postal address in the footer. Skyler decided (2026-12-17)
-// to use a PO Box or private mailbox, never his home address, and does not have
-// one yet. Until MAIL_FOOTER_ADDRESS holds a real one, renderMarketing() refuses,
+// campaigns) needs a postal address in the footer. There is no PO Box yet;
+// Skyler sets the address in Netlify when he needs to send (decided 2026-12-22,
+// see docs/shop-plan.md). Until MAIL_FOOTER_ADDRESS holds a real one, renderMarketing() refuses,
 // so no campaign HTML can be built from email/brevo/ without it.
 //
 // MAILING_ADDRESS (the handoff's name) is read too, if MAIL_FOOTER_ADDRESS is unset.
@@ -11,7 +11,7 @@ const PLACEHOLDER = /[[\]{}<>]|placeholder|\btbd\b|\btodo\b|x{3,}|example|^po bo
 /** { ok: true, address } or { ok: false, reason }. */
 export function mailingAddress(env = process.env) {
   const address = String(env.MAIL_FOOTER_ADDRESS ?? env.MAILING_ADDRESS ?? '').trim();
-  if (!address) return { ok: false, reason: 'MAIL_FOOTER_ADDRESS is not set. Enter the PO Box or private mailbox address first.' };
+  if (!address) return { ok: false, reason: 'MAIL_FOOTER_ADDRESS is not set. Set a postal address in Netlify first.' };
   if (PLACEHOLDER.test(address)) return { ok: false, reason: 'MAIL_FOOTER_ADDRESS still looks like a placeholder.' };
   if (address.length < 12 || !/\d/.test(address)) return { ok: false, reason: 'MAIL_FOOTER_ADDRESS looks incomplete (needs box number, city, state and ZIP).' };
   return { ok: true, address };

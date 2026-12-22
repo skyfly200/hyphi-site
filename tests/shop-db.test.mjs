@@ -227,6 +227,6 @@ test('ship sends tracking once; admin CSV and erasure', { skip }, async () => {
   const summary = await (await admin('summary')).json();
   assert.equal(summary.subscribers.erased, 1);
   assert.equal(await eraseSubscriber(db, 'nobody@example.com'), null);
-  const list = await (await admin('orders?status=shipped')).json();
+  const list = await (await admin('orders?view=shipped')).json();
   assert.equal(list.orders[0].items[0].qty, 2);
 });

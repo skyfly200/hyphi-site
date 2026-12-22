@@ -44,11 +44,17 @@ Other options:
 6. **API key.** SMTP and API, API keys: make a key and put it in the Netlify variable
    `BREVO_API_KEY`. Do not put it in this repo.
 
+## Tone
+
+Sparse. Send only when there is something really cool to share (Skyler, 2026-12-22).
+Say how to leave in every email. `{{ unsubscribe }}` is Brevo's one-click link; people
+can also use https://hyphi.art/unsubscribe/.
+
 ## Mailing address (blocks every marketing email until set)
 
-The law needs a postal address in every marketing email footer. Skyler decided on
-2026-12-17 to use a PO Box or private mailbox, never his home address. Until the
-Netlify variable `MAIL_FOOTER_ADDRESS` holds it, `scripts/brevo-email.mjs` refuses to
+The law needs a postal address in every marketing email footer. The plan is a PO Box.
+There is none yet, and none is needed until a newsletter goes out (decided 2026-12-22).
+Set the address in Netlify only, never in this repo. Until the Netlify variable `MAIL_FOOTER_ADDRESS` holds it, `scripts/brevo-email.mjs` refuses to
 build the welcome or launch email, and the admin page shows campaigns as blocked.
 Paste only that script's output into Brevo, never the raw templates.
 

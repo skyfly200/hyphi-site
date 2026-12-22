@@ -160,6 +160,14 @@ export async function applyBrevoEvent(db, ev) {
   return 'applied';
 }
 
+/** Unsubscribe by address, from our own page. Returns the row if it changed, else null. */
+export async function unsubscribeEmail(db, email) {
+  const [row] = await db.query(
+    `UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = now(), brevo_synced_at = NULL, confirm_token_hash = NULL
+     WHERE email = $1 AND status IN ('pending', 'confirmed') RETURNING id, email`, [normalizeEmail(email)]);
+  return row ?? null;
+}
+
 /** Right to erasure: anonymize the row (kept so counts stay honest). Orders are kept. */
 export async function eraseSubscriber(db, email) {
   const [row] = await db.query(

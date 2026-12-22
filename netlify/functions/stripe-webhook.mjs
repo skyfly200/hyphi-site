@@ -20,6 +20,7 @@
 // Enable these events on the webhook endpoint in Stripe (test mode first).
 // Without DATABASE_URL, payments still settle and paid orders are only logged.
 import catalog from '../../products/catalog.json';
+import schema from '../../products/design-schema.json';
 import { db } from './lib/db.mjs';
 import { brevoConfig } from './lib/brevo.mjs';
 import { processWebhook } from './lib/webhook.mjs';
@@ -37,7 +38,7 @@ export default async (req) => {
 
   const { status, body } = await processWebhook(await req.text(), req.headers.get('stripe-signature'), {
     key, secret, db: process.env.DATABASE_URL ? db() : null, brevo: brevoConfig(), env: process.env,
-    origin: new URL(req.url).origin, catalog,
+    origin: new URL(req.url).origin, catalog, schema,
   });
   return new Response(body, { status });
 };

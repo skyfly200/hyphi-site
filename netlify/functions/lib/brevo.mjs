@@ -61,13 +61,25 @@ export async function sendEmail(cfg, { to, email, tags = [], idempotencyKey }, d
  * Create or update a contact. listIds adds them to lists (adding to the
  * newsletter list is what starts Brevo's welcome automation).
  * Returns { id } when Brevo created the contact; {} when it updated one.
+ * unblock lifts an earlier unsubscribe: only for someone who just confirmed again.
  */
-export async function upsertContact(cfg, { email, attributes = {}, listIds = [] }, doFetch) {
+export async function upsertContact(cfg, { email, attributes = {}, listIds = [], unblock = false }, doFetch) {
   if (!cfg.key) {
     console.warn('[brevo] not configured; would upsert contact', JSON.stringify({ listIds, attributes: Object.keys(attributes) }));
     return { skipped: true };
   }
-  return brevo(cfg, 'POST', '/contacts', { email, attributes, listIds, updateEnabled: true }, doFetch);
+  return brevo(cfg, 'POST', '/contacts', { email, attributes, listIds, updateEnabled: true, ...(unblock && { emailBlacklisted: false }) }, doFetch);
+}
+
+/** Stop all marketing email to a contact. One Brevo doesn't have counts as stopped. */
+export async function blockContact(cfg, email, doFetch) {
+  if (!cfg.key) return { skipped: true };
+  try {
+    return await brevo(cfg, 'PUT', `/contacts/${encodeURIComponent(email)}?identifierType=email_id`, { emailBlacklisted: true }, doFetch);
+  } catch (err) {
+    if (err.status === 404) return {};
+    throw err;
+  }
 }
 
 /** Remove a contact from Brevo (erasure requests). A contact Brevo doesn't have counts as removed. */

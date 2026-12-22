@@ -51,10 +51,9 @@ Test card: 4242 4242 4242 4242, any future date, any CVC.
 
 Email list and order records (see "Orders and email" below):
 
-- `DATABASE_URL` = Neon connection string (pooled is fine). Use a separate Neon branch for deploy previews.
+- `DATABASE_URL` = Neon connection string (pooled is fine), stored as a secret. Project `hyphi-shop` (free plan). Production uses the default branch; deploy previews use the branch `preview`.
 - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` (default "Hyphi"), `BREVO_LIST_ID`
 - `BREVO_WEBHOOK_TOKEN` = a long random string; Brevo sends it back on every webhook call
-- `ADMIN_TOKEN` = a long random string (24+ characters) for `/admin/`
 - `SITE_URL` = `https://hyphi.art` (links in emails; deploy previews can leave it unset)
 - `MAIL_FOOTER_ADDRESS` = postal address for the footer of order emails
 
@@ -67,7 +66,9 @@ Neon (Postgres) is the record; Stripe takes payment; Brevo sends email. Schema: 
 | Table | What it holds |
 | --- | --- |
 | `subscribers` | Email list with consent (time, IP, user agent, source), status `pending`/`confirmed`/`unsubscribed`/`bounced`/`erased`, product interests, tags |
-| `orders`, `order_items` | One row per Checkout Session; prices as charged; shipping address; tracking; email-sent stamps |
+| `orders`, `order_items` | One row per Checkout Session; prices as charged; shipping address; tracking; email-sent stamps; each item's design |
+| `designs` | Saved customer designs (see Saved designs) |
+| `admin_users`, `admin_sessions`, `admin_invites` | Sign-in for `/admin/` |
 | `stripe_events` | Every Stripe webhook event once, `processed_at` set when handled |
 | `brevo_events` | Every Brevo webhook event once |
 
@@ -84,7 +85,7 @@ Who gets what: a bounced address gets nothing. An unsubscribed address gets no m
 
 1. `/api/checkout` writes a `pending` order with its priced lines before the buyer pays. The cart's newsletter box (unticked by default) goes on the order.
 2. The webhook captures the hold (`settle()`), marks the order `paid`, and sends the order confirmation once. If the buyer ticked the box, they get the confirm-your-email message; they are not added to the list until they click it.
-3. `/admin/` (needs `ADMIN_TOKEN`): orders to pack, "Packed", "Ship + email" with carrier and tracking (sends the shipping email once), subscriber CSV, erase a person, resync to Brevo.
+3. `/admin/`: see "Admin page" below.
 4. Expired checkouts and released holds set `cancelled`. Refunds set `refunded_cents`; a full refund sets `refunded`.
 
 Every step is safe to repeat. Events are logged once; status changes check the current status; each email is claimed with a timestamp before it is sent and released if the send fails.
@@ -96,6 +97,76 @@ Every step is safe to repeat. Events are logged once; status changes check the c
 ```
 PG_MODULE=/path/to/node_modules/pg/lib/index.js TEST_DATABASE_URL=postgres://localhost/hyphi_test npm test
 ```
+
+## Saved designs
+
+A design is a product, the generator version that drew it, and the settings the customer picked. `products/design-schema.json` says which settings each product has. A setting has a role:
+
+| Role | Meaning |
+| --- | --- |
+| `option` | A priced choice from `catalog.json` |
+| `build` | Needed to make the piece (seed, patterns, groove depth) |
+| `preview` | Shown in the customizer, not part of the order (Clip light top and pose, preview colors) |
+
+Where a design is kept:
+
+1. **In the visitor's browser**, from the first look (`products/designs.js`, localStorage key `hyphi-designs-v1`): the design in progress and the one before it. No account. A shared link never overwrites the visitor's own design.
+2. **In Neon**, table `designs`, when the visitor copies the link, puts the piece in the cart, or orders it. `order_items.design_id` points to it. The id is a hash of the content, so the same design is one row and a row never changes. No name, email or address is in the row. A seed is free text, so a person can type a name there.
+3. **In Stripe**, in the session metadata (`design_0`, ...), so an order can be rebuilt if the database was down.
+
+The server checks every setting against the schema and drops what it does not know. The design never changes the price. `/api/designs` refuses new designs after 500 in one hour.
+
+When you change a generator so that the same settings draw a different shape, change `engine` in the schema.
+
+The table `product_terms` holds the brand's own terms for each product (line, form, electronics, design, mount). They go into the design file. The values are only in the database, because this repo is public. The page addresses keep the old names.
+
+### Design file and the PhysNFT twin
+
+"Design file" on the admin page (`/api/admin/designs/:id/file`) gives one design as JSON in the layout of the PhysNFT twin manifest (physnft `docs/SPEC.md`, section 7, a draft): `name`, `description`, `image`, `attributes`, `relic`, plus a `hyphi` block with the settings. The keys, `designFiles` and `previous` stay empty until a piece exists. Contract calls stay in the PhysNFT repo.
+
+### What builds on this next
+
+| Piece | Needs |
+| --- | --- |
+| Print files and slicing | A worker that reads the design file, runs the generator, and slices with one saved profile per printer. The Smart Sprout engine can already export 3MF and STL (`customizer/web/worker.js`). GlowFlora Home has no print export yet. |
+| Work queue | One row per piece (an order for 2 is 2 builds): design, printer, state. It starts when an order is in "To pack" or a pre-order is released. |
+| Shipping labels | Buying from the EasyPost rate the buyer picked, with a live EasyPost key and a payment method on it. Each label costs its postage. The tracking number then fills in by itself. |
+| Twins | A manifest per finished piece, made from its design file. Waits for the PhysNFT spec to settle. |
+
+## Admin page
+
+`/admin/` needs a personal sign-in: email and password, then a cookie for 30 days (`lib/auth.mjs`). Five wrong passwords lock the account for 15 minutes.
+
+- **First sign-in, or a forgotten password:** `DATABASE_URL=... SITE_URL=https://hyphi.art npm run admin:invite` prints a setup link. It works once, for 7 days. The link is a key to the shop. Do not post it.
+- **Orders:** To pack, Packed, Shipped, Refunded, Not paid. Each item shows its design, "Open in 3D" and "Design file". "Ship and email buyer" sends the shipping email once. Refunds are made in Stripe; the order links there.
+- **Pre-orders:** a paid order with a pre-order item waits here and cannot be packed or shipped until it is released, one order or a whole product at a time. It also shows how many confirmed subscribers asked about each product. This works while no product is on pre-order. To open pre-orders for a product, set its status to `preorder` in `catalog.json`.
+- **Designs:** the latest saved designs, and per product how many were saved, shared, put in a cart and ordered.
+- **Stock:** batch sizes. **Email:** list counts, CSV, erase, Brevo sync.
+
+## Analytics
+
+Google Analytics property G-E33048QPGB, loaded by `products/analytics.js` on the home, product, customizer and checkout pages. Only hyphi.art reports. On a deploy preview, add `?ga_debug=1` to send events to GA's DebugView.
+
+| Event | When | Details |
+| --- | --- | --- |
+| `customizer_open` | A customizer opens | `product`, `start`: new, saved or link |
+| `customizer_start` | First change in a visit | `product` |
+| `customizer_change` | A setting changed (after a short pause) | `product`, `option`, `choice`, `surface` |
+| `design_share` | "Copy link" | `product` |
+| `design_fresh` | "Start fresh" | `product` |
+| `view_item`, `add_to_cart`, `begin_checkout`, `purchase` | GA's standard shop events | items, value |
+| `newsletter_signup` | The form was accepted | `product` |
+
+Never sent: the seed (only "typed" or "random"), an email, an address, the Stripe session id.
+
+One step in Google Analytics (Skyler): Admin > Custom definitions > Create custom dimension, event scope, for `product`, `option`, `choice`, `start` and `surface`. Event counts show without this; the breakdown per option needs it, and it only fills from then on.
+
+## Newsletter tone and unsubscribe
+
+Decided Dec 22 (Skyler): newsletters are sparse. "We'll only reach out to you when we have like really cool stuff to share." Every place that asks people to join says so, and so do the templates.
+
+- **Unsubscribe** is one step: Brevo's link in every marketing email, or `/unsubscribe/` on the site (type the email, press the button). Both end in Neon. The page also tells Brevo; if Brevo is down, "Sync with Brevo" on the admin page finishes it.
+- **Address:** no PO Box for now (changes the Dec 17 decision). When a newsletter has to go out, Skyler sets `MAIL_FOOTER_ADDRESS` in Netlify. It never goes in this repo. Marketing email stays blocked until it is set.
 
 ## Calculated shipping
 
@@ -159,8 +230,9 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Smart Sprout: decided Dec 15, coming soon with no checkout until a real board quote sets the price.
 - GlowFlora Home: decided Dec 15, coming soon with no checkout until a full product revision (circuit board, case, stem manufacturing).
 - Fulfilment: decided Dec 17, Neon records plus Brevo order and shipping emails (see Orders and email).
-- Email: decided Dec 17, Brevo replaces Mailchimp; Neon holds the list. Postal address: a PO Box or private mailbox, never a home address; marketing email is blocked until it is set. Sender: decided Dec 18, hello@hyphi.art (BREVO_SENDER_EMAIL). Opt-in: decided Dec 18, double opt-in for new signups; people moved from Mailchimp keep their existing consent.
+- Email: decided Dec 17, Brevo replaces Mailchimp; Neon holds the list. Postal address: a PO Box later (changed Dec 22, see Newsletter tone); marketing email is blocked until one is set. Sender: decided Dec 18, hello@hyphi.art (BREVO_SENDER_EMAIL). Opt-in: decided Dec 18, double opt-in for new signups; people moved from Mailchimp keep their existing consent.
 - Mailchimp move: `db/import-mailchimp.mjs` keeps signup dates, sources and opt-outs, and flags people with no welcome on record for a decision on the admin page. Imported people never join the Brevo welcome list (see email/brevo/README.md).
+- Pre-orders: the admin side works; no product is on pre-order.
 - Merge: decided Dec 17, PR 14 waits until the email backend is built to the v3 plan and tested.
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
 - Batch caps: decided Dec 18, each product sells from a batch whose size Skyler sets in /admin/. Shoppers never see the size or what is left; at zero the page shows Sold out and checkout refuses the product. Paid, packed and shipped orders count, plus checkouts started in the last 24 hours. No size set means no cap. Built in `netlify/functions/lib/batches.mjs` and migration 003.

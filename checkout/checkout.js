@@ -1,6 +1,6 @@
 /* Embedded Stripe checkout with live shipping rates.
  *
- * 1. Send the cart ({slug, qty, options} only) to /api/checkout, which prices
+ * 1. Send the cart ({slug, qty, options, design}) to /api/checkout, which prices
  *    it from the catalog and returns the session's client secret.
  * 2. Mount Stripe's embedded form.
  * 3. When the buyer finishes their shipping address, ask /api/shipping-options
@@ -104,8 +104,8 @@
       .map(o => [o.id, options[o.id]]));
     const items = readCart()
       .filter(l => !catalog || BUYABLE.has(catalog.products.find(p => p.slug === l.slug)?.status))
-      .map(({ slug, qty, options }) => ({
-        slug, qty,
+      .map(({ slug, qty, options, design }) => ({
+        slug, qty, design,
         options: catalog ? tidy(catalog.products.find(p => p.slug === slug), options) : options,
       }));
     if (!items.length) return stopCheckout(MSG.empty, { retry: false });

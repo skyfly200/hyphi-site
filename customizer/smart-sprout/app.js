@@ -38,7 +38,7 @@ const state = {
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
   explode: 0, xray: false, flat: false, labels: true, selected: null,
 };
-const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", mode: "mode" });
+const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", mode: "mode" }, "smart-sprout");
 function readHash() {
   hash.read();
   if (!SHAPES[state.solid]) state.solid = "dodeca";
@@ -314,7 +314,7 @@ $("stem-colour").onchange = () => {
   for (const m of parts.stem.materials) if (m.userData.stemBody) m.color.setHex(STEM_COLOURS[state.stemColour][1]);
   writeHash(); markDirty();
 };
-setupShare($("share"), writeHash);
+setupShare($("share"), hash);
 
 
 // how-it-works: the flat view of the bloom (explode, see-through, labels and the part list are in the stage)
@@ -336,7 +336,7 @@ $("case-glow").onchange = () => { state.caseGlow = $("case-glow").checked; updat
 const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", syncMotion);
 
-// cart: only when the shop sells Smart Sprout. The cart carries the catalog options (bloom shape) only.
+// cart: only when the shop sells Smart Sprout. The whole design goes with it; the bloom shape sets the price.
 async function setupCart() {
   const reason = $("cart-reason");
   try {
@@ -353,10 +353,10 @@ async function setupCart() {
       return;
     }
     $("add-cart").disabled = false;
-    reason.textContent = "Your bloom shape goes in the cart. Save the link to keep your seed.";
+    reason.textContent = "Your whole design goes in the cart: seed, patterns and bloom shape.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      window.HyphiCart.add("smart-sprout", { solid: state.solid }, 1);
+      window.HyphiCart.add("smart-sprout", { solid: state.solid }, 1, hash.settings());
       reason.textContent = "Added to your cart.";
       document.querySelector(".cart-btn")?.click();
     };

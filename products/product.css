@@ -857,3 +857,14 @@ nav:has(.cart-btn) .nav-links { margin-left: auto; }
 /* Newsletter opt-in in the cart (unticked by default) */
 .cart-optin { display: flex; gap: .6rem; align-items: flex-start; margin: 0 0 1rem; font-size: .8rem; line-height: 1.5; color: var(--sub); cursor: pointer; }
 .cart-optin input { margin-top: .2rem; accent-color: var(--accent); flex-shrink: 0; }
+
+/* Unsubscribe page */
+.unsub { display: flex; flex-wrap: wrap; gap: .8rem; justify-content: center; margin: 1.6rem 0 1rem; }
+.unsub[hidden] { display: none; }
+.unsub input { flex: 1 1 16rem; max-width: 22rem; min-height: 48px; padding: 0 1rem; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 2px; }
+.unsub button { min-height: 48px; cursor: pointer; }
+.unsub-status { min-height: 1.5em; }
+
+/* Cart: the seed of a customized piece, and the way back to it */
+.cart-line-main .cart-edit { font-size: .76rem; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; width: fit-content; padding: .35rem 0; }
+.cart-line-main small { overflow-wrap: anywhere; }

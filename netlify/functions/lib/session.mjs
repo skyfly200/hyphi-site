@@ -2,6 +2,12 @@
 // Kept apart from the handler so tests can check exactly what goes to Stripe.
 import { TAX_BEHAVIOR, taxEnabled, taxCode } from './tax.mjs';
 
+function designMetadata(lines) {
+  return Object.fromEntries(lines
+    .map((l, i) => [`design_${i}`, l.design ? JSON.stringify(l.design.settings) : ''])
+    .filter(([, v]) => v && v.length <= 500));
+}
+
 export function checkoutParams(catalog, lines, origin, env = {}, { newsletter = false } = {}) {
   const abs = (path) => (path ? new URL(path, origin).href : undefined);
   const hasPreorder = lines.some(l => l.product.status === 'preorder');
@@ -19,7 +25,7 @@ export function checkoutParams(catalog, lines, origin, env = {}, { newsletter = 
           ...(l.description && { description: l.description }),
           ...(l.product.image && { images: [abs(l.product.image)] }),
           ...(taxCode(l.product.taxCode) && { tax_code: taxCode(l.product.taxCode) }),
-          metadata: { slug: l.product.slug, options: JSON.stringify(l.options) },
+          metadata: { slug: l.product.slug, options: JSON.stringify(l.options), ...(l.design && { design: l.design.id }) },
         },
       },
     })),
@@ -45,6 +51,8 @@ export function checkoutParams(catalog, lines, origin, env = {}, { newsletter = 
     // Compact cart for fulfilment; Stripe metadata values max out at 500 chars.
     metadata: {
       cart: JSON.stringify(lines.map(l => [l.product.slug, l.qty, l.options])).slice(0, 500),
+      // Each line's design settings, so the order can be rebuilt if the database was down.
+      ...designMetadata(lines),
       // The buyer ticked "email me updates" (unticked by default). They still get
       // the double opt-in email before joining the list.
       ...(newsletter && { newsletter: 'yes' }),

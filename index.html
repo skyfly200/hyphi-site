@@ -1,15 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E33048QPGB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-E33048QPGB');
-  </script>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hyphi - Living Light</title>
@@ -944,13 +937,15 @@
   <div class="signup-bloom"></div>
   <span class="signup-tag">Be early</span>
   <h2 class="signup-title reveal">Join the <strong>Glow</strong></h2>
-  <p class="signup-sub reveal">New products, OWLS updates and deals.</p>
+  <p class="signup-sub reveal">We only write when there is something really cool to share.</p>
 
   <!-- Posts to /api/subscribe (netlify/functions/subscribe.mjs). Works without
        JavaScript too: the function then redirects to /subscribe/. -->
   <div id="signup-form-wrap" class="reveal">
     <form action="/api/subscribe" method="post" id="signup-form" novalidate>
       <input type="hidden" name="source" value="site" />
+      <!-- Set from /?interest=<product>#signup, the "Get updates" link on product pages. -->
+      <input type="hidden" name="interest" value="" />
       <div class="signup-field-group">
         <input type="email"
                name="email"
@@ -970,7 +965,7 @@
     </form>
     <p class="signup-status" id="signup-status" role="status" aria-live="polite"></p>
   </div>
-  <p class="signup-note">No spam. Unsubscribe any time.</p>
+  <p class="signup-note">Rare emails, not a feed. <a href="/unsubscribe/">Unsubscribe</a> any time, in one step.</p>
 </section>
 
 <!-- FOOTER -->
@@ -1121,6 +1116,7 @@
     const form = document.getElementById('signup-form');
     const out = document.getElementById('signup-status');
     if (!form) return;
+    form.elements.interest.value = new URLSearchParams(location.search).get('interest') || '';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = form.elements.email;
@@ -1131,11 +1127,12 @@
       try {
         const res = await fetch('/api/subscribe', {
           method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: email.value, source: 'site', website: form.elements.website.value }),
+          body: JSON.stringify({ email: email.value, source: form.elements.interest.value ? 'product' : 'site', interest: form.elements.interest.value, website: form.elements.website.value }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error);
         form.reset();
+        window.HyphiTrack?.('newsletter_signup', { product: form.elements.interest.value || 'none' });
         out.textContent = 'Almost there: check your inbox for a link to confirm.';
       } catch (err) {
         out.textContent = err.message || 'Something went wrong. Please try again in a minute.';

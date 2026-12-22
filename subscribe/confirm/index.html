@@ -27,7 +27,7 @@
 
 <main class="checkout-page">
   <h1 data-title>Confirm your <strong>email</strong></h1>
-  <p data-copy>One click and you're on the list for Hyphi updates.</p>
+  <p data-copy>One click and you're on the list. We only write when there is something really cool to share.</p>
   <div class="actions">
     <button type="button" class="btn-primary" data-confirm>Yes, sign me up</button>
     <a class="btn-ghost" href="/#products">Back to products</a>
@@ -49,7 +49,7 @@
     const button = document.querySelector('[data-confirm]');
     const show = (t, c, keepButton = false) => { title.innerHTML = t; copy.textContent = c; button.hidden = !keepButton; };
     const DONE = {
-      confirmed: ["You're <strong>in</strong>", 'Thanks for confirming. A welcome email is on its way.'],
+      confirmed: ["You're <strong>in</strong>", 'Thanks for confirming. You will hear from us when there is something really cool to share.'],
       already: ["You're already <strong>in</strong>", 'This email is already confirmed. Nothing else to do.'],
       expired: ['This link <strong>expired</strong>', 'Links last 7 days. Sign up again from the home page and we will send a fresh one.'],
       invalid: ['This link <strong>does not work</strong>', 'It may be incomplete. Try copying the whole link from the email, or sign up again.'],

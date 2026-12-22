@@ -224,6 +224,11 @@ nav {
 
 .info h1 strong { color: var(--accent); font-weight: 400; }
 
+/* Old name and new name, added under the title by names/names.js. */
+.info .renamed { color: var(--text); }
+.renamed a { text-decoration-color: var(--accent); text-underline-offset: .25em; }
+.renamed a:hover { color: var(--accent); }
+
 .tagline {
   font-size: 1.1rem;
   line-height: 1.7;

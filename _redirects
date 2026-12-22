@@ -1,3 +1,10 @@
 /w/gfhome  https://wiki.hyphi.art/glowflora/home  301
 /w/clip    https://wiki.hyphi.art/glowflora/clip  301
 /w/sprout  https://wiki.hyphi.art/sprout/          301
+
+# Old product names people may type. Temporary (302) because the product pages may move.
+/name-changes    /names/                     301
+/glowflora       /names/#glowflora           302
+/glowflora-clip  /products/glow-flora-clip/  302
+/glowflora-home  /products/glow-flora-home/  302
+/smart-sprout    /products/smart-sprout/     302

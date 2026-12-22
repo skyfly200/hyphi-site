@@ -27,20 +27,32 @@ Short form, for fields with a small character limit:
 
 ## Publishing rule (Skyler, Dec 22, 2026)
 
-- Hardware design files (schematics, PCB layouts, BOMs): **CERN-OHL-S 2.0**. It is on OSHWA's recommended list for hardware, keeps derivatives open, and has patent terms.
-- Build guides, documentation and photos: **CC BY-SA 4.0**.
-- Never a non-commercial (NC) or no-derivatives (ND) license. Those do not meet the Open Source Hardware Definition, and a product with such a design must not show the open hardware badge.
+Everything is published, generator scripts included.
 
-This replaces the Dec 18 rule of CC BY-SA 4.0 for everything.
+| What | License |
+| --- | --- |
+| Boards, cases, mounts and stems (schematics, PCB layouts, BOMs, CAD) | **CERN-OHL-S 2.0** |
+| Charm designs, build guides, docs and photos | **CC BY-SA 4.0** |
+| Generator scripts (code that makes designs) | **MIT** |
 
-## Wiki pages that still state the old rule
+Never a non-commercial (NC) or no-derivatives (ND) license. Those do not meet the Open Source Hardware Definition, and a product with such a design must not show the open hardware badge.
 
-`hyphi-wiki/docs/open-source.md` (wiki.hyphi.art/open-source), not changed here:
+This replaces the Dec 18 rule (CC BY-SA 4.0 for everything) and the first Dec 22 rule (CERN-OHL-S 2.0 for design files, CC BY-SA 4.0 for guides and photos).
 
-- "Hardware Design Files" section: says CC BY-SA 4.0. New rule: CERN-OHL-S 2.0.
-- Summary table, "Hardware design files" row: says CC BY-SA 4.0.
-- "Product Images & Marketing Assets" and the table row "Product images & renders": say CC BY-NC-SA 4.0. New rule for photos: CC BY-SA 4.0.
-- "3D Models & Laser Cut Files", open files: say CC BY-SA 4.0. The Dec 22 choice does not say whether case and 3D files count as design files (CERN-OHL-S 2.0) or stay CC BY-SA 4.0. Open for Skyler.
+### Check before publishing scripts under MIT
+
+The geometry generators in the project files (amanitagen, crystalgen, flowergen, fungigen, morel_topper, htm_model, the Smart Sprout pattern JS) use only libraries with permissive licenses: numpy, SciPy, scikit-image, Shapely (BSD), trimesh (MIT), manifold3d (Apache 2.0), Pillow (HPND). These fit MIT.
+
+The six Blender render scripts import `bpy` or `mathutils`: render_amanita.py, render_crystal.py, render_flower.py, render_fungi.py, render_topper.py, topper-mount blrender.py. Blender's license page says scripts that use its Python API must be shared under a GPL-compatible license when published. So these cannot be published as MIT. Skyler decides: publish these six under GPL 3.0 beside the MIT generators, or render without Blender.
+
+## Wiki pages that still state an old rule
+
+`hyphi-wiki/docs/open-source.md` (wiki.hyphi.art/open-source). Draft PR 5 on hyphi-wiki fixes all of these; not merged:
+
+- "Hardware Design Files" section and its table row: say CC BY-SA 4.0. New rule: CERN-OHL-S 2.0.
+- "3D Models & Laser Cut Files": say CC BY-SA 4.0 for open files, with proprietary branded files and CC BY-NC-SA GlowForge files. New rule: cases, mounts and stems CERN-OHL-S 2.0; Charm designs CC BY-SA 4.0; no NC.
+- "Product Images & Marketing Assets" and the table row "Product images & renders": say CC BY-NC-SA 4.0. New rule: CC BY-SA 4.0.
+- No line for generator scripts. New rule: MIT.
 
 ## Launch step: publish design files (Skyler, Dec 22, 2026)
 

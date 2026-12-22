@@ -121,3 +121,12 @@ test('Clip and Hyphi Sprout open hardware badge says files come at launch', () =
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('Every schematic, PCB layout, and BOM is published.'));
 });
+
+test('license set: CERN-OHL-S for hardware, CC BY-SA for Charms and docs, MIT for scripts', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /Boards, cases, mounts and stems are published under CERN-OHL-S 2\.0/);
+  assert.match(html, /Charm designs, build guides and photos are CC BY-SA 4\.0/);
+  assert.match(html, /scripts that generate designs are MIT/);
+  const doc = readFileSync(new URL('../docs/open-hardware-links.md', import.meta.url), 'utf8');
+  assert.match(doc, /Generator scripts \(code that makes designs\) \| \*\*MIT\*\*/);
+});

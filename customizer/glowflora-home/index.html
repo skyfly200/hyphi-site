@@ -127,11 +127,17 @@
 
       <!-- How it works -->
       <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">Pull it apart and tap a part to learn what it does.</p>
+        <p class="cz-lede">Take it apart one step at a time, and tap a part to learn what it does.</p>
         <fieldset class="cz-group">
-          <legend>View</legend>
-          <label for="explode" class="cz-label">Take apart <output id="explode-out" for="explode">0%</output></label>
-          <input type="range" id="explode" min="0" max="100" step="1" value="0">
+          <legend>Take it apart</legend>
+          <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <output id="explode-out" for="explode">Step 0 of 7</output></p>
+          <p class="cz-hint" id="step-text"></p>
+          <div class="cz-row">
+            <button type="button" id="step-back">Back</button>
+            <button type="button" id="step-next" class="cz-primary">Next step</button>
+          </div>
+          <label for="explode" class="cz-label">Go to a step</label>
+          <input type="range" id="explode" min="0" max="7" step="1" value="0">
           <label class="cz-check"><input type="checkbox" id="xray"> See through the case</label>
           <label class="cz-check"><input type="checkbox" id="labels" checked> Show part labels</label>
         </fieldset>

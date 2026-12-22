@@ -74,6 +74,32 @@ const PART_INFO = {
   base: { name: "Base", what: "The foot, 110 mm across. It holds the board, and its ridges take the hit in a drop so the LEDs do not. Its floor reflects the LED light out through the glow band.", explode: [0, 0, -72] },
 };
 
+// ---------------------------------------------------------------- take apart, one step at a time
+// The order is the v2r assembly order (hardware/glowflora-home/v2-rebuild/README.md, steps 9 to 2) run backwards, with
+// the v2s shell and lid in place of the v2r ones and no port bezel. Each step lifts the parts it takes off and shows
+// only their labels; the parts from the step before are set aside, so the view never gets busy.
+const STEPS = [
+  { title: "Put together", text: "The planter as it stands on a table. Press Next step to take it apart, one part at a time, in the order it is put together, backwards.", parts: [], tags: ["blooms", "shell"] },
+  { title: "Unscrew the strain-relief nut", text: "It threads off the collar and slides up the stem. It is the one part that holds the top on.", parts: ["nut"], lift: 40, elevation: 38 },
+  { title: "Lift off the lid", text: "The lid sits 2 mm down inside the shell rim, on the three spacer tabs.", parts: ["lid"], lift: 45, elevation: 40 },
+  { title: "Lift off the shell", text: "The shell lifts straight up off the glow band. Its channels slide up past the USB-C port and the thumb wheel.", parts: ["shell"], lift: 95, elevation: 24 },
+  { title: "Open the collar", text: "The two collar halves clamp the stem and snap into the top frame plate. Unsnap them and slide them up the stem.", parts: ["collar"], lift: 28, elevation: 34 },
+  { title: "Lift out the frame and the stem", text: "Undo the three M3 screws through the bottom plate. The plates, spacers and stem come out together: the bent end of the stem's copper core is caught in the bottom plate.", parts: ["frame", "stems", "blooms"], tags: ["frame", "stems"], focus: ["frame"], lift: 70, elevation: 28 },
+  { title: "Lift out the board", text: "The 100 mm board, with the 12 LEDs on its underside, and the 18650 battery.", parts: ["board", "battery"], lift: 40, elevation: 46 },
+  { title: "Lift the glow band off the base", text: "The translucent band snaps onto the base. The base holds the board, and its floor reflects the LED light out through the band.", parts: ["band"], tags: ["band", "base"], focus: ["band", "base"], lift: 28, elevation: 30 },
+];
+const LAST = STEPS.length - 1;
+const STEP_OF = {};
+STEPS.forEach((st, k) => st.parts.forEach((id) => (STEP_OF[id] = k)));
+/** where a part is at take-apart position t (the range's step number / 100): lifted at its own step, set aside after */
+function explodeAt(id, t) {
+  const k = STEP_OF[id], pos = t * 100;
+  if (k == null) return { offset: [0, 0, 0], visible: true };    // the base stays put
+  const up = Math.min(1, Math.max(0, pos - (k - 1))), aside = Math.min(1, Math.max(0, pos - k));
+  return { offset: [0, 0, STEPS[k].lift * up + 80 * aside], visible: aside < 0.5 };
+}
+const showTag = (id) => { const st = STEPS[Math.round(state.explode * 100)] ?? STEPS[0]; return (st.tags ?? st.parts).includes(id); };
+
 // ---------------------------------------------------------------- state + URL
 const state = {
   seed: "", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", mode: "customize",
@@ -129,6 +155,8 @@ const stage = createStage({
   floor: [260, 260, -0.2],
   yaw: Math.PI,                    // port and pattern seam to the back
   xrayMaterials: () => [POT.shell, POT.lid],
+  explodeAt,
+  showTag,
   animated: () => animated(),
   tick: (t) => updateLights(t),
   saveState: () => writeHash(),
@@ -165,7 +193,7 @@ const SPECIAL = {
   ref_wires: new THREE.MeshStandardMaterial({ color: 0xb8412d, roughness: 0.5 }),
 };
 for (const [k, m] of Object.entries(SPECIAL)) parts[k === "ref_battery_18650" ? "battery" : "board"].materials.add(m);
-const ANCHORS = { base: [-55, 0, 3], band: [56, 0, 9], frame: [30, 30, 52], collar: [9, 0, 74], nut: [10, 0, 100], battery: [30, 16, 20], board: [-30, -20, 18.7], stems: [0, 0, 150] };
+const ANCHORS = { base: [-55, 0, 3], band: [56, 0, 9], frame: [30, 30, 52], collar: [9, 0, 74], nut: [10, 0, 100], battery: [36, 16, 34], board: [-36, -24, 17], stems: [0, 0, 104] };
 let bandGeo = null;
 
 async function loadStaticParts() {
@@ -423,7 +451,8 @@ function buildBlooms() {
   stems.push(arc(new THREE.Vector3(0, 0, BASE_Z), lead, 0, deg(18), TOP_Z - BASE_Z + 4));
   for (let k = 0; k < n - 1; k++) {
     // spread round the main stem: with 3 blooms, the two branches lean left and right of the top bloom
-    const a = n === 3 ? lead + Math.PI * (k ? 1.88 : 1.12) : lead + (2 * Math.PI * (k + 0.5)) / (n - 1);
+    // (4 blooms: turned so that no branch hides straight behind the main stem from the starting view)
+    const a = n === 3 ? lead + Math.PI * (k ? 1.88 : 1.12) : n === 4 ? lead + Math.PI / 2 + (2 * Math.PI * k) / 3 : lead + (2 * Math.PI * (k + 0.5)) / (n - 1);
     const u = (k + 1) / n;                                       // up the main stem
     const start = stems[0].getPointAt(Math.min(0.85, 0.28 + 0.6 * u));
     const len = 40 + 12 * (1 - u);                               // lower branches reach further
@@ -623,6 +652,66 @@ $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash();
 $("paper").onchange = () => { state.paper = $("paper").value; petalMat.color.setHex(PAPERS[state.paper][1]); writeHash(); markDirty(); featureBlooms(); };
 setupShare($("share"), hash);
 
+// take apart, in steps
+let stepAnim = 0;
+function boxAtStep(k, ids) {
+  const keep = state.explode;
+  state.explode = k / 100;
+  applyExplode();
+  const b = new THREE.Box3();
+  for (const id of ids) if (parts[id].ready && parts[id].group.visible) b.expandByObject(parts[id].group);
+  state.explode = keep;
+  applyExplode();
+  return b;
+}
+function syncStepper() {
+  const k = Number($("explode").value), st = STEPS[k];
+  $("step-title").textContent = st.title;
+  $("step-text").textContent = st.text;
+  $("explode-out").textContent = `Step ${k} of ${LAST}`;
+  $("step-back").disabled = k === 0;
+  $("step-next").textContent = k === LAST ? "Put it back together" : "Next step";
+}
+function goToStep(k) {
+  k = Math.max(0, Math.min(LAST, Math.round(k)));
+  const from = state.explode * 100, t0 = performance.now();
+  const dur = reduceMotion.matches ? 0 : 550 * Math.min(3, Math.max(1, Math.abs(k - from)));
+  $("explode").value = k;
+  syncStepper();
+  // frame the parts this step is about, where they start and where they end up
+  if (k === 0) { stage.focus(boxAtStep(0, Object.keys(PART_INFO)), 28); }
+  else {
+    const st = STEPS[k], ids = st.focus ?? st.parts;
+    const b = boxAtStep(k, ids).union(boxAtStep(k - 1, ids));
+    // small parts (the nut, the collar) get some of the planter round them, so you see where they came from
+    const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
+    b.expandByPoint(c.clone().addScalar(45)).expandByPoint(c.clone().subScalar(45));
+    stage.focus(size.length() > 0 ? b : boxAtStep(k, Object.keys(PART_INFO)), st.elevation);
+  }
+  cancelAnimationFrame(stepAnim);
+  const run = (now) => {
+    const u = dur ? Math.min(1, (now - t0) / dur) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    state.explode = (from + (k - from) * e) / 100;
+    applyExplode();
+    if (u < 1) stepAnim = requestAnimationFrame(run);
+  };
+  run(t0);
+  stage.refreshInfo();
+}
+$("explode").oninput = () => goToStep(Number($("explode").value));
+$("step-next").onclick = () => goToStep(Number($("explode").value) >= LAST ? 0 : Number($("explode").value) + 1);
+$("step-back").onclick = () => goToStep(Number($("explode").value) - 1);
+// the quick Take apart button takes off the next part each time it is pressed
+const quickApart = document.querySelector('[data-quick-range="explode"]');
+if (quickApart) quickApart.onclick = () => $("step-next").click();
+// tapping a part in the list goes to the step that takes it off
+$("parts").addEventListener("click", (e) => {
+  const id = e.target.closest("[data-part]")?.dataset.part;
+  if (id && Number($("explode").value) !== (STEP_OF[id] ?? LAST)) goToStep(STEP_OF[id] ?? LAST);
+});
+// leaving How it works puts it back together; keep the step text in line
+document.addEventListener("click", (e) => { if (e.target.closest("[data-open], #panel-back")) queueMicrotask(syncStepper); });
+
 // control
 for (const sel of document.querySelectorAll("[data-effects]")) fillSelect(sel, EFFECTS, "solid");
 function syncZone(z) {
@@ -692,6 +781,7 @@ $("depth").value = Math.round(Number(state.depth) * 10);
 $("depth-out").textContent = `${Number(state.depth).toFixed(1)} mm`;
 renderSummary();
 syncMotion();
+syncStepper();
 setMode(state.mode);
 setupCart();
 stage.start();

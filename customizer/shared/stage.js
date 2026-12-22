@@ -135,6 +135,9 @@ function createRenderer(canvas) {
  * @param {(t) => void} o.tick       called each frame while animated
  * @param {() => void} o.saveState   writes the URL
  * @param {() => {status, on, customize, control, order, how}} o.describe  text for the status line and the row subtitles
+ * @param {(id, t) => ({offset: number[], visible: boolean})} [o.explodeAt]  a page's own take-apart (for example in steps);
+ *        without it every part moves along its partInfo explode vector times t
+ * @param {(id) => boolean} [o.showTag]  which part labels to show now (default: all)
  */
 export function createStage(o) {
   const { partInfo, state } = o;
@@ -275,8 +278,10 @@ export function createStage(o) {
   function applyExplode() {
     const t = state.explode;
     for (const [id, p] of Object.entries(parts)) {
-      const e = partInfo[id].explode;
-      p.group.position.set(p.home.x + e[0] * t, p.home.y + e[1] * t, p.home.z + e[2] * t);
+      const at = o.explodeAt?.(id, t);
+      const e = at ? at.offset : partInfo[id].explode.map((v) => v * t);
+      p.group.position.set(p.home.x + e[0], p.home.y + e[1], p.home.z + e[2]);
+      p.group.visible = at ? at.visible !== false : true;
     }
     dirty = true;
   }
@@ -381,7 +386,8 @@ export function createStage(o) {
     if (state.mode !== "how") return;
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3);
+    const shown = (obj) => { for (let x = obj; x; x = x.parent) if (!x.visible) return false; return true; };
+    const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3 && shown(h.object));
     let obj = hit?.object;
     while (obj && !obj.userData.part) obj = obj.parent;
     select(obj?.userData.part ?? null);
@@ -411,7 +417,7 @@ export function createStage(o) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     for (const [id, p] of Object.entries(parts)) {
       const el = tagEls[id];
-      if (!p.ready) { el.hidden = true; continue; }
+      if (!p.ready || !p.group.visible || (o.showTag && !o.showTag(id))) { el.hidden = true; continue; }
       v3.copy(p.anchor).sub(p.home).add(p.group.position).applyMatrix4(device.matrixWorld).project(camera);
       const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1;
       el.hidden = off;

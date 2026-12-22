@@ -54,3 +54,13 @@ Skyler: the view should zoom in on what a setting changes, above all the pattern
 - A new seed, a pattern, size, depth or pot change zooms to the base (side pattern: low view; top pattern: high view; the rest: a 3/4 view). Blooms or paper zoom to the flowers. The camera keeps its direction round the planter. Fit view goes back to the whole planter. (`focus()` in `shared/stage.js`.)
 - Stems: one stem rises from the nut and ends in the top bloom, leaning about 18 degrees. The other blooms branch off it lower down, and each branch only leans further out along its length (20 to 58-68 degrees), so its bloom faces out. Reference: the event photo of the Planter.
 - Checked: desktop 1300 x 850 and phone 390 x 844, no console errors.
+
+## Take it apart in steps (Dec 22, later)
+
+Skyler: How it works should be a stepper that takes the planter apart one stage at a time, with fewer labels, each stage about different parts.
+
+- How it works now has Back and Next step buttons, a step title and one line on what happens, and a "Go to a step" slider (0 to 7). The quick Take apart button takes off the next part each time.
+- Each step lifts the parts it takes off, shows only their labels and zooms to them (small parts get some of the planter round them). Parts from the step before are set aside, so the view is never busy. Tapping a part in the list goes to the step that takes it off. Leaving How it works puts it back together.
+- Order: the v2r assembly order (`hardware/glowflora-home/v2-rebuild/README.md`, steps 9 to 2) run backwards: nut, lid, shell, collar, frame with the stem, board with the battery, glow band off the base.
+- Inferred, not in the files: the lid comes off before the shell on the 14 mm base (the v2r notes say "lift the shell and lid off" together); the battery comes out with the board (the notes do not say where it sits); the collar slides up the stem (it is one part in the view, so it does not open into two halves).
+- Stage hooks added for this (`explodeAt`, `showTag` in `shared/stage.js`); Smart Sprout and the Clip do not use them, so their Take apart slider is unchanged.

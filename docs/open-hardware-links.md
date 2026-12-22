@@ -47,7 +47,7 @@ The six Blender render scripts import `bpy` or `mathutils`: render_amanita.py, r
 
 ## Wiki pages that still state an old rule
 
-`hyphi-wiki/docs/open-source.md` (wiki.hyphi.art/open-source):
+`hyphi-wiki/docs/open-source.md` (wiki.hyphi.art/open-source). Draft PR 5 on hyphi-wiki fixes all of these; not merged:
 
 - "Hardware Design Files" section and its table row: say CC BY-SA 4.0. New rule: CERN-OHL-S 2.0.
 - "3D Models & Laser Cut Files": say CC BY-SA 4.0 for open files, with proprietary branded files and CC BY-NC-SA GlowForge files. New rule: cases, mounts and stems CERN-OHL-S 2.0; Charm designs CC BY-SA 4.0; no NC.

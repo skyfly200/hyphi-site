@@ -15,14 +15,14 @@
       ]
     },
     "glow-flora-home": {
-      "engine": "glowflora-home-v2r+seed-v2",
+      "engine": "glowflora-home-v2s-e4+seed-v2",
       "fingerprint": "side",
       "fields": [
         { "key": "blooms", "kind": "option" },
         { "key": "pot", "kind": "option" },
         { "key": "seed", "kind": "seed", "label": "Seed", "role": "build" },
-        { "key": "sp", "kind": "choice", "label": "Side pattern", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire", "reaction": "Reaction", "none": "Smooth" } },
-        { "key": "tp", "kind": "choice", "label": "Top pattern", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire", "reaction": "Reaction", "none": "Smooth" } },
+        { "key": "sp", "kind": "choice", "label": "Side pattern", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "cellular": "Cellular automata", "moire": "Moire ripples", "none": "Smooth" } },
+        { "key": "tp", "kind": "choice", "label": "Top pattern", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "cellular": "Cellular automata", "moire": "Moire ripples", "none": "Smooth" } },
         { "key": "size", "kind": "number", "label": "Pattern size", "role": "build", "min": 2, "max": 5, "decimals": 1, "unit": "x" },
         { "key": "depth", "kind": "number", "label": "Groove depth", "role": "build", "min": 0, "max": 1.2, "decimals": 1, "unit": " mm" },
         { "key": "paper", "kind": "choice", "label": "Petal paper", "role": "preview", "values": { "white": "Iridescent white", "pink": "Iridescent pink", "violet": "Iridescent violet", "gold": "Iridescent gold" } }

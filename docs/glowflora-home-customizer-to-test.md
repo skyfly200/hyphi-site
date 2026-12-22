@@ -29,3 +29,20 @@ Page: `/customizer/glowflora-home/`. Built on the shared stage (`customizer/shar
 ## Not built yet
 - STL export of the patterned shell and lid for printing.
 - Controlling a real lamp (WLED) from the page.
+
+## 14 mm base and the seven base patterns (Dec 22)
+
+The Planter customizer now shows the 14 mm base (v2s variant E4) and offers the seven base patterns as customer options.
+
+- Body: a pot taper from 110 mm at the foot to 118 mm at the rim, with the lip, the flat rim ring and the lid 2 mm down inside it. The shell edge is at 14 mm, above the glow band. The USB-C slot, the thumb wheel dish and the IR window are in the shell wall. The lid has the six-sepal calyx round the nut. The base and glow band are the print files (`models/v2s_base.glb`, `models/v2s_glow_band.glb`, made from the STL files with `models/stl2glb.py`). The shell and lid are drawn from the numbers in `gfh_v2s_model.py`.
+- Patterns: Voronoi, Hyphae (denser), Contours, Pebbles (smaller), Truchet, Cellular automata (rule 30) and Moire ripples. Each has its own size and fixed settings from `hyphi/patterns/presets.json`. Cellular and ripples come from the shared Hyphi pattern module, copied into `customizer/src/hyphi/` (the engine files in `customizer/src/` are unchanged).
+- The worker is the same code as `gfh_v2s_gen_maps.mjs`, with the same seed domains. With the seed `glowflora`, each option gives the same pattern fingerprint and settings as its print files (checked in Node for voronoi, hyphae, cellular and moire ripples).
+- Picking a pattern sets its own size. The size slider then changes it. Groove depth is for the sides (default 1.0 mm); the top is 0.8 of it.
+- Old links still open. A link with the old Reaction pattern opens on "Chosen by the seed". The seed draws a new pattern on the new base, because the base and seed scheme changed. The design record engine is now `glowflora-home-v2s-e4+seed-v2`.
+
+Differences from the print files:
+- The relief is drawn on a 0.35 mm grid, so very thin grooves (Pebbles, 0.4 mm floors) look softer than in the STL.
+- The opening shapes are close to the CAD (the same sizes and 45 degree flares), but the channels behind them are not drawn.
+- The skin and inner wall of the shell are separate surfaces, not one solid.
+
+To check: open the customizer with `#seed=glowflora&sp=<option>&tp=<option>` and compare with `hardware/glowflora-home/v2s-shell-redesign/renders/gfh_v2s_E4_7patterns_hero_2026-12-22b.jpg`.

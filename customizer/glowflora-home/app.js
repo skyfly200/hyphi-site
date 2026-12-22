@@ -1,29 +1,59 @@
 // Hyphi Planter full-page 3D customizer.
-// Case parts are the current CAD rebuild (hardware/glowflora-home/v2-rebuild, "v2r"), baked to GLB in ./models.
-// The shell and the lid are drawn here as surfaces of revolution, so the seeded pattern can be pressed into them
-// and so a new case profile (the tapered redesign) only needs new numbers below.
-// Patterns grow in ./pattern-worker.js with the shared engine (../src/patterns.js, unchanged). Units are mm, z up.
+// The base is the 14 mm design (hardware/glowflora-home/v2s-shell-redesign, variant E4, Dec 22): a pot taper from
+// 110 mm at the foot to 118 mm at the rim, the shell edge at z 14 above the glow band, an inset lid with a calyx,
+// and the USB port, thumb wheel and IR window in the shell wall. The base and glow band are the print files, baked to
+// GLB in ./models (v2s_*). The board, frame, collar and nut are the v2r parts. The shell and the lid are drawn here
+// from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
+// Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { seedDigest } from "../src/seed.js";
 
-// ---------------------------------------------------------------- case geometry (v2r, gfh_v2r_model.py)
-const R = 53;                     // outside radius (OD 106)
-const SHELL_Z0 = 26, SHELL_TOP = 84, SHELL_IR = 101.2 / 2;
-const LID_Z0 = 81.6, LID_R = 101.2 / 2 - 0.1, HOLE_R = 6.2;
-const SKIRT_R = 103.4 / 2 + 0.1;
-const SIDE_Z0 = SHELL_Z0 + 0.6, SIDE_Z1 = SHELL_TOP - 1.2;   // the straight outside wall, where the side pattern goes
-const TOP_R1 = LID_R - 0.6;                                     // flat top of the lid, inside its rim chamfer
-const TOP_R0 = 12.5;                                            // keep-out round the nut (hex base is 19 across flats)
-const NUT_TOP = 113;                                            // top of the strain-relief column
-const LED_R = 45.5, LED_N = 12, LED_AZ0 = 15, LED_Z = 16.2;     // the 12 LEDs on the underside of the board
-const SEAM = 24;                                                // flat band at the back, where the side pattern meets
-// outside of the shell, bottom to top (r, z). Only the straight wall is patterned.
-const SHELL_REST = [[R, SIDE_Z1], [R - 1.2, SHELL_TOP], [SHELL_IR, SHELL_TOP], [SHELL_IR, LID_Z0], [49.4, LID_Z0], [49.4, LID_Z0 - 0.6],
-  [SHELL_IR, LID_Z0 - 1.8], [SHELL_IR, SHELL_Z0 + 5.2], [SKIRT_R, SHELL_Z0 + 4], [SKIRT_R, SHELL_Z0], [R - 0.6, SHELL_Z0], [R, SIDE_Z0]];
-const LID_REST = [[TOP_R1, SHELL_TOP], [LID_R, SHELL_TOP - 0.6], [LID_R, LID_Z0], [10.4, LID_Z0], [10.4, LID_Z0 - 3], [8.4, LID_Z0 - 3], [8.4, LID_Z0], [HOLE_R, LID_Z0], [HOLE_R, SHELL_TOP]];
+// ---------------------------------------------------------------- case geometry (v2s E4, gfh_v2s_model.py)
+const R0 = 55, R1 = 59;                         // pot taper: foot and top radius
+const NUT_SEAT = 84, LID_Z0 = 81.6;             // v2r: the collar, nut and lid underside do not change
+const DS = 1.0, DT = 0.8;                       // the design depths (side, top) that set the shell and lid
+const TOP = NUT_SEAT + DT;                      // lid top, 84.8
+const INSET = 2, RIM_TOP = TOP + INSET;         // the lid sits 2 mm below the shell rim
+const LIP_OUT = 1.5, LIP_H = 8, RIM_W = 5;      // pot lip and the flat rim ring
+const S0 = 14;                                  // shell bottom edge, all the way round
+const LIP_R = 103.4 / 2, SK = LIP_R + 0.1;      // glow band lip under the shell
+const PLATE_R = 50.3, MIN_WALL = 2;
+const Rz = (z) => R0 + ((R1 - R0) * z) / RIM_TOP;
+const rIn = (z) => Math.max(Rz(z) - DS - MIN_WALL, PLATE_R + 0.9);
+const R_REF = (Rz(26) + Rz(RIM_TOP)) / 2;       // the side pattern is drawn at this radius
+const R_SEAT = Math.min(...[0, 1, 2, 3, 4].map((k) => rIn(LID_Z0 + ((TOP - LID_Z0) * k) / 4)), Rz(RIM_TOP) + LIP_OUT - RIM_W);
+const R_LID = R_SEAT - 0.1, R_HF = R_LID - 0.9; // lid edge, and the edge of its patterned top
+const WELL_R = 19 / Math.sqrt(3) + 0.6;         // the calyx well round the nut
+const SEPAL = [4, 17];                          // sepal length, shortest and longest
+const R_KEEP = WELL_R + SEPAL[0] + 1.5;         // the top pattern starts here and runs onto the sepals
+const CALYX_AMP = Math.max(NUT_SEAT + 7 + 1 - TOP, 3);
+const SEAM_AZ = Math.PI / 2;                    // pattern seam, above the IR window
+const deg = THREE.MathUtils.degToRad;
+const LED_R = 45.5, LED_N = 12, LED_AZ0 = 15;  // the 12 LEDs on the underside of the board
+// openings in the shell wall (az in degrees, z in mm): USB-C slot, thumb wheel window with its dish, IR window
+const USB = { az: -90, z: 21.3, w: 12.4, h: 6.8, r: 54 };
+const WHEEL = { a0: -67.8, a1: -52.5, z0: 18.3, z1: 21.5, dish: [15, 6, 5.8] };
+WHEEL.az = (WHEEL.a0 + WHEEL.a1) / 2; WHEEL.zc = (WHEEL.z0 + WHEEL.z1) / 2;
+const IR = { az: 90, z: (18.7 + 1.2 + 25) / 2, h: 25 - 19.9, r: 52.6 };
+IR.w = (2 * Math.PI * 52.6 * 6) / 360;
+// the pattern fades flat about 1 mm outside each opening (az, z, half width, half height)
+const FADES = [[USB.az, USB.z, 9.2, 6.3], [WHEEL.az, WHEEL.zc, 13.2, 5.7], [IR.az, IR.z, 7.4, 6.6]];
 
 // ---------------------------------------------------------------- options
-const PATTERNS = [["auto", "Chosen by the seed"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["contours", "Contours"], ["truchet", "Truchet"], ["moire", "Moire"], ["reaction", "Reaction (slow to grow)"], ["none", "Smooth"]];
+// The seven base patterns from /mnt/project-files/hyphi/patterns/presets.json (home_base_14mm, Dec 22). Each one has
+// its own pattern size k (mm per pattern unit) and fixed settings, the same as its print files.
+const OPTIONS = {
+  "voronoi": { label: "Voronoi", pattern: "voronoi", k: 4.5, kTop: 4.0 },
+  "hyphae": { label: "Hyphae", pattern: "hyphae", k: 3.5, prm: { attractor_gap: 1.0, influence: 3.6, kill: 0.7, roots: 10, button_roots: 5 } },
+  "contours": { label: "Contours", pattern: "contours", k: 4.0 },
+  "pebbles": { label: "Pebbles", pattern: "pebbles", k: 2.2 },
+  "truchet": { label: "Truchet", pattern: "truchet", k: 4.0 },
+  "cellular": { label: "Cellular automata", pattern: "cellular", k: 3.0, prm: { rule: 30 } },
+  "moire": { label: "Moire ripples", pattern: "ripples", k: 4.0, prmSide: { wrap: true, pair: 0, spacing: 16 }, prmTop: { wrap: false, pair: 0, spacing: 16 } },
+};
+const OPTION_IDS = Object.keys(OPTIONS);
+const PATTERNS = [["auto", "Chosen by the seed"], ...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "Smooth"]];
 const PATTERN_NAMES = Object.fromEntries(PATTERNS);
 const BLOOM_FALLBACK = [["3", "3 blooms"], ["4", "4 blooms"], ["5", "5 blooms"]];
 const POT_FALLBACK = { black: ["Matte black", "#1b1b22"], terracotta: ["Terracotta", "#c4693f"] };
@@ -34,20 +64,19 @@ const PART_INFO = {
   blooms: { name: "Blooms", what: "Origami flowers folded from iridescent paper. LEDs at the base of each bloom light it from inside. This is the blooms light zone.", explode: [0, 0, 150] },
   stems: { name: "Stems", what: "6 mm stems with a 14 AWG solid copper core. The core carries power up to the blooms and holds any pose you bend it into. Three thin wires run round it under heat shrink.", explode: [0, 0, 112] },
   nut: { name: "Strain-relief nut", what: "Threads onto the collar and clamps the lid. Its twisted column narrows toward the stem so the stem cannot bend sharply where it leaves the case.", explode: [0, 0, 96] },
-  lid: { name: "Lid", what: "Closes the top. Your seed grows the pattern across it, out from the stem.", explode: [0, 0, 76] },
+  lid: { name: "Lid", what: "Sits 2 mm down inside the shell rim. Your seed grows the pattern across it, out from a six-sepal calyx that hides the nut.", explode: [0, 0, 76] },
   collar: { name: "Collar", what: "Two rigid halves clamp the stem and snap into the top frame plate. The M12 thread on top takes the nut.", explode: [0, 0, 56] },
-  shell: { name: "Shell", what: "The case wall. Your seed grows the pattern all the way round. The pattern fades flat at the back, behind the port.", explode: [0, 0, 36] },
+  shell: { name: "Shell", what: "The case wall, wider at the top like a pot, with a lip round the rim. Your seed grows the pattern all the way round. It fades flat just round the USB-C port, the thumb wheel and the IR window, which are all in the shell wall.", explode: [0, 0, 36] },
   frame: { name: "Frame plates", what: "Three flat plates on three spacers. The bottom plate screws to the board and catches the stem core. The top plate holds the collar high up, for leverage.", explode: [0, 0, 14] },
   board: { name: "Main board", what: "100 mm round board with an ESP32-C3 running WLED, the navigation switch, the IR receiver and the charger. 12 LEDs on its underside shine down into the base.", explode: [0, 0, -16] },
   battery: { name: "Battery", what: "18650 lithium cell that lets the lamp run without the cable.", explode: [0, 0, -16] },
-  band: { name: "Glow band", what: "Translucent ring round the base. The 12 board LEDs light it from inside. This is the base ring light zone.", explode: [0, 0, -44] },
-  bezel: { name: "Port bezel", what: "Frames the USB-C port and the thumb wheel at the back.", explode: [0, -64, -44] },
-  base: { name: "Base", what: "The foot. It holds the board, and its ridges take the hit in a drop so the LEDs do not. Its floor reflects the LED light out through the glow band.", explode: [0, 0, -72] },
+  band: { name: "Glow band", what: "Translucent ring round the foot, below the shell edge. The 12 LEDs under the board shine down at an angle and light it from inside. This is the base ring light zone.", explode: [0, 0, -44] },
+  base: { name: "Base", what: "The foot, 110 mm across. It holds the board, and its ridges take the hit in a drop so the LEDs do not. Its floor reflects the LED light out through the glow band.", explode: [0, 0, -72] },
 };
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", sidePattern: "auto", topPattern: "auto", scale: "3", depth: "0.8", blooms: "3", pot: "black", paper: "white", mode: "customize",
+  seed: "", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", mode: "customize",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "rainbow", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0, xray: false, labels: true, selected: null,
@@ -58,19 +87,35 @@ function readHash() {
   hash.read();
   if (!okPattern(state.sidePattern)) state.sidePattern = "auto";
   if (!okPattern(state.topPattern)) state.topPattern = "auto";
-  const sc = Number(state.scale); state.scale = String(Number.isFinite(sc) ? Math.min(5, Math.max(2, sc)) : 3);
-  const d = Number(state.depth); state.depth = String(Number.isFinite(d) ? Math.min(1.2, Math.max(0, d)) : 0.8);
+  // size: the side pattern's k in mm. Empty (a new design) takes the chosen pattern's own size.
+  const sc = Number(state.scale); state.scale = state.scale !== "" && Number.isFinite(sc) ? String(Math.min(5, Math.max(2, sc))) : "";
+  const d = Number(state.depth); state.depth = String(Number.isFinite(d) && state.depth !== "" ? Math.min(1.2, Math.max(0, d)) : DS);
   if (!["3", "4", "5"].includes(state.blooms)) state.blooms = "3";
   if (!POT_FALLBACK[state.pot]) state.pot = "black";
   if (!PAPERS[state.paper]) state.paper = "white";
 }
 const writeHash = hash.write;
 const seedValue = () => state.seed.trim() || "hyphi";
+/** the option a face shows: its own pick, or for "Chosen by the seed" one of the seven, picked by the seed */
+function optionFor(face) {
+  const p = face === "side" ? state.sidePattern : state.topPattern;
+  if (p === "none") return null;
+  if (OPTIONS[p]) return p;
+  return OPTION_IDS[seedDigest(seedValue(), "glowflorahome.top.v1|")[0] % OPTION_IDS.length];
+}
+let sizeFor = null;                // the side option that the size slider was set for
+function syncSize() {
+  const id = optionFor("side") ?? optionFor("top");
+  if (state.scale === "" || (sizeFor && id !== sizeFor)) state.scale = String(id ? OPTIONS[id].k : 4);
+  sizeFor = id;
+  $("scale").value = Math.round(Number(state.scale) * 10);
+  $("scale-out").textContent = `${Number(state.scale).toFixed(1)}x`;
+}
 
 // ---------------------------------------------------------------- stage
 // one material per part, so a part can fade on its own when another is picked
 const potBase = new THREE.MeshStandardMaterial({ color: POT_FALLBACK.black[1], roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
-const POT = Object.fromEntries(["shell", "lid", "base", "nut", "bezel"].map((id) => [id, potBase.clone()]));
+const POT = Object.fromEntries(["shell", "lid", "base", "nut"].map((id) => [id, potBase.clone()]));
 const frameBase = new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.6 });
 const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
@@ -100,17 +145,17 @@ for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band"
 
 // ---------------------------------------------------------------- static parts (GLB)
 const PART_FILES = {
-  base: ["base"], band: ["glow_band"], bezel: ["port_bezel"], frame: ["plate_a_stem_catch", "plate_b", "plate_c", "spacer_1", "spacer_2", "spacer_3", "catch_cap"],
+  base: ["v2s_base"], band: ["v2s_glow_band"], frame: ["plate_a_stem_catch", "plate_b", "plate_c", "spacer_1", "spacer_2", "spacer_3", "catch_cap"],
   collar: ["collar_half_a", "collar_half_b"], nut: ["strain_relief_nut"], battery: ["ref_battery_18650"], board: ["ref_board_leds", "ref_wires"], stems: ["ref_stem"],
 };
-const PART_MATS = { base: POT.base, band: bandMat, bezel: POT.bezel, frame: FRAME.frame, collar: FRAME.collar, nut: POT.nut, stems: stemMat };
+const PART_MATS = { base: POT.base, band: bandMat, frame: FRAME.frame, collar: FRAME.collar, nut: POT.nut, stems: stemMat };
 const SPECIAL = {
   ref_battery_18650: new THREE.MeshStandardMaterial({ color: 0x3a6fd8, roughness: 0.4 }),
   ref_board_leds: new THREE.MeshStandardMaterial({ color: 0xf6f6f0, roughness: 0.3, emissive: 0x000000 }),
   ref_wires: new THREE.MeshStandardMaterial({ color: 0xb8412d, roughness: 0.5 }),
 };
 for (const [k, m] of Object.entries(SPECIAL)) parts[k === "ref_battery_18650" ? "battery" : "board"].materials.add(m);
-const ANCHORS = { base: [-48, 0, 3], band: [52, 0, 20], bezel: [10, -54, 24], frame: [30, 30, 52], collar: [9, 0, 74], nut: [10, 0, 100], battery: [30, 16, 20], board: [-30, -20, 18.7], stems: [0, 0, 150] };
+const ANCHORS = { base: [-55, 0, 3], band: [56, 0, 9], frame: [30, 30, 52], collar: [9, 0, 74], nut: [10, 0, 100], battery: [30, 16, 20], board: [-30, -20, 18.7], stems: [0, 0, 150] };
 let bandGeo = null;
 
 async function loadStaticParts() {
@@ -121,7 +166,7 @@ async function loadStaticParts() {
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.material = SPECIAL[f] ?? PART_MATS[part];
-      if (f === "glow_band") bandGeo = o.geometry;
+      if (f === "v2s_glow_band") bandGeo = o.geometry;
     });
     parts[part].group.add(root);
   });
@@ -170,36 +215,82 @@ function gridSurface(rows, cols, fn) {
   g.computeVertexNormals();
   return g;
 }
-const SIDE_COLS = 769, SIDE_ROWS = Math.round((SIDE_Z1 - SIDE_Z0) / 0.4) + 1;
-const TOP_SEGS = 513, TOP_RINGS = Math.round((TOP_R1 - HOLE_R) / 0.4) + 1;
-const SEAM_AZ = -Math.PI / 2;  // s = 0 at the port side
+// side skin: rows from the shell edge to the rim, columns all the way round from the seam
+const SIDE_COLS = 1153, SIDE_ROWS = Math.round((RIM_TOP - S0) / 0.35) + 1;
+const TOP_SEGS = 1025, TOP_RINGS = Math.round((R_HF - WELL_R) / 0.35) + 1;
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const wrapDeg = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+/** signed distance (mm) outside a rounded rectangle w x h with corner radius rc, centred on 0 */
+function roundRectSd(x, y, w, h, rc) {
+  const qx = Math.abs(x) - (w / 2 - rc), qy = Math.abs(y) - (h / 2 - rc);
+  return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rc;
+}
+const HOLE_R = 49;                // how deep an opening looks from outside
+/** outside radius of the shell at azimuth azd (deg) and height z, before the pattern */
+function shellRadius(azd, z) {
+  let r = Rz(z) + LIP_OUT * clamp01((z - (RIM_TOP - LIP_H - LIP_OUT)) / LIP_OUT);   // pot lip, 45 degree underside
+  r = Math.min(r, Rz(S0) - 0.6 + (z - S0), Rz(RIM_TOP) + LIP_OUT - 0.8 + (RIM_TOP - z));
+  // USB-C slot with a 45 degree countersink
+  const tu = deg(wrapDeg(azd - USB.az)) * Rz(z);
+  const su = roundRectSd(tu, z - USB.z, USB.w, USB.h, USB.h / 2);
+  r = Math.min(r, su >= 0 ? USB.r + su : HOLE_R);
+  // thumb wheel: a soft elliptical dish, and the window through it
+  const tw = deg(wrapDeg(azd - WHEEL.az)) * Rz(z), [ea, er, ez] = WHEEL.dish;
+  const e = 1 - (tw / ea) ** 2 - ((z - WHEEL.zc) / ez) ** 2;
+  if (e > 0) r = Math.min(r, 53.4 + er - er * Math.sqrt(e));
+  if (wrapDeg(azd - WHEEL.a0) >= 0 && wrapDeg(WHEEL.a1 - azd) >= 0 && z > WHEEL.z0 && z < WHEEL.z1) r = HOLE_R;
+  // IR window with a 45 degree flare
+  const ti = deg(wrapDeg(azd - IR.az)) * Rz(z);
+  const si = roundRectSd(ti, z - IR.z, IR.w, IR.h, 1);
+  r = Math.min(r, si >= 0 ? IR.r + si : HOLE_R);
+  return r;
+}
+/** how much of the pattern shows here: 0 at the openings and under the lip, 1 elsewhere */
+function patternShare(azd, z) {
+  let f = 1 - clamp01((z - (RIM_TOP - LIP_H - LIP_OUT - 1.5)) / 1.5);
+  for (const [az, zc, ea, eb] of FADES) {
+    const e = Math.hypot((deg(wrapDeg(azd - az)) * Rz(z)) / ea, (z - zc) / eb);
+    f *= clamp01((e - 1) / 0.25) ** 2;
+  }
+  return f;
+}
 function buildCase() {
-  const depth = Number(state.depth);
-  const per = 2 * Math.PI * R;
+  const ds = Number(state.depth), dt = ds * (DT / DS);
   const side = gridSurface(SIDE_ROWS, SIDE_COLS, (i, j) => {
-    const s = (per * i) / (SIDE_COLS - 1), z = SIDE_Z0 + ((SIDE_Z1 - SIDE_Z0) * j) / (SIDE_ROWS - 1);
-    const r = R - depth * (1 - sample(maps?.side, s, z));
-    const a = SEAM_AZ + s / R;
+    const th = i / (SIDE_COLS - 1), z = S0 + ((RIM_TOP - S0) * j) / (SIDE_ROWS - 1);
+    const a = SEAM_AZ + 2 * Math.PI * th, azd = THREE.MathUtils.radToDeg(a);
+    const r = shellRadius(azd, z) - ds * (1 - sample(maps?.side, th * 2 * Math.PI * R_REF, z)) * patternShare(azd, z);
     return [r * Math.cos(a), r * Math.sin(a), z];
   });
+  // inside of the shell: flat rim ring, the seat the lid drops into, the inner wall and the bottom edge
+  const zl = LID_Z0 - 0.6 - Math.max(1.2, Math.max(rIn(LID_Z0 - 0.6) - (R_SEAT - 1.2), 0) + 0.1);
+  const zs = 30 + (rIn(30) - SK);
+  const inner = [[Rz(RIM_TOP) + LIP_OUT - 0.8, RIM_TOP], [R_SEAT + 0.6, RIM_TOP], [R_SEAT, RIM_TOP - 0.6], [R_SEAT, LID_Z0], [R_SEAT - 1.2, LID_Z0], [R_SEAT - 1.2, LID_Z0 - 0.6]];
+  for (let k = 0; k <= 5; k++) { const z = zl + ((zs - zl) * k) / 5; inner.push([rIn(z), z]); }
+  inner.push([SK, 30], [SK, S0], [Rz(S0) - 0.6, S0]);
+  // lid: patterned top with the six-sepal calyx round the nut well, then the rim and the underside
   const top = gridSurface(TOP_RINGS, TOP_SEGS, (i, j) => {
-    const r = HOLE_R + ((TOP_R1 - HOLE_R) * j) / (TOP_RINGS - 1), a = (2 * Math.PI * i) / (TOP_SEGS - 1);
+    const r = WELL_R + ((R_HF - WELL_R) * j) / (TOP_RINGS - 1), a = (2 * Math.PI * i) / (TOP_SEGS - 1);
     const x = r * Math.cos(a), y = r * Math.sin(a);
-    return [x, y, SHELL_TOP - depth * (1 - sample(maps?.top, x, y))];
+    if (j === TOP_RINGS - 1) return [x, y, TOP];
+    const lobe = Math.abs(Math.cos(3 * (a - SEAM_AZ - deg(30)))) ** 3;
+    const s = clamp01((r - WELL_R) / (SEPAL[0] + (SEPAL[1] - SEPAL[0]) * lobe));
+    const g = (1 - s) ** 2 * (1 + 0.6 * s);
+    return [x, y, TOP - dt * (1 - sample(maps?.top, x, y)) + CALYX_AMP * g];
   });
+  const well = gridSurface(2, TOP_SEGS, (i, j) => {
+    const a = (2 * Math.PI * i) / (TOP_SEGS - 1), x = WELL_R * Math.cos(a), y = WELL_R * Math.sin(a);
+    if (j === 0) return [x, y, NUT_SEAT - 0.5];
+    const p = top.attributes.position;
+    return [x, y, p.getZ(i)];
+  });
+  const lidRest = [[R_HF, TOP], [R_LID - 0.8, TOP], [R_LID, TOP - 0.8], [R_LID, LID_Z0], [6.2, LID_Z0], [6.2, NUT_SEAT - 0.5], [WELL_R, NUT_SEAT - 0.5]];
   clear(parts.shell.group);
   clear(parts.lid.group);
-  parts.shell.group.add(new THREE.Mesh(side, POT.shell), new THREE.Mesh(lathe(SHELL_REST), POT.shell));
-  parts.lid.group.add(new THREE.Mesh(top, POT.lid), new THREE.Mesh(lathe(LID_REST), POT.lid));
-  for (let k = 0; k < 6; k++) {    // underside ribs
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(35.6, 1.6, 3), POT.lid);
-    const a = THREE.MathUtils.degToRad(30 + 60 * k);
-    rib.position.set(27.8 * Math.cos(a), 27.8 * Math.sin(a), LID_Z0 - 1.5);
-    rib.rotation.z = a;
-    parts.lid.group.add(rib);
-  }
-  parts.shell.anchor.set(0, -R - 1, 56);
-  parts.lid.anchor.set(-30, 0, SHELL_TOP + 1);
+  parts.shell.group.add(new THREE.Mesh(side, POT.shell), new THREE.Mesh(lathe(inner), POT.shell));
+  parts.lid.group.add(new THREE.Mesh(top, POT.lid), new THREE.Mesh(well, POT.lid), new THREE.Mesh(lathe(lidRest), POT.lid));
+  parts.shell.anchor.set(0, -Rz(50) - 2, 50);
+  parts.lid.anchor.set(-32, 0, TOP + 2);
   parts.shell.ready = parts.lid.ready = true;
   applyXray();
   applySelection();
@@ -207,22 +298,31 @@ function buildCase() {
 }
 
 let growJob = 0;
+/** what the worker grows for one face: the option's pattern, size and fixed settings */
+function faceJob(face) {
+  const id = optionFor(face);
+  if (!id) return null;
+  const o = OPTIONS[id], side = OPTIONS[optionFor("side") ?? id];
+  // the size slider sets the side; the top keeps the same ratio to its own size as in the print files
+  const k = face === "side" ? Number(state.scale) : ((o.kTop ?? o.k) * Number(state.scale)) / side.k;
+  const prm = (face === "side" ? o.prmSide : o.prmTop) ?? o.prm;
+  const common = { pattern: o.pattern, prm, k, res: 0.35, edge: 1.8, fade: 1.4 };
+  return face === "side"
+    ? { ...common, rRef: R_REF, z0: S0 - 0.5, z1: RIM_TOP, seamHalf: 3, blurMm: 0.6 }
+    : { ...common, rLid: R_HF, rCalyx: R_KEEP, keepout: 1, blurMm: 0.5 };
+}
 async function growPattern() {
   const job = ++growJob;
-  const scale = Number(state.scale);
-  const none = (p) => p === "none";
+  syncSize();
   busy("Growing the pattern");
   try {
-    const r = await call("grow", {
-      seed: seedValue(), scale,
-      sidePattern: none(state.sidePattern) ? "auto" : state.sidePattern, topPattern: none(state.topPattern) ? "auto" : state.topPattern,
-      side: { per: 2 * Math.PI * R, z0: SIDE_Z0, z1: SIDE_Z1, edge: 2.0, seam: SEAM },
-      top: { r0: TOP_R0, r1: TOP_R1, edge: 1.5 },
-    }, (m) => busyText(m.step === "top" ? "Growing the top pattern" : "Growing the pattern"));
+    const r = await call("grow", { seed: seedValue(), side: faceJob("side"), top: faceJob("top") },
+      (m) => busyText(m.step === "top" ? "Growing the top pattern" : "Growing the pattern"));
     if (job !== growJob) return;
-    maps = { side: none(state.sidePattern) ? null : r.side, top: none(state.topPattern) ? null : r.top };
-    patternInfo = { side: none(state.sidePattern) ? "none" : r.side.pattern, top: none(state.topPattern) ? "none" : r.top.pattern, digest: r.side.digest };
+    maps = { side: r.side, top: r.top };
+    patternInfo = { side: optionFor("side") ?? "none", top: optionFor("top") ?? "none", digest: r.side?.digest ?? r.top?.digest };
     buildCase();
+    writeHash();
     renderSummary();
   } catch (err) {
     if (job === growJob) showError("The pattern did not grow.", err, growPattern);
@@ -343,9 +443,10 @@ function buildRingGlow() {
   parts.band.group.add(ringGlow);
 }
 const ringLights = [0, 1, 2].map((k) => {
-  const l = new THREE.PointLight(0xffffff, 0, 140, 1.4);
+  // just outside the glow band, so they light the table and the shell edge, not the case wall from inside
+  const l = new THREE.PointLight(0xffffff, 0, 70, 2);
   const a = (2 * Math.PI * k) / 3;
-  l.position.set(40 * Math.cos(a), 40 * Math.sin(a), 10);
+  l.position.set(64 * Math.cos(a), 64 * Math.sin(a), 8);
   parts.band.group.add(l);
   return l;
 });
@@ -462,7 +563,7 @@ function fillOptions() {
 }
 
 let seedTimer = 0;
-const regrow = () => { writeHash(); renderSummary(); growPattern(); };
+const regrow = () => { syncSize(); writeHash(); renderSummary(); growPattern(); };
 $("seed").addEventListener("input", () => {
   state.seed = $("seed").value;
   clearTimeout(seedTimer);
@@ -546,6 +647,7 @@ async function setupCart() {
 // ---------------------------------------------------------------- start
 readHash();
 if (!state.seed) state.seed = randomSeed();
+syncSize();
 writeHash();
 fillSelect($("side-pattern"), PATTERNS, state.sidePattern);
 fillSelect($("top-pattern"), PATTERNS, state.topPattern);
@@ -554,8 +656,6 @@ fillOptions();
 petalMat.color.setHex(PAPERS[state.paper][1]);
 applyPot();
 $("seed").value = state.seed;
-$("scale").value = Math.round(Number(state.scale) * 10);
-$("scale-out").textContent = `${Number(state.scale).toFixed(1)}x`;
 $("depth").value = Math.round(Number(state.depth) * 10);
 $("depth-out").textContent = `${Number(state.depth).toFixed(1)} mm`;
 renderSummary();

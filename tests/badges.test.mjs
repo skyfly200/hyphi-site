@@ -103,10 +103,11 @@ test('Clip build steps carry no first-Clip note (Skyler: steps still match)', ()
   assert.ok(!html.includes('class="build-note"'));
 });
 
-test('open hardware doc names CC BY-SA 4.0 and rules out NC', () => {
+test('open hardware doc names CERN-OHL-S 2.0, CC BY-SA 4.0 for docs, and rules out NC', () => {
   const doc = readFileSync(new URL('../docs/open-hardware-links.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('CERN-OHL-S 2.0'));
   assert.ok(doc.includes('CC BY-SA 4.0'));
-  assert.match(doc, /Do not use a non-commercial/);
+  assert.match(doc, /Never a non-commercial/);
 });
 
 test('Clip and Smart Sprout open hardware badge says files come at launch', () => {
@@ -115,7 +116,7 @@ test('Clip and Smart Sprout open hardware badge says files come at launch', () =
   for (const slug of ['glow-flora-clip', 'smart-sprout']) {
     const p = list.find((x) => x.slug === slug);
     const oh = p.badges.find((b) => (typeof b === 'string' ? b : b.id) === 'open-hardware');
-    assert.ok(oh && typeof oh === 'object' && /once this product ships/.test(oh.note), slug);
+    assert.ok(oh && typeof oh === 'object' && /CERN-OHL-S 2\.0 once this product ships/.test(oh.note), slug);
   }
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(!html.includes('Every schematic, PCB layout, and BOM is published.'));

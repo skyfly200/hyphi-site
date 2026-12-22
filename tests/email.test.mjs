@@ -61,7 +61,7 @@ test('brevoConfig reads env names only', () => {
 const order = { id: 12, currency: 'usd', subtotal_cents: 6000, shipping_cents: 650, tax_cents: 0, total_cents: 6650,
   shipping_name: 'Ada <script>', shipping_address: { line1: '1 Main', city: 'Boulder', state: 'CO', postal_code: '80302', country: 'US' },
   shipping_service: 'USPS Ground Advantage', tracking_carrier: 'USPS', tracking_number: '9400 1234' };
-const items = [{ product_name: 'Glow Flora Clip', description: 'Flower color: Pink', quantity: 2, unit_price_cents: 3000 }];
+const items = [{ product_name: 'Hyphi Stem', description: 'Flower color: Pink', quantity: 2, unit_price_cents: 3000 }];
 
 test('order confirmation has ref, totals, escaped address and a text part', () => {
   const e = orderConfirmation({ order, items, siteUrl: 'https://hyphi.art' }, { MAIL_FOOTER_ADDRESS: 'PO Box 1, Boulder CO' });
@@ -69,7 +69,7 @@ test('order confirmation has ref, totals, escaped address and a text part', () =
   assert.match(e.html, /\$66\.50/);
   assert.match(e.html, /Ada &lt;script&gt;/);
   assert.doesNotMatch(e.html, /<script>/);
-  assert.match(e.text, /2 x Glow Flora Clip \(Flower color: Pink\)  \$60\.00/);
+  assert.match(e.text, /2 x Hyphi Stem \(Flower color: Pink\)  \$60\.00/);
   assert.match(e.text, /PO Box 1, Boulder CO/);
 });
 

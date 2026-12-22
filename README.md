@@ -9,7 +9,15 @@ Static site for [hyphi.art](https://hyphi.art), deployed on Netlify. No build st
 - `changed`: the day the new names go live (`YYYY-MM-DD`). Set it on launch day. Until then the page shows a dashed "the date we set at launch".
 - `new`: a product's new name. Empty means not chosen yet, and the page and the product page say "New name to come".
 
-`names/names.js` also adds one line under each product page's title: "Now called ..." while the title has the old name, and "Formerly ..." once the title has the new one. Run `node --test tests/names.test.mjs` after a change.
+To set or change a product's new name everywhere people see it, run one command. It writes `names.json`, the pages, the emails and the catalog:
+
+```
+node scripts/set-name.mjs glow-flora-home "Hyphi Example"
+```
+
+Product codes, page addresses and the Bluetooth name keep the old words on purpose: carts, orders, saved designs, links and the Hub app use them.
+
+`names/names.js` also adds one line under each product page's title: "Now called ..." while the title has the old name, and "Formerly ..." once the title has the new one. Run `npm test` after a change.
 
 ## Product pages
 

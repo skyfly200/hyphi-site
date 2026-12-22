@@ -1,4 +1,4 @@
-// Shared 3D stage for the full-page product customizers (Smart Sprout, GlowFlora Home, ...).
+// Shared 3D stage for the full-page product customizers (Hyphi Sprout, GlowFlora Home, ...).
 // It owns the renderer, camera, view tools, part groups, take-apart, see-through, part picking and labels,
 // the studio floor and reflection, the hero title and status, the quick actions, the section rows,
 // the phone sheet and the busy / error banners. Each product page adds its own parts,

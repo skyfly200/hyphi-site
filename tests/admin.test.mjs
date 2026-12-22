@@ -108,7 +108,7 @@ test('five wrong passwords lock the account for a while', { skip }, async () => 
   assert.equal(await tryIt(PASS, 'who@example.com'), 401);
 });
 
-// A catalog where Smart Sprout takes pre-orders; the real one stays "coming soon".
+// A catalog where Hyphi Sprout takes pre-orders; the real one stays "coming soon".
 const open = { ...catalog, products: catalog.products.map(p => (p.slug === 'smart-sprout' ? { ...p, status: 'preorder' } : p)) };
 const SPROUT = { slug: 'smart-sprout', qty: 2, options: { solid: 'cube' }, design: { seed: 'moss', pattern: 'hyphae', case: 'bone' } };
 const CLIP = { slug: 'glow-flora-clip', qty: 1, options: { color: 'pink' }, design: { light: 'rgb' } };

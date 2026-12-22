@@ -12,15 +12,15 @@ test('no cap means no limit', () => {
 test('quantities of one product add up across lines', () => {
   const s = state({ clip: [10, 7] });
   assert.equal(checkLines(s, [line('clip', 2), line('clip', 1)]).ok, true);
-  const r = checkLines(s, [line('clip', 2), line('clip', 2, 'Glow Flora Clip')]);
-  assert.deepEqual(r, { ok: false, slug: 'clip', name: 'Glow Flora Clip', soldOut: false });
+  const r = checkLines(s, [line('clip', 2), line('clip', 2, 'Hyphi Stem')]);
+  assert.deepEqual(r, { ok: false, slug: 'clip', name: 'Hyphi Stem', soldOut: false });
 });
 
 test('sold out at zero left, and the message never says how many', () => {
-  const r = checkLines(state({ clip: [5, 5] }), [line('clip', 1, 'Glow Flora Clip')]);
+  const r = checkLines(state({ clip: [5, 5] }), [line('clip', 1, 'Hyphi Stem')]);
   assert.equal(r.soldOut, true);
   assert.match(batchMessage(r), /sold out/);
-  const partial = batchMessage({ ok: false, name: 'Glow Flora Clip', soldOut: false });
+  const partial = batchMessage({ ok: false, name: 'Hyphi Stem', soldOut: false });
   assert.doesNotMatch(partial + batchMessage(r), /\d/);
 });
 

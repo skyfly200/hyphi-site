@@ -1,8 +1,8 @@
-// Glow Flora Clip full-page 3D customizer.
+// Hyphi Stem full-page 3D customizer.
 // The case (front, back, switch cover and the inlaid logo) is Cover V2.blend (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
 // The flower, stem, light top, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
 // the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
-// Units are mm, z up. The front of the Clip faces -y.
+// Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { $, reduceMotion, fillSelect, hashState, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
 
@@ -37,7 +37,7 @@ const LIGHTS = [
   { id: "chase", label: "5 mm animated LED", color: 0xffc27a, kind: "Its LEDs light one after another", animated: true,
     what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The colour and pattern drawn here are a guess." },
   { id: "rgb", label: "5 mm colour-cycling LED", color: 0xff3030, kind: "Slowly cycles through colours", animated: true,
-    what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colours by itself. No firmware on the Clip." },
+    what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colours by itself. No firmware on the light." },
 ];
 const LIGHT_IDS = LIGHTS.map((l) => l.id);
 const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
@@ -52,7 +52,7 @@ const PART_INFO = {
   switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
   holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
   battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [26, -10, -6] },
-  clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Smart Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
+  clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Hyphi Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
 };
 
 // ---------------------------------------------------------------- state + URL
@@ -266,7 +266,7 @@ parts.holder.anchor.set(-11, 3.5, CASE_Z - 6);
 parts.battery.anchor.set(4, 3.5, CASE_Z + 4);
 
 // ---------------------------------------------------------------- alligator clip on the back cover
-// The Smart Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws
+// the Hyphi Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws
 // point down and away from the stem (which leaves the top right, seen from the front) and its lever stays off the switch.
 const clipJaw = new THREE.Group();
 {
@@ -619,7 +619,7 @@ function applyGlow() {
   for (const [l, i] of baseLights) l.intensity = i * room;
   const L = lightOf();
   $("glow-colour").value = `#${new THREE.Color(L.color).getHexString()}`;
-  $("glow-reason").textContent = `The Clip has no firmware, so the light you fit sets the glow. ${L.label}: ${L.kind.charAt(0).toLowerCase() + L.kind.slice(1)}. A smart Clip with colour control is in design.`;
+  $("glow-reason").textContent = `Hyphi Stem has no firmware, so the light you fit sets the glow. ${L.label}: ${L.kind.charAt(0).toLowerCase() + L.kind.slice(1)}. A Hyphi Stem with colour control is in design.`;
   paintGlow();
 }
 
@@ -668,7 +668,7 @@ $("power").onchange = () => { state.power = $("power").checked; applySwitch(); a
 $("room").onchange = () => { state.room = $("room").value; applyGlow(); };
 setupShare($("share"), hash);
 
-// cart: the Clip is on sale, so this adds the colour and finish from catalog.json
+// cart: Hyphi Stem is on sale, so this adds the colour and finish from catalog.json
 async function setupCart() {
   const reason = $("cart-reason");
   try {
@@ -681,7 +681,7 @@ async function setupCart() {
     writeHash();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
-      reason.textContent = catalogProduct?.status === "coming-soon" ? "The Glow Flora Clip is coming soon. Orders are not open yet." : "The Glow Flora Clip is not on sale right now.";
+      reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Stem is coming soon. Orders are not open yet." : "Hyphi Stem is not on sale right now.";
       return;
     }
     $("add-cart").disabled = false;
@@ -693,7 +693,7 @@ async function setupCart() {
       const n = Math.max(1, Math.min(max, parseInt($("qty").value, 10) || 1));
       $("qty").value = n;
       window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish }, n, hash.settings());
-      reason.textContent = n === 1 ? "Added 1 Clip to your cart." : `Added ${n} Clips to your cart.`;
+      reason.textContent = n === 1 ? "Added 1 Hyphi Stem to your cart." : `Added ${n} Hyphi Stems to your cart.`;
       document.querySelector(".cart-btn")?.click();
     };
   } catch {

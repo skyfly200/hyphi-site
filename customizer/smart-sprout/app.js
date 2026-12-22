@@ -1,4 +1,4 @@
-// Smart Sprout full-page 3D customizer.
+// Hyphi Sprout full-page 3D customizer.
 // Geometry for the case and the ornament comes from the customizer worker (../web/worker.js, unchanged).
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
@@ -336,7 +336,7 @@ $("case-glow").onchange = () => { state.caseGlow = $("case-glow").checked; updat
 const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", syncMotion);
 
-// cart: only when the shop sells Smart Sprout. The whole design goes with it; the bloom shape sets the price.
+// cart: only when the shop sells Hyphi Sprout. The whole design goes with it; the bloom shape sets the price.
 async function setupCart() {
   const reason = $("cart-reason");
   try {
@@ -349,7 +349,7 @@ async function setupCart() {
     renderSummary();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
-      reason.textContent = catalogProduct?.status === "coming-soon" ? "Smart Sprout is coming soon. Orders are not open yet." : "Smart Sprout is not on sale right now.";
+      reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Sprout is coming soon. Orders are not open yet." : "Hyphi Sprout is not on sale right now.";
       return;
     }
     $("add-cart").disabled = false;

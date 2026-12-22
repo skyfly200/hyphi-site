@@ -2,9 +2,9 @@
  *
  * window.HyphiGlow.render(item, catalog, { small }) returns an element that
  * shows the product the buyer configured, switched on:
- *   - Glow Flora Clip: origami lily in the chosen filament color and finish
- *   - Glow Flora Home: 3 to 5 blooms on stems in the chosen pot color
- *   - Smart Sprout: the chosen bloom shape, using products/solids.js
+ *   - Hyphi Stem: origami lily in the chosen filament color and finish
+ *   - GlowFlora Home: 3 to 5 blooms on stems in the chosen pot color
+ *   - Hyphi Sprout: the chosen bloom shape, using products/solids.js
  * These are drawings, not photos. Colors come from products/catalog.json,
  * never from the server, and all SVG is built with DOM calls.
  */
@@ -46,7 +46,7 @@
     );
   }
 
-  /* ── Glow Flora Clip: origami lily seen from the front ── */
+  /* ── Hyphi Stem: origami lily seen from the front ── */
   function clip(product, options) {
     const id = `g${++uid}`;
     const color = choice(product, 'color', options?.color);
@@ -125,7 +125,7 @@
     return { svg, label: [color?.label, choice(product, 'finish', options?.finish)?.label].filter(Boolean).join(' · ') };
   }
 
-  /* ── Glow Flora Home: blooms on stems in a pot ── */
+  /* ── GlowFlora Home: blooms on stems in a pot ── */
   const HOME_LAYOUT = {
     3: [[-42, -42, -24], [8, -78, 4], [46, -30, 30]],
     4: [[-52, -30, -32], [-14, -78, -8], [26, -66, 14], [54, -18, 36]],
@@ -174,7 +174,7 @@
     return { svg, label: [choice(product, 'blooms', options?.blooms)?.label, pot && `${pot.label} pot`].filter(Boolean).join(' · ') };
   }
 
-  /* ── Smart Sprout: the chosen bloom shape, lit ── */
+  /* ── Hyphi Sprout: the chosen bloom shape, lit ── */
   function sprout(product, options) {
     const c = choice(product, 'solid', options?.solid);
     if (!window.HyphiSolids || !c) return null;

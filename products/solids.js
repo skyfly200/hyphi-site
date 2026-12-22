@@ -1,4 +1,4 @@
-/* Platonic solid preview for the Smart Sprout customizer.
+/* Platonic solid preview for the Hyphi Sprout customizer.
  *
  * window.HyphiSolids.mount(canvas) returns { set(name) } where name is one of
  * tetra | cube | octa | dodeca | icosa (the V2 LED flex layouts). Each face

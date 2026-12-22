@@ -5,8 +5,8 @@
   <script src="/products/analytics.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Customize the Glow Flora Clip in 3D · Hyphi</title>
-  <meta name="description" content="Pick the flower colour and finish of your Glow Flora Clip, bend the stem, see how it works and switch it on, all in 3D.">
+  <title>Customize Hyphi Stem in 3D · Hyphi</title>
+  <meta name="description" content="Pick the flower colour and finish of your Hyphi Stem, bend the stem, see how it works and switch it on, all in 3D.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,20 +25,20 @@
     <img src="/products/hyphi-mark.svg" alt="">
     <span class="nav-wordmark">Hyphi</span>
   </a>
-  <a class="cz-back" href="/products/glow-flora-clip/" id="back-link">Glow Flora Clip page</a>
+  <a class="cz-back" href="/products/glow-flora-clip/" id="back-link">Hyphi Stem page</a>
 </nav>
 
 <main class="cz-stage" id="stage">
-  <canvas id="canvas" aria-label="3D view of your Glow Flora Clip. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
+  <canvas id="canvas" aria-label="3D view of your Hyphi Stem. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
   <div id="tags" class="cz-tags" hidden></div>
 
   <header class="cz-hero" id="hero">
     <div class="cz-switch">
-      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu">Glow Flora Clip<span data-icon="down"></span></button></h1>
+      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu">Hyphi Stem<span data-icon="down"></span></button></h1>
       <ul class="cz-menu" id="product-menu" hidden>
-          <li><a href="/customizer/smart-sprout/">Smart Sprout</a></li>
+          <li><a href="/customizer/smart-sprout/">Hyphi Sprout</a></li>
           <li><a href="/customizer/glowflora-home/">GlowFlora Home</a></li>
-          <li><a href="/customizer/glowflora-clip/" aria-current="page">Glow Flora Clip</a></li>
+          <li><a href="/customizer/glowflora-clip/" aria-current="page">Hyphi Stem</a></li>
       </ul>
     </div>
     <p class="cz-status" id="status"><span id="status-text"></span></p>
@@ -46,7 +46,7 @@
 
 
   <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
-    <button type="button" id="v-fit" title="Fit the whole Clip in view (Home)">Fit</button>
+    <button type="button" id="v-fit" title="Fit the whole light in view (Home)">Fit</button>
     <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
     <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
     <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
@@ -70,7 +70,7 @@
     </div>
     <div class="cz-panel-body" id="panel-body">
 
-      <div class="cz-rows" id="panel-home" role="group" aria-label="Glow Flora Clip sections">
+      <div class="cz-rows" id="panel-home" role="group" aria-label="Hyphi Stem sections">
         <button type="button" class="cz-rowbtn" data-open="customize"><span class="cz-ico" data-icon="customize"></span><span><span class="cz-row-t">Customize</span><span class="cz-row-s" id="row-customize-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
         <button type="button" class="cz-rowbtn" data-open="how"><span class="cz-ico" data-icon="how"></span><span><span class="cz-row-t">How it works</span><span class="cz-row-s" id="row-how-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
         <button type="button" class="cz-rowbtn" data-open="control"><span class="cz-ico" data-icon="control"></span><span><span class="cz-row-t">Light</span><span class="cz-row-s" id="row-control-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
@@ -108,7 +108,7 @@
         </fieldset>
 
         <div class="cz-group cz-summary" aria-labelledby="sum-h">
-          <h2 id="sum-h" class="cz-h2" tabindex="-1">Your Clip</h2>
+          <h2 id="sum-h" class="cz-h2" tabindex="-1">Your Hyphi Stem</h2>
           <dl id="summary"></dl>
           <label for="qty" class="cz-label">Quantity</label>
           <input type="number" id="qty" min="1" max="10" value="1" inputmode="numeric">
@@ -151,7 +151,7 @@
           <input type="color" id="glow-colour" value="#ffb35c" disabled aria-describedby="glow-reason">
           <label for="glow-bright" class="cz-label">Brightness</label>
           <input type="range" id="glow-bright" min="0" max="100" value="100" disabled aria-describedby="glow-reason">
-          <p class="cz-hint" id="glow-reason">The Clip has no firmware, so the light you fit decides the glow. A smart Clip with colour control is in design.</p>
+          <p class="cz-hint" id="glow-reason">Hyphi Stem has no firmware, so the light you fit decides the glow. A Hyphi Stem with colour control is in design.</p>
         </fieldset>
         <p class="cz-hint">Runtime on one coin cell is still being measured.</p>
       </section>

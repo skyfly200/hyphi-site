@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { pages, swap } from '../scripts/set-name.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
@@ -23,6 +24,35 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
     assert.ok(read(`products/${slug}/index.html`).includes('../../names/names.js'));
   });
 }
+
+for (const [slug, { old, new: next }] of Object.entries(names.products)) {
+  const shown = next || old;
+  test(`${shown}: the catalog, the page title and the menus agree with names.json`, () => {
+    const catalog = JSON.parse(read('products/catalog.json'));
+    assert.equal(catalog.products.find(p => p.slug === slug).name, shown);
+    const html = read(`products/${slug}/index.html`);
+    assert.ok(html.includes(`<title>${shown} - Hyphi</title>`));
+    assert.equal(html.match(/<h1>(.*?)<\/h1>/)[1].replace(/<[^>]+>/g, ''), shown);
+    for (const file of pages().filter(f => f.endsWith('.html'))) {
+      for (const [, label] of read(file).matchAll(new RegExp(`<li><a href="[^"]*/${slug}/"[^>]*>([^<]*)<`, 'g'))) {
+        assert.equal(label.replace(' →', ''), shown, file);
+      }
+    }
+  });
+  // The full guide on the wiki still has the old name, and the home page says so.
+  if (next) test(`${old}: no page still uses the old name`, () => {
+    const words = new RegExp(old.replace('GlowFlora', 'Glow ?Flora'), 'gi');
+    for (const file of pages()) {
+      const left = read(file).replace('(it still says GlowFlora Clip)', '').match(words);
+      assert.equal(left, null, file);
+    }
+  });
+}
+
+test('set-name also changes a name that a title splits', () => {
+  assert.equal(swap('<h1>GlowFlora <strong>Home</strong></h1> GlowFlora Home', 'GlowFlora Home', 'Hyphi Example'),
+    '<h1>Hyphi <strong>Example</strong></h1> Hyphi Example');
+});
 
 test('every local link and image on the page exists', () => {
   for (const [, ref] of page.matchAll(/(?:href|src)="(?!https?:|mailto:|#)([^"#]*)/g)) {

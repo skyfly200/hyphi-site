@@ -19,9 +19,9 @@ const lineItems = {
   data: [{
     quantity: 1,
     amount_total: 3000,
-    description: 'Glow Flora Clip',
+    description: 'Hyphi Stem',
     price: { product: {
-      name: 'Glow Flora Clip',
+      name: 'Hyphi Stem',
       description: 'Pink, Glossy',
       images: ['https://hyphi.example/products/glow-flora-clip/images/01.jpg'],
       metadata: { slug: 'glow-flora-clip', options: '{"color":"pink","finish":"glossy"}' },
@@ -32,7 +32,7 @@ const lineItems = {
 test('summary has items, shipping and totals', () => {
   const s = orderSummary(session, lineItems, 'https://hyphi.example', catalog);
   assert.equal(s.ref, '12345XYZ');
-  assert.deepEqual(s.items, [{ name: 'Glow Flora Clip', details: 'Pink, Glossy', qty: 1, amount: 3000, image: '/products/glow-flora-clip/images/01.jpg', slug: 'glow-flora-clip', options: { color: 'pink', finish: 'glossy' } }]);
+  assert.deepEqual(s.items, [{ name: 'Hyphi Stem', details: 'Pink, Glossy', qty: 1, amount: 3000, image: '/products/glow-flora-clip/images/01.jpg', slug: 'glow-flora-clip', options: { color: 'pink', finish: 'glossy' } }]);
   assert.deepEqual(s.shipping, { name: 'USPS Ground Advantage', amount: 661 });
   assert.equal(s.subtotal, 3000);
   assert.equal(s.total, 3661);

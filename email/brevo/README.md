@@ -59,7 +59,7 @@ build the welcome or launch email, and the admin page shows campaigns as blocked
 Paste only that script's output into Brevo, never the raw templates.
 
     MAIL_FOOTER_ADDRESS="PO Box 123, Boulder, CO 80301" node scripts/brevo-email.mjs welcome > welcome-ready.html
-    MAIL_FOOTER_ADDRESS="..." node scripts/brevo-email.mjs launch --set "Product=GlowFlora Clip" --set "Price=\$30" ... > launch-ready.html
+    MAIL_FOOTER_ADDRESS="..." node scripts/brevo-email.mjs launch --set "Product=Hyphi Stem" --set "Price=\$30" ... > launch-ready.html
 
 The script also refuses while any `[placeholder]` is left.
 

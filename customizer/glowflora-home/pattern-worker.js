@@ -1,7 +1,7 @@
 // GlowFlora Home pattern worker: grows the side and top height maps from a seed with the shared
 // pattern engine (../src/patterns.js and ../src/seed.js, unchanged). Height 1 = surface, lower = groove.
 //
-// The engine draws at Smart Sprout size (cells about 2 mm). GlowFlora Home is 106 mm across, so the
+// The engine draws at Hyphi Sprout size (cells about 2 mm). GlowFlora Home is 106 mm across, so the
 // pattern is drawn in "pattern units" and every unit is SCALE mm on the case.
 //
 // Sides: the round shell is unrolled into a strip, s = arc length (0 .. 2 pi R) by z. The strip ends meet
@@ -13,7 +13,7 @@ import { Grid, PATTERN_FUNCS, TAU, arange, ss } from "../src/patterns.js";
 const DOMAIN_SIDE = "glowflora-home.side.v1|";
 const DOMAIN_TOP = "glowflora-home.top.v1|";
 const AUTO = ["voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"];
-const RES = 0.1;           // pattern units per grid cell (same as Smart Sprout)
+const RES = 0.1;           // pattern units per grid cell (same as Hyphi Sprout)
 const FADE = 0.35;         // pattern units
 
 function pick(digest, pattern) {

@@ -18,7 +18,7 @@
   "products": [
     {
       "slug": "glow-flora-clip",
-      "name": "Glow Flora Clip",
+      "name": "Hyphi Stem",
       "status": "available",
       "price": 3000,
       "maxQty": 10,
@@ -53,7 +53,7 @@
     },
     {
       "slug": "glow-flora-home",
-      "name": "Glow Flora Home",
+      "name": "GlowFlora Home",
       "status": "coming-soon",
       "_statusNote": "Coming soon, no checkout, until a full product revision: circuit board, case and stem manufacturing (Skyler, Dec 15).",
       "price": 14900,
@@ -89,7 +89,7 @@
     },
     {
       "slug": "smart-sprout",
-      "name": "Smart Sprout",
+      "name": "Hyphi Sprout",
       "status": "coming-soon",
       "_statusNote": "Coming soon, no checkout, until a real JLC quote sets the price (Skyler, Dec 15). Pre-order support stays in the code.",
       "price": 19900,

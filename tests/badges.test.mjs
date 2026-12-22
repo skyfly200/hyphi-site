@@ -110,7 +110,7 @@ test('open hardware doc names CERN-OHL-S 2.0, CC BY-SA 4.0 for docs, and rules o
   assert.match(doc, /Never a non-commercial/);
 });
 
-test('Clip and Smart Sprout open hardware badge says files come at launch', () => {
+test('Clip and Hyphi Sprout open hardware badge says files come at launch', () => {
   const cat = JSON.parse(readFileSync(new URL('../products/catalog.json', import.meta.url), 'utf8'));
   const list = Array.isArray(cat) ? cat : (cat.products || []);
   for (const slug of ['glow-flora-clip', 'smart-sprout']) {

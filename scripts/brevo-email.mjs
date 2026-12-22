@@ -2,7 +2,7 @@
 // Build a marketing email from email/brevo/ for pasting into Brevo.
 //
 //   MAIL_FOOTER_ADDRESS="PO Box 123, Boulder, CO 80301" \
-//     node scripts/brevo-email.mjs launch --set "Product=GlowFlora Clip" --set "Price=$30" ... > launch-ready.html
+//     node scripts/brevo-email.mjs launch --set "Product=Hyphi Stem" --set "Price=$30" ... > launch-ready.html
 //
 // Refuses (exit 1) until MAIL_FOOTER_ADDRESS holds the real PO Box or private
 // mailbox address, and until every [placeholder] is filled. Paste only this

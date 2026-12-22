@@ -61,7 +61,7 @@ test('every catalog option has valid choices and integer amounts', () => {
   }
 });
 
-test('Smart Sprout is coming soon: no checkout until it is priced', () => {
+test('Hyphi Sprout is coming soon: no checkout until it is priced', () => {
   assert.equal(catalog.products.find(p => p.slug === 'smart-sprout').status, 'coming-soon');
   assert.throws(() => priceLine(catalog, { slug: 'smart-sprout', qty: 1 }), /isn't for sale yet/);
 });

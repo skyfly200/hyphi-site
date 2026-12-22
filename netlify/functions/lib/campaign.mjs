@@ -27,7 +27,7 @@ export function leftoverPlaceholders(html) {
 
 /**
  * Fill a template from email/brevo/: [MAILING ADDRESS] from env, other
- * [Placeholders] from fills ({ 'Product': 'GlowFlora Clip', ... }, keys without
+ * [Placeholders] from fills ({ 'Product': 'Hyphi Stem', ... }, keys without
  * brackets). Throws when the address is missing or any placeholder is left.
  */
 export function renderMarketing(html, env = process.env, fills = {}) {

@@ -30,8 +30,15 @@
     toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 7000 : 3500);
   }
 
+  // Sample mode (/admin/?sample): made-up orders held in this tab, to try the page
+  // before the database is connected. Never on the real shop.
+  const canSample = !/(^|\.)hyphi\.art$/.test(location.hostname);
+  const SAMPLE = canSample && new URLSearchParams(location.search).has('sample');
+  let sample = null;
+
   class SignedOut extends Error {}
   async function api(path, body, method = body === undefined ? 'GET' : 'POST') {
+    if (SAMPLE) return (sample ??= (await import('./sample.js')).default)(path, body);
     let res;
     try {
       res = await fetch(`/api/admin/${path}`, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -71,6 +78,7 @@
     $('gate-copy').textContent = setup ? 'Pick the email and password you will use here. This link works once.' : 'Sign in to manage orders.';
     $('gate-go').textContent = setup ? 'Save and sign in' : 'Sign in';
     $('password-hint').hidden = !setup;
+    $('gate-sample').hidden = setup || !canSample;
     $('password').autocomplete = setup ? 'new-password' : 'current-password';
   }
   $('gate-form').addEventListener('submit', async (e) => {
@@ -86,6 +94,7 @@
     } catch (err) { $('gate-msg').textContent = err.message; } finally { go.disabled = false; }
   });
   $('sign-out').addEventListener('click', async () => {
+    if (SAMPLE) return location.replace(location.pathname);
     try { await api('session', {}, 'DELETE'); } catch (e) { return toast(e.message, true); }
     document.querySelector('.account').open = false;
     $('view').replaceChildren(); showGate();
@@ -107,6 +116,7 @@
     }));
     $('tabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     $('mode').hidden = !summary?.test;
+    if (SAMPLE) $('mode').textContent = 'Sample orders';
   }
   async function refresh() { summary = await api('summary'); drawTabs(); }
 
@@ -147,7 +157,7 @@
   }
   const designLinks = (id, slug, settings) => (id ? h('div', { className: 'row' },
     openUrl(slug, settings) ? h('a', { className: 'link', href: openUrl(slug, settings), target: '_blank', rel: 'noopener' }, 'Open in 3D') : null,
-    h('a', { className: 'link', href: `/api/admin/designs/${id}/file`, download: '' }, 'Design file')) : null);
+    SAMPLE ? null : h('a', { className: 'link', href: `/api/admin/designs/${id}/file`, download: '' }, 'Design file')) : null);
 
   /* ── Orders ── */
   const ORDER_VIEWS = [['pack', 'To pack'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['refunded', 'Refunded'], ['unpaid', 'Not paid'], ['all', 'All']];
@@ -283,6 +293,7 @@
             h('div', { className: 'row' }, action('Send welcome', review(p, 'welcome', `Welcome sent to ${p.email}`), { confirm: 'Send the email?' }), action('Skip', review(p, 'dismiss', 'Skipped')))))) : null,
         h('section', { className: 'card' }, h('h3', {}, 'Download the list'), h('div', { className: 'row' }, which,
           action('Download CSV', async () => {
+            if (SAMPLE) return 'There is no real list in the sample';
             const res = await fetch(`/api/admin/subscribers.csv?status=${which.value}`);
             if (!res.ok) throw new Error('The download did not work. Try again.');
             const a = h('a', { href: URL.createObjectURL(await res.blob()), download: `hyphi-subscribers-${new Date().toISOString().slice(0, 10)}.csv` });

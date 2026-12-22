@@ -111,6 +111,16 @@ function studioEnvironment(renderer) {
   return tex;
 }
 
+/** Without WebGL the picture stays empty, but options, share link, saved design and cart still work. */
+function createRenderer(canvas) {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch {
+    const none = () => {};
+    return { missing: true, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
+  }
+}
+
 // ---------------------------------------------------------------- stage
 /**
  * @param {object} o
@@ -130,14 +140,14 @@ export function createStage(o) {
   const { partInfo, state } = o;
   const canvas = $("canvas");
   // transparent canvas: the studio gradient behind it is CSS, so it matches the page at any size
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = createRenderer(canvas);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
-  scene.environment = studioEnvironment(renderer);
+  if (!renderer.missing) scene.environment = studioEnvironment(renderer);
   scene.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
@@ -259,6 +269,7 @@ export function createStage(o) {
     $("error").hidden = false;
   }
   $("error-retry").onclick = () => { $("error").hidden = true; retry?.(); };
+  if (renderer.missing) showError("This browser can't show 3D pictures. You can still pick options and save your design.", new Error("WebGL is not available"));
 
   // ---------------------------------------------------------------- take apart / see through / selection
   function applyExplode() {

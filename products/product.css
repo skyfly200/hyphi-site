@@ -848,7 +848,9 @@ nav:has(.cart-btn) .nav-links { margin-left: auto; }
 .checkout-embedded { max-width: 720px; text-align: left; }
 .checkout-embedded h1 { text-align: center; }
 .checkout-embedded .checkout-status { text-align: center; }
-#checkout-form { margin: 2rem 0; min-height: 320px; }
+/* Stripe draws dark labels on a clear background, so its form needs a light panel */
+#checkout-form { margin: 2rem 0; min-height: 320px; padding: 1.25rem; border-radius: 14px; background: #fff; }
+#checkout-form:empty { background: none; }
 .checkout-note { font-size: .85rem; text-align: center; }
 .checkout-status.is-error { color: var(--text, inherit); border-left: 3px solid var(--accent); padding: .8rem 1rem; text-align: left; background: rgba(255, 107, 53, .08); }
 .checkout-status:focus { outline: none; }

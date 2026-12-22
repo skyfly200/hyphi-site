@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Customize the Glow Flora Clip in 3D · Hyphi</title>
+  <meta name="description" content="Pick the flower colour and finish of your Glow Flora Clip, bend the stem, see how it works and switch it on, all in 3D.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+  <link rel="stylesheet" href="../shared/stage.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body class="cz">
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <a class="cz-back" href="/products/glow-flora-clip/" id="back-link">Glow Flora Clip page</a>
+</nav>
+
+<main class="cz-stage" id="stage">
+  <canvas id="canvas" aria-label="3D view of your Glow Flora Clip. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
+  <div id="tags" class="cz-tags" hidden></div>
+
+  <header class="cz-hero" id="hero">
+    <div class="cz-switch">
+      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu">Glow Flora Clip<span data-icon="down"></span></button></h1>
+      <ul class="cz-menu" id="product-menu" hidden>
+          <li><a href="/customizer/smart-sprout/">Smart Sprout</a></li>
+          <li><a href="/customizer/glowflora-home/">GlowFlora Home</a></li>
+          <li><a href="/customizer/glowflora-clip/" aria-current="page">Glow Flora Clip</a></li>
+      </ul>
+    </div>
+    <p class="cz-status" id="status"><span id="status-text"></span></p>
+  </header>
+
+
+  <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
+    <button type="button" id="v-fit" title="Fit the whole Clip in view (Home)">Fit</button>
+    <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
+    <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
+    <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
+  </div>
+
+  <div class="cz-quick" id="quick" role="toolbar" aria-label="Quick actions">
+    <button type="button" class="cz-qa" data-quick-toggle="power"><span class="cz-ico" data-icon="power"></span><span>Power</span></button>
+    <button type="button" class="cz-qa" data-quick-range="clip-open"><span class="cz-ico" data-icon="clip"></span><span>Open clip</span></button>
+    <button type="button" class="cz-qa" data-quick-range="explode"><span class="cz-ico" data-icon="apart"></span><span>Take apart</span></button>
+    <button type="button" class="cz-qa" data-quick-fit><span class="cz-ico" data-icon="fit"></span><span>Fit view</span></button>
+  </div>
+
+  <div class="cz-busy" id="busy" role="status" aria-live="polite" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+  <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+
+  <aside class="cz-panel" id="panel" aria-label="Settings">
+    <button type="button" class="cz-sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" aria-label="Hide the settings"></button>
+    <div class="cz-detail-head" id="detail-head" hidden>
+      <button type="button" id="panel-back" aria-label="Back to all sections"><span data-icon="back"></span></button>
+      <h2 id="sheet-title" tabindex="-1">Customize</h2>
+    </div>
+    <div class="cz-panel-body" id="panel-body">
+
+      <div class="cz-rows" id="panel-home" role="group" aria-label="Glow Flora Clip sections">
+        <button type="button" class="cz-rowbtn" data-open="customize"><span class="cz-ico" data-icon="customize"></span><span><span class="cz-row-t">Customize</span><span class="cz-row-s" id="row-customize-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="how"><span class="cz-ico" data-icon="how"></span><span><span class="cz-row-t">How it works</span><span class="cz-row-s" id="row-how-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="control"><span class="cz-ico" data-icon="control"></span><span><span class="cz-row-t">Light</span><span class="cz-row-s" id="row-control-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="customize" data-scroll-to="sum-h"><span class="cz-ico" data-icon="order"></span><span><span class="cz-row-t">Order</span><span class="cz-row-s" id="row-order-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+      </div>
+
+      <!-- Customize -->
+      <section role="region" id="panel-customize" aria-labelledby="sheet-title" hidden>
+        <p class="cz-lede">A folded, printed lily lit from inside, on a stem you can bend. Clip it onto whatever you bring into the night.</p>
+
+        <fieldset class="cz-group">
+          <legend>Flower</legend>
+          <label for="color" class="cz-label">Colour</label>
+          <select id="color"></select>
+          <label for="finish" class="cz-label">Finish</label>
+          <select id="finish"></select>
+          <p class="cz-hint">The flower is drawn from the classic folded lily. A 3D scan of the real folded flower is not in yet, so petals can differ a little.</p>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Light (preview)</legend>
+          <label for="light" class="cz-label">Light top</label>
+          <select id="light"></select>
+          <p class="cz-hint">Flexible LED filaments have solder tabs at one or both ends. The animated and colour-cycling LEDs are 5 mm through-hole parts. The light type is not part of the order yet.</p>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Stem pose (preview)</legend>
+          <label for="pose" class="cz-label">Shape</label>
+          <select id="pose"></select>
+          <label for="bend" class="cz-label">Bend <output id="bend-out" for="bend">35%</output></label>
+          <input type="range" id="bend" min="0" max="100" step="1" value="35" aria-describedby="bend-reason">
+          <p class="cz-hint" id="bend-reason" hidden></p>
+          <p class="cz-hint">The stem has an aluminium wire core, so it holds any shape you bend it into. The pose is not part of the order.</p>
+        </fieldset>
+
+        <div class="cz-group cz-summary" aria-labelledby="sum-h">
+          <h2 id="sum-h" class="cz-h2" tabindex="-1">Your Clip</h2>
+          <dl id="summary"></dl>
+          <label for="qty" class="cz-label">Quantity</label>
+          <input type="number" id="qty" min="1" max="10" value="1" inputmode="numeric">
+          <div class="cz-row cz-actions">
+            <button type="button" id="share">Copy link</button>
+            <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+          </div>
+          <p class="cz-hint" id="cart-reason" role="status">Checking if orders are open.</p>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
+        <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Pull it apart and tap a part to learn what it does.</p>
+        <fieldset class="cz-group">
+          <legend>View</legend>
+          <label for="explode" class="cz-label">Take apart <output id="explode-out" for="explode">0%</output></label>
+          <input type="range" id="explode" min="0" max="100" step="1" value="0">
+          <label for="clip-open" class="cz-label">Open the clip <output id="clip-open-out" for="clip-open">0%</output></label>
+          <input type="range" id="clip-open" min="0" max="100" step="1" value="0">
+          <label class="cz-check"><input type="checkbox" id="xray"> See through the case and stem</label>
+          <label class="cz-check"><input type="checkbox" id="labels" checked> Show part labels</label>
+        </fieldset>
+        <ul class="cz-parts" id="parts"></ul>
+        <p class="cz-hint">The case is the Cover V2 file (June 2026). The flower, stem, wires, light tops, battery holder, coin cell and clip are drawn from the build steps, photos and notes.</p>
+      </section>
+
+      <!-- Control -->
+      <section role="region" id="panel-control" aria-labelledby="sheet-title" hidden>
+        <p class="cz-lede">Slide the switch on top of the case and the flower glows. Try it in different light.</p>
+        <fieldset class="cz-group">
+          <legend>Switch</legend>
+          <label class="cz-check"><input type="checkbox" id="power" checked> On</label>
+          <label for="room" class="cz-label">Surroundings</label>
+          <select id="room"></select>
+        </fieldset>
+        <fieldset class="cz-group">
+          <legend>Glow</legend>
+          <label for="glow-colour" class="cz-label">Colour</label>
+          <input type="color" id="glow-colour" value="#ffb35c" disabled aria-describedby="glow-reason">
+          <label for="glow-bright" class="cz-label">Brightness</label>
+          <input type="range" id="glow-bright" min="0" max="100" value="100" disabled aria-describedby="glow-reason">
+          <p class="cz-hint" id="glow-reason">The Clip has no firmware, so the light you fit decides the glow. A smart Clip with colour control is in design.</p>
+        </fieldset>
+        <p class="cz-hint">Runtime on one coin cell is still being measured.</p>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<script src="/products/shop.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

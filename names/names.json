@@ -3,7 +3,7 @@
   "changed": "",
   "products": {
     "glow-flora-clip": { "old": "GlowFlora Clip", "new": "Hyphi Stem" },
-    "smart-sprout":    { "old": "Smart Sprout",   "new": "Hyphi Sprout" },
+    "smart-sprout": { "old": "Smart Sprout", "new": "Hyphi Sprout" },
     "glow-flora-home": { "old": "GlowFlora Home", "new": "Hyphi Root" }
   }
 }

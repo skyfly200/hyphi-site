@@ -3,8 +3,8 @@
  *   node scripts/set-name.mjs glow-flora-home "Hyphi Example"
  *
  * names/names.json is the source. This writes the name there, then writes it on
- * every page, email and catalog entry that shows the product. The old name stays
- * on /names/, which is the page that explains the change. tests/names.test.mjs
+ * every page, email and catalog entry that shows the product. /names/, the page that
+ * explains the change, keeps the old name and gets the new one next to it. tests/names.test.mjs
  * fails if a page and names.json do not agree.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -36,7 +36,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error(`Use: node scripts/set-name.mjs <${Object.keys(names.products).join('|')}> "Hyphi Form"`);
     process.exit(1);
   }
-  const from = product.new || product.old;
+  // What the pages say now.
+  const from = JSON.parse(readFileSync(`${root}products/catalog.json`, 'utf8')).products.find(p => p.slug === slug).name;
   let changed = 0;
   for (const file of pages()) {
     const text = readFileSync(root + file, 'utf8');
@@ -44,6 +45,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (next !== text) { writeFileSync(root + file, next); changed++; }
   }
   product.new = name;
+  const page = `${root}names/index.html`;
+  writeFileSync(page, readFileSync(page, 'utf8')
+    .replace(new RegExp(`<b[^>]* data-names-new="${slug}">[^<]*`), `<b data-names-new="${slug}">${name}`)
+    .replace(`${product.old} is now ${from}`, `${product.old} is now ${name}`));
   const line = p => `{ "old": ${JSON.stringify(p.old)}, "new": ${JSON.stringify(p.new)} }`;
   const { products, ...rest } = names;
   writeFileSync(`${root}names/names.json`, `${JSON.stringify(rest, null, 2).slice(0, -2)},\n  "products": {\n${

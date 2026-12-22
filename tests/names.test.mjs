@@ -19,8 +19,8 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
     assert.ok(page.includes(`</span>${old}</th>`), 'old name is in the table');
     const cell = page.match(new RegExp(`data-names-new="${slug}">([^<]*)<`))?.[1];
     assert.ok(cell, 'has a new name cell');
-    // Settled names are also in the HTML, so the table is right without JavaScript.
-    if (next && cell !== 'New name to come') assert.equal(cell, next);
+    // The new names are also in the HTML, so the table is right without JavaScript.
+    if (next) assert.equal(cell, next);
     assert.ok(read(`products/${slug}/index.html`).includes('../../names/names.js'));
   });
 }
@@ -39,11 +39,11 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
       }
     }
   });
-  // The full guide on the wiki still has the old name, and the home page says so.
+  // Some pages we link to still have the old name. The link then says "(it still says ...)".
   if (next) test(`${old}: no page still uses the old name`, () => {
     const words = new RegExp(old.replace('GlowFlora', 'Glow ?Flora'), 'gi');
     for (const file of pages()) {
-      const left = read(file).replace('(it still says GlowFlora Clip)', '').match(words);
+      const left = read(file).replace(/\(it still says [^)]*\)/g, '').match(words);
       assert.equal(left, null, file);
     }
   });

@@ -28,3 +28,11 @@ Short form, for fields with a small character limit:
 ## Publishing rule
 
 Publish every Hyphi hardware design under CC BY-SA 4.0, the same license the wiki states for hardware design files. Do not use a non-commercial (NC) or no-derivatives (ND) license. Those do not meet the Open Source Hardware Definition, and a product with such a design must not show the open hardware badge.
+
+## Launch step: publish design files (Skyler, Dec 22, 2026)
+
+Clip and Smart Sprout show the open hardware badge now, for promotion. Their badge note says the design files will be published under CC BY-SA 4.0 once the product ships. Publishing those files is a launch step for each product:
+
+- [ ] GlowFlora Clip: post the design files on OSHWLab under CC BY-SA 4.0, add the link-back blurb, link the project from the home page and the product page, then remove the "will be published" note from the Clip's badge in `products/catalog.json`.
+- [ ] Smart Sprout: the same steps.
+

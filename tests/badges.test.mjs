@@ -108,3 +108,15 @@ test('open hardware doc names CC BY-SA 4.0 and rules out NC', () => {
   assert.ok(doc.includes('CC BY-SA 4.0'));
   assert.match(doc, /Do not use a non-commercial/);
 });
+
+test('Clip and Smart Sprout open hardware badge says files come at launch', () => {
+  const cat = JSON.parse(readFileSync(new URL('../products/catalog.json', import.meta.url), 'utf8'));
+  const list = Array.isArray(cat) ? cat : (cat.products || []);
+  for (const slug of ['glow-flora-clip', 'smart-sprout']) {
+    const p = list.find((x) => x.slug === slug);
+    const oh = p.badges.find((b) => (typeof b === 'string' ? b : b.id) === 'open-hardware');
+    assert.ok(oh && typeof oh === 'object' && /once this product ships/.test(oh.note), slug);
+  }
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(!html.includes('Every schematic, PCB layout, and BOM is published.'));
+});

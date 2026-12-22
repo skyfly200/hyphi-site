@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="x-apple-disable-message-reformatting">
+  <meta name="color-scheme" content="dark">
+  <meta name="supported-color-schemes" content="dark">
+  <title>[Product] is live</title>
+  <!-- Brand tokens match index.html :root and email/newsletter.html.
+       bg #0a0a0f  surface #111118  border #2a2a3a  text #e8e8f0  sub #7a7a9a  accent #ff6b35 -->
+  <style>
+    body { margin:0; padding:0; background:#0a0a0f; }
+    a { color:#ff6b35; }
+    @media screen and (max-width: 620px) { .container { width:100% !important; } .px { padding-left:20px !important; padding-right:20px !important; } }
+  </style>
+</head>
+<body style="margin:0; padding:0; background:#0a0a0f;">
+<div style="display:none; max-height:0; overflow:hidden; opacity:0; color:#0a0a0f;">First light: [Product], small batch, built by hand.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0a0a0f;"><tr><td align="center" style="padding:32px 12px;">
+<table role="presentation" class="container" width="560" cellpadding="0" cellspacing="0" style="width:560px; max-width:100%; background:#111118; border:1px solid #2a2a3a; border-radius:8px;">
+<tr><td class="px" style="padding:28px 36px 4px; font-family:'DM Mono','Courier New',monospace; font-size:12px; letter-spacing:4px; text-transform:uppercase; color:#ff6b35;">Hyphi</td></tr>
+<tr><td class="px" style="padding:8px 36px 32px; font-family:'DM Sans',Arial,sans-serif; font-size:16px; line-height:1.7; color:#e8e8f0;">
+<!-- Hero image: upload to Brevo's image library, 1120 px wide, under 200 KB. -->
+<img src="[HERO IMAGE URL]" width="488" alt="[Product]" style="display:block; width:100%; max-width:488px; height:auto; border:0; border-radius:4px; margin:0 0 24px;">
+<h1 style="margin:0 0 18px; font-family:'Bebas Neue',Arial,sans-serif; font-weight:400; font-size:40px; line-height:1.05; letter-spacing:1px; color:#e8e8f0;">[Product] is <span style="color:#ff6b35;">live</span></h1>
+<p style="margin:0 0 16px;">[Product] is live at hyphi.art.</p>
+<p style="margin:0 0 16px;">[One or two sentences: what it is, what it does, why it exists. In Skyler's words, no hype.]</p>
+<ul style="margin:0 0 16px; padding-left:20px;"><li style="margin:0 0 6px;">[Detail: materials]</li><li style="margin:0 0 6px;">[Detail: light]</li><li style="margin:0 0 6px;">[Detail: battery / control, size]</li></ul>
+<p style="margin:0 0 16px;">This is a small batch of [N], built by hand in Boulder. [Price]. [Ship timing / made-to-order note.]</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 24px;"><tr><td style="background:#ff6b35; border-radius:2px;"><a href="https://hyphi.art/products/[product-slug]/" style="display:inline-block; padding:14px 28px; font-family:'DM Mono','Courier New',monospace; font-size:12px; letter-spacing:3px; text-transform:uppercase; color:#0a0a0f; text-decoration:none;">See it at hyphi.art</a></td></tr></table>
+<p style="margin:0 0 16px;">As always, the design files and firmware are open. If you'd rather build your own, start here: <a href="[LINK]" style="color:#ff6b35;">[link]</a>.</p>
+<p style="margin:0 0 16px;">Thanks for following the build. I only write when there is something worth your time; if this is not it, the unsubscribe link below takes one click.</p>
+<p style="margin:0 0 16px;">Skyler</p>
+</td></tr>
+</table>
+<!-- Footer: CAN-SPAM needs a postal address and a working unsubscribe link. Brevo fills {{ unsubscribe }}.
+     Replace [MAILING ADDRESS] with the address Skyler picks (open question in the handoff). -->
+<p style="margin:18px 0 0; font-family:'DM Sans',Arial,sans-serif; font-size:12px; line-height:1.7; color:#7a7a9a;">
+  Hyphi &middot; hand-built in Boulder, Colorado &middot; [MAILING ADDRESS]<br>
+  You get this because you signed up at hyphi.art. <a href="{{ unsubscribe }}" style="color:#7a7a9a; text-decoration:underline;">Unsubscribe</a>
+</p>
+</td></tr></table>
+</body>
+</html>

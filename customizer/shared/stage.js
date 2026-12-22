@@ -1,0 +1,608 @@
+// Shared 3D stage for the full-page product customizers (Smart Sprout, GlowFlora Home, ...).
+// It owns the renderer, camera, view tools, part groups, take-apart, see-through, part picking and labels,
+// the studio floor and reflection, the hero title and status, the quick actions, the section rows,
+// the phone sheet and the busy / error banners. Each product page adds its own parts,
+// options and light simulation. Units are mm, z up.
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MODES, hashState } from "./design-state.js";
+
+export const $ = (id) => document.getElementById(id);
+export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+export { MODES, hashState };
+
+// line icons for the hero, rows and quick actions (24 x 24, stroke only)
+const ICONS = {
+  power: '<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
+  seed: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16v4M16.5 18h4"/>',
+  apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
+  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  clip: '<path d="M3 10.5h11l6-3.5M3 13.5h11l6 3.5"/><circle cx="7" cy="12" r="1.2"/>',
+  customize: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-1-.8-1.4-.8-2.4 0-1 .8-1.6 1.8-1.6h2a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="9.5" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
+  how: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
+  control: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  order: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
+  chevron: '<path d="M9 6l6 6-6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+};
+const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] ?? ""}</svg>`;
+
+// ---------------------------------------------------------------- small helpers
+export function randomSeed() {
+  const b = crypto.getRandomValues(new Uint8Array(8));
+  return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+export function fillSelect(sel, entries, value) {
+  sel.replaceChildren(...entries.map(([v, label]) => new Option(label, v, false, v === value)));
+}
+export function geometryOf(m, matrix) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(m.positions instanceof Float32Array ? m.positions : new Float32Array(m.positions), 3));
+  geo.setIndex(new THREE.BufferAttribute(m.indices, 1));
+  if (matrix) geo.applyMatrix4(matrix);
+  const flat = geo.toNonIndexed();
+  flat.computeVertexNormals();
+  geo.dispose();
+  return flat;
+}
+export function clear(group) {
+  for (const child of [...group.children]) {
+    child.traverse((o) => o.geometry?.dispose());
+    group.remove(child);
+  }
+}
+export const glowTexture = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.25, "rgba(255,255,255,0.55)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const loader = new GLTFLoader();
+export function loadGlb(url) {
+  return new Promise((resolve, reject) => loader.load(url, (g) => resolve(g.scene), undefined, reject));
+}
+/** Copy link button: keeps the design in the URL. */
+export function setupShare(button, hash) {
+  button.onclick = async () => {
+    hash.write();
+    hash.shared();
+    try {
+      await navigator.clipboard.writeText(location.href);
+      button.textContent = "Link copied";
+    } catch {
+      button.textContent = "Copy the address bar";
+    }
+    setTimeout(() => (button.textContent = "Copy link"), 2500);
+  };
+}
+
+// ---------------------------------------------------------------- studio lighting for reflections
+// A soft grey dome with three soft boxes, baked to an environment map: metals and gloss get
+// something to reflect, like a photo studio. Built once per page, no image file.
+function studioEnvironment(renderer) {
+  const env = new THREE.Scene();
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "varying vec3 vDir; void main() { float h = vDir.z * 0.5 + 0.5; vec3 c = mix(vec3(0.015, 0.015, 0.02), vec3(0.32, 0.33, 0.37), smoothstep(0.35, 1.0, h)); gl_FragColor = vec4(c, 1.0); }",
+  }));
+  env.add(dome);
+  const box = (w, h, power, pos, look, tint = 0xffffff) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide }));
+    m.position.set(...pos);
+    m.lookAt(...look);
+    env.add(m);
+  };
+  box(40, 22, 3.2, [0, 0, 42], [0, 0, 0]);            // big soft box overhead
+  box(12, 30, 2.2, [-40, -22, 14], [0, 0, 0]);        // strip at the front left
+  box(10, 26, 1.4, [38, 26, 10], [0, 0, 0], 0xc8c0ff); // cool rim at the back right
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const tex = pmrem.fromScene(env, 0.03).texture;
+  pmrem.dispose();
+  env.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
+  return tex;
+}
+
+/** Without WebGL the picture stays empty, but options, share link, saved design and cart still work. */
+function createRenderer(canvas) {
+  try {
+    return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch {
+    const none = () => {};
+    return { missing: true, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
+  }
+}
+
+// ---------------------------------------------------------------- stage
+/**
+ * @param {object} o
+ * @param {Record<string, {name, what, explode: number[]}>} o.partInfo   parts in label order
+ * @param {object} o.state          page state; the stage reads and writes mode, explode, xray, labels, selected
+ * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
+ * @param {number} [o.yaw]          turn of the whole product about z, in radians
+ * @param {THREE.Vector3} o.cameraStart
+ * @param {() => THREE.Material[]} o.xrayMaterials  materials that turn see-through with "See through the case"
+ * @param {(mode) => void} o.onMode  called after the mode changes
+ * @param {() => boolean} o.animated true while a light effect moves
+ * @param {(t) => void} o.tick       called each frame while animated
+ * @param {() => void} o.saveState   writes the URL
+ * @param {() => {status, on, customize, control, order, how}} o.describe  text for the status line and the row subtitles
+ */
+export function createStage(o) {
+  const { partInfo, state } = o;
+  const canvas = $("canvas");
+  // transparent canvas: the studio gradient behind it is CSS, so it matches the page at any size
+  const renderer = createRenderer(canvas);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setClearColor(0x000000, 0);
+  renderer.autoClear = false;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  const scene = new THREE.Scene();
+  if (!renderer.missing) scene.environment = studioEnvironment(renderer);
+  scene.environmentIntensity = 0.55;
+
+  const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
+  camera.up.set(0, 0, 1);
+  camera.position.copy(o.cameraStart ?? new THREE.Vector3(140, -190, 120));
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = !reduceMotion.matches;
+  controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  let dirty = true;
+  let fitted = false;
+  let userMoved = false;      // until the person moves the view, keep refitting as parts arrive
+  let tween = null;
+  controls.addEventListener("change", () => (dirty = true));
+  controls.addEventListener("start", () => (userMoved = true));
+
+  scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1420, 0.8));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  key.position.set(80, -120, 160);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0x9d86ff, 1.0);
+  rim.position.set(-120, 140, 60);
+  scene.add(rim);
+
+  // soft floor shadow
+  const [floorW, floorD, floorZ] = o.floor ?? [130, 70, -4.8];
+  let floorShadow;
+  {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0, "rgba(0,0,0,0.55)");
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    floorShadow = new THREE.Mesh(new THREE.PlaneGeometry(floorW, floorD), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+    floorShadow.position.z = floorZ;
+    scene.add(floorShadow);
+  }
+  // glossy floor: the product is drawn a second time, mirrored under the floor, then faded out with distance
+  const fadeScene = new THREE.Scene();
+  {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, "rgba(255,255,255,0.24)");
+    grad.addColorStop(0.05, "rgba(255,255,255,0.14)");
+    grad.addColorStop(0.13, "rgba(255,255,255,0)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const size = Math.max(floorW, floorD) * 8;
+    // keeps only (reflection x the texture alpha): colour and alpha both scale, so the CSS studio shows through
+    const fade = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+      blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor,
+    }));
+    fade.position.z = floorZ;
+    fadeScene.add(fade);
+  }
+  const underFloor = [new THREE.Plane(new THREE.Vector3(0, 0, -1), floorZ)];
+
+  const device = new THREE.Group();
+  device.rotation.z = o.yaw ?? 0;          // turn the product so its front faces the start view
+  scene.add(device);
+  const parts = {};
+  for (const id of Object.keys(partInfo)) {
+    const g = new THREE.Group();
+    g.name = id;
+    g.userData.part = id;
+    device.add(g);
+    parts[id] = { group: g, home: new THREE.Vector3(), anchor: new THREE.Vector3(), materials: new Set(), ready: false };
+  }
+
+  // ---------------------------------------------------------------- size and the part of the canvas you can see
+  // The drawer (wide screens) or the sheet (phones) covers part of the canvas.
+  // Shift the projection so the middle of the view sits in the part you can see.
+  // The product sits between the title and the quick actions, beside the drawer (wide screens) or above the sheet (phones).
+  function freeRect() {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const panel = $("panel").getBoundingClientRect();
+    const y0 = Math.max($("hero").getBoundingClientRect().bottom, 0) + 8;
+    const quick = $("quick").getBoundingClientRect().top - 12;
+    if (innerWidth > 720) return { x0: 0, y0, x1: Math.min(W, panel.left - 8), y1: Math.max(y0 + 120, Math.min(H, quick)), W, H };
+    return { x0: 0, y0, x1: W, y1: Math.max(y0 + 120, Math.min(H, quick, panel.top)), W, H };
+  }
+  function applyViewOffset() {
+    const r = freeRect();
+    if (!r.W || !r.H) return;
+    camera.setViewOffset(r.W, r.H, r.W / 2 - (r.x0 + r.x1) / 2, r.H / 2 - (r.y0 + r.y1) / 2, r.W, r.H);
+    camera.updateProjectionMatrix();
+  }
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    applyViewOffset();
+    dirty = true;
+  }
+  new ResizeObserver(resize).observe(canvas);
+
+  // ---------------------------------------------------------------- busy / error
+  let busyCount = 0;
+  function busy(text) {
+    if (text) { busyCount++; $("busy-text").textContent = text; $("busy").hidden = false; }
+    else if (--busyCount <= 0) { busyCount = 0; $("busy").hidden = true; }
+  }
+  function busyText(text) { if (busyCount) $("busy-text").textContent = text; }
+  let retry = null;
+  function showError(text, err, again) {
+    console.error(err);
+    $("error-text").textContent = text;
+    $("error-retry").hidden = !again;
+    retry = again;
+    $("error").hidden = false;
+  }
+  $("error-retry").onclick = () => { $("error").hidden = true; retry?.(); };
+  if (renderer.missing) showError("This browser can't show 3D pictures. You can still pick options and save your design.", new Error("WebGL is not available"));
+
+  // ---------------------------------------------------------------- take apart / see through / selection
+  function applyExplode() {
+    const t = state.explode;
+    for (const [id, p] of Object.entries(parts)) {
+      const e = partInfo[id].explode;
+      p.group.position.set(p.home.x + e[0] * t, p.home.y + e[1] * t, p.home.z + e[2] * t);
+    }
+    dirty = true;
+  }
+  const xrayMats = () => new Set(o.xrayMaterials?.() ?? []);
+  function setSeeThrough(m, see, opacity) {
+    if (m.userData.baseOpacity == null) m.userData.baseOpacity = m.opacity;
+    m.transparent = see || m.userData.baseOpacity < 1;
+    m.opacity = see ? opacity : m.userData.baseOpacity;
+    m.depthWrite = !see;
+    m.needsUpdate = true;
+  }
+  function applyXray() {
+    const see = state.xray && state.mode === "how";
+    for (const m of xrayMats()) setSeeThrough(m, see, 0.22);
+    dirty = true;
+  }
+  function applySelection() {
+    const sel = state.mode === "how" ? state.selected : null;
+    const xr = xrayMats();
+    applyXray();
+    for (const [id, p] of Object.entries(parts)) {
+      for (const m of p.materials) {
+        const fade = sel && id !== sel;
+        if (xr.has(m)) { if (fade) setSeeThrough(m, true, 0.15); continue; }
+        setSeeThrough(m, fade, 0.15);
+      }
+    }
+    document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part === sel)));
+    dirty = true;
+  }
+
+  // ---------------------------------------------------------------- camera
+  function visibleBox() {
+    const box = new THREE.Box3();
+    for (const p of Object.values(parts)) if (p.ready) box.expandByObject(p.group);
+    return box;
+  }
+  function moveCamera(dir, instant) {
+    const box = visibleBox();
+    if (box.isEmpty()) return;
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    // fit the model in the part of the canvas that the drawer or sheet does not cover
+    const r = freeRect();
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const fov = Math.atan(tanV * Math.max(0.2, (r.y1 - r.y0) / (r.H || 1)));
+    const fovH = Math.atan(tanV * camera.aspect * Math.max(0.2, (r.x1 - r.x0) / (r.W || 1)));
+    const dist = (sphere.radius / Math.sin(Math.min(fov, fovH))) * 1.08;
+    const toPos = sphere.center.clone().add(dir.clone().normalize().multiplyScalar(dist));
+    const toTarget = sphere.center.clone();
+    camera.near = Math.max(0.5, dist / 100);
+    camera.far = dist * 20;
+    camera.updateProjectionMatrix();
+    if (instant || reduceMotion.matches) {
+      camera.position.copy(toPos);
+      controls.target.copy(toTarget);
+      tween = null;
+    } else {
+      tween = { t0: performance.now(), fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget };
+    }
+    dirty = true;
+  }
+  const VIEWS = { iso: new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
+  function fit(instant) {
+    const dir = fitted ? camera.position.clone().sub(controls.target) : VIEWS.iso.clone();
+    fitted = true;
+    moveCamera(dir, instant);
+  }
+  /** Fit again from the start view, unless the person has framed the view themselves. */
+  function refit(instant = true) {
+    if (userMoved) return;
+    fitted = false;
+    fit(instant);
+  }
+  $("v-fit").onclick = () => { userMoved = true; fit(); };
+  $("v-front").onclick = () => { userMoved = true; moveCamera(VIEWS.front); };
+  $("v-side").onclick = () => { userMoved = true; moveCamera(VIEWS.side); };
+  $("v-top").onclick = () => { userMoved = true; moveCamera(VIEWS.top); };
+  addEventListener("keydown", (e) => {
+    if (e.target.closest?.("input, select, textarea")) return;
+    const map = { Numpad1: e.ctrlKey ? "back" : "front", Numpad3: e.ctrlKey ? "left" : "side", Numpad7: e.ctrlKey ? "bottom" : "top" };
+    if (map[e.code]) { e.preventDefault(); userMoved = true; moveCamera(VIEWS[map[e.code]]); }
+    else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); userMoved = true; fit(); }
+  });
+
+  // ---------------------------------------------------------------- tap to pick a part, labels, part list
+  const ray = new THREE.Raycaster();
+  let downAt = null;
+  canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
+  canvas.addEventListener("pointerup", (e) => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    if (state.mode !== "how") return;
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3);
+    let obj = hit?.object;
+    while (obj && !obj.userData.part) obj = obj.parent;
+    select(obj?.userData.part ?? null);
+  });
+  function select(id) {
+    state.selected = state.selected === id ? null : id;
+    applySelection();
+    if (state.selected) document.querySelector(`.cz-parts [data-part="${state.selected}"]`)?.scrollIntoView({ block: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+  const tagEls = {};
+  for (const [id, info] of Object.entries(partInfo)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "cz-tag";
+    b.dataset.part = id;
+    b.textContent = info.name;
+    b.setAttribute("aria-pressed", "false");
+    b.onclick = () => select(id);
+    $("tags").append(b);
+    tagEls[id] = b;
+  }
+  const v3 = new THREE.Vector3();
+  function placeTags() {
+    const show = state.mode === "how" && state.labels;
+    $("tags").hidden = !show;
+    if (!show) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    for (const [id, p] of Object.entries(parts)) {
+      const el = tagEls[id];
+      if (!p.ready) { el.hidden = true; continue; }
+      v3.copy(p.anchor).sub(p.home).add(p.group.position).applyMatrix4(device.matrixWorld).project(camera);
+      const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1;
+      el.hidden = off;
+      if (!off) el.style.transform = `translate(${((v3.x + 1) / 2) * w}px, ${((1 - v3.y) / 2) * h}px) translate(-50%, -50%)`;
+    }
+  }
+  $("parts").replaceChildren(...Object.entries(partInfo).map(([id, info]) => {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.part = id;
+    b.setAttribute("aria-pressed", "false");
+    b.innerHTML = `<span class="name"></span><span class="what"></span>`;
+    b.querySelector(".name").textContent = info.name;
+    b.querySelector(".what").textContent = info.what;
+    b.onclick = () => select(id);
+    li.append(b);
+    return li;
+  }));
+  $("explode").oninput = () => { state.explode = $("explode").value / 100; $("explode-out").textContent = `${$("explode").value}%`; applyExplode(); };
+  // when the parts are pulled apart, zoom out to keep them in view, unless the person has framed the view
+  $("explode").addEventListener("change", () => { if (!userMoved) fit(); });
+  $("xray").onchange = () => { state.xray = $("xray").checked; applySelection(); };
+  $("labels").onchange = () => { state.labels = $("labels").checked; dirty = true; };
+
+  // ---------------------------------------------------------------- overview rows, detail views and the phone sheet
+  // "home" shows the section rows; customize, how and control each open as a detail view with a back button.
+  const rowTitle = (mode) => document.querySelector(`[data-open="${mode}"] .cz-row-t`)?.textContent ?? mode;
+  let openedFrom = null;
+  function setMode(mode, opts = {}) {
+    if (!MODES.includes(mode)) mode = "home";
+    state.mode = mode;
+    const home = mode === "home";
+    $("panel-home").hidden = !home;
+    $("detail-head").hidden = home;
+    for (const m of MODES.slice(1)) $(`panel-${m}`).hidden = m !== mode;
+    $("panel").classList.toggle("is-home", home);
+    if (!home) $("sheet-title").textContent = rowTitle(mode);
+    $("panel-body").scrollTop = 0;
+    if (mode !== "how" && mode !== "home" && state.explode) resetExplode();
+    o.onMode?.(mode);
+    applySelection();
+    o.saveState?.();
+    refreshInfo();
+    if (opts.focus) {
+      if (home) (openedFrom ?? $("panel-home").querySelector("button"))?.focus();
+      else $("sheet-title").focus();
+    }
+    // the drawer changes height between the rows and a detail view: keep the product framed
+    requestAnimationFrame(() => { applyViewOffset(); if (!userMoved) { fitted = false; fit(true); } dirty = true; });
+    dirty = true;
+  }
+  function resetExplode() { state.explode = 0; $("explode").value = 0; $("explode-out").textContent = "0%"; applyExplode(); }
+  document.querySelectorAll("[data-open]").forEach((b) => {
+    b.onclick = () => {
+      openedFrom = b;
+      setMode(b.dataset.open, { focus: !b.dataset.scrollTo });
+      if (b.dataset.scrollTo) {
+        const el = $(b.dataset.scrollTo);
+        el.scrollIntoView({ block: "start", behavior: "auto" });
+        el.focus({ preventScroll: true });
+      }
+    };
+  });
+  $("panel-back").onclick = () => setMode("home", { focus: true });
+  addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (!$("product-menu").hidden) { openMenu(false); $("product-switch").focus(); return; }
+    if (state.mode !== "home" && e.target.closest?.("#panel")) { e.preventDefault(); setMode("home", { focus: true }); }
+  });
+  $("sheet-toggle").onclick = () => {
+    const collapsed = $("panel").classList.toggle("collapsed");
+    $("stage").classList.toggle("sheet-collapsed", collapsed);
+    $("sheet-toggle").setAttribute("aria-expanded", String(!collapsed));
+    $("sheet-toggle").setAttribute("aria-label", collapsed ? "Show the settings" : "Hide the settings");
+    applyViewOffset();
+    if (!userMoved) { fitted = false; fit(); }
+  };
+
+  // ---------------------------------------------------------------- product switcher in the title
+  function openMenu(open) {
+    $("product-menu").hidden = !open;
+    $("product-switch").setAttribute("aria-expanded", String(open));
+    if (open) $("product-menu").querySelector("a")?.focus();
+  }
+  $("product-switch").onclick = () => openMenu($("product-menu").hidden);
+  document.addEventListener("click", (e) => { if (!$("product-menu").hidden && !e.target.closest(".cz-switch")) openMenu(false); });
+
+  // ---------------------------------------------------------------- quick actions under the product
+  // data-quick-toggle="id": flips a checkbox; data-quick-range="id": slides a range between 0 and its max;
+  // data-quick-click="id": presses a button; data-quick-fit: frames the whole product.
+  const fire = (el, ...types) => types.forEach((t) => el.dispatchEvent(new Event(t, { bubbles: true })));
+  function syncQuick() {
+    document.querySelectorAll("[data-quick-toggle]").forEach((b) => {
+      const t = $(b.dataset.quickToggle);
+      b.setAttribute("aria-pressed", String(!!t?.checked));
+      b.disabled = !t || t.disabled;
+    });
+    document.querySelectorAll("[data-quick-range]").forEach((b) => {
+      const t = $(b.dataset.quickRange);
+      b.setAttribute("aria-pressed", String(Number(t?.value) > 0));
+      b.disabled = !t || t.disabled;
+    });
+  }
+  document.querySelectorAll("[data-quick-toggle]").forEach((b) => (b.onclick = () => {
+    const t = $(b.dataset.quickToggle);
+    t.checked = !t.checked;
+    fire(t, "input", "change");
+  }));
+  document.querySelectorAll("[data-quick-range]").forEach((b) => (b.onclick = () => {
+    const t = $(b.dataset.quickRange);
+    t.value = Number(t.value) > 0 ? t.min || 0 : t.max;
+    fire(t, "input", "change");
+  }));
+  document.querySelectorAll("[data-quick-click]").forEach((b) => (b.onclick = () => $(b.dataset.quickClick).click()));
+  document.querySelectorAll("[data-quick-fit]").forEach((b) => (b.onclick = () => { userMoved = false; fitted = false; fit(); }));
+
+  // ---------------------------------------------------------------- status line and row subtitles
+  function refreshInfo() {
+    const d = o.describe?.() ?? {};
+    $("status-text").textContent = d.status ?? "";
+    $("status").classList.toggle("on", !!d.on);
+    const sub = { how: `${Object.keys(partInfo).length} parts · take it apart`, order: "Copy the link or add to cart", ...d };
+    for (const k of MODES.slice(1).concat("order")) { const el = $(`row-${k}-s`); if (el && sub[k] != null) el.textContent = sub[k]; }
+    syncQuick();
+  }
+  document.addEventListener("input", refreshInfo);
+  document.addEventListener("change", refreshInfo);
+  document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = svg(el.dataset.icon)));
+  reduceMotion.addEventListener("change", () => { controls.enableDamping = !reduceMotion.matches; });
+
+  // ---------------------------------------------------------------- loop
+  function render() {
+    renderer.clear();
+    if (camera.position.z > floorZ + 0.5) {
+      // mirror the product through the floor plane, keep only what lies under the floor, then fade it
+      const pz = device.position.z;
+      device.scale.z = -1;
+      device.position.z = 2 * floorZ - pz;
+      floorShadow.visible = false;
+      renderer.clippingPlanes = underFloor;
+      renderer.render(scene, camera);
+      renderer.clippingPlanes = [];
+      device.scale.z = 1;
+      device.position.z = pz;
+      floorShadow.visible = true;
+      renderer.render(fadeScene, camera);
+      renderer.clearDepth();
+    }
+    renderer.render(scene, camera);
+  }
+  function frame(t) {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    if (tween) {
+      const k = Math.min(1, (t - tween.t0) / 650);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
+      controls.target.lerpVectors(tween.fromTarget, tween.toTarget, e);
+      if (k >= 1) tween = null;
+      dirty = true;
+    }
+    if (controls.update()) dirty = true;
+    if (o.animated?.()) { o.tick?.(t); dirty = true; }
+    if (!dirty) return;
+    dirty = false;
+    render();
+    placeTags();
+  }
+
+  const api = {
+    THREE, scene, camera, renderer, controls, device, parts,
+    markDirty: () => (dirty = true),
+    busy, busyText, showError,
+    applyExplode, applyXray, applySelection, setMode, select, fit, refit, resize, refreshInfo,
+    start() { resize(); requestAnimationFrame(frame); },
+  };
+  if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests
+  return api;
+}
+
+// ---------------------------------------------------------------- worker client
+/** Promise wrapper around a module worker that answers {id, type: "progress" | "error" | ...}. */
+export function workerClient(url, onStartError) {
+  const worker = new Worker(url, { type: "module" });
+  let nextId = 1;
+  const pending = new Map();
+  worker.onmessage = (ev) => {
+    const msg = ev.data;
+    const job = pending.get(msg.id);
+    if (!job) return;
+    if (msg.type === "progress") { job.progress?.(msg); return; }
+    pending.delete(msg.id);
+    if (msg.type === "error") job.reject(new Error(msg.message));
+    else job.resolve(msg);
+  };
+  worker.onerror = (e) => onStartError?.(e);
+  return function call(type, payload = {}, progress) {
+    const id = nextId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject, progress });
+      worker.postMessage({ id, type, ...payload });
+    });
+  };
+}

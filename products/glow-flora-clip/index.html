@@ -1,15 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E33048QPGB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-E33048QPGB');
-  </script>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Glow Flora Clip - Hyphi</title>
@@ -39,7 +32,7 @@
   </ul>
 </nav>
 
-<main class="product">
+<main class="product" data-product="glow-flora-clip">
   <!--
     PHOTOS: each <li> below is one photo slot. Drop a file at its data-src path
     (relative to this page) and it appears; missing files show a placeholder.
@@ -55,17 +48,20 @@
           <li data-src="images/04.jpg" data-label="Side"></li>
           <li data-src="images/05.jpg" data-label="At night, in use"></li>
     </ul>
+    <!-- TODO(Skyler): retake all photos with the new case and the folded filament flower. -->
+    <p class="photo-note">Photos show the earlier paper version. New photos coming soon.</p>
   </div>
 
   <div class="info">
     <p class="eyebrow">Glow Flora <span class="badge live">Available</span></p>
     <h1>Glow Flora <strong>Clip</strong></h1>
     <p class="tagline">A hand-folded, hand-soldered LED bloom that clips onto whatever you bring into the night.</p>
-      <p>Each Clip is built by hand in Boulder: a folded paper flower lit from inside by a warm LED filament, on a flexible stem with a clip at the base. No app, no firmware, no fuss. Flip the switch and it glows.</p>
+      <p>Each Clip is built by hand in Boulder: a folded 3D-printed flower lit from inside by a warm LED filament, in a printed case, on a flexible stem with a clip at the base. No app, no firmware, no fuss. Flip the switch and it glows.</p>
 
     <h2>Features</h2>
     <ul class="features">
-        <li>Warm LED filament glow inside a folded paper bloom</li>
+        <li>Warm LED filament glow inside a folded, 3D-printed bloom</li>
+        <li>Pick the flower color and a textured, glossy or glossy holographic finish</li>
         <li>Runs on a single CR2032 coin cell</li>
         <li>On/off switch built into the battery holder</li>
         <li>Clips onto bags, costumes, tents, and gear</li>
@@ -85,11 +81,21 @@
     </table>
 
     <div class="actions">
-      <a class="btn-primary" href="../../#signup" data-signup="glow-flora-clip">Get updates</a>
+      <a class="btn-primary" href="/customizer/glowflora-clip/" data-customize="glow-flora-clip">Customize in 3D</a>
+      <a class="btn-ghost" href="../../?interest=glow-flora-clip#signup" data-signup="glow-flora-clip">Get updates</a>
       <a class="btn-ghost" href="/w/clip" target="_blank">Docs on the wiki</a>
     </div>
   </div>
 </main>
+
+<!--
+  PRODUCT VIDEO: drop the rendered film at /media/hyphi-product.mp4 (poster at
+  /media/hyphi-product.jpg). Point data-src at a product-specific file to override.
+-->
+<section class="video-section" aria-label="Product video">
+  <h2>See it glow</h2>
+  <div class="video-slot" data-src="/media/hyphi-product.mp4" data-poster="/media/hyphi-product.jpg" data-label="Glow Flora Clip film"></div>
+</section>
 
 <div class="divider"></div>
 
@@ -107,5 +113,8 @@
 </footer>
 
 <script src="../product.js"></script>
+<script src="../video-slot.js"></script>
+<script src="../designs.js"></script>
+<script src="../shop.js"></script>
 </body>
 </html>

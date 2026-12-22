@@ -1,0 +1,47 @@
+// POST /api/subscribe  { email, source?, interest?, website? }  ->  { ok }
+//
+// Newsletter signup with double opt-in. Records consent in Neon and emails a
+// confirm link through Brevo. The answer is the same whether the address is
+// new, pending, confirmed or suppressed, so the form never reveals who is on
+// the list. `website` is a honeypot: people leave it empty, bots fill it.
+//
+// A plain HTML form post (no JavaScript) gets a 303 to /subscribe/ instead of JSON.
+import { db } from './lib/db.mjs';
+import { brevoConfig } from './lib/brevo.mjs';
+import { subscribe } from './lib/flows.mjs';
+import { normalizeEmail } from './lib/subscribers.mjs';
+import { json, readBody, clientIp } from './lib/http.mjs';
+
+export default async (req, context) => {
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const reply = (req.headers.get('content-type') ?? '').includes('json') ? json
+    : (body, status = 200) => new Response(null, { status: 303, headers: {
+      location: `/subscribe/${status === 200 ? '' : status === 400 ? '?status=invalid' : '?status=error'}` } });
+  return handle(req, context, reply);
+};
+
+async function handle(req, context, json) {
+  if (!process.env.DATABASE_URL) {
+    console.error('[subscribe] DATABASE_URL is not set');
+    return json({ error: 'Sign-up is not available right now. Please try again later.' }, 503);
+  }
+  let body;
+  try { body = await readBody(req); } catch { return json({ error: 'Bad request' }, 400); }
+  if (body.website) return json({ ok: true }); // honeypot
+  const email = normalizeEmail(body.email);
+  if (!email) return json({ error: 'Please enter a valid email address.' }, 400);
+
+  try {
+    const action = await subscribe({ db: db(), brevo: brevoConfig(), env: process.env, origin: new URL(req.url).origin }, {
+      email, source: body.source, interests: [body.interest, ...(Array.isArray(body.interests) ? body.interests : [])],
+      ip: clientIp(req, context), ua: req.headers.get('user-agent'),
+    });
+    console.log('[subscribe]', action);
+    return json({ ok: true });
+  } catch (err) {
+    console.error('[subscribe] failed', err?.status ?? err?.code, err?.message);
+    return json({ error: 'Something went wrong. Please try again in a minute.' }, 502);
+  }
+}
+
+export const config = { path: '/api/subscribe' };

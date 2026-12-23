@@ -52,6 +52,7 @@ Test card: 4242 4242 4242 4242, any future date, any CVC.
 Email list and order records (see "Orders and email" below):
 
 - `DATABASE_URL` = Neon connection string (pooled is fine), stored as a secret. Project `hyphi-shop` (free plan). Production uses the default branch; deploy previews use the branch `preview`.
+  - Netlify gives a changed variable only to deploys built after the change. After you add or change one, rebuild each open preview (Deploys > the preview > Retry), or it still answers "The shop database is not connected yet".
 - `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` (default "Hyphi"), `BREVO_LIST_ID`
 - `BREVO_WEBHOOK_TOKEN` = a long random string; Brevo sends it back on every webhook call
 - `SITE_URL` = `https://hyphi.art` (links in emails; deploy previews can leave it unset)

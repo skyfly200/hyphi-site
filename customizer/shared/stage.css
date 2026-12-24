@@ -244,3 +244,7 @@ body.cz { overscroll-behavior: none; }
 
 /* the hint that follows the pointer over a part you can click on the model */
 .cz-hot-hint { position: fixed; z-index: 30; pointer-events: none; padding: .3rem .6rem; border-radius: 999px; background: rgba(16, 16, 22, .92); border: 1px solid var(--border); color: var(--text); font: 500 .78rem/1.2 'DM Mono', monospace; white-space: nowrap; }
+/* take apart: one main play button, small Back and Next under it */
+.cz-play { width: 100%; margin: .4rem 0 .2rem; }
+.cz-step-row { gap: .4rem; }
+.cz-step-row .cz-small { flex: 0 0 auto; padding: .3rem .8rem !important; font-size: .82rem !important; min-height: 32px; }

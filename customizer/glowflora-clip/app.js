@@ -4,6 +4,7 @@
 // the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
+import { createStepper } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
@@ -52,7 +53,9 @@ const PART_INFO = {
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
   switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
   holder: { name: "Battery holder and stem core", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch. The holder comes with its leads, so the leads and the aluminium wire twisted around them form the bare core of the stem, all one part.", explode: [0, -6, 0] },
-  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [26, -10, -6] },
+  holderFlap: { name: "Holder flap", what: "The battery holder's lid. Two small tabs latch it shut; unlatch them and the flap opens on one side.", explode: [0, -6, 22] },
+  contacts: { name: "Battery contacts", what: "Two thin metal arms inside the holder, one along the bottom and one on the side. The coin cell slides in between them.", explode: [0, 0, 0] },
+  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [24, -9, 0] },
   clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Hyphi Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 46, 0] },
   tape: { name: "3M foam tape", what: "A pad of 3M double-sided foam tape that holds the clip on the back cover.", explode: [0, 31, 0] },
 };
@@ -91,10 +94,12 @@ const caseMat = new THREE.MeshStandardMaterial({ color: 0x44444e, roughness: 0.5
 const backMat = caseMat.clone();
 const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.5 });
 const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
+const contactMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd2, roughness: 0.3, metalness: 0.9 });
 const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.22, metalness: 0.95 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
 const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 });
 const holderMat = new THREE.MeshStandardMaterial({ color: 0x141417, roughness: 0.6 });
+const flapMat = holderMat.clone();
 const nubMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 });
 const redMat = new THREE.MeshStandardMaterial({ color: 0xc4231f, roughness: 0.5 });
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.5 });
@@ -137,14 +142,15 @@ const grainTex = (() => {
 // Take it apart in steps, like the Planter: each step moves the parts it takes off and shows only their labels.
 // Parts stay where they were moved, so the last step is the whole exploded view. The holder and stem core stay put.
 const STEPS = [
-  { title: "Put together", text: "The Stem as it ships, ready to bend. Press Next step to take it apart, one part at a time.", parts: [], tags: ["flower", "clip"] },
+  { title: "Put together", text: "The Stem as it ships, ready to bend. Press Take it apart to watch it come apart, one part at a time.", parts: [], tags: ["flower", "clip"] },
   { title: "Cut off the calyx", text: "For now the calyx is a second piece of heat shrink over the joint between the stem and the flower. Under it, hot glue covers the solder joints. A custom 3D printed calyx will replace it.", parts: ["calyx"], elevation: 20 },
   { title: "Pull the flower off the light", text: "The folded flower lifts off the light top. The light's legs are soldered to the red and black leads at the top of the stem.", parts: ["flower", "led"], elevation: 20 },
   { title: "Slide off the stem heat shrink", text: "Under the black heat shrink is the stem core: the battery holder's own red and black leads, twisted around the aluminium wire.", parts: ["stem"], tags: ["stem", "holder"], focus: ["stem"], elevation: 18 },
   { title: "Peel the clip off the back", text: "The alligator clip is stuck to the back cover with a pad of 3M foam tape.", parts: ["clip", "tape"], elevation: 26 },
   { title: "Slide off the back cover", text: "It slides off the rails on the front cover. Spring arms with small nubs hold it shut.", parts: ["back"], elevation: 26 },
   { title: "Take off the front cover and the switch cover", text: "The stem leaves through the hole in the top of the front cover. The switch cover slots onto the holder's slide switch.", parts: ["front", "switch"], elevation: 26 },
-  { title: "Take out the coin cell", text: "One CR2032 coin cell slides out of the holder.", parts: ["battery"], tags: ["battery", "holder"], elevation: 26 },
+  { title: "Open the battery holder", text: "Unlatch the two small tabs and open the flap.", parts: ["holderFlap"], tags: ["holderFlap", "holder"], elevation: 26 },
+  { title: "Slide out the coin cell", text: "The CR2032 coin cell slides out from between the two metal contact arms, one on the bottom and one on the side.", parts: ["battery"], tags: ["battery", "contacts"], elevation: 26 },
 ];
 const LAST = STEPS.length - 1;
 const STEP_OF = {};
@@ -185,7 +191,7 @@ const stage = createStage({
   },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -245,6 +251,8 @@ function twistPoints(curve, u0, u1, r, phase, pitch) {
 // Drawn in Cover V2's CAD frame. The holder fills the inside of the case: round at the bottom, square at the top,
 // where its slide switch pokes up into the switch channel. The switch cover's slot (x 3..5, z 2.5..4.5) takes the nub.
 const holderNub = new THREE.Group();
+// What the photos of the holder will settle: which side the flap hinges on, and where its two tabs are (placeholders).
+const HOLDER = { hinge: null, tabX: [-6, 6], tabY: 17.4 };
 {
   const cs = coverSpace();
   const R = 11.6, TOP = 18.2, Z0 = 0.9, H = 5.8;
@@ -254,9 +262,50 @@ const holderNub = new THREE.Group();
   outline.absarc(0, 0, R, Math.PI, 2 * Math.PI, false);
   outline.lineTo(R, TOP);
   outline.lineTo(-R, TOP);
-  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: H, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2, curveSegments: 48 }), holderMat);
-  body.position.z = Z0;
-  cs.add(body);
+  // Split so it can open: an open shell (back and walls), the flap with its two latch tabs, and the two contact arms.
+  // Shapes are drawn from the case's inside room, not from the real holder; photos of the holder replace them.
+  // HOLDER.hinge stays null until the photos show which side the flap swings on; till then the flap lifts straight off.
+  const FLAP_T = 0.8, WALL = 0.8;
+  const inner = new THREE.Path();
+  inner.moveTo(-R + WALL, TOP - WALL);
+  inner.lineTo(-R + WALL, 0);
+  inner.absarc(0, 0, R - WALL, Math.PI, 2 * Math.PI, false);
+  inner.lineTo(R - WALL, TOP - WALL);
+  inner.lineTo(-R + WALL, TOP - WALL);
+  const walls = outline.clone();
+  walls.holes = [inner];
+  const ext = (shape, depth) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
+  // the front of the holder (the side toward the front cover) is high CAD z or low, whichever way COVER turns it
+  const frontHigh = new THREE.Vector3().setFromMatrixColumn(COVER, 2).y < 0;
+  const backPlate = new THREE.Mesh(ext(outline, FLAP_T), holderMat);
+  const wallMesh = new THREE.Mesh(ext(walls, H - FLAP_T), holderMat);
+  backPlate.position.z = frontHigh ? Z0 : Z0 + H - FLAP_T;
+  wallMesh.position.z = frontHigh ? Z0 + FLAP_T : Z0;
+  cs.add(backPlate, wallMesh);
+  const flapCs = coverSpace();
+  const flap = new THREE.Mesh(ext(outline, FLAP_T), flapMat);
+  flap.position.z = frontHigh ? Z0 + H : Z0 - FLAP_T;
+  flapCs.add(flap);
+  for (const x of HOLDER.tabX) {          // the two latch tabs, on the flap's free edge
+    const t = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 1.6), flapMat);
+    t.position.set(x, HOLDER.tabY, flap.position.z + (frontHigh ? -0.4 : FLAP_T + 0.4));
+    flapCs.add(t);
+  }
+  parts.holderFlap.group.add(flapCs);
+  parts.holderFlap.anchor.set(4, -2, CASE_Z + 14);
+  parts.holderFlap.ready = true;
+  // contact arms: one along the bottom curve, one up the side, that the coin cell slides in between
+  const conCs = coverSpace();
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(R - WALL - 0.25, 0.25, 6, 32, Math.PI * 0.45), contactMat);
+  arc.scale.z = 6;
+  arc.rotation.z = Math.PI * 1.275;
+  arc.position.z = Z0 + H / 2;
+  const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 12, 3), contactMat);
+  sideArm.position.set(R - WALL - 0.3, 6, Z0 + H / 2);
+  conCs.add(arc, sideArm);
+  parts.contacts.group.add(conCs);
+  parts.contacts.anchor.set(-13, 3.5, CASE_Z - 2);
+  parts.contacts.ready = true;
   // switch housing on top of the holder, and its sliding nub
   const housing = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 4), holderMat);
   housing.position.set(3.5, TOP + 0.5, 3.5);
@@ -781,63 +830,7 @@ async function setupCart() {
 }
 
 // ---------------------------------------------------------------- take it apart, step by step
-let stepAnim = 0;
-function boxAtStep(k, ids) {
-  const keep = state.explode;
-  state.explode = k / 100;
-  applyExplode();
-  const b = new THREE.Box3();
-  for (const id of ids) if (parts[id].ready && parts[id].group.visible) b.expandByObject(parts[id].group);
-  state.explode = keep;
-  applyExplode();
-  return b;
-}
-function syncStepper() {
-  const k = Number($("explode").value), st = STEPS[k];
-  $("step-title").textContent = st.title;
-  $("step-text").textContent = st.text;
-  $("explode-out").textContent = `Step ${k} of ${LAST}`;
-  $("step-back").disabled = k === 0;
-  $("step-next").textContent = k === LAST ? "Put it back together" : "Next step";
-}
-function goToStep(k) {
-  k = Math.max(0, Math.min(LAST, Math.round(k)));
-  const from = state.explode * 100, t0 = performance.now();
-  const dur = reduceMotion.matches ? 0 : 550 * Math.min(3, Math.max(1, Math.abs(k - from)));
-  $("explode").value = k;
-  syncStepper();
-  // frame the parts this step is about, where they start and where they end up, with some of the Stem round them
-  if (k === 0) stage.focus(boxAtStep(0, Object.keys(PART_INFO)), 24);
-  else {
-    const st = STEPS[k], ids = st.focus ?? st.parts;
-    const b = boxAtStep(k, ids).union(boxAtStep(k - 1, ids));
-    const c = b.getCenter(new THREE.Vector3());
-    b.expandByPoint(c.clone().addScalar(30)).expandByPoint(c.clone().subScalar(30));
-    stage.focus(b, st.elevation);
-  }
-  cancelAnimationFrame(stepAnim);
-  const run = (now) => {
-    const u = dur ? Math.min(1, (now - t0) / dur) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-    state.explode = (from + (k - from) * e) / 100;
-    applyExplode();
-    if (u < 1) stepAnim = requestAnimationFrame(run);
-  };
-  run(t0);
-  stage.refreshInfo();
-}
-$("explode").oninput = () => goToStep(Number($("explode").value));
-$("step-next").onclick = () => goToStep(Number($("explode").value) >= LAST ? 0 : Number($("explode").value) + 1);
-$("step-back").onclick = () => goToStep(Number($("explode").value) - 1);
-// the quick Take apart button takes off the next part each time it is pressed
-const quickApart = document.querySelector('[data-quick-range="explode"]');
-if (quickApart) quickApart.onclick = () => $("step-next").click();
-// tapping a part in the list goes to the step that takes it off
-$("parts").addEventListener("click", (e) => {
-  const id = e.target.closest("[data-part]")?.dataset.part;
-  if (id && Number($("explode").value) !== (STEP_OF[id] ?? LAST)) goToStep(STEP_OF[id] ?? LAST);
-});
-// leaving How it works puts it back together; keep the step text in line
-document.addEventListener("click", (e) => { if (e.target.closest("[data-open], #panel-back")) queueMicrotask(syncStepper); });
+const stepper = createStepper({ stage, state, steps: STEPS, pad: 30, homeElevation: 24 });
 
 // ---------------------------------------------------------------- start
 readHash();
@@ -852,7 +845,7 @@ renderSummary();
 applyFlower();
 applyClipOpen();
 setMode(state.mode);
-syncStepper();
+stepper.sync();
 setupCart();
 stage.start();
 buildStem();

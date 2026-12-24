@@ -6,6 +6,7 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
+import { createStepper } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
@@ -80,7 +81,7 @@ const PART_INFO = {
 // the v2s shell and lid in place of the v2r ones and no port bezel. Each step lifts the parts it takes off and shows
 // only their labels; the parts from the step before are set aside, so the view never gets busy.
 const STEPS = [
-  { title: "Put together", text: "The planter as it stands on a table. Press Next step to take it apart, one part at a time, in the order it is put together, backwards.", parts: [], tags: ["blooms", "shell"] },
+  { title: "Put together", text: "The planter as it stands on a table. Press Take it apart to watch it come apart, one part at a time, in the order it is put together, backwards.", parts: [], tags: ["blooms", "shell"] },
   { title: "Unscrew the strain-relief nut", text: "It threads off the collar and slides up the stem. It is the one part that holds the top on.", parts: ["nut"], lift: 40, elevation: 38 },
   { title: "Lift off the lid", text: "The lid sits 2 mm down inside the shell rim, on the three spacer tabs.", parts: ["lid"], lift: 45, elevation: 40 },
   { title: "Lift off the shell", text: "The shell lifts straight up off the glow band. Its channels slide up past the USB-C port and the thumb wheel.", parts: ["shell"], lift: 95, elevation: 24 },
@@ -661,64 +662,7 @@ $("paper").onchange = () => { state.paper = $("paper").value; petalMat.color.set
 setupShare($("share"), hash);
 
 // take apart, in steps
-let stepAnim = 0;
-function boxAtStep(k, ids) {
-  const keep = state.explode;
-  state.explode = k / 100;
-  applyExplode();
-  const b = new THREE.Box3();
-  for (const id of ids) if (parts[id].ready && parts[id].group.visible) b.expandByObject(parts[id].group);
-  state.explode = keep;
-  applyExplode();
-  return b;
-}
-function syncStepper() {
-  const k = Number($("explode").value), st = STEPS[k];
-  $("step-title").textContent = st.title;
-  $("step-text").textContent = st.text;
-  $("explode-out").textContent = `Step ${k} of ${LAST}`;
-  $("step-back").disabled = k === 0;
-  $("step-next").textContent = k === LAST ? "Put it back together" : "Next step";
-}
-function goToStep(k) {
-  k = Math.max(0, Math.min(LAST, Math.round(k)));
-  const from = state.explode * 100, t0 = performance.now();
-  const dur = reduceMotion.matches ? 0 : 550 * Math.min(3, Math.max(1, Math.abs(k - from)));
-  $("explode").value = k;
-  syncStepper();
-  // frame the parts this step is about, where they start and where they end up
-  if (k === 0) { stage.focus(boxAtStep(0, Object.keys(PART_INFO)), 28); }
-  else {
-    const st = STEPS[k], ids = st.focus ?? st.parts;
-    const b = boxAtStep(k, ids).union(boxAtStep(k - 1, ids));
-    // small parts (the nut, the collar) get some of the planter round them, so you see where they came from
-    const size = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3());
-    b.expandByPoint(c.clone().addScalar(45)).expandByPoint(c.clone().subScalar(45));
-    stage.focus(size.length() > 0 ? b : boxAtStep(k, Object.keys(PART_INFO)), st.elevation);
-  }
-  cancelAnimationFrame(stepAnim);
-  const run = (now) => {
-    const u = dur ? Math.min(1, (now - t0) / dur) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-    state.explode = (from + (k - from) * e) / 100;
-    applyExplode();
-    if (u < 1) stepAnim = requestAnimationFrame(run);
-  };
-  run(t0);
-  stage.refreshInfo();
-}
-$("explode").oninput = () => goToStep(Number($("explode").value));
-$("step-next").onclick = () => goToStep(Number($("explode").value) >= LAST ? 0 : Number($("explode").value) + 1);
-$("step-back").onclick = () => goToStep(Number($("explode").value) - 1);
-// the quick Take apart button takes off the next part each time it is pressed
-const quickApart = document.querySelector('[data-quick-range="explode"]');
-if (quickApart) quickApart.onclick = () => $("step-next").click();
-// tapping a part in the list goes to the step that takes it off
-$("parts").addEventListener("click", (e) => {
-  const id = e.target.closest("[data-part]")?.dataset.part;
-  if (id && Number($("explode").value) !== (STEP_OF[id] ?? LAST)) goToStep(STEP_OF[id] ?? LAST);
-});
-// leaving How it works puts it back together; keep the step text in line
-document.addEventListener("click", (e) => { if (e.target.closest("[data-open], #panel-back")) queueMicrotask(syncStepper); });
+const stepper = createStepper({ stage, state, steps: STEPS, pad: 45, homeElevation: 28 });
 
 // control
 for (const sel of document.querySelectorAll("[data-effects]")) fillSelect(sel, EFFECTS, "solid");
@@ -790,7 +734,7 @@ $("depth").value = Math.round(Number(state.depth) * 10);
 $("depth-out").textContent = `${Number(state.depth).toFixed(1)} mm`;
 renderSummary();
 syncMotion();
-syncStepper();
+stepper.sync();
 setMode(state.mode);
 setupCart();
 stage.start();

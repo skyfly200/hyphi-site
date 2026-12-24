@@ -382,10 +382,11 @@ export function createStage(o) {
    * Zoom in on part of the product, to show what a setting just changed. box: what to show (world space).
    * elevation: view angle above the horizon in degrees; the camera keeps its current direction round the product.
    */
-  function focus(box, elevation = 30) {
+  /** frame a box; azimuth (degrees round z, 0 = from +x) turns the view too, otherwise it keeps the current side */
+  function focus(box, elevation = 30, azimuth) {
     if (!box || box.isEmpty()) return;
     const d = camera.position.clone().sub(controls.target);
-    const az = Math.atan2(d.y, d.x), el = THREE.MathUtils.degToRad(elevation);
+    const az = azimuth == null ? Math.atan2(d.y, d.x) : THREE.MathUtils.degToRad(azimuth), el = THREE.MathUtils.degToRad(elevation);
     userMoved = true;            // keep the close view; Fit view goes back to the whole product
     fitted = true;
     moveCamera(new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)), false, box);

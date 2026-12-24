@@ -21,7 +21,8 @@ export function createStepper({ stage, state, steps, pad = 30, homeElevation = 2
   const STEP_OF = {};
   steps.forEach((st, k) => st.parts.forEach((id) => (STEP_OF[id] = k)));
   const range = $("explode");
-  let anim = 0, timer = 0, playing = 0;          // playing: 0 still, 1 taking apart, -1 putting back together
+  let anim = 0, timer = 0, playing = 0, homeAz = null;
+  const azNow = () => { const d = stage.camera.position.clone().sub(stage.controls.target); return THREE.MathUtils.radToDeg(Math.atan2(d.y, d.x)); };          // playing: 0 still, 1 taking apart, -1 putting back together
 
   function boxAtStep(k, ids) {
     const keep = state.explode;
@@ -52,13 +53,16 @@ export function createStepper({ stage, state, steps, pad = 30, homeElevation = 2
     range.value = k;
     sync();
     // frame the parts this step is about, where they start and where they end up
-    if (k === 0) stage.focus(boxAtStep(0, Object.keys(parts)), homeElevation);
+    if (from < 0.5) homeAz = azNow();            // remember the side it was seen from, to come back to it
+    if (k === 0) stage.focus(boxAtStep(0, Object.keys(parts)), homeElevation, homeAz ?? undefined);
     else {
       const st = steps[k], ids = st.focus ?? st.parts;
       const b = boxAtStep(k, ids).union(boxAtStep(k - 1, ids));
       const c = b.getCenter(new THREE.Vector3());
       b.expandByPoint(c.clone().addScalar(pad)).expandByPoint(c.clone().subScalar(pad));
-      stage.focus(b, st.elevation);
+      // a step may turn the view to the side its parts come off; later steps keep that side unless they turn it
+      const turned = steps.slice(1, k + 1).filter((x) => x.azimuth != null).at(-1)?.azimuth;
+      stage.focus(b, st.elevation, turned ?? homeAz ?? undefined);
     }
     cancelAnimationFrame(anim);
     const run = (now) => {

@@ -53,9 +53,9 @@ const PART_INFO = {
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
   switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
   holder: { name: "Battery holder and stem core", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch. The holder comes with its leads, so the leads and the aluminium wire twisted around them form the bare core of the stem, all one part.", explode: [0, -6, 0] },
-  holderFlap: { name: "Holder flap", what: "The battery holder's lid. Two small tabs latch it shut; unlatch them and the flap opens on one side.", explode: [0, -6, 22] },
+  holderFlap: { name: "Holder flap", what: "The battery holder's lid. Two small tabs latch it shut; unlatch them and the flap opens on one side.", explode: [0, 0, 0] },
   contacts: { name: "Battery contacts", what: "Two thin metal arms inside the holder, one along the bottom and one on the side. The coin cell slides in between them.", explode: [0, 0, 0] },
-  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [24, -9, 0] },
+  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [0, 0, 0] },
   clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Hyphi Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 46, 0] },
   tape: { name: "3M foam tape", what: "A pad of 3M double-sided foam tape that holds the clip on the back cover.", explode: [0, 31, 0] },
 };
@@ -94,7 +94,7 @@ const caseMat = new THREE.MeshStandardMaterial({ color: 0x44444e, roughness: 0.5
 const backMat = caseMat.clone();
 const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.5 });
 const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
-const contactMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd2, roughness: 0.3, metalness: 0.9 });
+const contactMat = new THREE.MeshStandardMaterial({ color: 0xc8895a, roughness: 0.32, metalness: 0.9 });
 const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.22, metalness: 0.95 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
 const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 });
@@ -149,8 +149,8 @@ const STEPS = [
   { title: "Peel the clip off the back", text: "The alligator clip is stuck to the back cover with a pad of 3M foam tape.", parts: ["clip", "tape"], elevation: 26 },
   { title: "Slide off the back cover", text: "It slides off the rails on the front cover. Spring arms with small nubs hold it shut.", parts: ["back"], elevation: 26 },
   { title: "Take off the front cover and the switch cover", text: "The stem leaves through the hole in the top of the front cover. The switch cover slots onto the holder's slide switch.", parts: ["front", "switch"], elevation: 26 },
-  { title: "Open the battery holder", text: "Unlatch the two small tabs and open the flap.", parts: ["holderFlap"], tags: ["holderFlap", "holder"], elevation: 26 },
-  { title: "Slide out the coin cell", text: "The CR2032 coin cell slides out from between the two metal contact arms, one on the bottom and one on the side.", parts: ["battery"], tags: ["battery", "contacts"], elevation: 26 },
+  { title: "Open the battery holder", text: "Unlatch the two small tabs at the round end, and the flap folds back on its hinge toward the wires.", parts: ["holderFlap"], elevation: 34, azimuth: 62 },
+  { title: "Slide out the coin cell", text: "The coin cell tips up at the round end and slides out from under the side spring. The strip on the floor touches its minus side.", parts: ["battery"], tags: ["battery", "contacts"], elevation: 34 },
 ];
 const LAST = STEPS.length - 1;
 const STEP_OF = {};
@@ -252,7 +252,9 @@ function twistPoints(curve, u0, u1, r, phase, pitch) {
 // where its slide switch pokes up into the switch channel. The switch cover's slot (x 3..5, z 2.5..4.5) takes the nub.
 const holderNub = new THREE.Group();
 // What the photos of the holder will settle: which side the flap hinges on, and where its two tabs are (placeholders).
-const HOLDER = { hinge: null, tabX: [-6, 6], tabY: 17.4 };
+const HOLDER = { hingeY: 7, tabAngles: [-128, -52] };
+const holderFlapPivot = new THREE.Group();
+const cellPivot = new THREE.Group();     // turns about CAD x at the hinge: the flap folds back toward the wires
 {
   const cs = coverSpace();
   const R = 11.6, TOP = 18.2, Z0 = 0.9, H = 5.8;
@@ -262,47 +264,103 @@ const HOLDER = { hinge: null, tabX: [-6, 6], tabY: 17.4 };
   outline.absarc(0, 0, R, Math.PI, 2 * Math.PI, false);
   outline.lineTo(R, TOP);
   outline.lineTo(-R, TOP);
-  // Split so it can open: an open shell (back and walls), the flap with its two latch tabs, and the two contact arms.
-  // Shapes are drawn from the case's inside room, not from the real holder; photos of the holder replace them.
-  // HOLDER.hinge stays null until the photos show which side the flap swings on; till then the flap lifts straight off.
-  const FLAP_T = 0.8, WALL = 0.8;
-  const inner = new THREE.Path();
-  inner.moveTo(-R + WALL, TOP - WALL);
-  inner.lineTo(-R + WALL, 0);
-  inner.absarc(0, 0, R - WALL, Math.PI, 2 * Math.PI, false);
-  inner.lineTo(R - WALL, TOP - WALL);
-  inner.lineTo(-R + WALL, TOP - WALL);
-  const walls = outline.clone();
-  walls.holes = [inner];
+  // Modelled from Skyler's photos of the holder (Dec 24), sized to the room the case was built around (23.2 x 29.8 x
+  // 5.8 mm; the photos suggest a little longer, 1.34 to 1, but carry no scale). Seen from the lid with the wires up:
+  // wires at the left corner, switch right of centre. The lid faces CAD +z. The base holds the cell pocket and has two
+  // screws near the straight end. The lid's straight end is fixed (ON / OFF); its round part is a flap on a living
+  // hinge (two grooves straight across), held by two tabs at the round end with a fingernail gap between them.
+  // Inside: a copper side spring on the left wall and an L-shaped strip on the pocket floor (negative, under the cell).
+  const SEAM = Z0 + 3.4, LID = Z0 + H, PLATE = 0.8, WALL = 0.8;
   const ext = (shape, depth) => new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 48 });
-  // the front of the holder (the side toward the front cover) is high CAD z or low, whichever way COVER turns it
-  const frontHigh = new THREE.Vector3().setFromMatrixColumn(COVER, 2).y < 0;
-  const backPlate = new THREE.Mesh(ext(outline, FLAP_T), holderMat);
-  const wallMesh = new THREE.Mesh(ext(walls, H - FLAP_T), holderMat);
-  backPlate.position.z = frontHigh ? Z0 : Z0 + H - FLAP_T;
-  wallMesh.position.z = frontHigh ? Z0 + FLAP_T : Z0;
-  cs.add(backPlate, wallMesh);
+  const dShape = (r, top, y0 = 0) => {            // the D outline, or the part of it below y0 when y0 is given as a cut
+    const sh = new THREE.Shape();
+    sh.moveTo(-r, top); sh.lineTo(-r, 0); sh.absarc(0, 0, r, Math.PI, 2 * Math.PI, false); sh.lineTo(r, top); sh.lineTo(-r, top);
+    return sh;
+  };
+  const ring = (top) => { const sh = dShape(R, top); const h = new THREE.Path(); const r = R - WALL, t = top - WALL;
+    h.moveTo(-r, t); h.lineTo(-r, 0); h.absarc(0, 0, r, Math.PI, 2 * Math.PI, false); h.lineTo(r, t); h.lineTo(-r, t); sh.holes = [h]; return sh; };
+  // base: floor and walls up to the seam
+  const floor = new THREE.Mesh(ext(dShape(R, TOP), PLATE), holderMat);
+  floor.position.z = Z0;
+  const baseWalls = new THREE.Mesh(ext(ring(TOP), SEAM - Z0 - PLATE), holderMat);
+  baseWalls.position.z = Z0 + PLATE;
+  cs.add(floor, baseWalls);
+  // the rectangular cutout in the right wall at the pocket, and the two screws in the base
+  const cut = new THREE.Mesh(new THREE.BoxGeometry(0.3, 5, 1.6), new THREE.MeshBasicMaterial({ color: 0x050506 }));
+  cut.position.set(R + 0.02, -1, SEAM - 1);
+  cs.add(cut);
+  for (const x of [-8.4, 8.4]) {
+    const sc = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.3, 20), contactMat.clone());
+    sc.material.color.set(0xd6d8dc);
+    sc.rotation.x = Math.PI / 2;
+    sc.position.set(x, 15.6, Z0 - 0.1);
+    cs.add(sc);
+  }
+  // lid: the fixed straight end, from the hinge to the top
+  const fixed = new THREE.Shape();
+  fixed.moveTo(-R, HOLDER.hingeY); fixed.lineTo(R, HOLDER.hingeY); fixed.lineTo(R, TOP); fixed.lineTo(-R, TOP); fixed.lineTo(-R, HOLDER.hingeY);
+  const fixedLid = new THREE.Mesh(ext(fixed, LID - SEAM), holderMat);
+  fixedLid.position.z = SEAM;
+  cs.add(fixedLid);
+  // the switch lever's metal frame in the straight end
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(5, 0.5, 2.6), contactMat);
+  frame.position.set(4, TOP + 0.1, SEAM);
+  cs.add(frame);
+  // the flap: the round part of the lid, a top plate and a rim down to the seam, on a pivot at the hinge
   const flapCs = coverSpace();
-  const flap = new THREE.Mesh(ext(outline, FLAP_T), flapMat);
-  flap.position.z = frontHigh ? Z0 + H : Z0 - FLAP_T;
-  flapCs.add(flap);
-  for (const x of HOLDER.tabX) {          // the two latch tabs, on the flap's free edge
-    const t = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 1.6), flapMat);
-    t.position.set(x, HOLDER.tabY, flap.position.z + (frontHigh ? -0.4 : FLAP_T + 0.4));
-    flapCs.add(t);
+  holderFlapPivot.position.set(0, HOLDER.hingeY, LID);
+  flapCs.add(holderFlapPivot);
+  const flapOutline = dShape(R, HOLDER.hingeY);
+  const flapTop = new THREE.Mesh(ext(flapOutline, PLATE), flapMat);
+  flapTop.position.set(0, -HOLDER.hingeY, -PLATE);
+  const rimShape = ring(HOLDER.hingeY);
+  const flapRim = new THREE.Mesh(ext(rimShape, LID - SEAM - PLATE), flapMat);
+  flapRim.position.set(0, -HOLDER.hingeY, -(LID - SEAM));
+  holderFlapPivot.add(flapTop, flapRim);
+  // the two hinge grooves, just on the fixed side of the fold
+  for (const dy of [0.5, 1.4]) {
+    const g = new THREE.Mesh(new THREE.BoxGeometry(2 * R - 0.4, 0.35, 0.1), new THREE.MeshBasicMaterial({ color: 0x050506 }));
+    g.position.set(0, HOLDER.hingeY + dy, LID + 0.02);
+    cs.add(g);
+  }
+  // the two latch tabs at the round end, left and right of the fingernail gap; each springs out as the flap opens
+  for (const a of HOLDER.tabAngles) {
+    const tab = new THREE.Group();
+    const ang = THREE.MathUtils.degToRad(a);
+    tab.position.set(Math.cos(ang) * R, Math.sin(ang) * R - HOLDER.hingeY, -(LID - SEAM));
+    tab.rotation.z = ang + Math.PI / 2;
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, 2.4), flapMat);
+    plate.position.set(0, 0.3, -0.9);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.62, 0.8), new THREE.MeshBasicMaterial({ color: 0x050506 }));
+    win.position.set(0, 0.3, -1.2);
+    tab.add(plate, win);
+    tab.userData.tab = true;
+    holderFlapPivot.add(tab);
   }
   parts.holderFlap.group.add(flapCs);
-  parts.holderFlap.anchor.set(4, -2, CASE_Z + 14);
+  parts.holderFlap.anchor.set(0, 18, CASE_Z + 8);
   parts.holderFlap.ready = true;
-  // contact arms: one along the bottom curve, one up the side, that the coin cell slides in between
+  // contacts, copper
   const conCs = coverSpace();
-  const arc = new THREE.Mesh(new THREE.TorusGeometry(R - WALL - 0.25, 0.25, 6, 32, Math.PI * 0.45), contactMat);
-  arc.scale.z = 6;
-  arc.rotation.z = Math.PI * 1.275;
-  arc.position.z = Z0 + H / 2;
-  const sideArm = new THREE.Mesh(new THREE.BoxGeometry(0.4, 12, 3), contactMat);
-  sideArm.position.set(R - WALL - 0.3, 6, Z0 + H / 2);
-  conCs.add(arc, sideArm);
+  const strip = (pts, w, t = 0.25) => {
+    const c = new THREE.CatmullRomCurve3(pts);
+    const g = new THREE.TubeGeometry(c, 40, 1, 4, false);
+    const m = new THREE.Mesh(g, contactMat);
+    m.scale.set(1, 1, 1);
+    const pos = g.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {      // flatten the tube into a strip w wide (in z) and t thick
+      const u = Math.floor(i / 5) / 40, ctr = c.getPointAt(Math.min(1, u));
+      v.fromBufferAttribute(pos, i).sub(ctr);
+      pos.setXYZ(i, ctr.x + v.x * t, ctr.y + v.y * t, ctr.z + v.z * w);
+    }
+    g.computeVertexNormals();
+    return m;
+  };
+  const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+  // side spring along the left wall, bent in with a rounded tip against the cell's edge
+  conCs.add(strip([V3(-R + WALL + 0.2, 9, 3.6), V3(-R + WALL + 0.2, 4, 3.6), V3(-R + WALL + 0.5, -1, 3.6), V3(-10.1, -4, 3.6), V3(-9.6, -6, 3.6)], 1.2));
+  // L-shaped strip on the pocket floor, with a curved finger rising under the middle of the cell
+  conCs.add(strip([V3(3.2, 9, Z0 + PLATE + 0.15), V3(3.2, 2, Z0 + PLATE + 0.15), V3(3, -2.4, Z0 + PLATE + 0.15), V3(0.5, -3.2, Z0 + PLATE + 0.4), V3(-2.6, -2.6, Z0 + PLATE + 0.6)], 1.2));
   parts.contacts.group.add(conCs);
   parts.contacts.anchor.set(-13, 3.5, CASE_Z - 2);
   parts.contacts.ready = true;
@@ -344,8 +402,11 @@ const HOLDER = { hinge: null, tabX: [-6, 6], tabY: 17.4 };
   const cs = coverSpace();
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 3.2, 64), cellMat);
   cell.rotation.x = Math.PI / 2;        // cylinder axis to CAD z
-  cell.position.z = 3.8;
-  cs.add(cell);
+  // it tips about its edge at the straight end, then slides out toward the round end
+  cellPivot.position.set(0, 10, 2.2);
+  cell.position.set(0, -10, 1.6);
+  cellPivot.add(cell);
+  cs.add(cellPivot);
   parts.battery.group.add(cs);
   parts.battery.ready = true;
 }
@@ -353,7 +414,7 @@ parts.front.anchor.set(-9, -1, CASE_Z - 7);
 parts.back.anchor.set(12, BACK_Y, CASE_Z - 9);
 parts.switch.anchor.set(-4, 3.5, CASE_Z + 25);
 parts.holder.anchor.set(-11, 3.5, CASE_Z + 4);
-parts.battery.anchor.set(6, 3.5, CASE_Z - 10);
+parts.battery.anchor.set(4, 13, CASE_Z - 17);
 
 // ---------------------------------------------------------------- alligator clip on the back cover
 // the Hyphi Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws
@@ -549,7 +610,27 @@ const legs = (xs, z0, z1, r = 0.22, mat = legMat) => xs.map((x) => {
 });
 // Solder joints and hot glue only exist on the assembled light: taken apart, each part shows on its own.
 let joints = [];
-scene.onBeforeRender = () => { const together = state.explode * 100 < 1.05; for (const m of joints) m.visible = together; };
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
+let holderPose = -1;
+/** the battery holder's last two steps: tabs spring free and the flap folds back, then the cell tips up and slides out */
+function applyHolder() {
+  const t = state.explode * 100;
+  if (t === holderPose) return;
+  holderPose = t;
+  const kFlap = STEP_OF.holderFlap, kCell = STEP_OF.battery;
+  const p = clamp01(t - (kFlap - 1)), q = clamp01(t - (kCell - 1));
+  const spring = p < 0.25 ? Math.sin((p / 0.25) * Math.PI / 2) : 1 - 0.6 * clamp01((p - 0.25) / 0.3);
+  for (const c of holderFlapPivot.children) if (c.userData.tab) c.rotation.x = 0.4 * spring;
+  holderFlapPivot.rotation.x = -2.0 * ease(clamp01((p - 0.2) / 0.8));
+  cellPivot.rotation.x = -0.45 * ease(clamp01(q / 0.4));
+  const slide = ease(clamp01((q - 0.4) / 0.6));
+  cellPivot.position.set(0, 10 - 16 * slide, 2.2 + 9 * slide);
+  // this runs just before the frame is drawn, after the scene's matrices were updated, so update these two now
+  holderFlapPivot.updateMatrixWorld(true);
+  cellPivot.updateMatrixWorld(true);
+}
+scene.onBeforeRender = () => { const together = state.explode * 100 < 1.05; for (const m of joints) m.visible = together; applyHolder(); };
 function buildLight() {
   for (const c of [...lightBody.children]) { c.geometry?.dispose(); lightBody.remove(c); }
   const L = lightOf();

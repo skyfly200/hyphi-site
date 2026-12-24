@@ -131,3 +131,10 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 - The light and the flower come further apart. The hot glue shows until the light comes off.
 - The 3M foam tape is its own part, between the back cover and the clip.
 - Checked: no label overlaps at 1300 x 850 or 390 x 844 at any step, no console errors.
+
+## One-button take apart and the real battery holder (Dec 24)
+- How it works: one Take it apart button plays every step in turn, waiting on each long enough to read it, then the same button puts it back together. Back and Next are small buttons under it; the Go to a step slider stays. Reduced motion: parts jump to each step instead of moving. The Planter uses the same player (customizer/shared/stepper.js).
+- The battery holder is modelled from Skyler's photos: base with the pocket and two screws, a fixed lid at the straight end, and the round flap on a living hinge with two grooves, two latch tabs at the round end, a copper side spring on the left wall and an L-shaped strip on the floor. A rectangular cut in the right wall.
+- Step 7 turns the view to the lid side; the tabs spring free and the flap folds back toward the wires. Step 8: the coin cell tips up at the round end and slides out.
+- Size: kept at the room Cover V2 was built around (23.2 x 29.8 x 5.8 mm). The photos suggest a little longer (about 1.34 to 1 against 1.28 to 1), but they have no scale.
+- Which face of the holder faces the back cover: the lid, taken from the photos (wires at the left, switch right of centre, seen from the lid). Check against a real Stem.

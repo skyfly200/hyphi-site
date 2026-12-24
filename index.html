@@ -1,15 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E33048QPGB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-E33048QPGB');
-  </script>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hyphi - Living Light</title>
@@ -491,14 +484,14 @@
       color: var(--sub);
     }
 
-    /* Mailchimp form wrapper */
-    #mc_embed_signup {
+    /* Sign-up form (posts to /api/subscribe: Neon + Brevo, double opt-in) */
+    #signup-form-wrap {
       background: transparent;
       max-width: 480px;
       margin: 0 auto;
     }
 
-    .mc-field-group {
+    .signup-field-group {
       display: flex;
       border: 1px solid var(--border);
       border-radius: var(--r);
@@ -507,12 +500,12 @@
       transition: box-shadow .3s;
     }
 
-    .mc-field-group:focus-within {
+    .signup-field-group:focus-within {
       box-shadow: 0 0 48px var(--glow);
       border-color: var(--accent);
     }
 
-    #mce-EMAIL {
+    #signup-email {
       flex: 1;
       padding: 1rem 1.4rem;
       background: var(--surface);
@@ -524,7 +517,7 @@
       font-weight: 300;
     }
 
-    #mce-EMAIL::placeholder { color: var(--sub); }
+    #signup-email::placeholder { color: var(--sub); }
 
     .button {
       padding: 1rem 2rem;
@@ -543,6 +536,13 @@
 
     .button:hover { opacity: .85; }
 
+    .signup-status {
+      min-height: 1.4em;
+      margin-top: 1rem;
+      font-size: .9rem;
+      color: var(--green, #3dffc0);
+    }
+
     .signup-note {
       margin-top: 1.1rem;
       font-family: 'DM Mono', monospace;
@@ -551,6 +551,7 @@
       color: var(--sub);
       opacity: .5;
     }
+    .signup-note a { color: inherit; }
 
     /* ── FOOTER ── */
     footer {
@@ -644,9 +645,19 @@
       .hero-wordmark { font-size: 3.2rem; }
       .hero-orb { width: 200px; height: 200px; margin-top: -100px; margin-left: -100px; }
       footer { flex-direction: column; gap: 1.2rem; text-align: center; }
-      .mc-field-group { flex-direction: column; }
+      .signup-field-group { flex-direction: column; }
       .button { border-left: none; border-top: 1px solid var(--accent); }
     }
+    /* ── PRODUCT VIDEO SLOT (see products/video-slot.js, media/README.md) ── */
+    .home-video { margin-top: 3rem; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--surface); border: 1px solid var(--border); }
+    .home-video video { width: 100%; height: 100%; display: block; background: #000; }
+    .home-video.is-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+      border-style: dashed; color: var(--sub); font-family: 'DM Mono', monospace; font-size: .7rem;
+      letter-spacing: .15em; text-transform: uppercase; text-align: center; padding: 1rem;
+    }
+    .home-video.is-empty::before { content: '\25B6'; font-size: 1.6rem; color: var(--muted); }
+    .home-video.is-empty code { font-size: .6rem; text-transform: none; opacity: .7; }
   </style>
 </head>
 <body>
@@ -840,6 +851,8 @@
         </div>
       </div>
     </div>
+    <!-- PRODUCT VIDEO: drop the film at media/hyphi-product.mp4 (poster: media/hyphi-product.jpg). -->
+    <div class="video-slot home-video reveal" data-src="media/hyphi-product.mp4" data-poster="media/hyphi-product.jpg" data-label="Hyphi product film"></div>
   </div>
 </section>
 
@@ -925,41 +938,35 @@
   <div class="signup-bloom"></div>
   <span class="signup-tag">Be early</span>
   <h2 class="signup-title reveal">Join the <strong>Glow</strong></h2>
-  <p class="signup-sub reveal">New products, OWLS updates and deals.</p>
+  <p class="signup-sub reveal">We only write when there is something really cool to share.</p>
 
-  <!--
-    MAILCHIMP SETUP:
-    1. Log in to Mailchimp → Audience → Signup forms → Embedded forms
-    2. Copy your form action URL - it looks like:
-       https://hyphi.us1.list-manage.com/subscribe/post?u=XXXXXXXX&amp;id=XXXXXXXX
-    3. Replace the action URL below with yours
-    4. The hidden fields (b_ input) are anti-bot - copy them from your Mailchimp embed code too
-  -->
-  <div id="mc_embed_signup" class="reveal">
-    <form action="https://art.us6.list-manage.com/subscribe/post?u=ac305ca222d2841ab524e6ea3&amp;id=4baeb2e2b3&amp;f_id=00d41de2f0"
-          method="post"
-          id="mc-embedded-subscribe-form"
-          name="mc-embedded-subscribe-form"
-          target="_blank"
-          novalidate>
-      <div class="mc-field-group">
+  <!-- Posts to /api/subscribe (netlify/functions/subscribe.mjs). Works without
+       JavaScript too: the function then redirects to /subscribe/. -->
+  <div id="signup-form-wrap" class="reveal">
+    <form action="/api/subscribe" method="post" id="signup-form" novalidate>
+      <input type="hidden" name="source" value="site" />
+      <!-- Set from /?interest=<product>#signup, the "Get updates" link on product pages. -->
+      <input type="hidden" name="interest" value="" />
+      <div class="signup-field-group">
         <input type="email"
-               name="EMAIL"
-               id="mce-EMAIL"
+               name="email"
+               id="signup-email"
                placeholder="your@email.com"
                autocomplete="email"
+               aria-label="Email"
                required />
         <!-- real people should not fill this in - anti-bot honeypot -->
         <div style="position:absolute;left:-5000px" aria-hidden="true">
-          <input type="text" name="b_ac305ca222d2841ab524e6ea3_4baeb2e2b3" tabindex="-1" value="" />
+          <input type="text" name="website" tabindex="-1" value="" autocomplete="off" />
         </div>
-        <button type="submit" name="subscribe" id="mc-embedded-subscribe" class="button">
+        <button type="submit" class="button">
           Notify me
         </button>
       </div>
     </form>
+    <p class="signup-status" id="signup-status" role="status" aria-live="polite"></p>
   </div>
-  <p class="signup-note">No spam. Unsubscribe any time.</p>
+  <p class="signup-note">Rare emails, not a feed. <a href="/unsubscribe/">Unsubscribe</a> any time, in one step.</p>
 </section>
 
 <!-- FOOTER -->
@@ -1103,5 +1110,38 @@
   document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
 </script>
 
+<script src="products/video-slot.js"></script>
+<script>
+  // Sign-up: send to /api/subscribe and answer in place (double opt-in email follows).
+  (() => {
+    const form = document.getElementById('signup-form');
+    const out = document.getElementById('signup-status');
+    if (!form) return;
+    form.elements.interest.value = new URLSearchParams(location.search).get('interest') || '';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = form.elements.email;
+      if (!email.checkValidity()) { email.reportValidity(); return; }
+      const button = form.querySelector('button');
+      button.disabled = true;
+      out.textContent = '';
+      try {
+        const res = await fetch('/api/subscribe', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: email.value, source: form.elements.interest.value ? 'product' : 'site', interest: form.elements.interest.value, website: form.elements.website.value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error);
+        form.reset();
+        window.HyphiTrack?.('newsletter_signup', { product: form.elements.interest.value || 'none' });
+        out.textContent = 'Almost there: check your inbox for a link to confirm.';
+      } catch (err) {
+        out.textContent = err.message || 'Something went wrong. Please try again in a minute.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
 </body>
 </html>

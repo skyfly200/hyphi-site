@@ -1,6 +1,6 @@
 # Hyphi email template
 
-`newsletter.html` is the "Join the Glow" newsletter template for the Mailchimp audience the site's sign-up forms feed. It uses the site's palette (`#0a0a0f` background, `#ff6b35` orange, `#7b5cfa` violet) and fonts (Bebas Neue, DM Sans, DM Mono).
+`newsletter.html` is the "Join the Glow" newsletter template (built for Mailchimp; email now goes through Brevo, see `brevo/README.md`) for the audience the site's sign-up forms feed. It uses the site's palette (`#0a0a0f` background, `#ff6b35` orange, `#7b5cfa` violet) and fonts (Bebas Neue, DM Sans, DM Mono).
 
 Images live in `img/` and are referenced at `https://hyphi.art/email/img/...`, so they load once this folder is deployed to Netlify. The `sample-*.jpg` files are crops of the product photos for the example issue; swap them per campaign.
 

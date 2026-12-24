@@ -1,0 +1,726 @@
+// Glow Flora Clip full-page 3D customizer.
+// The case (front, back, switch cover and the inlaid logo) is Cover V2.blend (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
+// The flower, stem, light top, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
+// the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
+// Units are mm, z up. The front of the Clip faces -y.
+import * as THREE from "three";
+import { $, reduceMotion, fillSelect, hashState, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
+
+// ---------------------------------------------------------------- layout
+const CASE_Z = 20;              // centre of the round case, in the world
+const STEM_L = 150;             // flexible stem, case to flower (about 9 in overall with the case and flower)
+const STEM_R = 1.5;             // heat shrink over the aluminium wire and the LED leads
+// Cover V2 CAD: the case lies face down in x-y, the round body centred on the origin, the neck and
+// the stem hole at +y, the front (logo) face at z = -0.4 and the back at z = +8.2.
+// Stand it up: neck up, logo to the front (-y). The x axis turns over so this stays a rotation.
+const COVER = new THREE.Matrix4().set(
+  -1, 0, 0, 0,
+  0, 0, 1, 0,
+  0, 1, 0, CASE_Z,
+  0, 0, 0, 1);
+const SWITCH_TRAVEL = 2;          // the switch cover is 10 mm wide in a 12 mm channel (on/off direction is a guess)
+const BACK_Y = 8.2;               // world y of the flat back of the case
+
+// ---------------------------------------------------------------- options
+const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
+const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holographic", label: "Glossy holographic" }];
+const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
+const POSE_IDS = POSES.map(([id]) => id);
+const ROOMS = [["day", "Daylight"], ["dusk", "Dusk"], ["night", "Night"]];
+const ROOM_LIGHT = { day: 1, dusk: 0.6, night: 0.15 };
+// Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the effect LEDs are 5 mm through-hole parts.
+const LIGHTS = [
+  { id: "double", label: "Double-ended filament", color: 0xffb35c, kind: "Warm white, steady",
+    what: "A flexible COB LED filament, about 40 mm long, with a solder tab at each end. It is curled into a loop in the heart of the flower and runs straight from the coin cell." },
+  { id: "single", label: "Single-ended filament", color: 0xff9a3c, kind: "2200 K warm, steady",
+    what: "A 25 mm flexible LED filament with both solder tabs at one end, so it can coil up from the stem with nothing to wire at its tip. It runs straight from the coin cell." },
+  { id: "chase", label: "5 mm animated LED", color: 0xffc27a, kind: "Its LEDs light one after another", animated: true,
+    what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The colour and pattern drawn here are a guess." },
+  { id: "rgb", label: "5 mm colour-cycling LED", color: 0xff3030, kind: "Slowly cycles through colours", animated: true,
+    what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colours by itself. No firmware on the Clip." },
+];
+const LIGHT_IDS = LIGHTS.map((l) => l.id);
+const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
+
+const PART_INFO = {
+  flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 60] },
+  led: { name: "Light", what: LIGHTS[0].what, explode: [0, 0, 30] },
+  calyx: { name: "Calyx", what: "A short piece of heat shrink that holds the base of the flower onto the stem. Under it, hot glue covers the solder joints where the stem leads meet the light.", explode: [0, 0, 15] },
+  stem: { name: "Stem", what: "Aluminium wire twisted with the red and black LED leads, all the way up to the flower, under black heat shrink. Turn on See through the case to see the wires inside. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
+  front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
+  back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
+  switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
+  holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
+  battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [26, -10, -6] },
+  clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Smart Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
+};
+
+// ---------------------------------------------------------------- state + URL
+const state = {
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", mode: "customize",
+  power: true, room: "dusk", clipOpen: 0,
+  explode: 0, xray: false, labels: true, selected: null,
+};
+const hash = hashState(state, { color: "color", finish: "finish", pose: "pose", bend: "bend", light: "light", mode: "mode" }, "glow-flora-clip");
+let catalogProduct = null;
+const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
+function readHash() {
+  hash.read();
+  if (!POSE_IDS.includes(state.pose)) state.pose = "curve";
+  if (!LIGHT_IDS.includes(state.light)) state.light = "double";
+  const b = Number(state.bend); state.bend = String(Number.isFinite(b) ? Math.min(1, Math.max(0, b)) : 0.35);
+}
+function checkChoices() {
+  if (!choices("color", COLOR_FALLBACK).some((c) => c.id === state.color)) state.color = choices("color", COLOR_FALLBACK)[0].id;
+  if (!choices("finish", FINISH_FALLBACK).some((c) => c.id === state.finish)) state.finish = choices("finish", FINISH_FALLBACK)[0].id;
+}
+const writeHash = hash.write;
+
+// ---------------------------------------------------------------- materials (one per part, so a picked part can stand out)
+const caseMat = new THREE.MeshStandardMaterial({ color: 0x44444e, roughness: 0.55 });
+const backMat = caseMat.clone();
+const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.5 });
+const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
+const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.22, metalness: 0.95 });
+const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
+const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 });
+const holderMat = new THREE.MeshStandardMaterial({ color: 0x141417, roughness: 0.6 });
+const nubMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5 });
+const redMat = new THREE.MeshStandardMaterial({ color: 0xc4231f, roughness: 0.5 });
+const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.5 });
+const alMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.35, metalness: 0.85 });
+const glueMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.3, transparent: true, opacity: 0.85 });
+const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.45 });
+const calyxMat = stemMat.clone();
+const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
+const epoxyMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.25, transparent: true, opacity: 0.45, emissive: 0x000000 });
+const dieMats = [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 }));
+const ledGlueMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.25, transparent: true, opacity: 0.6 });
+const tabMat = new THREE.MeshStandardMaterial({ color: 0xc59a52, roughness: 0.35, metalness: 0.8 });
+const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35, metalness: 0.85 });
+// the wires inside the stem: their own materials, so they stand out with the stem and not with the holder
+const stemAlMat = alMat.clone();
+const stemRedMat = redMat.clone();
+const stemBlackMat = blackMat.clone();
+const petalMat = new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, side: THREE.DoubleSide, roughness: 0.85 });
+
+// small noise map for the textured print finish
+const grainTex = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d");
+  const img = g.createImageData(128, 128);
+  let s = 1234567;
+  for (let i = 0; i < img.data.length; i += 4) {
+    s = (s * 1103515245 + 12345) & 0x7fffffff;
+    const row = Math.floor(i / 4 / 128);
+    const v = 110 + ((s >> 8) % 70) + (row % 2) * 30;   // fine layer lines plus grain
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+})();
+
+const stage = createStage({
+  partInfo: PART_INFO,
+  state,
+  floor: [160, 120, -0.2],
+  cameraStart: new THREE.Vector3(170, -330, 210),
+  xrayMaterials: () => [caseMat, backMat, inlayMat, stemMat, calyxMat],
+  animated: () => state.power && !!lightOf().animated && !reduceMotion.matches,
+  tick: (t) => paintGlow(t),
+  saveState: () => writeHash(),
+  describe: () => {
+    const room = ROOMS.find(([id]) => id === state.room)?.[1] ?? state.room;
+    return {
+      status: `CR2032 coin cell · ${lightOf().label} · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
+      customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)} · ${lightOf().label}`,
+      control: `${state.power ? "On" : "Off"} · ${room}`,
+      order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
+    };
+  },
+});
+const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
+const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat, stemAlMat, stemRedMat, stemBlackMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
+for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
+
+function coverSpace() {
+  const g = new THREE.Group();
+  g.matrixAutoUpdate = false;
+  g.matrix.copy(COVER);
+  return g;
+}
+
+// ---------------------------------------------------------------- case (GLB)
+const switchSlide = new THREE.Group();   // slides along CAD x in the switch channel
+async function loadCase() {
+  const files = [["front", "cover_front", caseMat], ["front", "cover_logo", inlayMat], ["front", "cover_name", inlayMat],
+    ["back", "cover_back", backMat], ["switch", "cover_switch", switchMat]];
+  const roots = await Promise.all(files.map(([, f]) => loadGlb(new URL(`./models/${f}.glb`, import.meta.url).href)));
+  files.forEach(([part, , mat], i) => {
+    roots[i].traverse((o) => { if (o.isMesh) o.material = mat; });
+    if (part === "switch") switchSlide.add(roots[i]);
+    else { const cs = coverSpace(); cs.add(roots[i]); parts[part].group.add(cs); }
+  });
+  const ss = coverSpace();
+  ss.add(switchSlide);
+  parts.switch.group.add(ss);
+  for (const id of ["front", "back", "switch"]) parts[id].ready = true;
+  applySwitch();
+  markDirty();
+}
+function applySwitch() {
+  // the CAD has the switch cover at the +x end of its channel; call that on
+  switchSlide.position.x = state.power ? 0 : -SWITCH_TRAVEL;
+  holderNub.position.x = switchSlide.position.x;
+  markDirty();
+}
+
+// ---------------------------------------------------------------- battery holder, leads and coin cell
+// The red and black leads are wound around the 0.9 mm aluminium wire: close turns with a little of the wire showing between them.
+const LEAD_R = 0.34, LEAD_COIL = 0.45 + LEAD_R * 0.92, LEAD_PITCH = 2.4;
+// Points on a helix of radius r around part of a curve (u0..u1), one turn every `pitch` mm.
+function twistPoints(curve, u0, u1, r, phase, pitch) {
+  const len = curve.getLength() * (u1 - u0);
+  const n = Math.max(8, Math.ceil(len / pitch * 12));
+  const up = new THREE.Vector3(0, 0, 1), side = new THREE.Vector3(1, 0, 0);
+  const pts = [];
+  let normal = null;
+  for (let i = 0; i <= n; i++) {
+    const u = Math.min(1, u0 + (u1 - u0) * (i / n));
+    const p = curve.getPointAt(u), t = curve.getTangentAt(u).normalize();
+    // carry the normal along the curve so the twist does not flip
+    if (!normal) normal = new THREE.Vector3().crossVectors(t, Math.abs(t.z) < 0.9 ? up : side).normalize();
+    else normal.sub(t.clone().multiplyScalar(normal.dot(t))).normalize();
+    const bin = new THREE.Vector3().crossVectors(t, normal);
+    const a = phase + (len * i / n / pitch) * Math.PI * 2;
+    pts.push(p.add(normal.clone().multiplyScalar(Math.cos(a) * r)).add(bin.multiplyScalar(Math.sin(a) * r)));
+  }
+  return pts;
+}
+// Drawn in Cover V2's CAD frame. The holder fills the inside of the case: round at the bottom, square at the top,
+// where its slide switch pokes up into the switch channel. The switch cover's slot (x 3..5, z 2.5..4.5) takes the nub.
+const holderNub = new THREE.Group();
+{
+  const cs = coverSpace();
+  const R = 11.6, TOP = 18.2, Z0 = 0.9, H = 5.8;
+  const outline = new THREE.Shape();
+  outline.moveTo(-R, TOP);
+  outline.lineTo(-R, 0);
+  outline.absarc(0, 0, R, Math.PI, 2 * Math.PI, false);
+  outline.lineTo(R, TOP);
+  outline.lineTo(-R, TOP);
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, { depth: H, bevelEnabled: true, bevelThickness: 0.4, bevelSize: 0.4, bevelSegments: 2, curveSegments: 48 }), holderMat);
+  body.position.z = Z0;
+  cs.add(body);
+  // switch housing on top of the holder, and its sliding nub
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 4), holderMat);
+  housing.position.set(3.5, TOP + 0.5, 3.5);
+  cs.add(housing);
+  const nub = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.6, 1.9), nubMat);
+  nub.position.set(4, TOP + 2.3, 3.5);
+  holderNub.add(nub);
+  cs.add(holderNub);
+  // The aluminium wire comes down the stem, bends over the top left corner of the holder (beside the switch housing)
+  // and runs down the wire channel on the left side, where its end is glued to the base of the holder.
+  // The red and black leads come straight up out of the top of the holder beside the wire's bend. From the bend they
+  // twist around the wire up into the stem; along the case the wire runs bare.
+  const tube = (pts, r, mat, n = 64) => new THREE.Mesh(new THREE.TubeGeometry(pts instanceof THREE.Curve ? pts : new THREE.CatmullRomCurve3(pts), n, r, 8, false), mat);
+  const wire = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-12.4, 10.6, 3.6), new THREE.Vector3(-12.45, 13, 3.6), new THREE.Vector3(-12.45, 17.6, 3.6),
+    new THREE.Vector3(-12.2, 18.75, 3.6), new THREE.Vector3(-11.3, 19.15, 3.6), new THREE.Vector3(-9.3, 19.2, 3.6),
+    new THREE.Vector3(-8.3, 19.7, 3.6), new THREE.Vector3(-8, 20.8, 3.5), new THREE.Vector3(-8, 22.6, 3.5),
+  ], false, "centripetal");
+  cs.add(tube(wire, 0.45, alMat, 96));
+  let uBend = 0.5;
+  while (uBend < 1 && wire.getPointAt(uBend).y < 19.75) uBend += 0.005;
+  const leadIn = (dx) => [new THREE.Vector3(-7.2 + dx, TOP + 0.3, 3.5), new THREE.Vector3(-7.25 + dx, 19.1, 3.5)];
+  for (const [mat, phase, dx] of [[redMat, 0, 0.5], [blackMat, Math.PI, -0.3]]) {
+    const pts = leadIn(dx).concat(twistPoints(wire, uBend, 1, LEAD_COIL, phase, LEAD_PITCH));
+    cs.add(tube(new THREE.CatmullRomCurve3(pts), LEAD_R, mat, pts.length * 2));
+  }
+  const glue = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), glueMat);
+  glue.scale.set(0.9, 1.6, 1.1);
+  glue.position.set(-12.3, 11.6, 3.6);
+  cs.add(glue);
+  parts.holder.group.add(cs);
+  parts.holder.ready = true;
+}
+// coin cell, in the holder
+{
+  const cs = coverSpace();
+  const cell = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 3.2, 64), cellMat);
+  cell.rotation.x = Math.PI / 2;        // cylinder axis to CAD z
+  cell.position.z = 3.8;
+  cs.add(cell);
+  parts.battery.group.add(cs);
+  parts.battery.ready = true;
+}
+parts.front.anchor.set(-9, -1, CASE_Z - 7);
+parts.back.anchor.set(12, BACK_Y, CASE_Z - 9);
+parts.switch.anchor.set(-4, 3.5, CASE_Z + 25);
+parts.holder.anchor.set(-11, 3.5, CASE_Z - 6);
+parts.battery.anchor.set(4, 3.5, CASE_Z + 4);
+
+// ---------------------------------------------------------------- alligator clip on the back cover
+// The Smart Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws
+// point down and away from the stem (which leaves the top right, seen from the front) and its lever stays off the switch.
+const clipJaw = new THREE.Group();
+{
+  const mount = new THREE.Group();
+  // raised so the lever end just clears the top corner on the stem side, where a finger can reach it
+  mount.position.set(0, 0, CASE_Z + 9.4);
+  mount.rotation.y = Math.PI / 4;          // local +z (lever) to the upper right as seen from the front
+  parts.clip.group.add(mount);
+  const TAPE = 1.1;
+  const Y0 = BACK_Y + TAPE;
+  const HINGE = new THREE.Vector3(0, Y0 + 3, 6);
+  const JAW = 30, LEVER = 14, W = 6;
+  const bar = (from, to, w = W, t = 0.6) => {
+    const v = new THREE.Vector3().subVectors(to, from);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, v.length()), steelMat);
+    m.position.copy(from).addScaledVector(v, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.normalize());
+    return m;
+  };
+  // foam tape pad under the fixed jaw, on the case only
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(W + 2, TAPE, 24), tapeMat);
+  tape.position.set(0, BACK_Y + TAPE / 2, -2);
+  mount.add(tape);
+  // fixed jaw on the tape
+  mount.add(bar(new THREE.Vector3(0, Y0 + 0.3, HINGE.z - JAW), new THREE.Vector3(0, Y0 + 0.3, HINGE.z + LEVER)));
+  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1, 0.8), steelMat);
+    tooth.position.set(sx * 2.6, Y0 + 1, HINGE.z - JAW + 1 + i * 1.6);
+    mount.add(tooth);
+  }
+  // hinge: rivet and spring
+  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, W + 2, 16), steelMat);
+  rivet.rotation.z = Math.PI / 2;
+  rivet.position.copy(HINGE);
+  mount.add(rivet);
+  for (const sx of [-1.8, 1.8]) {
+    const coil = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.35, 8, 24), steelMat);
+    coil.rotation.y = Math.PI / 2;
+    coil.position.copy(HINGE).add(new THREE.Vector3(sx, 0, 0));
+    mount.add(coil);
+  }
+  for (const sx of [-W / 2, W / 2]) mount.add(bar(new THREE.Vector3(sx, Y0 + 0.6, HINGE.z), new THREE.Vector3(sx, HINGE.y, HINGE.z), 0.6, 1.6));
+  // moving jaw: tip down to the teeth, lever up and away from the case
+  clipJaw.position.copy(HINGE);
+  const O = new THREE.Vector3();
+  clipJaw.add(bar(O, new THREE.Vector3(0, -2.1, -JAW)));
+  clipJaw.add(bar(O, new THREE.Vector3(0, 3.2, LEVER)));
+  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.8), steelMat);
+    tooth.position.set(sx * 2.6, -2.2 + (i * 1.6 / JAW) * 2.1, -JAW + 0.5 + i * 1.6);
+    clipJaw.add(tooth);
+  }
+  mount.add(clipJaw);
+  // label point: the lever end, upper right of the back
+  parts.clip.anchor.set(14, Y0 + 9, CASE_Z + 23.5);
+  parts.clip.ready = true;
+}
+function applyClipOpen() {
+  clipJaw.rotation.x = state.clipOpen * 0.42;
+  markDirty();
+}
+
+// ---------------------------------------------------------------- folded lily
+// A petal is a kite folded along its centre line: it rises from the base, flares and curls back at the tip.
+function petalGeometry(len, width, lift, curl, ridge, peak = 0.55) {
+  const U = 28;
+  const path = [];
+  let x = 0, z = 0;
+  for (let i = 0; i <= U; i++) {
+    const u = i / U;
+    const ang = lift + curl * Math.pow(u, 2.4);   // angle away from the flower's axis
+    path.push([x, z, ang]);
+    x += (len / U) * Math.sin(ang);
+    z += (len / U) * Math.cos(ang);
+  }
+  const pos = [];
+  for (let i = 0; i <= U; i++) {
+    const u = i / U;
+    const [px, pz, ang] = path[i];
+    const k = u < peak ? u / peak : (1 - u) / (1 - peak);
+    const w = width * Math.pow(Math.max(k, 0), 0.92) + 0.25;
+    const nx = Math.cos(ang), nz = -Math.sin(ang);     // outward normal of the centre line
+    const r = ridge * w;                                 // the centre crease stands out, like a mountain fold
+    pos.push(px, -w, pz, px + nx * r, 0, pz + nz * r, px, w, pz);
+  }
+  const idx = [];
+  for (let i = 0; i < U; i++) for (let j = 0; j < 2; j++) {
+    const a = i * 3 + j, b = a + 1, c = a + 3, d = c + 1;
+    idx.push(a, b, d, a, d, c);
+  }
+  let g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g = g.toNonIndexed();                                  // flat facets: it is folded, not moulded
+  g.computeVertexNormals();
+  // UVs for the grain map: along and across the petal
+  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getY(i) / 8; uv[i * 2 + 1] = (p.getX(i) + p.getZ(i)) / 8; }
+  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+const OUTER = petalGeometry(44, 11.5, 0.24, 2.1, 0.22);
+const INNER = petalGeometry(29, 6.5, 0.1, 0.55, 0.3, 0.5);
+const BODY = (() => {
+  // the folded layers taper into a narrow point where the stem goes in
+  const pts = [];
+  for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(1.6 + 5.2 * Math.pow(t, 1.4), t * 14 - 4)); }
+  const g = new THREE.LatheGeometry(pts, 8);
+  g.rotateX(Math.PI / 2);
+  return g;
+})();
+const flowerGroup = new THREE.Group();
+{
+  for (let k = 0; k < 4; k++) {
+    const o = new THREE.Mesh(OUTER, petalMat);
+    o.rotation.z = (Math.PI / 2) * k;
+    flowerGroup.add(o);
+    const n = new THREE.Mesh(INNER, petalMat);
+    n.rotation.z = (Math.PI / 2) * k + Math.PI / 4;
+    n.position.z = 1.2;
+    flowerGroup.add(n);
+  }
+  const body = new THREE.Mesh(BODY, petalMat);
+  flowerGroup.add(body);
+  parts.flower.group.add(flowerGroup);
+}
+// The light top in the heart of the flower. It is rebuilt when the light type changes.
+const ledGroup = new THREE.Group();
+const lightBody = new THREE.Group();
+ledGroup.add(lightBody);
+parts.led.group.add(ledGroup);
+const strip = (pts, w = 1, t = 0.45) => {
+  // a flat flexible filament strip, about 2 mm wide: a tube squashed thin in the plane it is curled in
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 1, 10, false);
+  const pos = g.attributes.position, c = new THREE.CatmullRomCurve3(pts);
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    const seg = Math.floor(i / 11), u = seg / 160;
+    const centre = c.getPointAt(Math.min(1, u));
+    v.fromBufferAttribute(pos, i).sub(centre);
+    // squash the offset in y (strip thickness) and keep x/z (width)
+    const flat = new THREE.Vector3(v.x * t, v.y * w, v.z * t);   // thin across the loop, wide out of its plane
+    pos.setXYZ(i, centre.x + flat.x, centre.y + flat.y, centre.z + flat.z);
+  }
+  g.computeVertexNormals();
+  return new THREE.Mesh(g, ledMat);
+};
+// a lumpy blob of hot glue over the solder joints where the stem leads meet the light
+const hotGlue = (z, r) => {
+  const g = new THREE.SphereGeometry(r, 40, 28);
+  const pos = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const k = 1 + 0.05 * Math.sin(v.x * 1.3 + v.z * 1.7) + 0.04 * Math.cos(v.y * 1.9 + v.z);
+    pos.setXYZ(i, v.x * k * 1.05, v.y * k * 1.05, v.z * k * (v.z > 0 ? 0.7 : 0.9));
+  }
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, ledGlueMat);
+  m.position.z = z;
+  m.userData.joint = true;
+  return m;
+};
+const tab = (x, z, w = 1.6) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.3, 1.8), tabMat); m.position.set(x, 0, z); return m; };
+const legs = (xs, z0, z1, r = 0.22, mat = legMat) => xs.map((x) => {
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, z1 - z0, 6), mat);
+  m.rotation.x = Math.PI / 2;
+  m.position.set(x, 0, (z0 + z1) / 2);
+  return m;
+});
+// Solder joints and hot glue only exist on the assembled light: taken apart, each part shows on its own.
+let joints = [];
+scene.onBeforeRender = () => { const together = state.explode < 0.02; for (const m of joints) m.visible = together; };
+function buildLight() {
+  for (const c of [...lightBody.children]) { c.geometry?.dispose(); lightBody.remove(c); }
+  const L = lightOf();
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  if (L.id === "double") {
+    // about 40 mm, bent into a loop: one tab at each end, both soldered at the base
+    lightBody.add(strip([V(-1.4, 0, 4.6), V(-3.6, 0, 7.5), V(-3.6, 0, 11.6), V(-1.6, 0, 14), V(1.6, 0, 14), V(3.6, 0, 11.6), V(3.6, 0, 7.5), V(1.4, 0, 4.6)]));
+    lightBody.add(tab(-1.4, 3.9), tab(1.4, 3.9), ...legs([-1.2, 1.2], 0, 3.2, 0.25, stemRedMat));
+    lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.children.at(-1).userData.joint = lightBody.children.at(-2).userData.joint = true;
+    lightBody.add(hotGlue(2.6, 2.6));
+  } else if (L.id === "single") {
+    // 25 mm, both tabs at the bottom end: it coils up from the stem with a free tip
+    const pts = [];
+    for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 3; pts.push(V(Math.sin(a) * 2.6, Math.cos(a) * 2.6 - 2.6, 4.6 + i / 40 * 10)); }
+    pts[0] = V(0, 0, 4.4);
+    lightBody.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 160, 0.55, 10, false), ledMat));
+    lightBody.add(tab(0, 3.7, 2.2), ...legs([-0.6, 0.6], 0, 3, 0.22, stemRedMat));
+    lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.children.at(-1).userData.joint = lightBody.children.at(-2).userData.joint = true;
+    lightBody.add(hotGlue(2.5, 2.2));
+  } else {
+    // 5 mm through-hole package: flange, body, dome; legs down into the calyx
+    const flange = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 1, 28), epoxyMat);
+    flange.rotation.x = Math.PI / 2; flange.position.z = 5;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 5.6, 28, 1, true), epoxyMat);
+    body.rotation.x = Math.PI / 2; body.position.z = 8.3;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), epoxyMat);
+    dome.rotation.x = Math.PI / 2; dome.position.z = 11.1;
+    lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 6.5), hotGlue(2.4, 2.6));
+    // the tiny chips inside the dome: three for the animated LED, one for the colour cycler
+    const n = L.id === "chase" ? 3 : 1;
+    for (let i = 0; i < n; i++) {
+      const d = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.4), dieMats[i]);
+      d.position.set(n === 1 ? 0 : (i - 1) * 1.1, 0, n === 1 ? 7.6 : 7.2 + i * 1.3);
+      lightBody.add(d);
+    }
+  }
+  joints = lightBody.children.filter((m) => m.userData.joint);
+  PART_INFO.led.what = L.what;
+  const card = document.querySelector('#parts [data-part="led"] .what');
+  if (card) card.textContent = L.what;
+  markDirty();
+}
+const glowLight = new THREE.PointLight(0xffb35c, 0, 140, 1.6);
+glowLight.position.set(0, 0, 9);
+ledGroup.add(glowLight);
+const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+glowSprite.position.set(0, 0, 10);
+glowSprite.scale.setScalar(46);
+ledGroup.add(glowSprite);
+const calyxMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 1.8, 12, 20), calyxMat);
+calyxMesh.rotation.x = Math.PI / 2;
+calyxMesh.position.z = -3;
+parts.calyx.group.add(calyxMesh);
+
+// ---------------------------------------------------------------- the posable stem
+// Each pose is the stem's angle from vertical along its length (s from 0 at the case to 1 at the flower).
+const POSE_FN = {
+  straight: () => 0,
+  curve: (s, b) => b * 1.25 * s,
+  s: (s, b) => b * 0.9 * Math.sin(2 * Math.PI * s),
+  droop: (s, b) => b * 2.5 * Math.pow(s, 2),
+  ship: (s) => (s < 0.38 ? 0 : s < 0.48 ? ((s - 0.38) / 0.1) * (Math.PI / 2) : Math.PI / 2),
+};
+const POSE_DIR = { straight: [1, 0], curve: [1, 0], s: [1, 0], droop: [0.55, -0.83], ship: [0, 1] };
+let stemMesh = null;
+let stemWires = null;
+function buildStem() {
+  const fn = POSE_FN[state.pose];
+  const b = Number(state.bend);
+  const [px, py] = POSE_DIR[state.pose];
+  const N = 60;
+  const pts = [];
+  const p = new THREE.Vector3(8, 3.5, CASE_Z + 22.5);   // out of the stem hole in the top of the neck
+  pts.push(p.clone());
+  for (let i = 0; i < N; i++) {
+    const a = fn((i + 0.5) / N, b);
+    p.add(new THREE.Vector3(Math.sin(a) * px, Math.sin(a) * py, Math.cos(a)).multiplyScalar(STEM_L / N));
+    pts.push(p.clone());
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  if (stemMesh) { stemMesh.geometry.dispose(); parts.stem.group.remove(stemMesh); }
+  stemMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, STEM_R, 12, false), stemMat);
+  parts.stem.group.add(stemMesh);
+  // the aluminium wire and the twisted red and black leads, all the way up inside the heat shrink
+  if (stemWires) { stemWires.traverse((m) => m.geometry?.dispose()); parts.stem.group.remove(stemWires); }
+  stemWires = new THREE.Group();
+  stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.45, 6, false), stemAlMat));
+  for (const [m, phase] of [[stemRedMat, 0], [stemBlackMat, Math.PI]]) {
+    const pts = twistPoints(curve, 0, 1, LEAD_COIL, phase, LEAD_PITCH);
+    stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, LEAD_R, 6, false), m));
+  }
+  parts.stem.group.add(stemWires);
+  const tip = curve.getPoint(1);
+  const dir = curve.getTangent(1).normalize();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+  // flower, LED and calyx ride on the end of the stem
+  for (const id of ["flower", "led", "calyx"]) {
+    const g = parts[id].group.children[0];
+    g.position.copy(tip);
+    g.quaternion.copy(q);
+  }
+  flowerGroup.position.addScaledVector(dir, 1);
+  ledGroup.position.addScaledVector(dir, 1);
+  // take apart along the stem's end, not straight up
+  PART_INFO.flower.explode = dir.clone().multiplyScalar(44).toArray();
+  PART_INFO.led.explode = dir.clone().multiplyScalar(24).toArray();
+  PART_INFO.calyx.explode = dir.clone().multiplyScalar(12).toArray();
+  parts.flower.anchor.copy(tip).addScaledVector(dir, 34).add(new THREE.Vector3(26, 0, 0));
+  parts.led.anchor.copy(tip).addScaledVector(dir, 10);
+  parts.calyx.anchor.copy(tip).addScaledVector(dir, -4);
+  parts.stem.anchor.copy(curve.getPoint(0.45));
+  for (const id of ["flower", "led", "calyx", "stem"]) parts[id].ready = true;
+  applyExplode();
+  applySelection();
+  markDirty();
+}
+
+// ---------------------------------------------------------------- finish, colour, glow
+const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state.color)?.swatch ?? "#f4efe6";
+function applyFlower() {
+  petalMat.color.set(swatch());
+  const f = state.finish;
+  petalMat.roughness = f === "textured" ? 0.88 : f === "glossy" ? 0.3 : 0.22;
+  petalMat.clearcoat = f === "textured" ? 0 : f === "glossy" ? 0.8 : 1;
+  petalMat.clearcoatRoughness = 0.12;
+  petalMat.iridescence = f === "holographic" ? 1 : 0;
+  petalMat.iridescenceIOR = 1.6;
+  petalMat.iridescenceThicknessMinimum = 250;
+  petalMat.iridescenceThicknessMaximum = 800;
+  petalMat.metalness = f === "holographic" ? 0.12 : 0;
+  petalMat.bumpMap = f === "textured" ? grainTex : null;
+  petalMat.bumpScale = 1.2;
+  petalMat.needsUpdate = true;
+  applyGlow();
+}
+const baseLights = [];
+scene.traverse((o) => { if (o.isLight && !o.isPointLight) baseLights.push([o, o.intensity]); });
+const BLACK = new THREE.Color(0);
+const hsl = new THREE.Color();
+// The colour and level of the light right now. The animated parts change these every frame.
+function lightNow(t) {
+  const L = lightOf();
+  const base = new THREE.Color(L.color);
+  const still = reduceMotion.matches || !state.power;
+  if (L.id === "rgb") {
+    if (still) return { color: base, level: 1, dies: [1, 0, 0] };
+    hsl.setHSL(((t / 1000) / 15) % 1, 1, 0.5);   // slow cycle: about 15 s round the colour wheel
+    return { color: hsl.clone(), level: 1, dies: [1, 0, 0] };
+  }
+  if (L.id === "chase") {
+    if (still) return { color: base, level: 1, dies: [1, 1, 1] };
+    const step = (t / 1000) * 3;                 // three chips, about a third of a second each
+    const dies = [0, 1, 2].map((i) => { const d = ((step - i) % 3 + 3) % 3; return d < 1 ? 1 - d * 0.6 : 0.08; });
+    return { color: base, level: 0.55 + 0.45 * Math.max(...dies), dies };
+  }
+  return { color: base, level: 1, dies: [0, 0, 0] };
+}
+function paintGlow(t = performance.now()) {
+  const on = state.power;
+  const room = ROOM_LIGHT[state.room] ?? 0.4;
+  const { color, level, dies } = lightNow(t);
+  const k = on ? level : 0;
+  // the thin print glows in its own colour, tinted by the light
+  const tint = new THREE.Color(swatch()).lerp(color, 0.5);
+  petalMat.emissive.copy(tint).multiplyScalar(on ? (0.1 + 0.3 * (1 - room)) * k : 0);
+  ledMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 2.2 * k : 0);
+  epoxyMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 0.5 * k : 0);
+  dieMats.forEach((m, i) => m.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 4 * dies[i] : 0));
+  glowLight.intensity = on ? 900 * k : 0;
+  glowLight.color.copy(tint);
+  glowSprite.material.color.copy(on ? tint : BLACK).multiplyScalar(on ? (0.35 + 0.5 * (1 - room)) * k : 0);
+  markDirty();
+}
+function applyGlow() {
+  const room = ROOM_LIGHT[state.room] ?? 0.4;
+  for (const [l, i] of baseLights) l.intensity = i * room;
+  const L = lightOf();
+  $("glow-colour").value = `#${new THREE.Color(L.color).getHexString()}`;
+  $("glow-reason").textContent = `The Clip has no firmware, so the light you fit sets the glow. ${L.label}: ${L.kind.charAt(0).toLowerCase() + L.kind.slice(1)}. A smart Clip with colour control is in design.`;
+  paintGlow();
+}
+
+// ---------------------------------------------------------------- UI
+const label = (list, id) => list.find((c) => c.id === id)?.label ?? id;
+function renderSummary() {
+  const rows = [
+    ["Colour", label(choices("color", COLOR_FALLBACK), state.color)],
+    ["Finish", label(choices("finish", FINISH_FALLBACK), state.finish)],
+    ["Pose", `${POSES.find(([id]) => id === state.pose)[1]}, preview`],
+    ["Light", `${lightOf().label}, preview`],
+  ];
+  if (catalogProduct?.price) rows.push(["Price", `$${(catalogProduct.price / 100).toFixed(2)} each`]);
+  $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
+  stage.refreshInfo();
+}
+function fillOptions() {
+  checkChoices();
+  fillSelect($("color"), choices("color", COLOR_FALLBACK).map((c) => [c.id, c.label]), state.color);
+  fillSelect($("finish"), choices("finish", FINISH_FALLBACK).map((c) => [c.id, c.label]), state.finish);
+  $("qty").max = catalogProduct?.maxQty ?? 10;
+}
+function syncBend() {
+  const fixed = state.pose === "straight" || state.pose === "ship";
+  $("bend").disabled = fixed;
+  $("bend-reason").hidden = !fixed;
+  $("bend-reason").textContent = fixed ? (state.pose === "ship" ? "The shipping bend is a fixed 90 degrees." : "A straight stem has no bend.") : "";
+  $("bend").value = Math.round(Number(state.bend) * 100);
+  $("bend-out").textContent = `${Math.round(Number(state.bend) * 100)}%`;
+}
+
+$("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); renderSummary(); };
+$("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); renderSummary(); };
+$("pose").onchange = () => { state.pose = $("pose").value; syncBend(); buildStem(); writeHash(); renderSummary(); refit(false); };
+let bendFrame = 0;
+$("bend").oninput = () => {
+  state.bend = String($("bend").value / 100);
+  $("bend-out").textContent = `${$("bend").value}%`;
+  cancelAnimationFrame(bendFrame);
+  bendFrame = requestAnimationFrame(() => { buildStem(); writeHash(); });
+};
+$("bend").addEventListener("change", () => refit(false));
+$("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $("clip-open-out").textContent = `${$("clip-open").value}%`; applyClipOpen(); };
+$("light").onchange = () => { state.light = $("light").value; buildLight(); applyGlow(); writeHash(); renderSummary(); };
+$("power").onchange = () => { state.power = $("power").checked; applySwitch(); applyGlow(); };
+$("room").onchange = () => { state.room = $("room").value; applyGlow(); };
+setupShare($("share"), hash);
+
+// cart: the Clip is on sale, so this adds the colour and finish from catalog.json
+async function setupCart() {
+  const reason = $("cart-reason");
+  try {
+    const res = await fetch("/products/catalog.json", { cache: "no-cache" });
+    const catalog = await res.json();
+    catalogProduct = catalog.products.find((p) => p.slug === "glow-flora-clip") ?? null;
+    fillOptions();
+    applyFlower();
+    renderSummary();
+    writeHash();
+    const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
+    if (!buyable) {
+      reason.textContent = catalogProduct?.status === "coming-soon" ? "The Glow Flora Clip is coming soon. Orders are not open yet." : "The Glow Flora Clip is not on sale right now.";
+      return;
+    }
+    $("add-cart").disabled = false;
+    $("add-cart").textContent = catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart";
+    reason.textContent = "Your colour and finish go in the cart, with the light and pose you picked as a note for us. You bend the stem yourself when it arrives.";
+    $("add-cart").onclick = () => {
+      if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
+      const max = catalogProduct.maxQty ?? 10;
+      const n = Math.max(1, Math.min(max, parseInt($("qty").value, 10) || 1));
+      $("qty").value = n;
+      window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish }, n, hash.settings());
+      reason.textContent = n === 1 ? "Added 1 Clip to your cart." : `Added ${n} Clips to your cart.`;
+      document.querySelector(".cart-btn")?.click();
+    };
+  } catch {
+    reason.textContent = "Could not check if orders are open. Refresh to try again.";
+  }
+}
+
+// ---------------------------------------------------------------- start
+readHash();
+checkChoices();
+writeHash();
+fillSelect($("pose"), POSES, state.pose);
+fillSelect($("room"), ROOMS, state.room);
+fillSelect($("light"), LIGHTS.map((l) => [l.id, l.label]), state.light);
+buildLight();
+fillOptions();
+syncBend();
+renderSummary();
+applyFlower();
+applyClipOpen();
+setMode(state.mode);
+setupCart();
+stage.start();
+buildStem();
+busy("Loading the case");
+loadCase()
+  .then(() => { applyExplode(); applySelection(); refit(); })
+  .catch((err) => showError("The case did not load.", err, () => location.reload()))
+  .finally(() => busy(""));
+reduceMotion.addEventListener("change", () => paintGlow());

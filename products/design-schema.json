@@ -1,0 +1,42 @@
+{
+  "_readme": "What a saved customer design holds, per product. netlify/functions/lib/designs.mjs checks every design against this file before it is stored. Keys match the customizer's link (/customizer/<name>/#key=value). kind 'option' is a priced choice from catalog.json. role 'build' is needed to make the piece; role 'preview' is shown in the customizer but is not part of the order. Change 'engine' when a generator change would draw a different shape from the same settings, and never reuse an old value.",
+  "version": 1,
+  "products": {
+    "smart-sprout": {
+      "engine": "smart-sprout-v4.2+seed-v2",
+      "fingerprint": "top",
+      "fields": [
+        { "key": "solid", "kind": "option" },
+        { "key": "seed", "kind": "seed", "label": "Seed", "role": "build" },
+        { "key": "pattern", "kind": "choice", "label": "Case texture", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire", "reaction": "Reaction" } },
+        { "key": "opattern", "kind": "choice", "label": "Window pattern", "role": "build", "values": { "auto": "Chosen by the seed", "none": "Clear windows", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire" } },
+        { "key": "case", "kind": "choice", "label": "Case color", "role": "preview", "values": { "sage": "Sage", "bone": "Bone", "charcoal": "Charcoal", "violet": "Violet", "ember": "Ember" } },
+        { "key": "stem", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "natural": "Natural white", "black": "Black", "mint": "Mint", "violet": "Violet" } }
+      ]
+    },
+    "glow-flora-home": {
+      "engine": "glowflora-home-v2r+seed-v2",
+      "fingerprint": "side",
+      "fields": [
+        { "key": "blooms", "kind": "option" },
+        { "key": "pot", "kind": "option" },
+        { "key": "seed", "kind": "seed", "label": "Seed", "role": "build" },
+        { "key": "sp", "kind": "choice", "label": "Side pattern", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire", "reaction": "Reaction", "none": "Smooth" } },
+        { "key": "tp", "kind": "choice", "label": "Top pattern", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire", "reaction": "Reaction", "none": "Smooth" } },
+        { "key": "size", "kind": "number", "label": "Pattern size", "role": "build", "min": 2, "max": 5, "decimals": 1, "unit": "x" },
+        { "key": "depth", "kind": "number", "label": "Groove depth", "role": "build", "min": 0, "max": 1.2, "decimals": 1, "unit": " mm" },
+        { "key": "paper", "kind": "choice", "label": "Petal paper", "role": "preview", "values": { "white": "Iridescent white", "pink": "Iridescent pink", "violet": "Iridescent violet", "gold": "Iridescent gold" } }
+      ]
+    },
+    "glow-flora-clip": {
+      "engine": "glowflora-clip-cover-v2",
+      "fields": [
+        { "key": "color", "kind": "option" },
+        { "key": "finish", "kind": "option" },
+        { "key": "light", "kind": "choice", "label": "Light top", "role": "preview", "values": { "double": "Double-ended filament", "single": "Single-ended filament", "chase": "5 mm animated LED", "rgb": "5 mm color-cycling LED" } },
+        { "key": "pose", "kind": "choice", "label": "Stem pose", "role": "preview", "values": { "straight": "Straight", "curve": "Gentle curve", "s": "S curve", "droop": "Nodding", "ship": "Bent to ship (90°)" } },
+        { "key": "bend", "kind": "number", "label": "Bend", "role": "preview", "min": 0, "max": 1, "decimals": 2 }
+      ]
+    }
+  }
+}

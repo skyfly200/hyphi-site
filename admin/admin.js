@@ -178,7 +178,7 @@
     return [...made.map(d => ({ ...d, choice: known(d) })), ...later];
   }
   const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${c.accent} 60%)` : c.swatch}` }) : null);
-  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later && !(d.key === 'look' && d.text === '1')).map(d => (d.key === 'look' ? `Look ${d.text}` : d.text)).join(' · ');
+  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later && !(d.key === 'look' && d.text === '1')).map(d => (d.key === 'look' ? `Look ${d.text}` : d.label === 'Case color' ? `Case ${d.text.toLowerCase()}` : d.text)).join(' · ');
   function specs(slug, details) {
     const made = picked(slug, details), seen = (details ?? []).filter(d => d.role === 'preview');
     const li = (d) => h('li', {}, h('b', {}, `${d.label} `), d.text);

@@ -77,7 +77,7 @@
 
       <!-- Customize -->
       <section role="region" id="panel-customize" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">A folded, printed lily lit from inside, on a stem you can bend. Clip it onto whatever you bring into the night.</p>
+        <p class="cz-lede">A folded, printed lily lit from inside, on a stem you can bend. Clip it onto whatever you bring into the night. Click the stem, the clip or the switch on the model to try them.</p>
 
         <fieldset class="cz-group">
           <legend>Flower</legend>
@@ -106,16 +106,6 @@
           <p class="cz-hint">Lengths are approximate: they vary a little with where the flower sits on the stem and how far up the wires are twisted.</p>
         </fieldset>
 
-        <fieldset class="cz-group">
-          <legend>Stem pose (preview)</legend>
-          <label for="pose" class="cz-label">Shape</label>
-          <select id="pose"></select>
-          <label for="bend" class="cz-label">Bend <output id="bend-out" for="bend">35%</output></label>
-          <input type="range" id="bend" min="0" max="100" step="1" value="35" aria-describedby="bend-reason">
-          <p class="cz-hint" id="bend-reason" hidden></p>
-          <p class="cz-hint">The stem has an aluminium wire core, so it holds any shape you bend it into. The pose is not part of the order.</p>
-        </fieldset>
-
         <div class="cz-group cz-summary" aria-labelledby="sum-h">
           <h2 id="sum-h" class="cz-h2" tabindex="-1">Your Hyphi Stem</h2>
           <dl id="summary"></dl>
@@ -131,7 +121,7 @@
 
       <!-- How it works -->
       <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Take it apart one step at a time, and tap a part to learn what it does. Outside this view, tap the clip on the model to open it.</p>
+        <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Take it apart one step at a time, and tap a part to learn what it does. Outside this view, click the clip, the switch or the stem on the model to work them.</p>
         <fieldset class="cz-group">
           <legend>Take it apart</legend>
           <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <output id="explode-out" for="explode">Step 0 of 8</output></p>
@@ -143,8 +133,6 @@
           </div>
           <label for="explode" class="cz-label">Go to a step</label>
           <input type="range" id="explode" min="0" max="8" step="1" value="0">
-          <label for="clip-open" class="cz-label">Open the clip <output id="clip-open-out" for="clip-open">0%</output></label>
-          <input type="range" id="clip-open" min="0" max="100" step="1" value="0">
           <label class="cz-check"><input type="checkbox" id="xray"> See through the case and stem</label>
           <label class="cz-check"><input type="checkbox" id="labels" checked> Show part labels</label>
         </fieldset>
@@ -154,11 +142,10 @@
 
       <!-- Control -->
       <section role="region" id="panel-control" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">Slide the switch on top of the case and the flower glows: tap the switch on the model, or use On below. Try it in different light.</p>
+        <p class="cz-lede">Click the switch on top of the case and the flower glows. Try it in different light.</p>
         <fieldset class="cz-group">
-          <legend>Switch</legend>
-          <label class="cz-check"><input type="checkbox" id="power" checked> On</label>
-          <label for="room" class="cz-label">Surroundings</label>
+          <legend>Surroundings</legend>
+          <label for="room" class="cz-label">Light around the Stem</label>
           <select id="room"></select>
         </fieldset>
         <fieldset class="cz-group">

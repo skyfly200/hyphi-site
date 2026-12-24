@@ -156,6 +156,8 @@ const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.5
 const petalMat = new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, side: THREE.DoubleSide, emissive: 0x000000 });
 
 const stage = createStage({
+  // click the blooms on the model to switch the lights on and off (the Light panel has the same switch)
+  hotspots: { blooms: { hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { $("power").checked = !state.power; $("power").dispatchEvent(new Event("change", { bubbles: true })); stage.refreshInfo(); } } },
   partInfo: PART_INFO,
   state,
   floor: [260, 260, -0.2],

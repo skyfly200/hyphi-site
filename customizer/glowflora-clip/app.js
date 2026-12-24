@@ -30,6 +30,10 @@ const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id
 const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holographic", label: "Glossy holographic" }];
 const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
 const POSE_IDS = POSES.map(([id]) => id);
+// how far each pose bends when you click the stem through them, and the order the clicks go in
+const POSE_BEND = { straight: 0, curve: 0.5, s: 0.55, droop: 0.6, ship: 1 };
+const POSE_CYCLE = ["curve", "s", "droop", "straight", "ship"];
+const nextPose = () => POSE_CYCLE[(POSE_CYCLE.indexOf(state.pose) + 1) % POSE_CYCLE.length];
 const ROOMS = [["day", "Daylight"], ["dusk", "Dusk"], ["night", "Night"]];
 const ROOM_LIGHT = { day: 1, dusk: 0.6, night: 0.15 };
 // Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the effect LEDs are 5 mm through-hole parts.
@@ -190,7 +194,9 @@ const stage = createStage({
   // work the clip and the switch on the model: hover shows what a click does, a click or tap does it
   hotspots: {
     clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
-    switch: { hint: () => (state.power ? "Click to switch it off" : "Click to switch it on"), run: () => { $("power").checked = !state.power; $("power").dispatchEvent(new Event("change", { bubbles: true })); } },
+    switch: { hint: () => (state.power ? "Click to switch it off" : "Click to switch it on"), run: () => { state.power = !state.power; applySwitch(); applyGlow(); stage.refreshInfo(); } },
+    // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
+    stem: { hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
   animated: () => state.power && !!lightOf().animated && !reduceMotion.matches,
   tick: (t) => paintGlow(t),
@@ -508,8 +514,6 @@ function toggleClip() {
   const run = (now) => {
     const u = dur ? Math.min(1, (now - t0) / dur) : 1;
     state.clipOpen = from + (to - from) * (1 - (1 - u) ** 3);
-    $("clip-open").value = Math.round(state.clipOpen * 100);
-    $("clip-open-out").textContent = `${$("clip-open").value}%`;
     applyClipOpen();
     if (u < 1) clipAnim = requestAnimationFrame(run);
   };
@@ -867,27 +871,9 @@ function fillOptions() {
   }
   $("qty").max = catalogProduct?.maxQty ?? 10;
 }
-function syncBend() {
-  const fixed = state.pose === "straight" || state.pose === "ship";
-  $("bend").disabled = fixed;
-  $("bend-reason").hidden = !fixed;
-  $("bend-reason").textContent = fixed ? (state.pose === "ship" ? "The shipping bend is a fixed 90 degrees." : "A straight stem has no bend.") : "";
-  $("bend").value = Math.round(Number(state.bend) * 100);
-  $("bend-out").textContent = `${Math.round(Number(state.bend) * 100)}%`;
-}
 
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); renderSummary(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); renderSummary(); };
-$("pose").onchange = () => { state.pose = $("pose").value; syncBend(); buildStem(); renderSummary(); refit(false); };
-let bendFrame = 0;
-$("bend").oninput = () => {
-  state.bend = String($("bend").value / 100);
-  $("bend-out").textContent = `${$("bend").value}%`;
-  cancelAnimationFrame(bendFrame);
-  bendFrame = requestAnimationFrame(() => buildStem());
-};
-$("bend").addEventListener("change", () => refit(false));
-$("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $("clip-open-out").textContent = `${$("clip-open").value}%`; applyClipOpen(); };
 $("topper").onchange = () => { state.topper = $("topper").value; writeHash(); renderSummary(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); renderSummary(); featurePart(["front", "back"]); };
 let lenFrame = 0;
@@ -913,7 +899,6 @@ function featurePart(ids) {
   if (!b.isEmpty()) stage.focus(b.expandByScalar(18), 18);
 }
 $("light").onchange = () => { state.light = $("light").value; buildLight(); applyGlow(); writeHash(); renderSummary(); };
-$("power").onchange = () => { state.power = $("power").checked; applySwitch(); applyGlow(); };
 $("room").onchange = () => { state.room = $("room").value; applyGlow(); };
 setupShare($("share"), hash);
 
@@ -957,11 +942,9 @@ const stepper = createStepper({ stage, state, steps: STEPS, pad: 30, homeElevati
 readHash();
 checkChoices();
 writeHash();
-fillSelect($("pose"), POSES, state.pose);
 fillSelect($("room"), ROOMS, state.room);
 buildLight();
 fillOptions();
-syncBend();
 syncLen();
 applyCase();
 renderSummary();

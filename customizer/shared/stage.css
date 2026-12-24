@@ -292,3 +292,7 @@ body.cz { overscroll-behavior: none; }
 @media (prefers-reduced-motion: reduce) {
   .cz-panel, .cz-hero, .cz-quick, .cz-fold { transition: none !important; }
 }
+/* the hotspots' own buttons, for keyboards and screen readers: hidden until one takes the focus */
+.cz-spot-keys { position: absolute; z-index: 40; left: 50%; top: 9.5rem; transform: translateX(-50%); display: flex; gap: .4rem; }
+.cz-spot-keys button:not(:focus):not(:focus-visible) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cz-spot-keys button:focus { min-height: 36px; padding: .3rem .9rem; border-radius: 999px; background: var(--glass); border: 1px solid var(--mint); color: var(--text); white-space: nowrap; }

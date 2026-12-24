@@ -55,6 +55,8 @@ const writeHash = hash.write;
 const caseMat = new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 });
 const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 });
 const stage = createStage({
+  // click the bloom on the model to switch the lights on and off (the Light panel has the same switch)
+  hotspots: { ornament: { hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { $("power").checked = !state.power; $("power").dispatchEvent(new Event("change", { bubbles: true })); stage.refreshInfo(); } } },
   partInfo: PART_INFO,
   state,
   floor: [130, 70, -4.8],

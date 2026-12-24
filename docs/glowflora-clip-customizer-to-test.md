@@ -152,3 +152,11 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 - Each section with two or more groups shows one group at a time, with tabs at the top (arrow keys move between tabs). The Order row opens the summary tab.
 - Zoom to what a setting changes, and clicking the clip and switch on the model, work in every state. The sheet drags only by its handle, so it does not clash with the model.
 - Checked: Stem, Planter and Sprout at 390 x 844 and the Stem at 1300 x 850; no console errors; axe-core finds no violations in any mode.
+
+## Click the device instead of buttons (Dec 24, Skyler's yes)
+- Stem: click the clip to open or close it, the switch to turn it on or off, and the stem to bend it to the next pose (gentle curve, S curve, nodding, straight, bent to ship). The pose, bend, clip and On controls are gone from the settings. The pose is still a preview only.
+- Planter and Sprout: click the blooms to switch the lights on or off. The Lights button under the model is gone; the Light panel keeps its switch, because those lights are also switched from the app.
+- A soft holographic band passes over each part you can click, about 2.5 s after the model loads and then every 45 s, and stops on a part once you have used it. None with reduced motion.
+- Keyboard and screen readers: each clickable part has a button that stays hidden until it takes the focus, with the same words as the hover hint.
+- A click only counts when the pointer moves less than 6 px, so turning the model by drag never clicks a part.
+- Checked: hover hints, clicks, keyboard buttons and the shimmer on all three; the Stem at 390 x 844; no console errors; npm test passes.

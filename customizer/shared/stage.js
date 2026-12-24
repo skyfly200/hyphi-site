@@ -292,7 +292,7 @@ export function createStage(o) {
   let busyCount = 0;
   function busy(text) {
     if (text) { busyCount++; $("busy-text").textContent = text; $("busy").hidden = false; }
-    else if (--busyCount <= 0) { busyCount = 0; $("busy").hidden = true; }
+    else if (--busyCount <= 0) { busyCount = 0; $("busy").hidden = true; startShimmer?.(); }
   }
   function busyText(text) { if (busyCount) $("busy-text").textContent = text; }
   let retry = null;
@@ -454,13 +454,95 @@ export function createStage(o) {
     });
     canvas.addEventListener("pointerleave", () => { cancelAnimationFrame(hotFrame); setHot(null); });
   }
+  // Every hotspot has a button for keyboards and screen readers. The buttons are hidden until one takes the focus,
+  // so the screen shows only the model.
+  const spotButtons = {};
+  // "Click to open the clip" on the model is "Open the clip" on its button
+  const keyLabel = (id) => { const t = o.hotspots[id].hint().replace(/^(Click|Tap) to /, ""); return t[0].toUpperCase() + t.slice(1); };
+  function runSpot(id) {
+    o.hotspots[id].run();
+    shimmer.used.add(id);
+    // relabel once the action has settled (the clip takes a moment to open)
+    const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) b.textContent = keyLabel(k); };
+    requestAnimationFrame(relabel);
+    setTimeout(relabel, 500);
+  }
+  if (o.hotspots) {
+    const box = document.createElement("div");
+    box.className = "cz-spot-keys"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Work the model");
+    for (const id of Object.keys(o.hotspots)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = keyLabel(id);
+      b.onclick = () => runSpot(id);
+      spotButtons[id] = b;
+      box.append(b);
+    }
+    canvas.after(box);
+  }
+
+  // ---------------------------------------------------------------- shimmer: a holographic band passes over what you can click
+  // A hint, not a show: it runs once soon after the model loads and then now and then, and never again on a part that
+  // has been used. No shimmer with reduced motion.
+  const shimmer = { used: new Set(), patched: new Set(), axis: new THREE.Vector3(0.62, -0.35, 0.7).normalize(), timer: 0 };
+  function patchShimmer(m) {
+    if (shimmer.patched.has(m) || !m.isMeshStandardMaterial) return;
+    shimmer.patched.add(m);
+    m.userData.shim = { uShim: { value: new THREE.Vector4(0, 6, 0, 0) }, uShimAxis: { value: shimmer.axis } };
+    const prev = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, rr) => {
+      prev?.call(m, sh, rr);
+      Object.assign(sh.uniforms, m.userData.shim);
+      sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vShimW;")
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvShimW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vShimW;\nuniform vec4 uShim;\nuniform vec3 uShimAxis;")
+        .replace("#include <opaque_fragment>", `if (uShim.z > 0.0) {
+          float d = dot(vShimW, uShimAxis) - uShim.x;
+          vec3 holo = 0.5 + 0.5 * cos(6.2832 * (dot(vShimW, vec3(0.045, 0.03, 0.038)) + vec3(0.0, 0.33, 0.67)));
+          outgoingLight += holo * exp(-d * d / (uShim.y * uShim.y)) * uShim.z;
+        }
+        #include <opaque_fragment>`);
+    };
+    const key = m.customProgramCacheKey?.bind(m);
+    m.customProgramCacheKey = () => `${key ? key() : ""}|shim`;
+    m.needsUpdate = true;
+  }
+  function sweep(id, dur = 1100) {
+    return new Promise((done) => {
+      const mats = [...(parts[id]?.materials ?? [])];
+      mats.forEach(patchShimmer);
+      const b = new THREE.Box3().setFromObject(parts[id].group);
+      if (b.isEmpty()) return done();
+      const pts = [b.min, b.max, new THREE.Vector3(b.min.x, b.max.y, b.min.z), new THREE.Vector3(b.max.x, b.min.y, b.max.z),
+        new THREE.Vector3(b.min.x, b.min.y, b.max.z), new THREE.Vector3(b.max.x, b.max.y, b.min.z)].map((v) => v.dot(shimmer.axis));
+      const lo = Math.min(...pts), hi = Math.max(...pts), w = Math.max(3, (hi - lo) * 0.18), t0 = performance.now();
+      const step = (now) => {
+        const u = Math.min(1, (now - t0) / dur);
+        for (const m of mats) if (m.userData.shim) m.userData.shim.uShim.value.set(lo - w + (hi - lo + 2 * w) * u, w, 0.55 * Math.sin(Math.PI * u), 0);
+        dirty = true;
+        if (u < 1) requestAnimationFrame(step); else { for (const m of mats) if (m.userData.shim) m.userData.shim.uShim.value.z = 0; dirty = true; done(); }
+      };
+      requestAnimationFrame(step);
+    });
+  }
+  async function shimmerRound() {
+    if (reduceMotion.matches || document.hidden || state.mode === "how") return;
+    for (const id of Object.keys(o.hotspots ?? {})) {
+      if (shimmer.used.has(id) || !parts[id]?.ready || !parts[id].group.visible) continue;
+      await sweep(id);
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  function startShimmer() {
+    if (!o.hotspots || shimmer.timer) return;
+    shimmer.timer = setTimeout(function again() { shimmerRound(); shimmer.timer = setTimeout(again, 45000); }, 2500);
+  }
   canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
   canvas.addEventListener("pointerup", (e) => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
     if (state.mode !== "how") {
       const id = o.hotspots ? partAt(e.clientX, e.clientY) : null;
       if (id && o.hotspots[id]) {
-        o.hotspots[id].run();
+        runSpot(id);
         if (e.pointerType !== "touch") setHot(id, e.clientX, e.clientY);   // the hint now says what a click does next
       }
       return;

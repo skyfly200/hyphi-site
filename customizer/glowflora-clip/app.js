@@ -44,16 +44,17 @@ const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
 
 const PART_INFO = {
-  flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 60] },
+  flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 70] },
   led: { name: "Light", what: LIGHTS[0].what, explode: [0, 0, 30] },
-  calyx: { name: "Calyx", what: "A short piece of heat shrink that holds the base of the flower onto the stem. Under it, hot glue covers the solder joints where the stem leads meet the light.", explode: [0, 0, 15] },
-  stem: { name: "Stem", what: "Aluminium wire twisted with the red and black LED leads, all the way up to the flower, under black heat shrink. Turn on See through the case to see the wires inside. Bend it to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [0, 0, 6] },
+  calyx: { name: "Calyx", what: "For now, a second short piece of heat shrink that joins the stem to the base of the flower. Under it, hot glue covers the solder joints where the stem leads meet the light. A custom 3D printed calyx will replace it.", explode: [0, 0, 10] },
+  stem: { name: "Stem heat shrink", what: "Black heat shrink over the stem core, from the case to the flower. Bend the stem to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [16, 0, 0] },
   front: { name: "Front cover", what: "The printed front of the case, about 28 mm across, with the Hyphi logo and name set into its face. The stem leaves through a hole in its top.", explode: [0, -26, 0] },
   back: { name: "Back cover", what: "Slides onto rails on the front cover. Spring arms with small nubs snap it shut.", explode: [0, 20, 0] },
   switch: { name: "Switch cover", what: "A printed cap that slots onto the battery holder's slide switch through the top of the case. Slide it to turn the flower on and off.", explode: [0, -6, 16] },
-  holder: { name: "Battery holder", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch.", explode: [0, -6, 0] },
+  holder: { name: "Battery holder and stem core", what: "A stock CR2032 holder with a slide switch built in and red and black leads. The leads come straight out of the top of the holder and twist around the aluminium wire from where it bends up into the stem. Along the case the wire runs bare, and its end is glued to the base of the holder. The holder sits inside the case and the switch cover slots onto its switch. The holder comes with its leads, so the leads and the aluminium wire twisted around them form the bare core of the stem, all one part.", explode: [0, -6, 0] },
   battery: { name: "Coin cell", what: "One CR2032 lithium coin cell in the holder powers the light. Runtime is still being measured.", explode: [26, -10, -6] },
-  clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Hyphi Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 40, 0] },
+  clip: { name: "Alligator clip", what: "The same steel alligator hair clip as the Hyphi Sprout, stuck across the back with 3M foam tape. It sits at an angle, pointing away from the stem and clear of the switch. Squeeze the end to open it.", explode: [0, 46, 0] },
+  tape: { name: "3M foam tape", what: "A pad of 3M double-sided foam tape that holds the clip on the back cover.", explode: [0, 31, 0] },
 };
 
 // ---------------------------------------------------------------- state + URL
@@ -133,8 +134,34 @@ const grainTex = (() => {
   return t;
 })();
 
+// Take it apart in steps, like the Planter: each step moves the parts it takes off and shows only their labels.
+// Parts stay where they were moved, so the last step is the whole exploded view. The holder and stem core stay put.
+const STEPS = [
+  { title: "Put together", text: "The Stem as it ships, ready to bend. Press Next step to take it apart, one part at a time.", parts: [], tags: ["flower", "clip"] },
+  { title: "Cut off the calyx", text: "For now the calyx is a second piece of heat shrink over the joint between the stem and the flower. Under it, hot glue covers the solder joints. A custom 3D printed calyx will replace it.", parts: ["calyx"], elevation: 20 },
+  { title: "Pull the flower off the light", text: "The folded flower lifts off the light top. The light's legs are soldered to the red and black leads at the top of the stem.", parts: ["flower", "led"], elevation: 20 },
+  { title: "Slide off the stem heat shrink", text: "Under the black heat shrink is the stem core: the battery holder's own red and black leads, twisted around the aluminium wire.", parts: ["stem"], tags: ["stem", "holder"], focus: ["stem"], elevation: 18 },
+  { title: "Peel the clip off the back", text: "The alligator clip is stuck to the back cover with a pad of 3M foam tape.", parts: ["clip", "tape"], elevation: 26 },
+  { title: "Slide off the back cover", text: "It slides off the rails on the front cover. Spring arms with small nubs hold it shut.", parts: ["back"], elevation: 26 },
+  { title: "Take off the front cover and the switch cover", text: "The stem leaves through the hole in the top of the front cover. The switch cover slots onto the holder's slide switch.", parts: ["front", "switch"], elevation: 26 },
+  { title: "Take out the coin cell", text: "One CR2032 coin cell slides out of the holder.", parts: ["battery"], tags: ["battery", "holder"], elevation: 26 },
+];
+const LAST = STEPS.length - 1;
+const STEP_OF = {};
+STEPS.forEach((st, k) => st.parts.forEach((id) => (STEP_OF[id] = k)));
+/** where a part is at take-apart position t (the range's step number / 100): it moves out at its own step and stays */
+function explodeAt(id, t) {
+  const k = STEP_OF[id];
+  if (k == null) return { offset: [0, 0, 0], visible: true };
+  const out = Math.min(1, Math.max(0, t * 100 - (k - 1)));
+  return { offset: PART_INFO[id].explode.map((v) => v * out), visible: true };
+}
+const showTag = (id) => { const st = STEPS[Math.round(state.explode * 100)] ?? STEPS[0]; return (st.tags ?? st.parts).includes(id); };
+
 const stage = createStage({
   partInfo: PART_INFO,
+  explodeAt,
+  showTag,
   state,
   floor: [160, 120, -0.2],
   cameraStart: new THREE.Vector3(170, -330, 210),
@@ -158,7 +185,7 @@ const stage = createStage({
   },
 });
 const { scene, parts, busy, showError, applyExplode, applySelection, setMode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat, stemAlMat, stemRedMat, stemBlackMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat], battery: [cellMat], clip: [steelMat, tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -300,10 +327,16 @@ const clipJaw = new THREE.Group();
     m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.normalize());
     return m;
   };
-  // foam tape pad under the fixed jaw, on the case only
+  // foam tape pad under the fixed jaw, on the case only: its own part, so it lifts off the clip when taken apart
+  const tapeMount = new THREE.Group();
+  tapeMount.position.copy(mount.position);
+  tapeMount.rotation.copy(mount.rotation);
   const tape = new THREE.Mesh(new THREE.BoxGeometry(W + 2, TAPE, 24), tapeMat);
   tape.position.set(0, BACK_Y + TAPE / 2, -2);
-  mount.add(tape);
+  tapeMount.add(tape);
+  parts.tape.group.add(tapeMount);
+  parts.tape.anchor.set(-4, BACK_Y + TAPE, CASE_Z + 2);
+  parts.tape.ready = true;
   // fixed jaw on the tape
   mount.add(bar(new THREE.Vector3(0, Y0 + 0.3, HINGE.z - JAW), new THREE.Vector3(0, Y0 + 0.3, HINGE.z + LEVER)));
   for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
@@ -467,7 +500,7 @@ const legs = (xs, z0, z1, r = 0.22, mat = legMat) => xs.map((x) => {
 });
 // Solder joints and hot glue only exist on the assembled light: taken apart, each part shows on its own.
 let joints = [];
-scene.onBeforeRender = () => { const together = state.explode < 0.02; for (const m of joints) m.visible = together; };
+scene.onBeforeRender = () => { const together = state.explode * 100 < 1.05; for (const m of joints) m.visible = together; };
 function buildLight() {
   for (const c of [...lightBody.children]) { c.geometry?.dispose(); lightBody.remove(c); }
   const L = lightOf();
@@ -519,7 +552,7 @@ const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
 glowSprite.position.set(0, 0, 10);
 glowSprite.scale.setScalar(46);
 ledGroup.add(glowSprite);
-// The calyx is a short piece of heat shrink, shrunk over the two solder joints and the base of the flower. Shrunk, it
+// The calyx is, for now, a second short piece of heat shrink, shrunk over the two solder joints and the base of the flower. Shrunk, it
 // hugs what is under it: tight on the 3 mm stem, a soft swell over the joints, then up round the flower's point.
 const calyxMesh = (() => {
   const prof = [[STEM_R + 0.06, -13], [STEM_R + 0.16, -12.8], [STEM_R + 0.18, -10.5], [1.88, -8], [2.02, -6.2], [1.96, -4.4], [2.0, -2.6],
@@ -528,6 +561,7 @@ const calyxMesh = (() => {
   g.rotateX(Math.PI / 2);
   return new THREE.Mesh(g, calyxMat);
 })();
+// To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
 
 // ---------------------------------------------------------------- the posable stem
@@ -560,14 +594,15 @@ function buildStem() {
   stemMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, STEM_R, 12, false), stemMat);
   parts.stem.group.add(stemMesh);
   // the aluminium wire and the twisted red and black leads, all the way up inside the heat shrink
-  if (stemWires) { stemWires.traverse((m) => m.geometry?.dispose()); parts.stem.group.remove(stemWires); }
+  // the holder comes with its leads, so the core is part of the holder; the heat shrink slides off it
+  if (stemWires) { stemWires.traverse((m) => m.geometry?.dispose()); parts.holder.group.remove(stemWires); }
   stemWires = new THREE.Group();
   stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 240, 0.45, 6, false), stemAlMat));
   for (const [m, phase] of [[stemRedMat, 0], [stemBlackMat, Math.PI]]) {
     const pts = twistPoints(curve, 0, 1, LEAD_COIL, phase, LEAD_PITCH);
     stemWires.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 2, LEAD_R, 6, false), m));
   }
-  parts.stem.group.add(stemWires);
+  parts.holder.group.add(stemWires);
   const tip = curve.getPoint(1);
   const dir = curve.getTangent(1).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -580,9 +615,15 @@ function buildStem() {
   flowerGroup.position.addScaledVector(dir, 1);
   ledGroup.position.addScaledVector(dir, 1);
   // take apart along the stem's end, not straight up
-  PART_INFO.flower.explode = dir.clone().multiplyScalar(44).toArray();
-  PART_INFO.led.explode = dir.clone().multiplyScalar(24).toArray();
-  PART_INFO.calyx.explode = dir.clone().multiplyScalar(12).toArray();
+  // the light and the flower come well apart, so the light shows clear of the petals
+  PART_INFO.flower.explode = dir.clone().multiplyScalar(62).toArray();
+  PART_INFO.led.explode = dir.clone().multiplyScalar(26).toArray();
+  // the heat shrink slides off sideways, square to the stem, so the bare core shows beside it; the calyx goes the other way
+  const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir);
+  if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+  side.normalize();
+  PART_INFO.stem.explode = side.clone().multiplyScalar(16).toArray();
+  PART_INFO.calyx.explode = side.clone().multiplyScalar(-11).addScaledVector(dir, 3).toArray();
   parts.flower.anchor.copy(tip).addScaledVector(dir, 34).add(new THREE.Vector3(26, 0, 0));
   parts.led.anchor.copy(tip).addScaledVector(dir, 10);
   parts.calyx.anchor.copy(tip).addScaledVector(dir, -4);
@@ -739,6 +780,65 @@ async function setupCart() {
   }
 }
 
+// ---------------------------------------------------------------- take it apart, step by step
+let stepAnim = 0;
+function boxAtStep(k, ids) {
+  const keep = state.explode;
+  state.explode = k / 100;
+  applyExplode();
+  const b = new THREE.Box3();
+  for (const id of ids) if (parts[id].ready && parts[id].group.visible) b.expandByObject(parts[id].group);
+  state.explode = keep;
+  applyExplode();
+  return b;
+}
+function syncStepper() {
+  const k = Number($("explode").value), st = STEPS[k];
+  $("step-title").textContent = st.title;
+  $("step-text").textContent = st.text;
+  $("explode-out").textContent = `Step ${k} of ${LAST}`;
+  $("step-back").disabled = k === 0;
+  $("step-next").textContent = k === LAST ? "Put it back together" : "Next step";
+}
+function goToStep(k) {
+  k = Math.max(0, Math.min(LAST, Math.round(k)));
+  const from = state.explode * 100, t0 = performance.now();
+  const dur = reduceMotion.matches ? 0 : 550 * Math.min(3, Math.max(1, Math.abs(k - from)));
+  $("explode").value = k;
+  syncStepper();
+  // frame the parts this step is about, where they start and where they end up, with some of the Stem round them
+  if (k === 0) stage.focus(boxAtStep(0, Object.keys(PART_INFO)), 24);
+  else {
+    const st = STEPS[k], ids = st.focus ?? st.parts;
+    const b = boxAtStep(k, ids).union(boxAtStep(k - 1, ids));
+    const c = b.getCenter(new THREE.Vector3());
+    b.expandByPoint(c.clone().addScalar(30)).expandByPoint(c.clone().subScalar(30));
+    stage.focus(b, st.elevation);
+  }
+  cancelAnimationFrame(stepAnim);
+  const run = (now) => {
+    const u = dur ? Math.min(1, (now - t0) / dur) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    state.explode = (from + (k - from) * e) / 100;
+    applyExplode();
+    if (u < 1) stepAnim = requestAnimationFrame(run);
+  };
+  run(t0);
+  stage.refreshInfo();
+}
+$("explode").oninput = () => goToStep(Number($("explode").value));
+$("step-next").onclick = () => goToStep(Number($("explode").value) >= LAST ? 0 : Number($("explode").value) + 1);
+$("step-back").onclick = () => goToStep(Number($("explode").value) - 1);
+// the quick Take apart button takes off the next part each time it is pressed
+const quickApart = document.querySelector('[data-quick-range="explode"]');
+if (quickApart) quickApart.onclick = () => $("step-next").click();
+// tapping a part in the list goes to the step that takes it off
+$("parts").addEventListener("click", (e) => {
+  const id = e.target.closest("[data-part]")?.dataset.part;
+  if (id && Number($("explode").value) !== (STEP_OF[id] ?? LAST)) goToStep(STEP_OF[id] ?? LAST);
+});
+// leaving How it works puts it back together; keep the step text in line
+document.addEventListener("click", (e) => { if (e.target.closest("[data-open], #panel-back")) queueMicrotask(syncStepper); });
+
 // ---------------------------------------------------------------- start
 readHash();
 checkChoices();
@@ -752,6 +852,7 @@ renderSummary();
 applyFlower();
 applyClipOpen();
 setMode(state.mode);
+syncStepper();
 setupCart();
 stage.start();
 buildStem();

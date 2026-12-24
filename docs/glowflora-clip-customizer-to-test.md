@@ -122,3 +122,12 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 ### Needs a person
 - [ ] Real hover and tap on a phone and a mouse. Software WebGL cannot show real touch.
 - [ ] Is the hint pill easy to read over the model?
+
+## Take apart in steps (Dec 24, Skyler's notes)
+- How it works now takes the Stem apart in 7 steps, like the Planter, with Back and Next step buttons. Each step shows only the labels of the parts it takes off. Parts stay where they were moved, so step 7 is the whole exploded view.
+- Steps: cut off the calyx; pull the flower off the light; slide off the stem heat shrink; peel the clip off the back; slide off the back cover; take off the front cover and the switch cover; take out the coin cell.
+- The battery holder comes with its leads, so the holder, its leads and the aluminium wire twisted around them are one part: "Battery holder and stem core". The stem heat shrink is its own part and slides off sideways to show the bare core.
+- The calyx is a second piece of heat shrink, its own part, cut off to the other side. A printed calyx can replace it later in one place in the code.
+- The light and the flower come further apart. The hot glue shows until the light comes off.
+- The 3M foam tape is its own part, between the back cover and the clip.
+- Checked: no label overlaps at 1300 x 850 or 390 x 844 at any step, no console errors.

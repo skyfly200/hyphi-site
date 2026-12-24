@@ -45,7 +45,7 @@
     } catch { throw new Error('No connection. Check the internet and try again.'); }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && path !== 'session') { showGate(); throw new SignedOut('Please sign in again.'); }
-    if (!res.ok) throw Object.assign(new Error(data.error || `The shop answered with an error (${res.status}).`), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(data.error || `The shop answered with an error (${res.status}).`), { status: res.status, data });
     return data;
   }
 
@@ -70,6 +70,12 @@
   }
 
   /* ── Sign in ── */
+  const GOOGLE_SAYS = {
+    refused: 'That Google account is not allowed in this shop.', cancelled: 'Google sign-in was cancelled.',
+    expired: 'That sign-in took too long or started in another window. Try again.', off: 'Google sign-in is not set up yet.',
+    failed: 'Google sign-in did not work. Try again, or use your email and password.',
+  };
+  let google = false;   // the server says if it is set up
   const setupToken = () => new URLSearchParams(location.hash.slice(1)).get('setup');
   function showGate() {
     const setup = !!setupToken();
@@ -78,6 +84,7 @@
     $('gate-copy').textContent = setup ? 'Pick the email and password you will use here. This link works once.' : 'Sign in to manage orders.';
     $('gate-go').textContent = setup ? 'Save and sign in' : 'Sign in';
     $('password-hint').hidden = !setup;
+    $('gate-google').hidden = setup || !google;
     $('gate-sample').hidden = setup || !canSample;
     $('password').autocomplete = setup ? 'new-password' : 'current-password';
   }
@@ -312,7 +319,13 @@
   };
 
   api('session').then(({ email }) => (setupToken() ? showGate() : start(email)), (e) => {
+    google = !!e.data?.google;
     showGate();
+    const why = new URLSearchParams(location.search).get('google');
+    if (why) {
+      history.replaceState(null, '', location.pathname);
+      $('gate-msg').textContent = Object.hasOwn(GOOGLE_SAYS, why) ? GOOGLE_SAYS[why] : GOOGLE_SAYS.failed;
+    }
     if (e.status !== 401) $('gate-msg').textContent = e.message;
   });
 })();

@@ -4,6 +4,8 @@
 //   POST   session                      { email, password } sign in
 //   DELETE session                      sign out
 //   POST   setup                        { token, email, password } use a setup link
+//   GET    google                       off to Google's sign-in (lib/google.mjs)
+//   GET    google/callback              back from Google: signed in, or /admin/?google=<why not>
 //
 //   GET    summary                      orders per list, subscribers, campaign state
 //   GET    orders?view=pack             orders with items and designs (views: lib/orders.mjs VIEWS)
@@ -24,8 +26,8 @@
 //   GET    review                       people flagged for a decision (e.g. no welcome on record)
 //   POST   subscribers/review           { email, action: 'welcome' | 'dismiss' }
 //
-// Without DATABASE_URL every route answers 503. Everything but session and
-// setup needs a signed-in person, and every change must come from this site.
+// Without DATABASE_URL every route answers 503. Everything but session,
+// setup and google needs a signed-in person, and every change must come from this site.
 import { db } from './lib/db.mjs';
 import { brevoConfig, deleteContact } from './lib/brevo.mjs';
 import { ship, syncContact, syncUnsubscribe, sendCatchUpWelcome } from './lib/flows.mjs';
@@ -35,18 +37,45 @@ import { subscriberCounts, listSubscribers, eraseSubscriber, normalizeEmail, toC
 import { json, readBody } from './lib/http.mjs';
 import { batchState, setBatch } from './lib/batches.mjs';
 import { listDesigns, getDesign, designFile } from './lib/designs.mjs';
-import { signIn, signOut, useInvite, currentUser, sessionCookie, readCookie, sameOrigin } from './lib/auth.mjs';
+import { signIn, signInVerified, signOut, useInvite, currentUser, sessionCookie, readCookie, sameOrigin } from './lib/auth.mjs';
+import { googleConfig, startGoogle, finishGoogle, endFlow } from './lib/google.mjs';
 
 const LIST_STATUSES = new Set(['pending', 'confirmed', 'unsubscribed', 'bounced']);
 const isLive = (env) => /^(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? '');
 const slugOf = (s) => (/^[a-z0-9-]{1,60}$/.test(String(s ?? '')) ? String(s) : null);
 
+/** A redirect inside or out of the site, never cached, with any number of cookies. */
+function goTo(location, cookies = []) {
+  const headers = new Headers({ location, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });
+  for (const c of cookies) headers.append('set-cookie', c);
+  return new Response(null, { status: 302, headers });
+}
+
+/** Google sign-in. Returns a Response, or null when the path is something else. */
+async function google(req, path, { db, env, fetch }) {
+  if (req.method !== 'GET' || (path !== 'google' && path !== 'google/callback')) return null;
+  const config = googleConfig(env);
+  if (!config) return goTo('/admin/?google=off');
+  if (path === 'google') {
+    const { location, cookie } = startGoogle(req, config);
+    return goTo(location, [cookie]);
+  }
+  try {
+    const { token } = await signInVerified(db, await finishGoogle(req, config, { fetch }));
+    return goTo('/admin/', [endFlow(), sessionCookie(token)]);
+  } catch (err) {
+    // This is a page visit, not a call from admin.js, so every end is a redirect.
+    console.warn('[admin] google sign-in:', err?.name, err?.code ?? '', err?.message);
+    return goTo(`/admin/?google=${err?.name === 'GoogleStop' ? err.why : 'failed'}`, [endFlow()]);
+  }
+}
+
 /** Sign-in, sign-out and setup. Returns a Response, or null when the path is something else. */
-async function session(req, path, db) {
+async function session(req, path, { db, env }) {
   const token = readCookie(req.headers.get('cookie'));
   if (path === 'session' && req.method === 'GET') {
     const user = await currentUser(db, token);
-    return user ? json({ email: user.email }) : json({ error: 'Signed out' }, 401);
+    return user ? json({ email: user.email }) : json({ error: 'Signed out', google: !!googleConfig(env) }, 401);
   }
   if (path === 'session' && req.method === 'DELETE') {
     await signOut(db, token);
@@ -166,12 +195,12 @@ export async function route(req, { db, brevo, env }) {
   return json({ error: 'Not found' }, 404);
 }
 
-/** The whole request: origin check, sign-in, then the route. `deps` is { db, brevo, env }. */
+/** The whole request: origin check, sign-in, then the route. `deps` is { db, brevo, env } and, in tests, a stand-in `fetch` for Google. */
 export async function handle(req, deps) {
   try {
     if (req.method !== 'GET' && !sameOrigin(req)) return json({ error: 'Open the admin page and try again' }, 403);
     const path = new URL(req.url).pathname.replace(/^\/api\/admin\/?/, '');
-    const answer = await session(req, path, deps.db);
+    const answer = await google(req, path, deps) ?? await session(req, path, deps);
     if (answer) return answer;
     if (!(await currentUser(deps.db, readCookie(req.headers.get('cookie'))))) return json({ error: 'Signed out' }, 401);
     return await route(req, deps);

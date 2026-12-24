@@ -139,6 +139,10 @@ The table `product_terms` holds the brand's own terms for each product (line, fo
 `/admin/` needs a personal sign-in: email and password, then a cookie for 30 days (`lib/auth.mjs`). Five wrong passwords lock the account for 15 minutes.
 
 - **First sign-in, or a forgotten password:** `DATABASE_URL=... SITE_URL=https://hyphi.art npm run admin:invite` prints a setup link. It works once, for 7 days. The link is a key to the shop. Do not post it.
+- **Continue with Google** (`lib/google.mjs`): Google's OpenID Connect code flow, with state, nonce and PKCE. The server asks Google who it is, and only a verified address on the `ADMIN_EMAILS` list gets in. Anyone else gets a plain refusal, and no account is made. The same address is the same account as the email login, which stays as the backup. The button hides until all three settings below are in Netlify.
+  - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a "Web application" client in the Google Cloud console, `ADMIN_EMAILS` as a comma-separated list.
+  - Google returns only to addresses registered on that client, letter for letter: `<site>/api/admin/google/callback` for `https://hyphi.art` and for each preview that needs it, such as `https://deploy-preview-19--hyphi.netlify.app`. Another preview needs its own line there.
+  - Taking an address off the list stops new Google sign-ins. It does not end a session that is open, and it does not touch the email login.
 - **Sample orders:** `/admin/?sample` shows the page with made-up orders (`admin/sample.js`). It works on previews without a database, and is off on hyphi.art.
 - **Orders:** To pack, Packed, Shipped, Refunded, Not paid. Each item shows its design, "Open in 3D" and "Design file". "Ship and email buyer" sends the shipping email once. Refunds are made in Stripe; the order links there.
 - **Pre-orders:** a paid order with a pre-order item waits here and cannot be packed or shipped until it is released, one order or a whole product at a time. It also shows how many confirmed subscribers asked about each product. This works while no product is on pre-order. To open pre-orders for a product, set its status to `preorder` in `catalog.json`.

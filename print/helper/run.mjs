@@ -28,7 +28,8 @@ const STUDIO = WIN ? 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe'
 
 /** What the shop knows about a job -> a file name that says which plate and roll it needs. */
 export function fileName(job, labels) {
-  const words = [job.title, labels.colors[job.color]?.name, labels.plates[job.plate]].filter(Boolean).join(', ');
+  const colors = [job.color, job.accent].map(c => labels.colors[c]?.name).filter(Boolean).join(' and ');
+  const words = [`${job.title}${job.count > 1 ? ` x${job.count}` : ''}`, colors, labels.plates[job.plate]].filter(Boolean).join(', ');
   return `${String(job.id).padStart(4, '0')} ${words.replace(/[^\w ,.-]/g, '')}.gcode.3mf`;
 }
 const idOf = (name) => Number(name.match(/^(\d+) .*\.gcode\.3mf$/)?.[1] ?? NaN);

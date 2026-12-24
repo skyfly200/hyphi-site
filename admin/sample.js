@@ -5,6 +5,8 @@ import samplePrint from './print-sample.js';
 const DESIGNS = {
   clipA: {"id":"emwqh6ajpgy2mm64","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"textured","light":"double","topper":"lily"},"details":[{"key":"color","label":"Flower color","text":"White","role":"option"},{"key":"finish","label":"Flower finish","text":"Textured","role":"option"},{"key":"light","label":"Light","text":"Double-ended filament","role":"option"},{"key":"topper","label":"Flower top","text":"Folded lily","role":"option"}]},
   clipB: {"id":"h7sdrp9vk4tey1k0","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"red","finish":"glossy","light":"rgb","topper":"lily"},"details":[{"key":"color","label":"Flower color","text":"Red","role":"option"},{"key":"finish","label":"Flower finish","text":"Glossy","role":"option"},{"key":"light","label":"Light","text":"5 mm color-cycling LED","role":"option"},{"key":"topper","label":"Flower top","text":"Folded lily","role":"option"}]},
+  clipC: {"id":"68xcp6w7de4myyjg","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"textured","light":"chase","topper":"lily","case":"black-purple","len":110},"details":[{"key":"color","label":"Flower color","text":"White","role":"option"},{"key":"finish","label":"Flower finish","text":"Textured","role":"option"},{"key":"light","label":"Light","text":"5 mm animated LED","role":"option"},{"key":"topper","label":"Flower top","text":"Folded lily","role":"option"},{"key":"case","label":"Case color","text":"Black with purple logo","role":"option"},{"key":"len","label":"Stem length","text":"110 mm","role":"build"}]},
+  clipD: {"id":"3eqpkgcfex0nepyw","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"glossy","light":"double","topper":"lily","case":"gray-white","len":80},"details":[{"key":"color","label":"Flower color","text":"White","role":"option"},{"key":"finish","label":"Flower finish","text":"Glossy","role":"option"},{"key":"light","label":"Light","text":"Double-ended filament","role":"option"},{"key":"topper","label":"Flower top","text":"Folded lily","role":"option"},{"key":"case","label":"Case color","text":"Gray with white logo","role":"option"},{"key":"len","label":"Stem length","text":"80 mm","role":"build"}]},
   sprout: {"id":"9k78v3cx8pq21fvt","slug":"smart-sprout","name":"Hyphi Sprout","settings":{"solid":"dodeca","seed":"midnight garden","look":4,"pattern":"hyphae","opattern":"voronoi","case":"violet","stem":"mint"},"details":[{"key":"solid","label":"Bloom shape","text":"Dodecahedron","role":"option"},{"key":"seed","label":"Seed","text":"midnight garden","role":"build"},{"key":"look","label":"Look","text":"4","role":"build"},{"key":"pattern","label":"Case texture","text":"Hyphae","role":"build"},{"key":"opattern","label":"Window pattern","text":"Voronoi","role":"build"},{"key":"case","label":"Case color","text":"Violet","role":"preview"},{"key":"stem","label":"Stem color","text":"Mint","role":"preview"}]},
   home: {"id":"2vh5x2qrx2p1s2cj","slug":"glow-flora-home","name":"Hyphi Planter","settings":{"blooms":"3","pot":"black","seed":"creek stones","look":1,"sp":"pebbles","tp":"auto","size":3,"depth":0.6,"paper":"gold"},"details":[{"key":"blooms","label":"Blooms","text":"3 blooms","role":"option"},{"key":"pot","label":"Pot","text":"Matte black","role":"option"},{"key":"seed","label":"Seed","text":"creek stones","role":"build"},{"key":"look","label":"Look","text":"1","role":"build"},{"key":"sp","label":"Side pattern","text":"Pebbles","role":"build"},{"key":"tp","label":"Top pattern","text":"Chosen by the seed","role":"build"},{"key":"size","label":"Pattern size","text":"3.0x","role":"build"},{"key":"depth","label":"Groove depth","text":"0.6 mm","role":"build"},{"key":"paper","label":"Petal paper","text":"Iridescent gold","role":"preview"}]},
 };
@@ -23,12 +25,16 @@ const order = (id, days, status, who, items, more = {}) => ({
   waiting: items.some(i => i.preorder), items, ...more,
 });
 const orders = [
+  order(14, 0.05, 'paid', 'Ash', [item(DESIGNS.clipC, 3, 3000)]),
+  order(13, 0.08, 'paid', 'Remy', [item(DESIGNS.clipD, 1, 3000), item(DESIGNS.clipC, 1, 3000)]),
   order(12, 0.1, 'paid', 'Robin', [item(DESIGNS.clipA, 2, 3000)]),
   order(11, 1, 'paid', 'Kai', [item(DESIGNS.clipB, 1, 3000)], { notes: 'Gift. Leave the price out of the box.' }),
   order(10, 2, 'paid', 'Alex', [item(DESIGNS.sprout, 1, 19900, true)]),
   order(9, 3, 'paid', 'Sam', [item(DESIGNS.sprout, 2, 19900, true)]),
   order(8, 5, 'fulfilled', 'Jules', [item(DESIGNS.clipA, 1, 3000)]),
   order(7, 9, 'shipped', 'Noor', [item(DESIGNS.clipB, 3, 3000)], { tracking_carrier: 'USPS', tracking_number: 'SAMPLE-TRACKING' }),
+  order(6, 10, 'paid', 'Lane', [item(DESIGNS.clipA, 1, 3000)]),
+  order(5, 11, 'paid', 'Drew', [item(DESIGNS.clipA, 1, 3000)]),
 ];
 const VIEWS = {
   pack: o => o.status === 'paid' && !o.waiting, preorder: o => o.status === 'paid' && o.waiting,
@@ -55,7 +61,7 @@ const print = samplePrint(orders);
 /** Answers the page's calls like /api/admin/* does. */
 export default async function sample(path, body) {
   const [name, query = ''] = path.split('?');
-  if (name === 'print' || name.startsWith('print/')) return print(name, body);
+  if (/^(print|work)(\/|$)/.test(name)) return print(name, body);
   if (name === 'session') return { email: 'sample@example.com' };
   if (name === 'summary') {
     return {

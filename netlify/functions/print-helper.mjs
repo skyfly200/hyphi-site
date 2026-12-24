@@ -1,7 +1,8 @@
 // /api/print-helper/*  (print/helper/run.mjs on Skyler's PC -> us)
 //
 //   POST next                 -> { job, keep, labels }  claims the next file to slice
-//   POST jobs/:id/sliced      { sha256, seconds, grams, layers, slicer, warnings }
+//                                a job with spec.parts is one plate with several pieces
+//   POST jobs/:id/sliced      { sha256, seconds, grams, accentGrams, layers, slicer, warnings }
 //   POST jobs/:id/failed      { error }
 //   POST jobs/:id/lost        the sliced file is gone from the PC
 //

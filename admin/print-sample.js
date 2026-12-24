@@ -1,7 +1,8 @@
 // Made-up print queue for /admin/?sample. It runs the shop's own rules
 // (print/plan.mjs) on the sample orders, in this tab only. No PC helper is
 // connected, so nothing gets sliced; one file is shown as sliced already.
-import { ACTIONS, allowed, jobsFor, labels, printFiles, settleHolds, testJob } from '../print/plan.mjs';
+// The Work tab (print/batch.mjs) gets its facts from here too.
+import { combine, filamentOf, jobsFor, labels, moves, printFiles, settleHolds, split, testJob, tidyRuns } from '../print/plan.mjs';
 
 const iso = (minutesAgo = 0) => new Date(Date.now() - minutesAgo * 60000).toISOString();
 
@@ -9,13 +10,16 @@ export default function samplePrint(orders) {
   const jobs = [], approved = new Map();
   let ids = 0, rolls = 0;
   const parts = printFiles();
-  approved.set(parts[0].files[0].sha256, iso(3000));   // the flower sheet; the case still waits for its fit test
+  for (const p of parts) approved.set(p.files[0].sha256, iso(3000));   // as if both had passed their test print
   const filaments = [
-    { color: 'white', name: 'Inland White', material: 'PLA', grams_left: 830, slot: 2 },
-    { color: 'red', name: 'Inland True Red', material: 'PLA', grams_left: 2, slot: 3 },
+    { color: 'gray', name: 'Sample gray', material: 'PLA', grams_left: 650, slot: 1 },
+    { color: 'white', name: 'Sample white', material: 'PLA', grams_left: 830, slot: 2 },
+    { color: 'red', name: 'Sample red', material: 'PLA', grams_left: 2, slot: 3 },
+    { color: 'black', name: 'Sample black', material: 'PLA', grams_left: 900, slot: null },
+    { color: 'purple', name: 'Sample light purple', material: 'PLA', grams_left: 400, slot: null },
   ].map(f => ({ id: ++rolls, ...f }));
   const add = (j, more = {}) => {
-    const row = { id: ++ids, order_item_id: null, order_id: null, piece: 1, quantity: 1, product: null, state: 'queued', hold: null, priority: 0,
+    const row = { id: ++ids, order_item_id: null, order_id: null, piece: 1, quantity: 1, product: null, state: 'queued', hold: null, priority: 0, run: null, product_slug: null,
       print_tries: 0, slice_tries: 0, sliced: null, error: null, started_at: null, finished_at: null, created_at: iso(), ...j, file: j.spec.file?.name ?? null, ...more };
     jobs.push(row);
     return row;
@@ -29,30 +33,41 @@ export default function samplePrint(orders) {
       o.items.forEach((i, n) => {
         const line = o.id * 100 + n;
         if (jobs.some(j => j.order_item_id === line)) return;
-        for (let piece = 1; piece <= i.qty; piece++) for (const j of jobsFor({ slug: i.slug, name: i.name, choices: i.settings })) add(j, { order_item_id: line, order_id: o.id, piece, quantity: i.qty, product: i.name });
+        for (let piece = 1; piece <= i.qty; piece++) for (const j of jobsFor({ slug: i.slug, name: i.name, choices: i.settings })) add(j, { order_item_id: line, order_id: o.id, piece, quantity: i.qty, product: i.name, product_slug: i.slug });
       });
     }
-    for (const c of settleHolds(jobs, { approved, filaments })) Object.assign(jobs.find(j => j.id === c.id), { state: c.state, hold: c.hold });
+    save(settleHolds(jobs, { approved, filaments }));
+    save(tidyRuns(jobs));
   }
+  function save(changes) { for (const c of changes) Object.assign(jobs.find(j => j.id === c.id), c); }
   sync();
+  // Two older orders are further along: one is printed, one only needs its box.
+  const done = [], times = {}, steps = ['stem-fold', 'stem-solder', 'stem-shrink', 'stem-case'];
+  for (const j of jobs) if ([5, 6].includes(j.order_id)) Object.assign(j, { state: 'done', hold: null, finished_at: iso(600) });
+  for (const step of steps) done.push({ item: 500, piece: 1, step });
   const white = jobs.find(j => j.part === 'flower' && j.color === 'white');
   if (white) Object.assign(white, { state: 'ready', hold: null, sliced: { layers: 2, slicer: 'BambuStudio 02.09.02.62', warnings: [] } });
 
   function run(name, body) {
     const [, id, action] = name.match(/^print\/jobs\/(\d+)\/(\w+)$/) ?? [];
     if (id) {
-      const j = jobs.find(x => x.id === Number(id));
-      if (!j || !allowed(j, action)) throw new Error('This print has moved on. The list is up to date now.');
-      const a = ACTIONS[action], to = a.to(j);
-      if (a.uses) { const r = filaments.filter(f => f.color === j.color).sort((x, y) => (y.slot != null) - (x.slot != null))[0]; if (r) r.grams_left = Math.max(0, r.grams_left - j.grams); }
-      Object.assign(j, { state: to, hold: to !== 'held' ? null : action === 'hold' ? 'manual' : j.hold, error: action === 'fail' ? body.reason || null : ['hold', 'first'].includes(action) ? j.error : null });
-      if (action === 'fail') j.print_tries++;
-      if (action === 'first') j.priority = top();
-      if (a.drop) j.sliced = null;
-      if (['done', 'failed', 'cancelled'].includes(to)) j.finished_at = iso();
+      const list = moves(jobs, Number(id), action, body);
+      if (!list) throw new Error('This print has moved on. The list is up to date now.');
+      const first = action === 'first' ? top() : null;
+      for (const m of list) {
+        const j = m.job;
+        if (m.uses) for (const f of filamentOf(j)) { const r = filaments.filter(x => x.color === f.color).sort((x, y) => (y.slot != null) - (x.slot != null))[0]; if (r) r.grams_left = Math.max(0, r.grams_left - f.grams); }
+        Object.assign(j, { state: m.to, hold: m.hold, error: m.failed ? body.reason || null : ['hold', 'first'].includes(action) ? j.error : null });
+        if (m.failed) j.print_tries++;
+        if (first) j.priority = first;
+        if (m.drop) j.sliced = null;
+        if (m.leave) j.run = null;
+        if (['done', 'failed', 'cancelled'].includes(m.to)) j.finished_at = iso();
+      }
       return {};
     }
-    if (name === 'print/test') return add(testJob(body.slug, body.part, body.whole), { priority: top() });
+    if (name === 'print/plate') { save(body.run != null ? split(jobs, body.run) : combine(jobs, body.ids)); return {}; }
+    if (name === 'print/test') return add(testJob(body.slug, body.part, body.whole), { priority: top(), product_slug: body.slug });
     if (name === 'print/files') { if (body.approved) approved.set(body.sha256, iso()); else approved.delete(body.sha256); return {}; }
     if (name === 'print/key') return { key: 'hph_sample-only-this-opens-nothing' };
     if (name === 'print/filaments') {
@@ -68,7 +83,27 @@ export default function samplePrint(orders) {
     throw new Error('The sample does not have that.');
   }
 
+  /** The Work tab: the same facts as lib/work.mjs, from the sample orders. */
+  function work(name, body) {
+    if (name === 'work/times') { if (body.minutes === '' || body.minutes == null) delete times[body.step]; else times[body.step] = Number(body.minutes); return {}; }
+    if (name === 'work/steps') {
+      for (const p of body.pieces) {
+        const at = done.findIndex(d => d.item === p.item && d.piece === p.piece && d.step === body.step);
+        if (body.done === false) { if (at >= 0) done.splice(at, 1); } else if (at < 0) done.push({ ...p, step: body.step });
+      }
+      return {};
+    }
+    const { jobs: queue, filaments: rolls, labels: names } = answer('print'), open = orders.filter(o => o.status === 'paid' && !o.waiting);
+    return {
+      jobs: queue, filaments: rolls, labels: names, done: done.map(d => ({ ...d })), times: { ...times },
+      items: [...open].reverse().flatMap(o => o.items.map((i, n) => ({ id: o.id * 100 + n, order_id: o.id, slug: i.slug, name: i.name, quantity: i.qty, choices: i.settings }))),
+      printed: jobs.filter(j => j.state === 'done' && j.order_item_id != null).map(j => ({ item: j.order_item_id, piece: j.piece, part: j.part })),
+      orders: [...[...open].reverse(), ...orders.filter(o => o.status === 'fulfilled')],
+    };
+  }
+
   const answer = (name, body) => {
+    if (name.startsWith('work')) return work(name, body);
     if (name !== 'print') return run(name, body);
     sync();
     return {
@@ -77,6 +112,6 @@ export default function samplePrint(orders) {
       filaments: filaments.map(f => ({ ...f })), helper: null, labels: labels(),
     };
   };
-  answer.count = () => jobs.filter(j => ['ready', 'failed'].includes(j.state)).length;
+  answer.count = () => new Set(jobs.filter(j => ['ready', 'failed'].includes(j.state)).map(j => j.run ?? j.id)).size;
   return answer;
 }

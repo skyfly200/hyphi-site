@@ -6,6 +6,7 @@ import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fullPreset } from './profiles.mjs';
 import { checkSliced, setPrinterModel } from './check.mjs';
+import { writePlate } from './plate.mjs';
 
 export const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 
@@ -70,27 +71,30 @@ function run(studio, args, cwd, { timeout, settle }) {
 
 /**
  * spec (made by the shop, see lib/print.mjs): { file: {name, sha256}, machine, modelId, nozzle, bed,
- *   bedType, process, settings, material, filament, hex, arrange }
- * Returns { data, sha256, seconds, grams, layers, warnings, slicer }.
+ *   bedType, process, settings, material, filament, hex, arrange,
+ *   parts?: [{ file, count }] for several pieces on one plate, accent?: { hex, parts } for a second color }
+ * Returns { data, sha256, seconds, grams, accentGrams, layers, warnings, slicer }.
  */
 export async function sliceJob(spec, { studio, profiles, files, timeout = 600_000, settle = 5000, keep = false }) {
   profiles ??= profilesOf(studio);
-  const input = findFile(files, spec.file);
+  const several = spec.parts ?? (spec.accent && [{ file: spec.file, count: 1 }]);
+  const input = several ? several.map(p => ({ path: findFile(files, p.file), count: p.count })) : findFile(files, spec.file);
   const dir = mkdtempSync(join(tmpdir(), 'hyphi-print-'));
   try {
     const put = (name, preset) => { const p = join(dir, `${name}.json`); writeFileSync(p, JSON.stringify(preset)); return p; };
     const machine = put('machine', fullPreset(profiles, 'machine', spec.machine));
     const process = put('process', fullPreset(profiles, 'process', spec.process, spec.settings));
-    const filament = put('filament', fullPreset(profiles, 'filament', spec.filament, { filament_colour: [spec.hex] }));
+    const rolls = [spec.hex, spec.accent?.hex].filter(Boolean).map((hex, i) => put(`filament-${i + 1}`, fullPreset(profiles, 'filament', spec.filament, { filament_colour: [hex] })));
+    const plate = several && writePlate(dir, input, spec.accent?.parts);
     // The output name must be relative to the working folder: a full path makes the export fail on Windows.
-    const result = await run(studio, ['--load-settings', `${machine};${process}`, '--load-filaments', filament,
-      '--curr-bed-type', spec.bedType, '--arrange', spec.arrange ? '1' : '0', '--slice', '0', '--outputdir', dir,
-      '--export-3mf', 'job.gcode.3mf', input], dir, { timeout, settle });
+    const result = await run(studio, ['--load-settings', `${machine};${process}`, '--load-filaments', rolls.join(';'),
+      '--curr-bed-type', spec.bedType, ...(plate ? ['--load-assemble-list', plate.list] : ['--arrange', spec.arrange ? '1' : '0']), '--slice', '0', '--outputdir', dir,
+      '--export-3mf', 'job.gcode.3mf', ...(plate ? [] : [input])], dir, { timeout, settle });
     if (result.return_code !== 0) throw new Error(`Bambu Studio: ${result.error_string || `error ${result.return_code}`}`);
     const out = join(dir, 'job.gcode.3mf');
     if (!existsSync(out) || !statSync(out).size) throw new Error('Bambu Studio wrote no file.');
     const data = setPrinterModel(readFileSync(out), spec.modelId);
-    const { problems, ...facts } = checkSliced(data, spec);
+    const { problems, ...facts } = checkSliced(data, { ...spec, objects: plate?.objects });
     if (problems.length) throw new Error(problems.join(' '));
     return { data, sha256: sha256(data), ...facts };
   } finally { if (!keep) rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); }

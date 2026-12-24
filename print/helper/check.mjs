@@ -44,8 +44,8 @@ function extent(gcode) {
 }
 
 /**
- * want: { machine, modelId, nozzle, bedType, material, bed: [x, y, z] }
- * Returns { problems: [], seconds, grams, layers, box, warnings, slicer }.
+ * want: { machine, modelId, nozzle, bedType, material, hex, bed: [x, y, z], accent?: { hex }, objects? }
+ * Returns { problems: [], seconds, grams, accentGrams, layers, box, warnings, slicer }.
  */
 export function checkSliced(file, want) {
   const problems = [], zip = readZip(file);
@@ -66,8 +66,13 @@ export function checkSliced(file, want) {
 
   const used = [...xml.matchAll(/<filament [^>]*>/g)].map(([f]) => ({
     type: f.match(/ type="([^"]*)"/)?.[1], color: f.match(/ color="([^"]*)"/)?.[1], grams: Number(f.match(/ used_g="([^"]*)"/)?.[1]) }));
-  if (used.length !== 1) problems.push(`It uses ${used.length} filaments. A job uses one.`);
-  else same('The material', used[0].type, want.material);
+  const colors = want.accent ? [want.hex, want.accent.hex] : [want.hex];
+  if (used.length !== colors.length) problems.push(`It uses ${used.length} filaments, not ${colors.length}.`);
+  else used.forEach((f, i) => {
+    same('The material', f.type, want.material);
+    if (want.accent) same(`Color ${i + 1}`, f.color?.toUpperCase(), colors[i]?.toUpperCase());
+  });
+  if (want.objects) same('The number of parts', [...xml.matchAll(/<object [^>]*>/g)].length, want.objects);
 
   const seconds = Number(meta(xml, 'prediction')) || 0, grams = Number(meta(xml, 'weight')) || 0;
   const layers = Number(gcode.match(/^; total layer number: (\d+)/m)?.[1]) || 0;
@@ -80,5 +85,5 @@ export function checkSliced(file, want) {
 
   // Time-lapse notices say nothing about the print.
   const warnings = [...new Set([...xml.matchAll(/<warning msg="([^"]*)"/g)].map(m => m[1]).filter(m => !m.includes('timelapse')))];
-  return { problems, seconds, grams, layers, box, warnings, slicer: gcode.match(/^; (BambuStudio [\d.]+)/m)?.[1] ?? null };
+  return { problems, seconds, grams, ...(want.accent && { accentGrams: used[1]?.grams }), layers, box, warnings, slicer: gcode.match(/^; (BambuStudio [\d.]+)/m)?.[1] ?? null };
 }

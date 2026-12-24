@@ -175,7 +175,7 @@ On an order in "To pack" or "Packed" (`lib/labels.mjs`, migration 005):
 - A label needs the full ship-from address in Netlify: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE` and `SHIP_FROM_ZIP`. The address is printed on the label.
 - Orders to Canada need a customs form that a person signs. Buy those labels on easypost.com and paste the tracking number.
 - For real labels (Skyler): a production EasyPost key in Netlify and a payment method on the EasyPost account.
-- Migration 005 is on the preview database only (Dec 23). Apply it to the main database before go-live, because the order pages read its columns.
+- Migration 005 is on both databases, preview and main (Dec 23).
 
 ## Analytics
 

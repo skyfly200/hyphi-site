@@ -108,7 +108,7 @@ export default function printTab({ h, api, action, show, toast, when, ref, plura
         const left = h('input', { type: 'number', min: 0, max: 10000, step: 1, inputMode: 'numeric', value: r ? Math.round(r.grams_left) : '', placeholder: '1000' });
         const slot = h('select', {}, opt([['', 'Not loaded'], [1, 'Slot 1'], [2, 'Slot 2'], [3, 'Slot 3'], [4, 'Slot 4']], r?.slot));
         const send = (more, said) => async () => { await api('print/filaments', { id: r?.id, color: color.value, material: material.value, name: name.value, grams: left.value, slot: slot.value, ...more }); await show(); return said; };
-        return h('div', {}, h('label', { className: 'field' }, 'Roll', name), h('div', { className: 'pair' }, h('label', { className: 'field' }, 'Color', color), h('label', { className: 'field' }, 'Material', material)),
+        return h('div', { className: 'stack' }, h('label', { className: 'field' }, 'Roll', name), h('div', { className: 'pair' }, h('label', { className: 'field' }, 'Color', color), h('label', { className: 'field' }, 'Material', material)),
           h('div', { className: 'pair' }, h('label', { className: 'field' }, 'Grams left', left), h('label', { className: 'field' }, 'AMS Lite', slot)),
           h('div', { className: 'row' }, action(r ? 'Save' : 'Add the roll', send({}, r ? 'Saved' : 'Added'), { primary: true }), r ? action('Remove', send({ remove: true }, 'Removed'), { confirm: 'Remove this roll?' }) : null));
       };

@@ -126,3 +126,4 @@ details.more > div { display: grid; gap: .6rem; }
 .file { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
 .pair { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; }
 .steps { padding-left: 1.3rem; color: var(--sub); font-size: .92rem; display: grid; gap: .3rem; }
+.stack { display: grid; gap: .6rem; }

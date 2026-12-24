@@ -139,7 +139,10 @@
     try {
       const fresh = refresh();   // the views show counts from it
       const [nodes] = await Promise.all([VIEWS[id](fresh), fresh]);
-      if (mine === drawing) view.replaceChildren(...nodes.flat().filter(Boolean));
+      if (mine === drawing) {
+        view.replaceChildren(...nodes.flat().filter(Boolean));
+        view.querySelector('.seg [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     } catch (e) {
       if (e instanceof SignedOut || mine !== drawing) return;
       view.replaceChildren(h('div', { className: 'empty error' }, h('b', {}, 'This did not load'), h('p', {}, e.message), h('p', {}, action('Try again', show))));
@@ -170,7 +173,7 @@
     return [...made.map(d => ({ ...d, choice: known(d) })), ...later];
   }
   const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${[c.swatch].flat().length > 1 ? `linear-gradient(90deg, ${c.swatch[0]} 50%, ${c.swatch[1]} 50%)` : [c.swatch].flat()[0]}` }) : null);
-  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later).map(d => d.text).join(' · ');
+  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later && !(d.key === 'look' && d.text === '1')).map(d => (d.key === 'look' ? `Look ${d.text}` : d.text)).join(' · ');
   function specs(slug, details) {
     const made = picked(slug, details), seen = (details ?? []).filter(d => d.role === 'preview');
     const li = (d) => h('li', {}, h('b', {}, `${d.label} `), d.text);
@@ -273,7 +276,7 @@
     return kids;
   }
   const stateTags = (o) => h('span', { className: 'row' },
-    h('span', { className: `tag${o.waiting ? ' wait' : ''}` }, o.waiting ? 'Waiting pre-order' : STATUS[o.status] ?? o.status),
+    h('span', { className: `tag${o.waiting ? ' wait' : ''}` }, o.waiting ? 'Pre-order' : STATUS[o.status] ?? o.status),
     o.livemode ? null : h('span', { className: 'tag test' }, 'Test'));
   const orderTable = (label, orders, mixed = false) => list({
     label, rows: orders, title: (o) => ref(o.id), detail: orderDetail,

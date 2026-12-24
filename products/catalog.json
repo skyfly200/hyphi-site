@@ -51,6 +51,44 @@
           ]
         },
         {
+          "id": "case",
+          "label": "Case color",
+          "type": "swatch",
+          "_note": "Body color, then accent: the color of the Hyphi logo and name set into the front. White is the default (Skyler, Dec 23). Skyler said 'or' between the other three, so all are offered until Skyler cuts any. Gray and white are loaded; black and the light purple are not confirmed in the Filament Inventory sheet.",
+          "choices": [
+            {
+              "id": "white",
+              "label": "White",
+              "swatch": "#efebe2",
+              "accent": "#efebe2",
+              "delta": 0
+            },
+            {
+              "id": "black-purple",
+              "label": "Black with purple logo",
+              "swatch": "#1c1c22",
+              "accent": "#b49cf2",
+              "delta": 0,
+              "_filament": "black and purple not confirmed"
+            },
+            {
+              "id": "black-white",
+              "label": "Black with white logo",
+              "swatch": "#1c1c22",
+              "accent": "#efebe2",
+              "delta": 0,
+              "_filament": "black not confirmed"
+            },
+            {
+              "id": "gray-white",
+              "label": "Gray with white logo",
+              "swatch": "#8b8d92",
+              "accent": "#efebe2",
+              "delta": 0
+            }
+          ]
+        },
+        {
           "id": "topper",
           "label": "Flower top",
           "type": "choice",

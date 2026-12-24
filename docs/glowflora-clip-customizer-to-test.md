@@ -138,3 +138,9 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 - Step 7 turns the view to the lid side; the tabs spring free and the flap folds back toward the wires. Step 8: the coin cell tips up at the round end and slides out.
 - Size: kept at the room Cover V2 was built around (23.2 x 29.8 x 5.8 mm). The photos suggest a little longer (about 1.34 to 1 against 1.28 to 1), but they have no scale.
 - Which face of the holder faces the back cover: the lid, taken from the photos (wires at the left, switch right of centre, seen from the lid). Check against a real Stem.
+
+## Stem length and case colours (Dec 24)
+- Stem length: 4 to 12 cm in 1 cm steps, shown as "about N cm". Opens at 12 cm, about today's length (Skyler: 11 or 12 cm). The model was 15 cm before. In the short link and saved design as `len` (mm); old links and designs open at 12 cm.
+- Checked: at every length from 4 cm and every pose, the flower's points stay out of the case, switch and clip boxes. At 4 cm the Nodding pose hangs the flower in front of the case.
+- Case colour (catalog option `case`, shared with the shop): white (default), black with purple logo, black with white logo, gray with white logo. The accent is the Hyphi logo and name set into the front cover. Black and the light purple are not confirmed in the Filament Inventory sheet.
+- Topper colours: not added yet; the printed morel is still "soon".

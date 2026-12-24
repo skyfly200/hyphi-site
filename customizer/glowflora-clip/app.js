@@ -9,7 +9,10 @@ import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, clear, 
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
-const STEM_L = 150;             // flexible stem, case to flower (about 9 in overall with the case and flower)
+// Stem length, case to flower: 4 to 12 cm, the customer's choice. 12 cm is about today's length (Skyler: "11 or 12
+// centimeters", Dec 23; it varies with where the lily is mounted and how far up the wires are twisted). Old links and
+// saved designs, made before this choice, open at the default.
+const STEM_MIN = 40, STEM_MAX = 120, STEM_STEP = 10, STEM_DEFAULT = 120;
 const STEM_R = 1.5;             // heat shrink over the aluminium wire and the LED leads
 // Cover V2 CAD: the case lies face down in x-y, the round body centred on the origin, the neck and
 // the stem hole at +y, the front (logo) face at z = -0.4 and the back at z = +8.2.
@@ -42,6 +45,15 @@ const LIGHTS = [
 ];
 const LIGHT_IDS = LIGHTS.map((l) => l.id);
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
+// the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
+const CASE_FALLBACK = [
+  { id: "white", label: "White", swatch: "#efebe2", accent: "#efebe2" },
+  { id: "black-purple", label: "Black with purple logo", swatch: "#1c1c22", accent: "#b49cf2" },
+  { id: "black-white", label: "Black with white logo", swatch: "#1c1c22", accent: "#efebe2" },
+  { id: "gray-white", label: "Gray with white logo", swatch: "#8b8d92", accent: "#efebe2" },
+];
+const caseOf = () => choices("case", CASE_FALLBACK).find((c) => c.id === state.case) ?? CASE_FALLBACK[0];
+const stemLen = () => Math.min(STEM_MAX, Math.max(STEM_MIN, Math.round(Number(state.len) / STEM_STEP) * STEM_STEP || STEM_DEFAULT));
 const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
 
 const PART_INFO = {
@@ -62,14 +74,15 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", mode: "customize",
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", len: String(STEM_DEFAULT), mode: "customize",
   power: true, room: "dusk", clipOpen: 0,
   explode: 0, xray: false, labels: true, selected: null,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d&m=c"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", mode: "mode" }, "glow-flora-clip");
-hash.useCompact({ light: { map: { double: "d", single: "s", chase: "c", rgb: "r" } }, topper: { default: "lily" } });
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", mode: "mode" }, "glow-flora-clip");
+hash.useCompact({ light: { map: { double: "d", single: "s", chase: "c", rgb: "r" } }, topper: { default: "lily" },
+  case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) } });
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -86,6 +99,8 @@ function readHash() {
 function checkChoices() {
   if (!choices("color", COLOR_FALLBACK).some((c) => c.id === state.color)) state.color = choices("color", COLOR_FALLBACK)[0].id;
   if (!choices("finish", FINISH_FALLBACK).some((c) => c.id === state.finish)) state.finish = choices("finish", FINISH_FALLBACK)[0].id;
+  if (!choices("case", CASE_FALLBACK).some((c) => c.id === state.case)) state.case = "white";
+  state.len = String(stemLen());
 }
 const writeHash = hash.write;
 
@@ -716,7 +731,7 @@ function buildStem() {
   pts.push(p.clone());
   for (let i = 0; i < N; i++) {
     const a = fn((i + 0.5) / N, b);
-    p.add(new THREE.Vector3(Math.sin(a) * px, Math.sin(a) * py, Math.cos(a)).multiplyScalar(STEM_L / N));
+    p.add(new THREE.Vector3(Math.sin(a) * px, Math.sin(a) * py, Math.cos(a)).multiplyScalar(stemLen() / N));
     pts.push(p.clone());
   }
   const curve = new THREE.CatmullRomCurve3(pts);
@@ -837,6 +852,8 @@ function renderSummary() {
     ["Finish", label(choices("finish", FINISH_FALLBACK), state.finish)],
     ["Flower top", label(choices("topper", TOPPER_FALLBACK), state.topper)],
     ["Light", lightOf().label],
+    ["Case", caseOf().label],
+    ["Stem length", `about ${stemLen() / 10} cm`],
   ];
   if (catalogProduct?.price) rows.push(["Price", priceEach()]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
@@ -845,7 +862,7 @@ function renderSummary() {
 const priceEach = () => `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each`;
 function fillOptions() {
   checkChoices();
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["light", LIGHTS]]) {
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
   }
   $("qty").max = catalogProduct?.maxQty ?? 10;
@@ -872,6 +889,29 @@ $("bend").oninput = () => {
 $("bend").addEventListener("change", () => refit(false));
 $("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $("clip-open-out").textContent = `${$("clip-open").value}%`; applyClipOpen(); };
 $("topper").onchange = () => { state.topper = $("topper").value; writeHash(); renderSummary(); };
+$("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); renderSummary(); featurePart(["front", "back"]); };
+let lenFrame = 0;
+$("len").oninput = () => {
+  state.len = $("len").value;
+  syncLen();
+  cancelAnimationFrame(lenFrame);
+  lenFrame = requestAnimationFrame(() => buildStem());
+};
+$("len").addEventListener("change", () => { writeHash(); renderSummary(); refit(false); });
+function syncLen() { $("len").value = stemLen(); $("len-out").textContent = `about ${stemLen() / 10} cm`; }
+/** the case body and the logo and name set into its front */
+function applyCase() {
+  const c = caseOf();
+  caseMat.color.set(c.swatch); backMat.color.set(c.swatch); switchMat.color.set(c.swatch);
+  inlayMat.color.set(c.accent ?? c.swatch);
+  markDirty();
+}
+/** zoom to what a choice changes, as the Planter does; Fit view goes back to the whole Stem */
+function featurePart(ids) {
+  const b = new THREE.Box3();
+  for (const id of ids) if (parts[id]?.ready) b.expandByObject(parts[id].group);
+  if (!b.isEmpty()) stage.focus(b.expandByScalar(18), 18);
+}
 $("light").onchange = () => { state.light = $("light").value; buildLight(); applyGlow(); writeHash(); renderSummary(); };
 $("power").onchange = () => { state.power = $("power").checked; applySwitch(); applyGlow(); };
 $("room").onchange = () => { state.room = $("room").value; applyGlow(); };
@@ -901,7 +941,7 @@ async function setupCart() {
       const max = catalogProduct.maxQty ?? 10;
       const n = Math.max(1, Math.min(max, parseInt($("qty").value, 10) || 1));
       $("qty").value = n;
-      window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, light: state.light }, n, hash.settings());
+      window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light }, n, hash.settings());
       reason.textContent = n === 1 ? "Added 1 Hyphi Stem to your cart." : `Added ${n} Hyphi Stems to your cart.`;
       document.querySelector(".cart-btn")?.click();
     };
@@ -922,6 +962,8 @@ fillSelect($("room"), ROOMS, state.room);
 buildLight();
 fillOptions();
 syncBend();
+syncLen();
+applyCase();
 renderSummary();
 applyFlower();
 applyClipOpen();

@@ -239,3 +239,6 @@ body.cz { overscroll-behavior: none; }
 .cz-note button:hover { text-decoration: underline; }
 .cz-note .cz-note-x { min-width: 44px; padding: 0; color: var(--text); font-size: 1.2rem; }
 @media (max-width: 720px) { .cz-note { left: 1rem; right: 4.8rem; max-width: none; }  /* clear of the view buttons */ }
+
+/* the hint that follows the pointer over a part you can click on the model */
+.cz-hot-hint { position: fixed; z-index: 30; pointer-events: none; padding: .3rem .6rem; border-radius: 999px; background: rgba(16, 16, 22, .92); border: 1px solid var(--border); color: var(--text); font: 500 .78rem/1.2 'DM Mono', monospace; white-space: nowrap; }

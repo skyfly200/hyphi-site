@@ -39,6 +39,9 @@ const state = {
   explode: 0, xray: false, flat: false, labels: true, selected: null,
 };
 const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", mode: "mode" }, "smart-sprout");
+// short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>&m=c"; old long links still open
+const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
+hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES } });
 function readHash() {
   hash.read();
   if (!SHAPES[state.solid]) state.solid = "dodeca";

@@ -61,11 +61,18 @@ const state = {
   power: true, room: "dusk", clipOpen: 0,
   explode: 0, xray: false, labels: true, selected: null,
 };
-const hash = hashState(state, { color: "color", finish: "finish", pose: "pose", bend: "bend", light: "light", mode: "mode" }, "glow-flora-clip");
+// The link and the saved design hold the product: colour, finish and light. The stem pose is only a preview, so it
+// stays out of both. Links are short ("#d=1.white.textured.d&m=c"); old long links, with or without a pose, still open.
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", mode: "mode" }, "glow-flora-clip");
+hash.useCompact({ light: { map: { double: "d", single: "s", chase: "c", rgb: "r" } } });
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
   hash.read();
+  // an old long link can still carry a pose and bend: show them, but they are not saved again
+  const old = hash.legacy();
+  if (old.has("pose")) state.pose = old.get("pose");
+  if (old.has("bend")) state.bend = old.get("bend");
   if (!POSE_IDS.includes(state.pose)) state.pose = "curve";
   if (!LIGHT_IDS.includes(state.light)) state.light = "double";
   const b = Number(state.bend); state.bend = String(Number.isFinite(b) ? Math.min(1, Math.max(0, b)) : 0.35);
@@ -130,6 +137,11 @@ const stage = createStage({
   floor: [160, 120, -0.2],
   cameraStart: new THREE.Vector3(170, -330, 210),
   xrayMaterials: () => [caseMat, backMat, inlayMat, stemMat, calyxMat],
+  // work the clip and the switch on the model: hover shows what a click does, a click or tap does it
+  hotspots: {
+    clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
+    switch: { hint: () => (state.power ? "Click to switch it off" : "Click to switch it on"), run: () => { $("power").checked = !state.power; $("power").dispatchEvent(new Event("change", { bubbles: true })); } },
+  },
   animated: () => state.power && !!lightOf().animated && !reduceMotion.matches,
   tick: (t) => paintGlow(t),
   saveState: () => writeHash(),
@@ -328,6 +340,21 @@ function applyClipOpen() {
   clipJaw.rotation.x = state.clipOpen * 0.42;
   markDirty();
 }
+let clipAnim = 0;
+/** open the clip all the way, or close it, as a hand would */
+function toggleClip() {
+  const from = state.clipOpen, to = from > 0.5 ? 0 : 1, t0 = performance.now(), dur = reduceMotion.matches ? 0 : 380;
+  cancelAnimationFrame(clipAnim);
+  const run = (now) => {
+    const u = dur ? Math.min(1, (now - t0) / dur) : 1;
+    state.clipOpen = from + (to - from) * (1 - (1 - u) ** 3);
+    $("clip-open").value = Math.round(state.clipOpen * 100);
+    $("clip-open-out").textContent = `${$("clip-open").value}%`;
+    applyClipOpen();
+    if (u < 1) clipAnim = requestAnimationFrame(run);
+  };
+  run(t0);
+}
 
 // ---------------------------------------------------------------- folded lily
 // A petal is a kite folded along its centre line: it rises from the base, flares and curls back at the tip.
@@ -374,7 +401,7 @@ const BODY = (() => {
   // the folded layers taper into a narrow point where the stem goes in
   const pts = [];
   for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(1.6 + 5.2 * Math.pow(t, 1.4), t * 14 - 4)); }
-  const g = new THREE.LatheGeometry(pts, 8);
+  const g = new THREE.LatheGeometry(pts, 32);
   g.rotateX(Math.PI / 2);
   return g;
 })();
@@ -490,9 +517,15 @@ const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
 glowSprite.position.set(0, 0, 10);
 glowSprite.scale.setScalar(46);
 ledGroup.add(glowSprite);
-const calyxMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 1.8, 12, 20), calyxMat);
-calyxMesh.rotation.x = Math.PI / 2;
-calyxMesh.position.z = -3;
+// The calyx is a short piece of heat shrink, shrunk over the two solder joints and the base of the flower. Shrunk, it
+// hugs what is under it: tight on the 3 mm stem, a soft swell over the joints, then up round the flower's point.
+const calyxMesh = (() => {
+  const prof = [[STEM_R + 0.06, -13], [STEM_R + 0.16, -12.8], [STEM_R + 0.18, -10.5], [1.88, -8], [2.02, -6.2], [1.96, -4.4], [2.0, -2.6],
+    [2.12, -1.2], [2.24, 0.0], [2.27, 0.5], [2.2, 0.7]];   // the top edge ends just inside the flower's point
+  const g = new THREE.LatheGeometry(prof.map(([r, z]) => new THREE.Vector2(r, z)), 32);
+  g.rotateX(Math.PI / 2);
+  return new THREE.Mesh(g, calyxMat);
+})();
 parts.calyx.group.add(calyxMesh);
 
 // ---------------------------------------------------------------- the posable stem
@@ -629,7 +662,6 @@ function renderSummary() {
   const rows = [
     ["Colour", label(choices("color", COLOR_FALLBACK), state.color)],
     ["Finish", label(choices("finish", FINISH_FALLBACK), state.finish)],
-    ["Pose", `${POSES.find(([id]) => id === state.pose)[1]}, preview`],
     ["Light", `${lightOf().label}, preview`],
   ];
   if (catalogProduct?.price) rows.push(["Price", `$${(catalogProduct.price / 100).toFixed(2)} each`]);
@@ -653,13 +685,13 @@ function syncBend() {
 
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); renderSummary(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); renderSummary(); };
-$("pose").onchange = () => { state.pose = $("pose").value; syncBend(); buildStem(); writeHash(); renderSummary(); refit(false); };
+$("pose").onchange = () => { state.pose = $("pose").value; syncBend(); buildStem(); renderSummary(); refit(false); };
 let bendFrame = 0;
 $("bend").oninput = () => {
   state.bend = String($("bend").value / 100);
   $("bend-out").textContent = `${$("bend").value}%`;
   cancelAnimationFrame(bendFrame);
-  bendFrame = requestAnimationFrame(() => { buildStem(); writeHash(); });
+  bendFrame = requestAnimationFrame(() => buildStem());
 };
 $("bend").addEventListener("change", () => refit(false));
 $("clip-open").oninput = () => { state.clipOpen = $("clip-open").value / 100; $("clip-open-out").textContent = `${$("clip-open").value}%`; applyClipOpen(); };
@@ -686,7 +718,7 @@ async function setupCart() {
     }
     $("add-cart").disabled = false;
     $("add-cart").textContent = catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart";
-    reason.textContent = "Your colour and finish go in the cart, with the light and pose you picked as a note for us. You bend the stem yourself when it arrives.";
+    reason.textContent = "Your colour and finish go in the cart, with the light you picked as a note for us. You bend the stem yourself when it arrives.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
       const max = catalogProduct.maxQty ?? 10;

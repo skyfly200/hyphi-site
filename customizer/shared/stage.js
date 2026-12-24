@@ -138,6 +138,8 @@ function createRenderer(canvas) {
  * @param {(id, t) => ({offset: number[], visible: boolean})} [o.explodeAt]  a page's own take-apart (for example in steps);
  *        without it every part moves along its partInfo explode vector times t
  * @param {(id) => boolean} [o.showTag]  which part labels to show now (default: all)
+ * @param {Record<string, {hint: () => string, run: () => void}>} [o.hotspots]  parts you work on the model itself:
+ *        hovering one shows its hint and a click (or a tap) runs it, outside How it works, where a tap picks a part
  */
 export function createStage(o) {
   const { partInfo, state } = o;
@@ -380,17 +382,59 @@ export function createStage(o) {
   // ---------------------------------------------------------------- tap to pick a part, labels, part list
   const ray = new THREE.Raycaster();
   let downAt = null;
-  canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
-  canvas.addEventListener("pointerup", (e) => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
-    if (state.mode !== "how") return;
+  /** the part under a point on the canvas, or null */
+  function partAt(x, y) {
     const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
-    const shown = (obj) => { for (let x = obj; x; x = x.parent) if (!x.visible) return false; return true; };
+    ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
+    const shown = (obj) => { for (let q = obj; q; q = q.parent) if (!q.visible) return false; return true; };
     const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3 && shown(h.object));
     let obj = hit?.object;
     while (obj && !obj.userData.part) obj = obj.parent;
-    select(obj?.userData.part ?? null);
+    return obj?.userData.part ?? null;
+  }
+  // hotspots: a hint follows the pointer over a part you can work, and that part lights up a little
+  const hotHint = document.createElement("div");
+  hotHint.className = "cz-hot-hint";
+  hotHint.hidden = true;
+  hotHint.setAttribute("aria-hidden", "true");
+  document.body.append(hotHint);
+  let hotPart = null, hotFrame = 0;
+  function lightUp(id, on) {
+    for (const m of parts[id]?.materials ?? []) {
+      if (!m.emissive) continue;
+      if (on) { m.userData.restEmissive ??= m.emissive.getHex(); m.emissive.setHex(0x3a2c5c); }
+      else if (m.userData.restEmissive != null) { m.emissive.setHex(m.userData.restEmissive); delete m.userData.restEmissive; }
+    }
+    dirty = true;
+  }
+  function setHot(id, x, y) {
+    const spot = id && state.mode !== "how" ? o.hotspots?.[id] : null;
+    if (!spot) id = null;
+    if (id !== hotPart) { if (hotPart) lightUp(hotPart, false); if (id) lightUp(id, true); hotPart = id; }
+    canvas.style.cursor = id ? "pointer" : "";
+    hotHint.hidden = !id;
+    if (id) { hotHint.textContent = spot.hint(); hotHint.style.left = `${x + 16}px`; hotHint.style.top = `${y + 16}px`; }
+  }
+  if (o.hotspots) {
+    canvas.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch" || e.buttons) { setHot(null); return; }
+      cancelAnimationFrame(hotFrame);
+      hotFrame = requestAnimationFrame(() => setHot(partAt(e.clientX, e.clientY), e.clientX, e.clientY));
+    });
+    canvas.addEventListener("pointerleave", () => { cancelAnimationFrame(hotFrame); setHot(null); });
+  }
+  canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
+  canvas.addEventListener("pointerup", (e) => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    if (state.mode !== "how") {
+      const id = o.hotspots ? partAt(e.clientX, e.clientY) : null;
+      if (id && o.hotspots[id]) {
+        o.hotspots[id].run();
+        if (e.pointerType !== "touch") setHot(id, e.clientX, e.clientY);   // the hint now says what a click does next
+      }
+      return;
+    }
+    select(partAt(e.clientX, e.clientY));
   });
   function select(id) {
     state.selected = state.selected === id ? null : id;

@@ -33,9 +33,7 @@
       "fields": [
         { "key": "color", "kind": "option" },
         { "key": "finish", "kind": "option" },
-        { "key": "light", "kind": "choice", "label": "Light top", "role": "preview", "values": { "double": "Double-ended filament", "single": "Single-ended filament", "chase": "5 mm animated LED", "rgb": "5 mm color-cycling LED" } },
-        { "key": "pose", "kind": "choice", "label": "Stem pose", "role": "preview", "values": { "straight": "Straight", "curve": "Gentle curve", "s": "S curve", "droop": "Nodding", "ship": "Bent to ship (90°)" } },
-        { "key": "bend", "kind": "number", "label": "Bend", "role": "preview", "min": 0, "max": 1, "decimals": 2 }
+        { "key": "light", "kind": "choice", "label": "Light top", "role": "preview", "values": { "double": "Double-ended filament", "single": "Single-ended filament", "chase": "5 mm animated LED", "rgb": "5 mm color-cycling LED" } }
       ]
     }
   }

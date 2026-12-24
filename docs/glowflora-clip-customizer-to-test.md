@@ -105,3 +105,20 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 - The red and black leads come straight up out of the top of the holder beside the wire's bend and twist from that bend up the stem. Along the case the aluminium wire runs bare.
 - The twist is now a middle setting (2.4 mm per turn): close turns with a little aluminium showing between them.
 - To check: open the How view, tick See through, look at the top of the holder from the front and back; drag Take apart and see the glue and lead stubs go.
+
+## Round of Dec 24 (Skyler's notes of Dec 23)
+- The Power and Open clip buttons under the model are gone. Hover the clip or the switch on the model: it lights up and a small hint says what a click does. A click or tap opens or closes the clip (animated) or turns the light on or off.
+- Phones: tap the clip or the switch. Keyboard: the On box (Light panel) and the Open the clip slider (How it works panel) still do the same.
+- Pose and bend are a preview only. They are no longer in the link, the saved design, the cart line or the order. Old links that carry them still open, and set the view.
+- Shorter links on all three customizers: `#d=1.<values in a fixed order>&m=<mode letter>`. Example for the Stem: `#d=1.white.textured.d&m=c`. Old long links still open and are rewritten to the short form. Saved designs keep their settings object, so they are not affected. The shop and admin read the settings object, not the link.
+- The stem joint: the calyx heat shrink is now a smooth tube that hugs the stem and ends just inside the base of the flower. No more flat cylinder.
+
+### Checked in the cloud (headless Chromium, software WebGL)
+- Hover over the switch shows "Click to switch it off"; a click turns it off. Hover over the clip shows "Click to open the clip"; a click opens it to 100%.
+- Old Stem link with pose=s and bend=0.6 opens with that pose and is rewritten to `#d=1.pink.glossy.r&m=c`. Old Planter and Sprout links open and are rewritten too.
+- Phone 390 x 844 and desktop 1300 x 850: no console errors.
+- npm test: 123 pass, including a new short link test.
+
+### Needs a person
+- [ ] Real hover and tap on a phone and a mouse. Software WebGL cannot show real touch.
+- [ ] Is the hint pill easy to read over the model?

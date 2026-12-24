@@ -108,6 +108,9 @@ const state = {
   explode: 0, xray: false, labels: true, selected: null,
 };
 const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", mode: "mode" }, "glow-flora-home");
+// short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>&m=c"; old long links still open
+const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
+hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 } });
 const okPattern = (p) => PATTERN_NAMES[p] != null;
 function readHash() {
   hash.read();

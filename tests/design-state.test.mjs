@@ -116,3 +116,28 @@ test('broken or blocked storage never stops the page', () => {
   globalThis.localStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
   open().set('seed', 'x');
 });
+
+// Short links: one "d" with the values in key order. Long links still open.
+test('short links write d=1.<values> and read back, and old long links still open', async () => {
+  const { encodeCompact, decodeCompact } = await import('../customizer/shared/design-state.js');
+  const keys = ['seed', 'sp', 'size'], spec = { sp: { map: { voronoi: 'v' } }, size: { scale: 10 } };
+  const d = encodeCompact({ seed: 'moss.garden ~x', sp: 'voronoi', size: '4.5' }, keys, spec);
+  assert.equal(d, '1.moss%2Egarden%20%7Ex.v.45');
+  assert.deepEqual(decodeCompact(d, keys, spec), { seed: 'moss.garden ~x', sp: 'voronoi', size: '4.5' });
+  assert.equal(decodeCompact('2.a.b.c', keys, spec), null);
+  assert.equal(decodeCompact('1.a.b', keys, spec), null);
+
+  globalThis.location = { hash: '#solid=icosa&seed=theirs&case=ember&mode=how', pathname: '/customizer/smart-sprout/', reload() {} };
+  const state = { solid: 'dodeca', seed: '', caseColour: 'sage', mode: 'customize' };
+  const h = hashState(state, KEYS, 'smart-sprout');
+  h.useCompact({ case: { map: { ember: 'e' } } });
+  h.read();
+  assert.deepEqual([state.solid, state.seed, state.caseColour, state.mode], ['icosa', 'theirs', 'ember', 'how']);
+  h.write();
+  assert.equal(location.hash, '#d=1.icosa.theirs.e&m=w');
+  const again = { solid: '', seed: '', caseColour: '', mode: '' };
+  const h2 = hashState(again, KEYS, 'smart-sprout');
+  h2.useCompact({ case: { map: { ember: 'e' } } });
+  h2.read();
+  assert.deepEqual([again.solid, again.seed, again.caseColour, again.mode], ['icosa', 'theirs', 'ember', 'how']);
+});

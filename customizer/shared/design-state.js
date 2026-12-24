@@ -2,6 +2,40 @@
 // Apart from stage.js so tests can run it without a browser or three.js
 // (tests/design-state.test.mjs).
 export const MODES = ["home", "customize", "how", "control"];
+const MODE_CODE = { home: "h", customize: "c", how: "w", control: "l" };
+const MODE_OF = Object.fromEntries(Object.entries(MODE_CODE).map(([m, c]) => [c, m]));
+
+/**
+ * Short links: "#d=1.<one token per design key, in key order>&m=<mode letter>".
+ * spec[key] can give { map: { value: code } } (short codes for fixed choices) and/or { scale: n }
+ * (a number stored as a whole number of 1/n steps, so "4.5" with scale 10 is "45"). Any other value goes in as
+ * itself, URL-encoded, with "." and "~" encoded too, since "." splits the tokens. Version "1" leads the list.
+ */
+export function encodeCompact(settings, keys, spec = {}) {
+  const tok = (k, v) => {
+    const f = spec[k] ?? {};
+    if (f.map && f.map[v] != null) return f.map[v];
+    if (f.scale && v !== "" && Number.isFinite(Number(v))) return String(Math.round(Number(v) * f.scale));
+    return encodeURIComponent(v).replace(/\./g, "%2E").replace(/~/g, "%7E");
+  };
+  return ["1", ...keys.map((k) => tok(k, String(settings[k] ?? "")))].join(".");
+}
+/** The settings in a short link, or null when it is not one this page can read. */
+export function decodeCompact(d, keys, spec = {}) {
+  const parts = String(d).split(".");
+  if (parts[0] !== "1" || parts.length !== keys.length + 1) return null;
+  const out = {};
+  keys.forEach((k, i) => {
+    const t = parts[i + 1], f = spec[k] ?? {};
+    const back = f.map && Object.entries(f.map).find(([, c]) => c === t);
+    let v;
+    if (back) v = back[0];
+    else if (f.scale && /^-?\d+$/.test(t)) v = String(Number(t) / f.scale);
+    else { try { v = decodeURIComponent(t); } catch { v = t; } }
+    out[k] = v;
+  });
+  return out;
+}
 
 /**
  * The design: URL hash <-> state <-> this browser's saved design.
@@ -26,6 +60,7 @@ export function hashState(state, keys, slug) {
   let last = null;
   let viewing = false;    // showing a link's design that hasn't been changed yet
   let fullLink = false;
+  let compact = null;     // short-link spec, set by the page with useCompact()
 
   // Changes are counted once the visitor pauses, so one drag of a slider is one event.
   const pending = new Map();
@@ -42,24 +77,41 @@ export function hashState(state, keys, slug) {
 
   return {
     settings,
+    /** Write links in the short form. Links in the long form (key=value) still open. */
+    useCompact(spec = {}) { compact = spec; },
+    /** The raw key=value pairs of a long link, for a page that reads keys it no longer saves. */
+    legacy() { return new URLSearchParams(location.hash.slice(1)); },
     read() {
       const p = new URLSearchParams(location.hash.slice(1));
-      fullLink = designKeys.every(([k]) => p.has(k));
+      // read d raw: URLSearchParams would decode the %2E that keeps a "." inside a value
+      const rawD = /(?:^|&)d=([^&]*)/.exec(location.hash.slice(1))?.[1];
+      const short = compact && rawD != null ? decodeCompact(rawD, designKeys.map(([k]) => k), compact) : null;
+      const has = (k) => (short ? k in short : p.has(k));
+      const get = (k) => (short ? short[k] : p.get(k));
+      fullLink = designKeys.every(([k]) => has(k));
       const mine = store?.current(slug)?.settings ?? {};
       for (const [k, s] of designKeys) {
-        if (p.has(k)) state[s] = p.get(k);
+        if (has(k)) state[s] = get(k);
         else if (!fullLink && mine[k] != null) state[s] = mine[k];
       }
-      if (p.has("mode")) state.mode = p.get("mode");
+      const mode = p.has("m") ? MODE_OF[p.get("m")] : p.get("mode");
+      if (mode) state.mode = mode;
       // no mode in the link: open on the overview rows
-      if (!MODES.includes(state.mode) || !p.has("mode")) state.mode = "home";
+      if (!MODES.includes(state.mode) || !mode) state.mode = "home";
     },
     write() {
       const p = new URLSearchParams();
-      for (const [k, s] of Object.entries(keys)) p.set(k, state[s]);
+      let link;
+      if (compact) {
+        // the tokens are already URL-safe, so they go in as they are
+        link = `d=${encodeCompact(settings(), designKeys.map(([k]) => k), compact)}` + ("mode" in keys ? `&m=${MODE_CODE[state.mode] ?? "h"}` : "");
+      } else {
+        for (const [k, s] of Object.entries(keys)) p.set(k, state[s]);
+        link = String(p);
+      }
       // Straight from the prototype: Google's tag wraps history.replaceState and
       // would count every change as a page view.
-      History.prototype.replaceState.call(history, null, "", `#${p}`);
+      History.prototype.replaceState.call(history, null, "", `#${link}`);
 
       const now = settings();
       if (first) {

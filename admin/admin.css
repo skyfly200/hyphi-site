@@ -83,7 +83,6 @@ h3 { font-size: 1rem; font-weight: 500; }
 .specs { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; }
 .specs li { background: var(--panel); border-radius: 6px; padding: .2rem .6rem; font-size: .85rem; overflow-wrap: anywhere; }
 .specs li b { font-weight: 400; color: var(--sub); }
-.specs .seed { font-family: 'DM Mono', monospace; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .row > input, .row > select { flex: 1 1 9rem; width: auto; min-width: 0; }
 .row > .grow { flex: 1 1 10rem; }
@@ -111,6 +110,36 @@ details.more > div { display: grid; gap: .6rem; }
 #toast.bad { background: var(--amber); border-radius: 14px; }
 @media (max-width: 560px) { .mode { display: none; } .bar { padding-inline: .5rem; } .card .primary { flex: 1 1 100%; } }
 @media (prefers-reduced-motion: no-preference) { button, .btn { transition: border-color .15s, background .15s; } }
+
+/* lists: a table, and the open row's details below it (list.js) */
+.list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+.scroll { position: relative; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
+.list.open .scroll { max-height: min(21rem, 45dvh); }
+.list table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.list :is(th, td) { padding: .6rem .8rem; text-align: left; vertical-align: top; font-weight: 400; white-space: nowrap; }
+.list thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); color: var(--sub); font-size: .8rem; box-shadow: inset 0 -1px var(--border); }
+.list tbody tr { cursor: pointer; }
+.list tbody tr + tr > * { border-top: 1px solid var(--border); }
+.list tbody tr:hover, .list tr.on { background: var(--panel); }
+.list tr.on > :first-child { box-shadow: inset 3px 0 var(--accent); }
+.list .num { text-align: right; font-variant-numeric: tabular-nums; }
+.list .fill { width: 100%; max-width: 0; }
+.cut { display: block; overflow: hidden; text-overflow: ellipsis; }
+.what + .what { margin-top: .3rem; }
+.when { color: var(--sub); }
+button.opener { min-height: 28px; padding: 0; background: none; border: 0; border-radius: 4px; justify-content: flex-start; max-width: 100%; text-align: left; }
+.list .fill button.opener { display: block; width: 100%; overflow: hidden; }
+.detail { scroll-margin: 64px 0 1rem; }
+.detail-top { display: flex; align-items: center; gap: .75rem; }
+.detail-top h3 { min-width: 0; overflow-wrap: anywhere; font-size: 1.1rem; }
+.steps-by { margin-left: auto; display: flex; gap: .3rem; }
+.steps-by button { width: 44px; padding: 0; font-size: 1.3rem; line-height: 1; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: .1rem 1.5rem; font-size: .92rem; }
+.picks div { display: flex; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-bottom: 1px solid var(--border); }
+.picks dt { color: var(--sub); }
+.picks dd { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.picks .seed { font-family: 'DM Mono', monospace; }
+@media (max-width: 640px) { .list .wide { display: none; } .list :is(th, td) { padding-inline: .65rem; } }
 
 /* print queue (print.js) */
 .facts.three { grid-template-columns: repeat(3, 1fr); }

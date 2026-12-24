@@ -109,7 +109,7 @@
   document.addEventListener('click', (e) => { const a = document.querySelector('.account'); if (!a.contains(e.target)) a.open = false; });
 
   /* ── Frame ── */
-  let summary = null, catalog = null;
+  let summary = null, catalog = null, list = null;   // list: admin/list.js
   const TABS = [
     ['orders', 'Orders', () => summary?.orders.pack], ['preorders', 'Pre-orders', () => summary?.orders.preorder],
     ['print', 'Print', () => summary?.print],
@@ -148,7 +148,10 @@
   async function start(email) {
     $('gate').hidden = true; $('app').hidden = false; $('who').textContent = email;
     $('sample-note').hidden = !SAMPLE;
-    catalog ??= await fetch('/products/catalog.json').then(r => r.json()).catch(() => ({ products: [] }));
+    [catalog, list] = await Promise.all([
+      catalog ?? fetch('/products/catalog.json').then(r => r.json()).catch(() => ({ products: [] })),
+      list ?? import('./list.js').then(m => m.default({ h })),
+    ]);
     show();
   }
   window.addEventListener('hashchange', () => { if (!$('app').hidden) { show(); scrollTo(0, 0); } });
@@ -156,11 +159,23 @@
   /* ── Designs, shared by orders and the Designs tab ── */
   const product = (slug) => catalog.products.find(p => p.slug === slug);
   const openUrl = (slug, settings) => (product(slug)?.customizer && settings ? `${product(slug).customizer}#${new URLSearchParams(settings)}` : null);
-  function specs(details) {
-    const li = (d) => h('li', { className: d.key === 'seed' ? 'seed' : '' }, h('b', {}, `${d.label} `), d.text);
-    const made = details.filter(d => d.role !== 'preview'), seen = details.filter(d => d.role === 'preview');
+  /** What to make and pack. An option that came after the order was placed shows its standard choice. */
+  function picked(slug, details) {
+    const made = (details ?? []).filter(d => d.role !== 'preview'), options = product(slug)?.options ?? [];
+    const later = options.filter(o => !(details ?? []).some(d => d.key === o.id)).map((o) => {
+      const c = o.choices.find(x => x.default) ?? o.choices.find(x => !x.soon);
+      return c && { key: o.id, label: o.label, text: `${c.label} (standard)`, choice: c, later: true };
+    }).filter(Boolean);
+    const known = (d) => options.find(o => o.id === d.key)?.choices.find(c => c.label === d.text);
+    return [...made.map(d => ({ ...d, choice: known(d) })), ...later];
+  }
+  const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${[c.swatch].flat().length > 1 ? `linear-gradient(90deg, ${c.swatch[0]} 50%, ${c.swatch[1]} 50%)` : [c.swatch].flat()[0]}` }) : null);
+  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later).map(d => d.text).join(' · ');
+  function specs(slug, details) {
+    const made = picked(slug, details), seen = (details ?? []).filter(d => d.role === 'preview');
+    const li = (d) => h('li', {}, h('b', {}, `${d.label} `), d.text);
     return [
-      made.length ? h('ul', { className: 'specs' }, made.map(li)) : null,
+      made.length ? h('dl', { className: 'picks' }, made.map(d => h('div', {}, h('dt', {}, d.label), h('dd', { className: d.key === 'seed' ? 'seed' : '' }, swatch(d.choice), d.text)))) : null,
       seen.length ? h('details', { className: 'more' }, h('summary', {}, 'Preview picks, not part of the order'), h('div', {}, h('ul', { className: 'specs' }, seen.map(li)))) : null,
     ];
   }
@@ -214,18 +229,15 @@
     unpaid: ['No open checkouts', 'Started and cancelled checkouts show here.'], all: ['No orders yet', 'The first checkout shows up here.'],
   };
 
-  function orderCard(o) {
+  function orderDetail(o) {
     const a = o.shipping_address;
     const post = (path, body, said) => async () => { const r = await api(`orders/${o.id}/${path}`, body); await show(); return typeof said === 'function' ? said(r) : said; };
     const kids = [
-      h('div', { className: 'top' },
-        h('span', { className: 'row' }, h('span', { className: 'ref' }, ref(o.id)),
-          h('span', { className: `tag${o.waiting ? ' wait' : ''}` }, o.waiting ? 'Waiting pre-order' : STATUS[o.status] ?? o.status),
-          o.livemode ? null : h('span', { className: 'tag test' }, 'Test')),
+      h('div', { className: 'top' }, stateTags(o),
         h('span', {}, money(o.total_cents, o.currency), h('span', { className: 'sub' }, ` · ${when(o.created_at)}`))),
       o.items.map(i => h('div', { className: 'item' },
         h('h3', {}, `${i.qty} × ${i.name}`, i.preorder ? h('span', { className: 'sub' }, ' · pre-order') : null),
-        i.details ? specs(i.details) : i.description ? h('p', { className: 'sub' }, i.description) : null,
+        i.details ? specs(i.slug, i.details) : i.description ? h('p', { className: 'sub' }, i.description) : null,
         designLinks(i.design, i.slug, i.settings))),
     ];
     if (a || o.email) {
@@ -258,8 +270,23 @@
     kids.push(h('details', { className: 'more', open: !!o.notes }, h('summary', {}, o.notes ? 'Note' : 'Add a note'), h('div', {}, notes,
       h('div', { className: 'row' }, action('Save note', async () => { await api(`orders/${o.id}/notes`, { notes: notes.value }); return 'Note saved'; }),
         o.stripe_payment_intent_id?.startsWith('pi_') ? h('a', { className: 'link', target: '_blank', rel: 'noopener noreferrer', href: `https://dashboard.stripe.com/${o.livemode ? '' : 'test/'}payments/${encodeURIComponent(o.stripe_payment_intent_id)}` }, 'Payment and refunds in Stripe') : null))));
-    return h('article', { className: 'card', 'aria-label': `Order ${ref(o.id)}` }, kids);
+    return kids;
   }
+  const stateTags = (o) => h('span', { className: 'row' },
+    h('span', { className: `tag${o.waiting ? ' wait' : ''}` }, o.waiting ? 'Waiting pre-order' : STATUS[o.status] ?? o.status),
+    o.livemode ? null : h('span', { className: 'tag test' }, 'Test'));
+  const orderTable = (label, orders, mixed = false) => list({
+    label, rows: orders, title: (o) => ref(o.id), detail: orderDetail,
+    columns: [
+      { label: 'Order', cell: (o) => h('span', { className: 'ref' }, ref(o.id)) },
+      { label: 'What', fill: true, cell: (o) => o.items.map(i => h('div', { className: 'what' }, h('div', { className: 'cut' }, `${i.qty} × ${i.name}`),
+        i.details ? h('div', { className: 'cut sub' }, picksLine(i.slug, i.details)) : null)) },
+      mixed && { label: 'State', cell: stateTags },
+      { label: 'Buyer', wide: true, cell: (o) => o.shipping_name ?? o.email ?? '' },
+      { label: 'Total', wide: true, num: true, cell: (o) => money(o.total_cents, o.currency) },
+      { label: 'Placed', wide: mixed, cell: (o) => h('span', { className: 'when' }, day(o.created_at)) },
+    ].filter(Boolean),
+  });
 
   let printTab = null;
   const VIEWS = {
@@ -269,7 +296,7 @@
         h('div', { className: 'seg', role: 'group', 'aria-label': 'Which orders' }, ORDER_VIEWS.map(([id, label]) =>
           h('button', { type: 'button', 'aria-pressed': String(id === orderView), onclick: () => { orderView = id; show(); } }, label,
             summary?.orders[id] ? h('span', { className: 'n' }, String(summary.orders[id])) : null))),
-        ...(orders.length ? orders.map(orderCard) : [empty(...EMPTY[orderView])]),
+        orders.length ? orderTable(ORDER_VIEWS.find(([id]) => id === orderView)[1], orders, ['all', 'unpaid'].includes(orderView)) : empty(...EMPTY[orderView]),
       ];
     },
 
@@ -281,7 +308,7 @@
         waiting.length ? h('div', { className: 'grid' }, waiting.map(w => h('section', { className: 'card' },
           h('h3', {}, w.name), h('p', { className: 'sub' }, `${plural(w.units, 'piece')} in ${plural(w.orders, 'order')}, oldest from ${day(w.oldest)}`),
           action(`Release ${w.orders === 1 ? 'it' : `all ${w.orders}`}`, async () => { const r = await api('preorders/release', { slug: w.slug }); await show(); return `${plural(r.released, 'order')} moved to the orders to pack`; }, { confirm: 'Move them to pack?' })))) : null,
-        ...orders.map(orderCard),
+        orders.length ? orderTable('Waiting pre-orders', orders) : null,
         waiting.length ? null : empty('No waiting pre-orders', 'When a product is on pre-order, its paid orders wait here.'),
         interest.length ? h('section', { className: 'card' }, h('h3', {}, 'People waiting to hear'), h('p', { className: 'sub' }, 'Confirmed on the email list, by the product they asked about.'),
           h('ul', { className: 'specs' }, interest.map(i => h('li', {}, h('b', {}, `${product(i.slug)?.name ?? i.slug} `), String(i.people))))) : null,
@@ -290,7 +317,7 @@
 
     // The print queue has its own file (print.js), loaded the first time it is opened.
     async print(fresh) {
-      printTab ??= (await import('./print.js')).default({ h, api, action, show, toast, when, ref, plural, empty, SAMPLE });
+      printTab ??= (await import('./print.js')).default({ h, api, action, show, toast, when, ref, plural, empty, list, SAMPLE });
       return printTab(fresh);
     },
 
@@ -301,32 +328,50 @@
         h('div', { className: 'grid' }, totals.map(t => h('section', { className: 'card' }, h('h3', {}, t.product_name), h('div', { className: 'facts' },
           [['designs', 'Designs'], ['shares', 'Shared'], ['carts', 'In carts'], ['ordered', 'Ordered']].map(([k, label]) => h('div', {}, h('b', {}, String(t[k])), h('span', {}, label))))))),
         h('h2', {}, 'Latest'),
-        h('div', { className: 'grid' }, designs.map(d => h('article', { className: 'card' },
-          h('div', { className: 'top' }, h('h3', {}, d.product_name), h('span', { className: 'sub' }, when(d.last_seen_at))),
-          specs(d.details),
-          h('p', { className: 'sub' }, [d.ordered && `Ordered ${d.ordered}×`, d.cart_count && `In a cart ${d.cart_count}×`, d.share_count && `Shared ${d.share_count}×`].filter(Boolean).join(' · ') || 'Checkout started'),
-          designLinks(d.id, d.product_slug, d.settings)))),
+        list({
+          label: 'Latest designs', rows: designs, title: (d) => d.product_name,
+          columns: [
+            { label: 'Product', cell: (d) => d.product_name },
+            { label: 'Design', fill: true, cell: (d) => h('div', { className: 'cut sub' }, picksLine(d.product_slug, d.details)) },
+            { label: 'Ordered', num: true, cell: (d) => String(d.ordered) },
+            { label: 'In carts', num: true, wide: true, cell: (d) => String(d.cart_count) },
+            { label: 'Shared', num: true, wide: true, cell: (d) => String(d.share_count) },
+            { label: 'Last seen', wide: true, cell: (d) => h('span', { className: 'when' }, day(d.last_seen_at)) },
+          ],
+          detail: (d) => [specs(d.product_slug, d.details),
+            h('p', { className: 'sub' }, [`Last seen ${when(d.last_seen_at)}`, d.ordered && `ordered ${d.ordered}×`, d.cart_count && `in a cart ${d.cart_count}×`, d.share_count && `shared ${d.share_count}×`].filter(Boolean).join(' · ')),
+            designLinks(d.id, d.product_slug, d.settings)],
+        }),
       ];
     },
 
     async stock() {
       const { batches } = await api('batches');
+      const onSale = (p) => ({ available: 'On sale', preorder: 'Pre-order', 'coming-soon': 'Coming soon' }[p.status] ?? p.status);
       return [
         h('p', { className: 'sub' }, 'How many of each product this batch holds. Shoppers never see the number. At zero left, the product shows Sold out. Leave it empty for no limit.'),
-        h('div', { className: 'grid' }, catalog.products.map(p => {
-          const b = batches[p.slug];
-          const size = h('input', { type: 'number', min: 0, step: 1, inputMode: 'numeric', value: b ? b.cap : '', placeholder: 'No limit' });
-          const save = (restart) => async () => {
-            const cap = size.value === '' ? null : Number(size.value);
-            await api('batches', { slug: p.slug, cap, restart }); await show();
-            return cap === null ? `${p.name} has no limit` : `${p.name}: ${restart ? 'new batch of' : 'batch of'} ${cap}`;
-          };
-          return h('section', { className: 'card' },
-            h('div', { className: 'top' }, h('h3', {}, p.name), h('span', { className: 'tag' }, { available: 'On sale', preorder: 'Pre-order', 'coming-soon': 'Coming soon' }[p.status] ?? p.status)),
-            b ? h('div', { className: 'facts' }, h('div', {}, h('b', {}, String(b.taken)), h('span', {}, 'Taken')), h('div', {}, h('b', {}, String(b.left)), h('span', {}, b.left > 0 ? 'Left' : 'Sold out'))) : null,
-            h('label', { className: 'field' }, 'Batch size', size),
-            h('div', { className: 'row' }, action('Save', save(false)), b ? action('Start a new batch', save(true), { confirm: 'Count from zero?' }) : null));
-        })),
+        list({
+          label: 'Stock', rows: catalog.products, id: (p) => p.slug, title: (p) => p.name,
+          columns: [
+            { label: 'Product', cell: (p) => p.name },
+            { label: 'Shop', wide: true, cell: onSale },
+            { label: 'Batch', num: true, cell: (p) => (batches[p.slug] ? String(batches[p.slug].cap) : 'No limit') },
+            { label: 'Taken', num: true, wide: true, cell: (p) => String(batches[p.slug]?.taken ?? '') },
+            { label: 'Left', num: true, cell: (p) => String(batches[p.slug]?.left ?? '') },
+          ],
+          detail: (p) => {
+            const b = batches[p.slug];
+            const size = h('input', { type: 'number', min: 0, step: 1, inputMode: 'numeric', value: b ? b.cap : '', placeholder: 'No limit' });
+            const save = (restart) => async () => {
+              const cap = size.value === '' ? null : Number(size.value);
+              await api('batches', { slug: p.slug, cap, restart }); await show();
+              return cap === null ? `${p.name} has no limit` : `${p.name}: ${restart ? 'new batch of' : 'batch of'} ${cap}`;
+            };
+            return [h('p', { className: 'sub' }, [onSale(p), b && `${b.taken} taken`, b && (b.left > 0 ? `${b.left} left` : 'sold out')].filter(Boolean).join(' · ')),
+              h('label', { className: 'field' }, 'Batch size', size),
+              h('div', { className: 'row' }, action('Save', save(false)), b ? action('Start a new batch', save(true), { confirm: 'Count from zero?' }) : null)];
+          },
+        }),
       ];
     },
 
@@ -341,9 +386,14 @@
         h('div', { className: 'facts' }, [['confirmed', 'Confirmed'], ['pending', 'Pending'], ['unsubscribed', 'Left'], ['bounced', 'Bounced']].map(([k, l]) => h('div', {}, h('b', {}, String(n[k] ?? 0)), h('span', {}, l)))),
         h('p', { className: 'sub' }, !s.email ? 'Brevo is not connected yet, so no email goes out from the shop.'
           : c.ready ? `Newsletters are ready to send. ${plural(c.recipients, 'person', 'people')} would take ${plural(c.days, 'day')} on Brevo's free plan.` : `Newsletters are blocked: ${c.reason}`),
-        people.length ? h('section', { className: 'card' }, h('h3', {}, 'Needs your decision'), h('p', { className: 'sub' }, 'They joined through Mailchimp and have no welcome email on record. Nothing goes out unless you press Send welcome.'),
-          people.map(p => h('div', { className: 'item' }, h('p', {}, p.email, h('span', { className: 'sub' }, ` · joined ${day(p.signup_at)}`)), h('p', { className: 'sub' }, p.review_note),
-            h('div', { className: 'row' }, action('Send welcome', review(p, 'welcome', `Welcome sent to ${p.email}`), { confirm: 'Send the email?' }), action('Skip', review(p, 'dismiss', 'Skipped')))))) : null,
+        people.length ? h('h2', {}, 'Needs your decision') : null,
+        people.length ? h('p', { className: 'sub' }, 'They joined through Mailchimp and have no welcome email on record. Nothing goes out unless you press Send welcome.') : null,
+        people.length ? list({
+          label: 'People who need your decision', rows: people, id: (p) => String(people.indexOf(p)), title: (p) => p.email,
+          columns: [{ label: 'Email', fill: true, cell: (p) => h('span', { className: 'cut' }, p.email) }, { label: 'Joined', cell: (p) => h('span', { className: 'when' }, day(p.signup_at)) }],
+          detail: (p) => [h('p', { className: 'sub' }, `Joined ${day(p.signup_at)}. ${p.review_note ?? ''}`),
+            h('div', { className: 'row' }, action('Send welcome', review(p, 'welcome', `Welcome sent to ${p.email}`), { confirm: 'Send the email?' }), action('Skip', review(p, 'dismiss', 'Skipped')))],
+        }) : null,
         h('section', { className: 'card' }, h('h3', {}, 'Download the list'), h('div', { className: 'row' }, which,
           action('Download CSV', async () => {
             if (SAMPLE) return 'There is no real list in the sample';

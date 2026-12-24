@@ -1,6 +1,6 @@
 // Made-up print queue for /admin/?sample. It runs the shop's own rules
 // (print/plan.mjs) on the sample orders, in this tab only. No PC helper is
-// connected, so nothing gets sliced; one file is shown as sliced already.
+// connected, so nothing gets sliced; two plates are shown as sliced already.
 // The Work tab (print/batch.mjs) gets its facts from here too.
 import { combine, filamentOf, jobsFor, labels, moves, printFiles, settleHolds, split, testJob, tidyRuns } from '../print/plan.mjs';
 
@@ -47,6 +47,12 @@ export default function samplePrint(orders) {
   for (const step of steps) done.push({ item: 500, piece: 1, step });
   const white = jobs.find(j => j.part === 'flower' && j.color === 'white' && j.state === 'queued');
   if (white) Object.assign(white, { state: 'ready', hold: null, sliced: { layers: 2, slicer: 'BambuStudio 02.09.02.62', warnings: [] } });
+  // And one plate with two cases is sliced.
+  const pair = jobs.filter(j => j.part === 'case' && j.color === 'white' && !j.accent && j.state === 'queued').slice(0, 2);
+  if (pair.length === 2) {
+    save(combine(jobs, pair.map(j => j.id)));
+    for (const j of pair) Object.assign(j, { state: 'ready', hold: null, sliced: { layers: 41, slicer: 'BambuStudio 02.09.02.62', warnings: [], plate: { seconds: 1804, grams: 10.5 } } });
+  }
 
   function run(name, body) {
     const [, id, action] = name.match(/^print\/jobs\/(\d+)\/(\w+)$/) ?? [];

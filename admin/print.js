@@ -33,7 +33,7 @@ export default function printTab({ h, api, action, show, when, ref, plural, empt
     const { j } = r, many = r.n > 1;
     const button = {
       ready: () => action('Started', act(j, 'start', `${name(r)}: printing`), { primary: true }),
-      printing: () => action(many ? `All ${r.n} printed fine` : 'Printed fine', act(j, 'done', `${name(r)}: done`), { primary: true }),
+      printing: () => action(many ? `${r.n === 2 ? 'Both' : `All ${r.n}`} printed fine` : 'Printed fine', act(j, 'done', `${name(r)}: done`), { primary: true }),
       failed: () => action('Try again', act(j, 'again', 'Back in the queue'), { primary: true }),
       held: () => (j.hold === 'manual' ? action('Take off hold', act(j, 'release', 'Back in the queue'), { primary: true }) : null),
       done: () => action('Print one more', act(j, 'again', 'Back in the queue'), { confirm: 'Print it again?' }),

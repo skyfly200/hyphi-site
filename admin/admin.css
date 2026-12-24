@@ -159,7 +159,8 @@ button.opener > * { min-width: 0; }
 .steps { padding-left: 1.3rem; color: var(--sub); font-size: .92rem; display: grid; gap: .3rem; }
 .stack { display: grid; gap: .6rem; }
 .c-purple { background: #b49cf2; }
-.dot + .dot { margin-left: -.3em; }
+.cut .dot:not(:first-child) { margin-left: .4em; }
+.dot + .dot, .cut .dot + .dot { margin-left: -.3em; }
 .grow { flex: 1 1 12rem; min-width: 0; }
 .good { font-size: .9rem; color: var(--mint); }
 .plain { list-style: none; padding-left: 0; }

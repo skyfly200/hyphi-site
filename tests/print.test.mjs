@@ -411,7 +411,7 @@ test('the sample queue runs the same rules', async () => {
   await sample(`print/jobs/${ready.id}/start`, {});
   await sample(`print/jobs/${ready.id}/fail`, { reason: 'Warped' });
   assert.deepEqual((await jobs()).filter(j => j.id === ready.id).map(j => [j.state, j.error, j.print_tries]), [['failed', 'Warped', 1]]);
-  assert.equal((await sample('summary')).print, 1);
+  assert.equal((await sample('summary')).print, 2);
   await assert.rejects(sample(`print/jobs/${ready.id}/start`, {}), /moved on/);
   for (const p of (await sample('print')).parts) await sample('print/files', { sha256: p.files[0].sha256, approved: true });
   assert.ok(!(await jobs()).some(j => j.hold === 'test'));

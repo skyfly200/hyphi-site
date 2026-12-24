@@ -54,8 +54,7 @@
           "id": "topper",
           "label": "Flower top",
           "type": "choice",
-          "placeholder": true,
-          "_todo": "Proposed prices, waiting on Skyler. Take \"soon\" off a top after its test print passes.",
+          "_note": "Prices: Skyler, Dec 23. Take \"soon\" off a top after its test print passes.",
           "choices": [
             { "id": "lily",  "label": "Folded lily",   "delta": 0 },
             { "id": "morel", "label": "Printed morel", "delta": 500, "soon": true }
@@ -65,8 +64,7 @@
           "id": "light",
           "label": "Light",
           "type": "choice",
-          "placeholder": true,
-          "_todo": "Proposed prices, waiting on Skyler. Take \"soon\" off the stamens after the bench test passes.",
+          "_note": "Prices: Skyler, Dec 23. Take \"soon\" off the stamens after the bench test passes.",
           "choices": [
             { "id": "double",  "label": "Double-ended filament",    "delta": 0 },
             { "id": "single",  "label": "Single-ended filament",    "delta": 0 },

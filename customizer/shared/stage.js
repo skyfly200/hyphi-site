@@ -18,6 +18,8 @@ const ICONS = {
   seed: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16v4M16.5 18h4"/>',
   apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/>',
+  edit: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   clip: '<path d="M3 10.5h11l6-3.5M3 13.5h11l6 3.5"/><circle cx="7" cy="12" r="1.2"/>',
   customize: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-1-.8-1.4-.8-2.4 0-1 .8-1.6 1.8-1.6h2a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="9.5" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
   how: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
@@ -550,6 +552,7 @@ export function createStage(o) {
       setMode(b.dataset.open, { focus: !b.dataset.scrollTo });
       if (b.dataset.scrollTo) {
         const el = $(b.dataset.scrollTo);
+        showGroupOf(el);
         el.scrollIntoView({ block: "start", behavior: "auto" });
         el.focus({ preventScroll: true });
       }
@@ -561,14 +564,132 @@ export function createStage(o) {
     if (!$("product-menu").hidden) { openMenu(false); $("product-switch").focus(); return; }
     if (state.mode !== "home" && e.target.closest?.("#panel")) { e.preventDefault(); setMode("home", { focus: true }); }
   });
-  $("sheet-toggle").onclick = () => {
-    const collapsed = $("panel").classList.toggle("collapsed");
-    $("stage").classList.toggle("sheet-collapsed", collapsed);
-    $("sheet-toggle").setAttribute("aria-expanded", String(!collapsed));
-    $("sheet-toggle").setAttribute("aria-label", collapsed ? "Show the settings" : "Hide the settings");
+  // ---------------------------------------------------------------- layout: the model and the settings side by side
+  // Three states. "view": the model fills the screen and the settings fold away (a rail of 48 px on phones).
+  // "edit": the settings beside the model (wide screens) or in a sheet under it (phones). "max" (phones only): a taller
+  // sheet, with the model still in view above it. The full screen button toggles view and the last edit state; on
+  // phones the sheet's handle drags between the three and a tap on it toggles view and edit.
+  const stageEl = $("stage"), panelEl = $("panel"), handle = $("sheet-toggle");
+  const phone = () => innerWidth <= 720;
+  let layout = "edit", lastEdit = "edit";
+  const sheetPx = (st) => (st === "view" ? 48 : innerHeight * (st === "max" ? 0.74 : 0.46));
+  const fullBtn = document.createElement("button");
+  fullBtn.type = "button"; fullBtn.className = "cz-qa"; fullBtn.id = "qa-layout";
+  fullBtn.innerHTML = `<span class="cz-ico">${svg("full")}</span><span>Full screen</span>`;
+  $("quick").append(fullBtn);
+  const fold = document.createElement("button");      // wide screens: a tab on the drawer's edge folds it away
+  fold.type = "button"; fold.className = "cz-fold"; fold.id = "panel-fold";
+  fold.innerHTML = svg("chevron");
+  stageEl.append(fold);
+  function setLayout(st, { animate = true } = {}) {
+    if (!phone() && st === "max") st = "edit";
+    layout = st;
+    if (st !== "view") lastEdit = st;
+    for (const x of ["view", "edit", "max"]) stageEl.classList.toggle(`layout-${x}`, st === x);
+    panelEl.classList.toggle("collapsed", st === "view");
+    stageEl.classList.toggle("sheet-collapsed", st === "view");
+    stageEl.classList.toggle("no-anim", !animate);
+    stageEl.style.removeProperty("--sheet-h");
+    const open = st !== "view";
+    handle.setAttribute("aria-expanded", String(open));
+    handle.setAttribute("aria-label", open ? "Hide the settings" : "Show the settings");
+    fold.setAttribute("aria-expanded", String(open));
+    fold.setAttribute("aria-label", open ? "Hide the settings" : "Show the settings");
+    fullBtn.setAttribute("aria-pressed", String(!open));
+    fullBtn.lastElementChild.textContent = open ? "Full screen" : "Settings";
+    fullBtn.firstElementChild.innerHTML = svg(open ? "full" : "edit");
+    reframe();
+  }
+  // keep the model framed in the part of the screen you can see, while the drawer or sheet moves and after
+  let reframeUntil = 0;
+  function reframe() {
+    reframeUntil = performance.now() + 320;
+    const step = () => {
+      applyViewOffset();
+      if (!userMoved) { fitted = false; fit(true); }
+      dirty = true;
+      if (performance.now() < reframeUntil) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  const toggleFull = () => setLayout(layout === "view" ? lastEdit : "view");
+  fullBtn.onclick = toggleFull;
+  fold.onclick = toggleFull;
+  // the sheet's handle: drag between the three heights, or tap to fold and unfold
+  let drag = null;
+  handle.addEventListener("pointerdown", (e) => {
+    if (!phone()) return;
+    drag = { y: e.clientY, h: sheetPx(layout), moved: false, id: e.pointerId };
+    handle.setPointerCapture(e.pointerId);
+    stageEl.classList.add("no-anim");
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = drag.y - e.clientY;
+    if (Math.abs(dy) > 6) drag.moved = true;
+    if (!drag.moved) return;
+    const h = Math.min(innerHeight * 0.8, Math.max(48, drag.h + dy));
+    stageEl.style.setProperty("--sheet-h", `${h}px`);
+    panelEl.classList.toggle("collapsed", h < 80);
     applyViewOffset();
-    if (!userMoved) { fitted = false; fit(); }
+    dirty = true;
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) return;
+    const h = parseFloat(stageEl.style.getPropertyValue("--sheet-h")) || sheetPx(layout);
+    const near = ["view", "edit", "max"].map((st) => [st, Math.abs(sheetPx(st) - h)]).sort((a, b) => a[1] - b[1])[0][0];
+    handle.dataset.dragged = "1";
+    setLayout(near);
   };
+  handle.addEventListener("pointerup", endDrag);
+  handle.addEventListener("pointercancel", endDrag);
+  handle.onclick = () => {
+    if (handle.dataset.dragged) { delete handle.dataset.dragged; return; }
+    setLayout(layout === "view" ? "edit" : "view");
+  };
+  // phones open in edit; a narrow window that grows wide drops "max"
+  addEventListener("resize", () => { if (!phone() && layout === "max") setLayout("edit", { animate: false }); });
+  setLayout("edit", { animate: false });
+
+  // ---------------------------------------------------------------- one group of settings at a time
+  // A section with two or more groups gets a row of tabs, one for each group, and shows one group at a time.
+  function showGroupOf(el) {
+    const g = el?.closest?.(".cz-group");
+    const tab = g && document.querySelector(`[role="tab"][aria-controls="${g.id}"]`);
+    if (tab) tab.click();
+  }
+  let groupN = 0;
+  for (const m of MODES.slice(1)) {
+    const sec = $(`panel-${m}`);
+    const groups = sec ? [...sec.children].filter((c) => c.classList.contains("cz-group")) : [];
+    if (groups.length < 2) continue;
+    const bar = document.createElement("div");
+    bar.className = "cz-tabs"; bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", `${rowTitle(m)} groups`);
+    const tabs = groups.map((g) => {
+      g.id ||= `cz-group-${++groupN}`;
+      const name = (g.querySelector(":scope > legend, :scope > h2")?.textContent ?? "More").replace(/\s*\(.*\)$/, "");
+      const t = document.createElement("button");
+      t.type = "button"; t.setAttribute("role", "tab"); t.setAttribute("aria-controls", g.id); t.textContent = name;
+      t.onclick = () => {
+        for (const [x, y] of tabs.map((b, i) => [b, groups[i]])) { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; y.hidden = !on; }
+        $("panel-body").scrollTop = 0;
+      };
+      bar.append(t);
+      return t;
+    });
+    bar.addEventListener("keydown", (e) => {
+      const i = tabs.indexOf(document.activeElement);
+      if (i < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+      e.preventDefault();
+      const j = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+      tabs[j].focus(); tabs[j].click();
+    });
+    groups[0].before(bar);
+    tabs[0].click();
+  }
 
   // ---------------------------------------------------------------- product switcher in the title
   function openMenu(open) {

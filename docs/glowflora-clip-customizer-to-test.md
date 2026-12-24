@@ -144,3 +144,11 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 - Checked: at every length from 4 cm and every pose, the flower's points stay out of the case, switch and clip boxes. At 4 cm the Nodding pose hangs the flower in front of the case.
 - Case colour (catalog option `case`, shared with the shop): white (default), black with purple logo, black with white logo, gray with white logo. The accent is the Hyphi logo and name set into the front cover. Black and the light purple are not confirmed in the Filament Inventory sheet.
 - Topper colours: not added yet; the printed morel is still "soon".
+
+## New editing layout, all three customizers (Dec 24)
+- Phones: the settings sit in a sheet under the model with three heights: model only (a 48 px handle), half (the model above, about 46% of the screen for settings) and tall (74%, the model still in view at the top; the status line and view buttons step aside). Drag the handle between them, or tap it to fold and unfold.
+- Wide screens: the side panel folds away with the tab on its edge, and the model takes the whole screen.
+- A Full screen button sits with Take apart and Fit view; it toggles the model-only view and the last editing state.
+- Each section with two or more groups shows one group at a time, with tabs at the top (arrow keys move between tabs). The Order row opens the summary tab.
+- Zoom to what a setting changes, and clicking the clip and switch on the model, work in every state. The sheet drags only by its handle, so it does not clash with the model.
+- Checked: Stem, Planter and Sprout at 390 x 844 and the Stem at 1300 x 850; no console errors; axe-core finds no violations in any mode.

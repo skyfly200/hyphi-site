@@ -20,6 +20,13 @@
 //   GET    batches                      each product's batch size, units taken, units left
 //   POST   batches                      { slug, cap (whole number, or null to remove), restart?, note? }
 //
+//   GET    print                        print queue, print files, filament (rules: print/plan.mjs)
+//   POST   print/jobs/:id/:action       hold, release, start, done, fail { reason }, again, reslice, cancel, first
+//   POST   print/test                   { slug, part, whole? } queue a try-out print
+//   POST   print/files                  { sha256, approved } a design file is good to sell
+//   POST   print/filaments              { id?, color, name, material, grams, slot, remove? }
+//   POST   print/key                    new key for the helper on the PC; the old one stops
+//
 //   GET    subscribers.csv?status=      CSV export (erased rows left out)
 //   POST   subscribers/erase            { email } anonymize in Neon, delete in Brevo
 //   POST   subscribers/resync           push contacts and unsubscribes Brevo doesn't have yet
@@ -36,6 +43,7 @@ import { listOrders, orderCounts, markFulfilled, preorderSummary, releasePreorde
 import { subscriberCounts, listSubscribers, eraseSubscriber, normalizeEmail, toCsv, reviewList } from './lib/subscribers.mjs';
 import { json, readBody } from './lib/http.mjs';
 import { batchState, setBatch } from './lib/batches.mjs';
+import { printCount, printRoute } from './lib/print.mjs';
 import { listDesigns, getDesign, designFile } from './lib/designs.mjs';
 import { signIn, signInVerified, signOut, useInvite, currentUser, sessionCookie, readCookie, sameOrigin } from './lib/auth.mjs';
 import { googleConfig, startGoogle, finishGoogle, endFlow } from './lib/google.mjs';
@@ -94,6 +102,11 @@ export async function route(req, { db, brevo, env }) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/admin\/?/, '');
 
+  if (path === 'print' || path.startsWith('print/')) {
+    const body = req.method === 'POST' ? (await readBody(req).catch(() => null)) ?? {} : {};
+    const answer = await printRoute(req.method, path, body, { db, live: isLive(env) });
+    return answer ? json(answer) : json({ error: 'Not found' }, 404);
+  }
   if (req.method === 'GET') {
     if (path === 'summary') {
       const orders = await orderCounts(db);
@@ -105,7 +118,8 @@ export async function route(req, { db, brevo, env }) {
         recipients: subscribers.confirmed ?? 0, days: campaignBatches(subscribers.confirmed ?? 0),
         welcomeList: !!brevo.welcomeListId,
       };
-      return json({ orders, subscribers, review, campaign, email: !!brevo.key, test: !isLive(env) });
+      const print = await printCount(db);
+      return json({ orders, subscribers, review, campaign, print, email: !!brevo.key, test: !isLive(env) });
     }
     if (path === 'orders') return json({ orders: await listOrders(db, { view: url.searchParams.get('view') ?? 'all' }) });
     if (path === 'preorders') return json(await preorderSummary(db));

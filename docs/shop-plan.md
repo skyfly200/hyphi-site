@@ -129,10 +129,12 @@ The table `product_terms` holds the brand's own terms for each product (line, fo
 
 | Piece | Needs |
 | --- | --- |
-| Print files and slicing | A worker that reads the design file, runs the generator, and slices with one saved profile per printer. The Smart Sprout engine can already export 3MF and STL (`customizer/web/worker.js`). GlowFlora Home has no print export yet. |
-| Work queue | One row per piece (an order for 2 is 2 builds): design, printer, state. It starts when an order is in "To pack" or a pre-order is released. |
 | Shipping labels | Buying from the EasyPost rate the buyer picked, with a live EasyPost key and a payment method on it. Each label costs its postage. The tracking number then fills in by itself. |
 | Twins | A manifest per finished piece, made from its design file. Waits for the PhysNFT spec to settle. |
+
+### Print queue
+
+Paid orders turn into print jobs for the A1 Mini, one job per plate, under **Print** in `/admin/`. See `print/README.md`. Run `npm run db:migrate` (migration 010) before this goes live.
 
 ## Admin page
 

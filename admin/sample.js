@@ -1,5 +1,7 @@
 // Made-up orders for /admin/?sample (admin.js). Everything stays in this tab:
 // nothing is sent, saved or charged. Names and addresses are invented.
+import samplePrint from './print-sample.js';
+
 const DESIGNS = {
   clipA: {"id":"g1dd1rqb65jz1nwv","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"textured","light":"double"},"details":[{"key":"color","label":"Flower color","text":"White","role":"option"},{"key":"finish","label":"Flower finish","text":"Textured","role":"option"},{"key":"light","label":"Light top","text":"Double-ended filament","role":"preview"}]},
   clipB: {"id":"0rv80ggeck43mmkh","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"red","finish":"glossy","light":"rgb"},"details":[{"key":"color","label":"Flower color","text":"Red","role":"option"},{"key":"finish","label":"Flower finish","text":"Glossy","role":"option"},{"key":"light","label":"Light top","text":"5 mm color-cycling LED","role":"preview"}]},
@@ -48,14 +50,17 @@ const waiting = () => {
   return [...by.values()];
 };
 
+const print = samplePrint(orders);
+
 /** Answers the page's calls like /api/admin/* does. */
 export default async function sample(path, body) {
   const [name, query = ''] = path.split('?');
+  if (name === 'print' || name.startsWith('print/')) return print(name, body);
   if (name === 'session') return { email: 'sample@example.com' };
   if (name === 'summary') {
     return {
       orders: Object.fromEntries(Object.entries(VIEWS).map(([k, fits]) => [k, orders.filter(fits).length])),
-      subscribers: { confirmed: 42, pending: 3, unsubscribed: 2 }, review: 0, email: false, test: true,
+      subscribers: { confirmed: 42, pending: 3, unsubscribed: 2 }, review: 0, print: print.count(), email: false, test: true,
       campaign: { ready: false, reason: 'no mailing address is set (MAIL_FOOTER_ADDRESS)', recipients: 42, days: 1 },
     };
   }

@@ -106,3 +106,18 @@ details.more > div { display: grid; gap: .6rem; }
 #toast.bad { background: var(--amber); border-radius: 14px; }
 @media (max-width: 560px) { .mode { display: none; } .bar { padding-inline: .5rem; } .card .primary { flex: 1 1 100%; } }
 @media (prefers-reduced-motion: no-preference) { button, .btn { transition: border-color .15s, background .15s; } }
+
+/* print queue (print.js) */
+.facts.three { grid-template-columns: repeat(3, 1fr); }
+.note { font-size: .9rem; color: var(--amber); overflow-wrap: anywhere; }
+.tag.s-ready, .tag.s-printing, .tag.s-done { color: var(--mint); border-color: currentColor; }
+.tag.s-held { color: var(--amber); border-color: currentColor; }
+.tag.s-failed { color: var(--bg); background: var(--amber); border-color: var(--amber); }
+.dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; border: 1px solid #fff5; margin-right: .4em; vertical-align: -.05em; }
+.c-white { background: #f4efe6; } .c-red { background: #c8202f; } .c-pink { background: #f2a7b8; }
+.c-gray { background: #8a8d91; } .c-green { background: #2e9e4f; } .c-black { background: #1b1b22; }
+.item.top { align-items: center; }
+.item.top > * + * { margin-top: 0; }
+.file { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; font-size: .92rem; }
+.pair { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; }
+.steps { padding-left: 1.3rem; color: var(--sub); font-size: .92rem; display: grid; gap: .3rem; }

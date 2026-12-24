@@ -112,6 +112,7 @@
   let summary = null, catalog = null;
   const TABS = [
     ['orders', 'Orders', () => summary?.orders.pack], ['preorders', 'Pre-orders', () => summary?.orders.preorder],
+    ['print', 'Print', () => summary?.print],
     ['designs', 'Designs'], ['stock', 'Stock'], ['email', 'Email', () => summary?.review],
   ];
   const tab = () => TABS.find(([id]) => id === location.hash.slice(1).split('/')[0])?.[0] ?? 'orders';
@@ -223,6 +224,7 @@
     return h('article', { className: 'card', 'aria-label': `Order ${ref(o.id)}` }, kids);
   }
 
+  let printTab = null;
   const VIEWS = {
     async orders(fresh) {
       const [{ orders }] = await Promise.all([api(`orders?view=${orderView}`), fresh]);
@@ -247,6 +249,12 @@
         interest.length ? h('section', { className: 'card' }, h('h3', {}, 'People waiting to hear'), h('p', { className: 'sub' }, 'Confirmed on the email list, by the product they asked about.'),
           h('ul', { className: 'specs' }, interest.map(i => h('li', {}, h('b', {}, `${product(i.slug)?.name ?? i.slug} `), String(i.people))))) : null,
       ];
+    },
+
+    // The print queue has its own file (print.js), loaded the first time it is opened.
+    async print(fresh) {
+      printTab ??= (await import('./print.js')).default({ h, api, action, show, toast, when, ref, plural, empty, SAMPLE });
+      return printTab(fresh);
     },
 
     async designs() {

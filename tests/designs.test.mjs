@@ -100,3 +100,17 @@ for (const [slug, dir] of Object.entries(PAGES)) {
     }
   });
 }
+
+test('a Stem keeps its case color and length, on the order and on the receipt', () => {
+  const ctx = { schema, catalog };
+  const cart = (extra) => { const items = [{ slug: 'glow-flora-clip', qty: 1, ...extra }]; return attachDesigns(ctx, priceCart(catalog, items), items)[0]; };
+  const text = (line, key) => line.design.details.find(d => d.key === key)?.text;
+  const made = cart({ options: { case: 'black-purple' }, design: { case: 'white', len: '80' } });
+  assert.deepEqual([text(made, 'case'), text(made, 'len'), made.design.settings.len], ['Black with purple logo', '8 cm', 80]);
+  assert.match(made.description, /Case color: Black with purple logo .* Stem length: 8 cm$/);
+  assert.equal(made.unitAmount, 3000);                        // no case color costs more
+  // bought on the product page, or with a length we don't make: the standard one
+  assert.deepEqual([text(cart({}), 'case'), text(cart({}), 'len')], ['White', '12 cm']);
+  assert.equal(text(cart({ design: { len: 200 } }), 'len'), '12 cm');
+  assert.equal(cleanDesign(ctx, 'glow-flora-clip', { len: 40 }).details.at(-1).text, '4 cm');
+});

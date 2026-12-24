@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" role="img" aria-labelledby="t d" font-family="DM Sans, Arial, sans-serif">
+  <title id="t">Layers in the closed holder, seen from the side</title>
+  <desc id="d">From top to bottom: the flap, the small tab, the battery with the plus side up, and the bottom spring that touches the minus side.</desc>
+  <rect width="480" height="240" rx="12" fill="#111118"/>
+  <path d="M60 60H300" stroke="#b0b0c8" stroke-width="12" stroke-linecap="round"/>
+  <path d="M60 66V200H300V66" fill="none" stroke="#b0b0c8" stroke-width="12" stroke-linejoin="round"/>
+  <rect x="145" y="68" width="70" height="18" rx="3" fill="#0a0a0f" stroke="#ff9a70" stroke-width="3"/>
+  <rect x="80" y="89" width="200" height="66" rx="8" fill="#c9ccd6" stroke="#fff" stroke-width="2"/>
+  <path d="M96 107h22M107 96v22M96 141h22" stroke="#0a0a0f" stroke-width="5" stroke-linecap="round"/>
+  <path d="M230 190Q200 190 190 170T150 164" fill="none" stroke="#e0a070" stroke-width="7" stroke-linecap="round"/>
+  <g fill="none" stroke="#8d8daa" stroke-width="2"><path d="M300 60H340L352 44M215 77H340L352 92M280 128H340L352 140M212 188L230 182H340L352 190"/></g>
+  <g fill="#e8e8f0" font-size="21"><text x="358" y="50">Flap</text><text x="358" y="99">Tab</text><text x="358" y="147">Battery</text><text x="358" y="197">Spring</text></g>
+</svg>

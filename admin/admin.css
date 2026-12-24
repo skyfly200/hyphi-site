@@ -116,7 +116,7 @@ details.more > div { display: grid; gap: .6rem; }
 .scroll { position: relative; overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; }
 .list.open .scroll { max-height: min(21rem, 45dvh); }
 .list table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-.list :is(th, td) { padding: .6rem .8rem; text-align: left; vertical-align: top; font-weight: 400; white-space: nowrap; }
+.list :is(th, td) { padding: .6rem .8rem; text-align: left; vertical-align: baseline; font-weight: 400; white-space: nowrap; }
 .list thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); color: var(--sub); font-size: .8rem; box-shadow: inset 0 -1px var(--border); }
 .list tbody tr { cursor: pointer; }
 .list tbody tr + tr > * { border-top: 1px solid var(--border); }
@@ -158,3 +158,21 @@ button.opener > * { min-width: 0; }
 .pair { display: grid; gap: .6rem; grid-template-columns: 1fr 1fr; }
 .steps { padding-left: 1.3rem; color: var(--sub); font-size: .92rem; display: grid; gap: .3rem; }
 .stack { display: grid; gap: .6rem; }
+.c-purple { background: #b49cf2; }
+.dot + .dot { margin-left: -.3em; }
+.grow { flex: 1 1 12rem; min-width: 0; }
+.good { font-size: .9rem; color: var(--mint); }
+.plain { list-style: none; padding-left: 0; }
+.tick { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+.tick input { width: 1.2rem; min-height: 1.2rem; flex: none; accent-color: var(--accent); }
+
+/* work across orders (work.js) */
+.next { list-style: none; counter-reset: next; margin-top: .5rem; }
+.next li + li { border-top: 1px solid var(--border); }
+button.go { width: 100%; display: grid; grid-template-columns: 1.6rem 1fr; justify-content: start; gap: 0 .4rem; padding: .6rem 0; background: none; border: 0; border-radius: 4px; text-align: left; white-space: normal; }
+button.go::before { counter-increment: next; content: counter(next); grid-row: span 2; color: var(--accent); font-family: 'DM Mono', monospace; }
+button.go .sub { grid-column: 2; font-size: .85rem; }
+button.chip { min-height: 44px; padding: 0 .7rem; border-radius: 99px; font-family: 'DM Mono', monospace; font-size: .85rem; }
+button.chip[aria-pressed="true"] { border-color: var(--accent); }
+.order-here:not(:empty) { margin-top: .75rem; padding-left: .9rem; border-left: 2px solid var(--accent); display: grid; gap: .8rem; }
+h4 { font: 500 .95rem 'DM Mono', monospace; }

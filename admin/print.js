@@ -1,15 +1,16 @@
 /* The Print tab of the shop admin: what to print, on which plate, in what order.
- * Rules live in print/plan.mjs. admin.js passes in its helpers. */
-export default function printTab({ h, api, action, show, toast, when, ref, plural, empty, SAMPLE }) {
+ * Rules live in print/plan.mjs. admin.js passes in its helpers and the shared table (list.js). */
+import { filamentOf } from '../print/plan.mjs';
+import making, { grams, sum, time } from './making.js';
+
+export default function printTab({ h, api, action, show, when, ref, plural, empty, list, SAMPLE }) {
+  const { filament, fact } = making({ h });
   let view = 'queue';
   const VIEWS = [['queue', 'To print'], ['done', 'Done'], ['files', 'Print files'], ['filament', 'Filament'], ['helper', 'PC helper']];
   const STATE = { held: 'Waiting', queued: 'To slice', slicing: 'Slicing', ready: 'Ready', printing: 'Printing', done: 'Printed', failed: 'Failed', cancelled: 'Cancelled' };
-  const time = (s) => (s == null ? '' : s < 3570 ? `${Math.max(1, Math.round(s / 60))} min` : `${Math.floor((s + 30) / 3600)} h ${Math.floor(((s + 30) % 3600) / 60)} min`);
-  const grams = (g) => `${Number(g).toFixed(g < 100 ? 1 : 0)} g`;
-  const sum = (list, key) => list.reduce((n, j) => n + (j[key] ?? 0), 0);
 
   function why(j, q) {
-    const color = q.labels.colors[j.color]?.name;
+    const color = [j.color, j.accent].map(c => q.labels.colors[c]?.name).filter(Boolean).join(' or ');
     return {
       manual: 'On hold. You put it there.', test: 'This file is not approved for orders yet. Print a test, then approve it under Print files.',
       filament: `Not enough ${color} ${j.material} on the list. Add a roll under Filament.`,
@@ -18,39 +19,62 @@ export default function printTab({ h, api, action, show, toast, when, ref, plura
   }
   const act = (j, name, said, body = {}) => async () => { try { await api(`print/jobs/${j.id}/${name}`, body); } finally { await show(); } return said; };
 
-  function card(j, q) {
-    const { colors, plates, printers } = q.labels, title = `${j.title}${j.quantity > 1 ? `, piece ${j.piece} of ${j.quantity}` : ''}`;
-    const fact = (label, text, dot) => (text ? h('li', {}, h('b', {}, `${label} `), dot ? h('i', { className: `dot c-${j.color}` }) : null, text) : null);
+  /** Prints that share a plate are one row. */
+  function rows(jobs) {
+    const seen = new Map();
+    for (const j of jobs) { const id = j.run ?? j.id; seen.set(id, [...(seen.get(id) ?? []), j]); }
+    return [...seen].map(([id, all]) => ({ id, all, j: all[0], n: all.length, seconds: all[0].sliced?.plate?.seconds ?? sum(all, 'seconds'), grams: all[0].sliced?.plate?.grams ?? sum(all, 'grams') }));
+  }
+  const piece = (j) => `${j.order_id ? ref(j.order_id) : 'Test print'}${j.quantity > 1 ? `, piece ${j.piece} of ${j.quantity}` : ''}`;
+  const name = (r) => (r.n > 1 ? `${r.n} × ${r.j.title}` : r.j.title);
+  const from = (r) => [...new Set(r.all.map(j => (j.order_id ? ref(j.order_id) : 'Test print')))].join(', ');
+
+  function detail(r, q) {
+    const { j } = r, many = r.n > 1;
     const button = {
-      ready: () => action('Started', act(j, 'start', `${j.title} is printing`), { primary: true }),
-      printing: () => action('Printed fine', act(j, 'done', `${j.title} is done`), { primary: true }),
+      ready: () => action('Started', act(j, 'start', `${name(r)}: printing`), { primary: true }),
+      printing: () => action(many ? `All ${r.n} printed fine` : 'Printed fine', act(j, 'done', `${name(r)}: done`), { primary: true }),
       failed: () => action('Try again', act(j, 'again', 'Back in the queue'), { primary: true }),
       held: () => (j.hold === 'manual' ? action('Take off hold', act(j, 'release', 'Back in the queue'), { primary: true }) : null),
       done: () => action('Print one more', act(j, 'again', 'Back in the queue'), { confirm: 'Print it again?' }),
       cancelled: () => action('Put it back', act(j, 'again', 'Back in the queue')),
     }[j.state]?.();
-    const reason = h('input', { placeholder: 'What went wrong (optional)', 'aria-label': `What went wrong with ${title}`, maxLength: 300 });
+    const reason = h('input', { placeholder: 'What went wrong (optional)', 'aria-label': `What went wrong with ${name(r)}`, maxLength: 300 });
+    const ticks = many ? r.all.map(x => h('input', { type: 'checkbox', value: x.id })) : [];
     const more = [
       ['held', 'queued', 'ready'].includes(j.state) ? action('Print first', act(j, 'first', 'Moved to the front')) : null,
-      ['queued', 'ready', 'failed'].includes(j.state) ? action('Hold', act(j, 'hold', 'On hold')) : null,
+      many && ['queued', 'ready'].includes(j.state) ? action('Take the plate apart', async () => { try { await api('print/plate', { run: r.id }); } finally { await show(); } return 'Single prints again'; }) : null,
+      !many && ['queued', 'ready', 'failed'].includes(j.state) ? action('Hold', act(j, 'hold', 'On hold')) : null,
       ['ready', 'failed'].includes(j.state) ? action('Slice again', act(j, 'reslice', 'It will be sliced again')) : null,
-      ['held', 'queued', 'slicing', 'ready', 'failed'].includes(j.state) ? action('Cancel', act(j, 'cancel', 'Cancelled'), { confirm: 'Do not print it?' }) : null,
+      !many && ['held', 'queued', 'slicing', 'ready', 'failed'].includes(j.state) ? action('Cancel', act(j, 'cancel', 'Cancelled'), { confirm: 'Do not print it?' }) : null,
     ].filter(Boolean);
-    return h('article', { className: 'card', 'aria-label': `Print ${j.id}, ${title}` },
-      h('div', { className: 'top' }, h('h3', {}, title), h('span', { className: 'row' },
-        h('span', { className: `tag s-${j.state}` }, STATE[j.state]), j.order_id ? null : h('span', { className: 'tag' }, 'Test print'))),
-      h('p', { className: 'sub' }, [`No. ${j.id}`, j.order_id ? `${ref(j.order_id)}, ${j.product}` : null, j.finished_at ? when(j.finished_at) : null].filter(Boolean).join(' · ')),
-      j.part === 'none' ? null : h('ul', { className: 'specs' }, fact('Plate', plates[j.plate]), fact('Filament', `${colors[j.color]?.name} ${j.material}`, true),
-        fact(j.sliced ? 'Time' : 'About', time(j.seconds)), fact('Uses', j.grams == null ? '' : grams(j.grams)), fact('Printer', printers[j.printer]?.name)),
+    return [
+      h('p', { className: 'sub' }, [`No. ${r.id}`, j.product, many ? null : piece(j), j.finished_at ? when(j.finished_at) : null].filter(Boolean).join(' · ')),
+      j.part === 'none' ? null : h('dl', { className: 'picks' }, fact('Plate', q.labels.plates[j.plate]), fact('Filament', filament(j, q.labels)),
+        fact('Time', `${j.sliced ? '' : 'About '}${time(r.seconds)}`), fact('Filament used', r.grams ? grams(r.grams) : ''), fact('Printer', q.labels.printers[j.printer]?.name)),
+      many ? h('ul', { className: 'steps plain' }, r.all.map(x => h('li', {}, piece(x)))) : null,
       j.state === 'held' ? h('p', { className: 'note' }, why(j, q)) : null,
       j.error ? h('p', { className: 'note' }, j.error) : null,
       j.sliced?.warnings?.length ? h('p', { className: 'note' }, `Bambu Studio warns: ${j.sliced.warnings.join(', ').replaceAll('_', ' ')}`) : null,
       j.print_tries ? h('p', { className: 'sub' }, `${plural(j.print_tries, 'failed print')} so far`) : null,
       button ? h('div', { className: 'row' }, button) : null,
-      j.state === 'printing' ? h('details', { className: 'more' }, h('summary', {}, 'It went wrong'), h('div', { className: 'row' }, reason,
-        action('Mark as failed', async () => act(j, 'fail', 'Marked as failed. Its filament counts as used.', { reason: reason.value })()))) : null,
-      more.length ? h('details', { className: 'more' }, h('summary', {}, 'More'), h('div', { className: 'row' }, more)) : null);
+      j.state === 'printing' ? h('details', { className: 'more' }, h('summary', {}, 'It went wrong'), h('div', {},
+        many ? h('p', { className: 'sub' }, 'Tick the pieces that failed. The others count as done. With none ticked, the whole plate failed.') : null,
+        ticks.map((t, i) => h('label', { className: 'tick' }, t, piece(r.all[i]))),
+        h('div', { className: 'row' }, reason, action('Mark as failed', () => act(j, 'fail', 'Marked as failed. Its filament counts as used.', { reason: reason.value, pieces: ticks.filter(t => t.checked).map(t => Number(t.value)) })())))) : null,
+      more.length ? h('details', { className: 'more' }, h('summary', {}, 'More'), h('div', { className: 'row' }, more)) : null,
+    ];
   }
+  const table = (label, jobs, q) => list({
+    label, rows: rows(jobs), title: name, detail: (r) => detail(r, q),
+    columns: [
+      { label: 'What', cell: name },
+      { label: 'Filament and plate', fill: true, cell: ({ j }) => (j.part === 'none' ? h('div', { className: 'cut sub' }, 'No print file yet') : [h('div', { className: 'cut' }, filament(j, q.labels)), h('div', { className: 'cut sub' }, q.labels.plates[j.plate])]) },
+      { label: 'State', cell: ({ j }) => h('span', { className: `tag s-${j.state}` }, STATE[j.state]) },
+      { label: 'Time', num: true, wide: true, cell: (r) => time(r.seconds || null) },
+      { label: 'Order', wide: true, cell: (r) => h('span', { className: 'when' }, from(r)) },
+    ],
+  });
 
   /** Is the PC there, in one line. */
   function helperLine(q) {
@@ -65,41 +89,52 @@ export default function printTab({ h, api, action, show, toast, when, ref, plura
   const TABS = {
     queue(q) {
       const open = q.jobs.filter(j => !['done', 'cancelled'].includes(j.state)), go = open.filter(j => j.state !== 'held');
-      const groups = [['printing', 'On the printer'], ['failed', 'Went wrong'], ['ready', 'Ready to print'], ['queued', 'To slice'], ['held', 'Waiting']]
-        .map(([s, name]) => [s, name, open.filter(j => j.state === s || (s === 'queued' && j.state === 'slicing'))]).filter(([, , l]) => l.length);
+      const turn = ['printing', 'failed', 'ready', 'slicing', 'queued', 'held'], sorted = [...open].sort((a, b) => turn.indexOf(a.state) - turn.indexOf(b.state));
       const line = helperLine(q);
       return [
         line ? h('p', { className: 'sub' }, line) : null,
-        go.length ? h('div', { className: 'facts three' }, [[String(go.length), 'Prints'], [time(sum(go, 'seconds')), 'Printer time'], [grams(sum(go, 'grams')), 'Filament']]
+        go.length ? h('div', { className: 'facts three' }, [[String(rows(go).length), rows(go).length === 1 ? 'Plate' : 'Plates'], [time(sum(rows(go), 'seconds')), 'Printer time'], [grams(sum(rows(go), 'grams')), 'Filament']]
           .map(([b, s]) => h('div', {}, h('b', {}, b), h('span', {}, s)))) : null,
-        ...groups.flatMap(([s, name, list]) => [h('h2', {}, name),
-          s === 'ready' ? h('p', { className: 'sub' }, 'Open the file on your PC, check the plate, press Print in Bambu Studio, then press Started here. The shop cannot see the printer.') : null,
-          ...list.map(j => card(j, q))]),
-        open.length ? null : empty('Nothing to print', 'Paid orders turn into prints here.'),
+        go.length > 1 ? h('p', { className: 'sub' }, h('a', { className: 'link', href: '#work' }, 'See what can print together')) : null,
+        open.length ? table('Prints to do', sorted, q) : empty('Nothing to print', 'Paid orders turn into prints here.'),
+        open.some(j => j.state === 'ready') ? h('p', { className: 'sub' }, 'For a ready print: open its file on your PC, check the plate, press Print in Bambu Studio, then press Started here. The shop cannot see the printer.') : null,
       ];
     },
     done(q) {
-      const list = q.jobs.filter(j => ['done', 'cancelled'].includes(j.state)).sort((a, b) => String(b.finished_at).localeCompare(String(a.finished_at)));
-      return list.length ? list.map(j => card(j, q)) : [empty('Nothing printed yet', 'Finished prints land here.')];
+      const over = q.jobs.filter(j => ['done', 'cancelled'].includes(j.state)).sort((a, b) => String(b.finished_at).localeCompare(String(a.finished_at)));
+      return [over.length ? table('Finished prints', over, q) : empty('Nothing printed yet', 'Finished prints land here.')];
     },
     files(q) {
       const row = (p, f) => h('div', { className: 'item top' }, h('span', { className: 'file' }, f.name),
         f.approved ? action('Approved', async () => { await api('print/files', { sha256: f.sha256, approved: false }); await show(); return 'Orders wait again for this file'; }, { confirm: 'Take it back?' })
           : action('Approve for orders', async () => { await api('print/files', { sha256: f.sha256, approved: true }); await show(); return 'Orders can print this file now'; }, { confirm: 'Good enough to sell?' }));
       const test = (p, whole, label) => action(label, async () => { await api('print/test', { slug: p.slug, part: p.part, whole }); view = 'queue'; await show(); return 'The test print is first in the queue'; });
+      const usual = (p) => p.files.find(f => f.usual);
       return [
         h('p', { className: 'sub' }, 'An order prints only files you approved. A changed file has to be approved again.'),
-        ...q.parts.map(p => h('section', { className: 'card' }, h('h3', {}, p.name), p.about ? h('p', { className: 'sub' }, p.about) : null,
-          h('ul', { className: 'specs' }, h('li', {}, h('b', {}, 'Time '), time(p.seconds)), h('li', {}, h('b', {}, 'Uses '), grams(p.grams))),
-          p.ask && !p.files.some(f => f.approved) ? h('p', { className: 'note' }, p.ask) : null,
-          h('div', { className: 'row' }, p.test ? test(p, false, `Print the ${p.test.toLowerCase()}`) : null, test(p, true, 'Print a test of this part')),
-          p.files.filter(f => f.usual).map(f => row(p, f)),
-          p.files.length > 1 ? h('details', { className: 'more' }, h('summary', {}, `${plural(p.files.length - 1, 'other version')}, not an option in the shop yet`), h('div', {}, p.files.filter(f => !f.usual).map(f => row(p, f)))) : null)),
+        list({
+          label: 'Print files', rows: q.parts, id: (p) => `${p.slug}-${p.part}`, title: (p) => p.name,
+          columns: [
+            { label: 'Part', cell: (p) => p.name },
+            { label: 'File', fill: true, cell: (p) => h('div', { className: 'cut sub' }, usual(p).name) },
+            { label: 'State', cell: (p) => (usual(p).approved ? h('span', { className: 'tag s-done' }, 'Approved') : h('span', { className: 'tag s-held' }, 'Needs a test')) },
+            { label: 'Time', num: true, wide: true, cell: (p) => time(p.seconds) },
+            { label: 'Uses', num: true, wide: true, cell: (p) => grams(p.grams) },
+          ],
+          detail: (p) => [
+            h('p', { className: 'sub' }, [p.about, time(p.seconds), grams(p.grams)].filter(Boolean).join(' · ')),
+            p.ask && !p.files.some(f => f.approved) ? h('p', { className: 'note' }, p.ask) : null,
+            h('div', { className: 'row' }, p.test ? test(p, false, `Print the ${p.test.toLowerCase()}`) : null, test(p, true, 'Print a test of this part')),
+            p.files.filter(f => f.usual).map(f => row(p, f)),
+            p.files.length > 1 ? h('details', { className: 'more' }, h('summary', {}, `${plural(p.files.length - 1, 'other version')}, not an option in the shop yet`), h('div', {}, p.files.filter(f => !f.usual).map(f => row(p, f)))) : null,
+          ],
+        }),
       ];
     },
     filament(q) {
       const need = {};
-      for (const j of q.jobs) if (!['done', 'cancelled'].includes(j.state) && j.grams) need[`${j.color} ${j.material}`] = (need[`${j.color} ${j.material}`] ?? 0) + j.grams;
+      for (const j of q.jobs) if (!['done', 'cancelled'].includes(j.state)) for (const f of filamentOf(j)) need[`${f.color} ${j.material}`] = (need[`${f.color} ${j.material}`] ?? 0) + f.grams;
+      const needs = (r) => need[`${r.color} ${r.material}`];
       const form = (r) => {
         const opt = (list, value) => list.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value ?? '') }, l));
         const color = h('select', {}, opt(Object.entries(q.labels.colors).map(([k, c]) => [k, c.name]), r?.color));
@@ -114,9 +149,15 @@ export default function printTab({ h, api, action, show, toast, when, ref, plura
       };
       return [
         h('p', { className: 'sub' }, q.filaments.length ? 'Grams go down as you mark prints done or failed.' : 'With no rolls on this list, the queue does not check filament.'),
-        ...q.filaments.map(r => h('section', { className: 'card' }, h('div', { className: 'top' }, h('h3', {}, h('i', { className: `dot c-${r.color}` }), r.name), h('span', { className: 'tag' }, r.slot ? `Slot ${r.slot}` : 'Not loaded')),
-          h('p', {}, `${grams(r.grams_left)} left`, need[`${r.color} ${r.material}`] ? h('span', { className: 'sub' }, ` · the queue needs ${grams(need[`${r.color} ${r.material}`])} of this color`) : null),
-          h('details', { className: 'more' }, h('summary', {}, 'Change'), form(r)))),
+        q.filaments.length ? list({
+          label: 'Rolls', rows: q.filaments, title: (r) => r.name, detail: (r) => [form(r)],
+          columns: [
+            { label: 'Roll', cell: (r) => h('span', {}, h('i', { className: `dot c-${r.color}` }), r.name) },
+            { label: 'Left', num: true, cell: (r) => h('span', { className: needs(r) > r.grams_left ? 'note' : '' }, grams(r.grams_left)) },
+            { label: 'Queue needs', num: true, wide: true, cell: (r) => (needs(r) ? grams(needs(r)) : '') },
+            { label: 'AMS Lite', cell: (r) => (r.slot ? `Slot ${r.slot}` : h('span', { className: 'when' }, 'Not loaded')) },
+          ],
+        }) : null,
         h('section', { className: 'card' }, h('h3', {}, 'Add a roll'), form(null)),
       ];
     },

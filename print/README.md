@@ -6,9 +6,11 @@ A paid order becomes print jobs. A small helper on the PC slices them for the A1
 | --- | --- |
 | `recipes.mjs` | Printers, plates, colors, and what each product needs printed |
 | `plan.mjs` | The rules: which jobs an order makes, why a job waits, what each button does |
+| `batch.mjs` | The rules for work across orders: what to print, make and pack together, and in which order |
 | `helper/` | The program for the PC. No packages to install |
-| `../admin/print.js` | The Print tab in `/admin/` |
-| `../netlify/functions/lib/print.mjs` | The queue in Neon (tables: `db/migrations/010_print_queue.sql`) |
+| `../admin/print.js`, `../admin/work.js` | The Print tab and the Work tab in `/admin/` |
+| `../netlify/functions/lib/print.mjs` | The queue in Neon (tables: `db/migrations/010_print_queue.sql`, `011_print_plates_work.sql`) |
+| `../netlify/functions/lib/work.mjs` | The facts for the Work tab, finished steps and times |
 | `../netlify/functions/print-helper.mjs` | The calls the helper makes |
 
 ## Why the PC slices
@@ -39,6 +41,33 @@ The shop cannot see the printer. It knows only what you press.
 
 The helper asks the shop for work when it starts, each 15 minutes, and when you press Enter. Do not make this interval shorter: each question wakes the Neon database (100 compute hours a month on the free plan) and counts as a Netlify function run.
 
+## Print several pieces on one plate
+
+1. Open `/admin/`, **Work**. Open a row under **Print**.
+2. Press **Put 5 on one plate**. The helper slices one file for the plate.
+3. Start it once. When it is done, press **All 5 printed fine**. If some pieces are bad, open **It went wrong** and tick only those.
+
+Only the same part in the same colors can share a plate. A hold, a refund or a short roll takes a piece off its plate, and the helper slices the rest again.
+
+Measured with Bambu Studio 02.09.02 on the A1 Mini, Dec 23, 2026 (sliced, not printed):
+
+| Stem part | Alone | Full plate |
+| --- | --- | --- |
+| Flower sheet, 100 mm | 22 min, 3.2 g | One sheet fills the plate |
+| Case, white | 20 min, 5.3 g | 8 cases: 1 h 39 min, 41.7 g |
+| Case, two colors | 27 min, 6.7 g | 7 cases: 1 h 43 min, 37.6 g |
+
+The second color of a case is its logo and name, in the first two layers. Thus a plate changes filament 4 times, for 1 case or for 7.
+
+## Work across orders
+
+The **Work** tab puts the same work from all orders together, in three lists: Print, By hand, Pack and ship.
+
+- **Print** stays on one plate surface and uses the loaded rolls first.
+- **By hand** shows a piece as ready when its prints and earlier steps are done. The steps are in `recipes.mjs` (`steps`). They come from the take-apart view of the customizer.
+- A step has no time until a person writes one down under **How long it takes**. The tab does not guess.
+- **Pack and ship** shows orders when all steps of all pieces are done.
+
 ## Approve a file
 
 Orders print only files that are approved under **Print files**. The approval is for the exact content (sha256).
@@ -51,8 +80,8 @@ To use a new version of a file, put its name and sha256 in `recipes.mjs`. The jo
 
 ## What the helper checks in each sliced file
 
-- One plate, and the checksum of the print instructions is correct.
-- Printer, nozzle, plate type and material are the ones in the job.
+- One plate, the correct number of parts, and the checksum of the print instructions is correct.
+- Printer, nozzle, plate type, material and (for two colors) the colors are the ones in the job.
 - The nozzle prints inside 180 x 180 x 180 mm.
 - Time, weight and layers are more than zero.
 
@@ -70,5 +99,5 @@ Each job keeps the design, the sha256 of the design file, and the sha256 of the 
 ## Not tested
 
 - The helper on Windows.
-- A print from a file that the helper made.
+- A print from a file that the helper made, also in two colors and with a full plate.
 - Smooth-plate settings on the holographic plate.

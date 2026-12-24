@@ -102,10 +102,10 @@ export const PRODUCTS = {
       },
     ],
     steps: [
-      { id: 'stem-fold', name: 'Fold the flower', needs: ['flower'], by: ['topper', 'color'] },
-      { id: 'stem-solder', name: 'Build the stem and solder the light', needs: [], by: ['light'], also: ['len'] },
-      { id: 'stem-shrink', name: 'Glue on the flower and heat shrink the calyx', needs: ['stem-fold', 'stem-solder'], by: [] },
-      { id: 'stem-case', name: 'Fit the case, clip and coin cell', needs: ['case', 'stem-shrink'], by: ['case'] },
+      { id: 'stem-fold', short: 'Fold', name: 'Fold the flower', needs: ['flower'], by: ['topper', 'color'] },
+      { id: 'stem-solder', short: 'Solder', name: 'Build the stem and solder the light', needs: [], by: ['light'], also: ['len'] },
+      { id: 'stem-shrink', short: 'Heat shrink', name: 'Glue on the flower and heat shrink the calyx', needs: ['stem-fold', 'stem-solder'], by: [] },
+      { id: 'stem-case', short: 'Case', name: 'Fit the case, clip and coin cell', needs: ['case', 'stem-shrink'], by: ['case'] },
     ],
   },
 };

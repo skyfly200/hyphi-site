@@ -11,6 +11,9 @@ const groupBy = (list, key) => { const m = new Map(); for (const x of list) { co
 const ordersOf = (list) => uniq(list.map(x => x.order_id).filter(x => x != null)).sort((a, b) => a - b);
 const oldest = (g) => g.orders[0] ?? 0;   // a test print has no order: it goes first
 
+/** The choice a recipe assumes when an order has none: the option came later. */
+const standard = (slug, key) => own(PRODUCTS, slug)?.parts.flatMap(p => [p.file, p.color, p.plate]).find(r => r?.from === key && r.otherwise)?.otherwise;
+
 export const allSteps = () => Object.values(PRODUCTS).flatMap(p => p.steps ?? []);
 export const colorName = (j) => [j.color, j.accent].map(c => own(COLORS, c)?.name).filter(Boolean).map((n, i) => (i ? n.toLowerCase() : n)).join(' and ');
 
@@ -71,14 +74,15 @@ export function handBatches({ items, printed, done, times }) {
       const pieces = lines.flatMap(i => Array.from({ length: i.quantity }, (_, n) => ({ item: i.id, order_id: i.order_id, piece: n + 1, of: i.quantity, choices: i.choices })))
         .filter(p => !has.has(`${p.item}/${p.piece}/${step.id}`))
         .map(p => ({ ...p, waits: step.needs.filter(n => !has.has(`${p.item}/${p.piece}/${n}`)) }));
-      for (const [kind, list] of groupBy(pieces, p => step.by.map(k => p.choices[k] ?? '').join('|'))) {
+      const value = (p, k) => p.choices[k] ?? standard(slug, k) ?? null;
+      for (const [kind, list] of groupBy(pieces, p => step.by.map(k => value(p, k) ?? '').join('|'))) {
         const now = list.filter(p => !p.waits.length), minutes = times[step.id] ?? null;
-        out.push({ id: `${step.id}-${kind}`, step: step.id, title: step.name, slug, product: lines[0].name, by: step.by.map(k => [k, list[0].choices[k]]), also: step.also ?? [],
+        out.push({ id: `${step.id}-${kind}`, step: step.id, title: step.name, short: step.short, slug, product: lines[0].name, by: step.by.map(k => [k, value(list[0], k)]), also: step.also ?? [],
           now, later: list.filter(p => p.waits.length), minutes, orders: ordersOf(list), seconds: minutes == null ? null : minutes * 60 * now.length });
       }
     }
   }
-  return out;
+  return out.sort((a, b) => !!b.now.length - !!a.now.length);   // what can be done now comes first; the steps stay in order
 }
 
 /* ── Pack and ship ── */
@@ -105,7 +109,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
  * Send what is finished. Then the hand work, first steps first, so that each step is done once for all.
  * Returns [{ row, text, why }]. `row` is the id of the batch it comes from.
  */
-export function nextUp({ print, hand, ship, jobs }) {
+export function nextUp({ print, hand, ship, jobs, kindOf = () => '' }) {
   const out = [], busy = jobs.filter(j => j.state === 'printing'), first = print.find(g => !g.blocked);
   const onIt = groupBy(busy, j => j.run ?? j.id).size;
   if (first && !onIt) {
@@ -114,13 +118,13 @@ export function nextUp({ print, hand, ship, jobs }) {
     out.push({ row: first.id, text: `Print ${n > 1 ? `${n} × ${first.title.toLowerCase()} on one plate` : first.title.toLowerCase()}, ${colorName(first).toLowerCase()}`, why: `${prep}. The printer works while you do the rest.`, seconds: p.seconds, exact: p.exact });
   }
   for (const s of ship.filter(x => x.kind !== 'check')) out.push({ row: s.id, text: `${s.title}: ${plural(s.list.length, 'order')}`, why: s.kind === 'pack' ? 'These are finished.' : 'These are packed.' });
-  for (const h of hand.filter(x => x.now.length)) out.push({ row: h.id, text: `${h.title}: ${plural(h.now.length, 'piece')}`, why: h.orders.length > 1 ? `From ${plural(ordersOf(h.now).length, 'order')}, all the same kind.` : null, seconds: h.seconds, hand: true });
+  for (const h of hand.filter(x => x.now.length)) out.push({ row: h.id, text: `${h.title}: ${plural(h.now.length, 'piece')}`, why: [kindOf(h), ordersOf(h.now).length > 1 ? `from ${ordersOf(h.now).length} orders` : null].filter(Boolean).join(', ') || null, seconds: h.seconds, hand: true });
   if (onIt && first) out.push({ row: first.id, text: `When the printer is free: ${first.title.toLowerCase()}, ${colorName(first).toLowerCase()}`, why: first.change ? `Needs the ${PLATES[first.plate].name.toLowerCase()}.` : null, seconds: first.plates[0].seconds, exact: first.plates[0].exact });
   return out;
 }
 
-/** Everything the Work tab shows, from the facts of GET /api/admin/work. */
-export function planWork({ jobs, filaments, items, printed, done, times, orders }) {
+/** Everything the Work tab shows, from the facts of GET /api/admin/work. kindOf(batch): what sets a batch of hand work apart, in words. */
+export function planWork({ jobs, filaments, items, printed, done, times, orders }, kindOf) {
   const print = printBatches(jobs, filaments), hand = handBatches({ items, printed, done, times }), ship = shipBatches({ items, done, orders });
-  return { print, hand, ship, next: nextUp({ print, hand, ship, jobs }) };
+  return { print, hand, ship, steps: allSteps(), next: nextUp({ print, hand, ship, jobs, kindOf }) };
 }

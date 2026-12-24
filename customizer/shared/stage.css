@@ -248,3 +248,47 @@ body.cz { overscroll-behavior: none; }
 .cz-play { width: 100%; margin: .4rem 0 .2rem; }
 .cz-step-row { gap: .4rem; }
 .cz-step-row .cz-small { flex: 0 0 auto; padding: .3rem .8rem !important; font-size: .82rem !important; min-height: 32px; }
+
+/* layout: the model and the settings side by side (view: model only; edit: settings open; max: tall sheet on phones) */
+.cz-panel, .cz-hero, .cz-quick, .cz-fold { transition: transform .28s ease, height .28s ease, right .28s ease, bottom .28s ease, max-width .28s ease, left .28s ease; }
+.cz-stage.no-anim .cz-panel, .cz-stage.no-anim .cz-hero, .cz-stage.no-anim .cz-quick, .cz-stage.no-anim .cz-fold { transition: none; }
+.cz-fold {
+  position: absolute; z-index: 31; top: 5.4rem; right: calc(var(--panel-w) + 1rem - 14px); width: 28px; height: 44px;
+  display: grid; place-items: center; padding: 0 !important; min-height: 0 !important; border-radius: 10px 0 0 10px !important;
+  background: var(--glass) !important; border: 1px solid var(--hair) !important; border-right: 0 !important; color: var(--text);
+  backdrop-filter: blur(18px);
+}
+.cz-fold svg { width: 18px; height: 18px; }
+.cz-stage.layout-view { --panel-w: 0px; }
+.cz-stage.layout-view .cz-panel { transform: translateX(calc(100% + 2rem)); visibility: hidden; transition: transform .28s ease, visibility 0s .28s; }
+.cz-stage.layout-view .cz-fold { right: 0; }
+.cz-stage.layout-view .cz-fold svg { transform: rotate(180deg); }
+.cz-qa[aria-pressed="true"] .cz-ico { border-color: var(--mint); color: var(--mint); }
+/* tabs: one group of settings at a time */
+.cz-tabs { display: flex; gap: .35rem; overflow-x: auto; padding: .1rem 0 .6rem; margin: 0 0 .4rem; scrollbar-width: none; }
+.cz-tabs::-webkit-scrollbar { display: none; }
+.cz-tabs [role="tab"] {
+  flex: none; min-height: 34px !important; padding: .3rem .85rem !important; border-radius: 999px !important; font-size: .84rem !important;
+  background: var(--row) !important; border: 1px solid transparent !important; color: var(--muted) !important; white-space: nowrap;
+}
+.cz-tabs [role="tab"][aria-selected="true"] { background: transparent !important; border-color: var(--mint) !important; color: var(--text) !important; }
+.cz-group[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  .cz-fold { display: none; }
+  .cz-stage { --sheet-h: 46vh; }
+  .cz-stage.layout-view { --sheet-h: 48px; --panel-w: 0px; }
+  .cz-stage.layout-max { --sheet-h: 74vh; }
+  .cz-stage.layout-view .cz-panel { transform: none; visibility: visible; }
+  .cz-panel, .cz-panel.is-home { height: var(--sheet-h); }
+  .cz-panel.collapsed { height: var(--sheet-h); }
+  .cz-sheet-handle { touch-action: none; cursor: grab; }
+  /* tall sheet: the model keeps the top of the screen, so the title, status and view buttons step aside */
+  .cz-stage.layout-max .cz-status, .cz-stage.layout-max .cz-viewtools, .cz-stage.layout-max .cz-quick { display: none; }
+  .cz-stage.layout-max .cz-hero { top: 3.4rem; }
+  .cz-stage.layout-max .cz-title button { font-size: 1.3rem; }
+  .cz-quick { bottom: calc(var(--sheet-h) + .9rem); }
+  .cz-busy, .cz-error { bottom: calc(var(--sheet-h) + 7rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cz-panel, .cz-hero, .cz-quick, .cz-fold { transition: none !important; }
+}

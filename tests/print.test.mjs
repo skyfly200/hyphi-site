@@ -8,7 +8,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { localDb } from './helpers/pgdb.mjs';
 import catalog from '../products/catalog.json' with { type: 'json' };
-import { jobsFor, printFiles, settleHolds, testJob, allowed } from '../print/plan.mjs';
+import { allowed, combine, jobsFor, maxOnPlate, moves, printFiles, settleHolds, shareOf, testJob, tidyRuns } from '../print/plan.mjs';
+import { planWork, printBatches } from '../print/batch.mjs';
 import { COLORS, PLATES, PRODUCTS } from '../print/recipes.mjs';
 import { handle as admin } from '../netlify/functions/admin.mjs';
 import { handle as helper } from '../netlify/functions/print-helper.mjs';
@@ -20,6 +21,7 @@ import { findFile } from '../print/helper/slice.mjs';
 import { fullPreset } from '../print/helper/profiles.mjs';
 import { checkSliced, setPrinterModel } from '../print/helper/check.mjs';
 import { makeEntry, readZip, entryData, writeZip } from '../print/helper/zip.mjs';
+import { partsOf3mf, stl, writePlate } from '../print/helper/plate.mjs';
 
 const STEM = 'glow-flora-clip';
 const temp = [];
@@ -32,7 +34,7 @@ test('every choice the shop sells has a plate, a color and a file', () => {
     const combos = p.options.reduce((all, o) => all.flatMap(c => o.choices.filter(x => !x.soon).map(x => ({ ...c, [o.id]: x.id }))), [{}]);
     for (const choices of combos) {
       const jobs = jobsFor({ slug: p.slug, name: p.name, choices });
-      assert.ok(jobs.every(j => j.part !== 'none' && COLORS[j.color] && PLATES[j.plate] && /^[0-9a-f]{64}$/.test(j.spec.file.sha256)), JSON.stringify(choices));
+      assert.ok(jobs.every(j => j.part !== 'none' && COLORS[j.color] && (j.accent === null || COLORS[j.accent]) && PLATES[j.plate] && /^[0-9a-f]{64}$/.test(j.spec.file.sha256)), JSON.stringify(choices));
     }
   }
 });
@@ -47,6 +49,76 @@ test('the finish picks the plate, and an unknown choice waits instead of guessin
   assert.equal(testJob(STEM, 'case').title, 'Case fit test');
   assert.equal(testJob(STEM, 'case', true).title, 'Case');
   assert.equal(testJob(STEM, 'nope'), null);
+});
+
+test('the case color sets one or two filaments', () => {
+  const box = (c) => jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', ...(c && { case: c }) } })[1];
+  assert.deepEqual([undefined, 'white', 'black-purple', 'black-white', 'gray-white'].map(c => [box(c).color, box(c).accent]),
+    [['white', null], ['white', null], ['black', 'purple'], ['black', 'white'], ['gray', 'white']]);
+  assert.equal(box().spec.accent, undefined);
+  assert.deepEqual(box('black-purple').spec.accent, { hex: COLORS.purple.hex, parts: ['Logo', 'HYPHI'] });
+  assert.equal(jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', case: 'plaid' } })[0].part, 'none');
+  assert.equal(testJob(STEM, 'case').accent, null);
+});
+
+/** Print jobs as the database returns them. */
+const rowsOf = (list) => list.map((c, n) => ({ id: n + 1, order_item_id: n + 1, order_id: n + 1, piece: 1, product_slug: STEM, run: null, priority: 0, state: 'queued', hold: null, sliced: null, ...jobsFor({ slug: STEM, name: 'Hyphi Stem', choices: { color: 'white', finish: 'textured', ...c } })[c.part === 'flower' ? 0 : 1], ...c.more }));
+
+test('pieces share a plate only when they fit and match, and the time is shared', () => {
+  const white = rowsOf(Array(9).fill({})), put = (jobs, changes) => { for (const c of changes) Object.assign(jobs.find(j => j.id === c.id), c); return jobs; };
+  assert.throws(() => combine(white, [1, 2, 3, 4, 5, 6, 7, 8, 9]), /8 fit on one plate/);
+  assert.throws(() => combine(rowsOf([{}, { case: 'gray-white' }]), [1, 2]), /same colors/);
+  assert.throws(() => combine(rowsOf([{ part: 'flower' }, { part: 'flower' }]), [1, 2]), /same part/);   // one lily fills the plate
+  assert.throws(() => combine(white, [1, 99]), /at least two/);
+  assert.throws(() => combine(white, [1, 1]), /at least two/);
+  const two = rowsOf(Array(8).fill({ case: 'black-purple' }));
+  assert.deepEqual([maxOnPlate(two[0]), maxOnPlate(white[0])], [7, 8]);
+  const eight = shareOf(white[0], 8);
+  assert.ok(Math.abs(eight.seconds * 8 - 5930) < 30 && Math.abs(eight.grams * 8 - 41.67) < 0.2);        // what Bambu Studio gave
+  assert.ok(Math.abs(shareOf(two[0], 7).seconds * 7 - 6173) < 60 && Math.abs(shareOf(two[0], 7).grams * 7 - 37.6) < 0.5);
+  put(white, combine(white, [2, 3, 4]));
+  assert.deepEqual(white.slice(0, 5).map(j => j.run), [null, 2, 2, 2, null]);
+  assert.deepEqual(tidyRuns(white), []);
+  // One of them goes on hold: it leaves, and the two others are sliced again as a smaller plate.
+  Object.assign(white[1], { state: 'held', hold: 'manual' });
+  put(white, tidyRuns(white));
+  assert.deepEqual(white.slice(0, 5).map(j => [j.run, j.state]), [[null, 'queued'], [null, 'held'], [3, 'queued'], [3, 'queued'], [null, 'queued']]);
+  // On the printer nothing is taken apart; one bad piece fails alone.
+  for (const j of white.slice(2, 4)) j.state = 'printing';
+  assert.deepEqual(tidyRuns(white), []);
+  assert.deepEqual(moves(white, 3, 'fail', { pieces: [4] }).map(m => [m.id, m.to, m.failed, m.leave]), [[3, 'done', false, true], [4, 'failed', true, true]]);
+  assert.deepEqual(moves(white, 4, 'fail').map(m => m.to), ['failed', 'failed']);
+  assert.equal(moves(white, 4, 'hold'), null);
+});
+
+test('two colors take filament from two rolls', () => {
+  const jobs = rowsOf([{ case: 'black-purple' }]), roll = (color, grams_left) => ({ color, material: 'PLA', grams_left, slot: null });
+  const hold = (filaments) => settleHolds(jobs, { approved: new Set([jobs[0].spec.file.sha256]), filaments })[0]?.hold;
+  assert.equal(hold([roll('black', 100)]), 'filament');
+  assert.equal(hold([roll('black', 5), roll('purple', 100)]), 'filament');
+  assert.equal(hold([roll('black', 6), roll('purple', 1)]), undefined);
+});
+
+test('batches: fewest changes first, and steps wait for what they need', () => {
+  const f = { part: 'flower' }, jobs = rowsOf([{ ...f, finish: 'glossy' }, f, { case: 'black-purple' }, {}, {}, {}]);
+  const got = printBatches(jobs, [{ color: 'white', grams_left: 500, slot: 2 }]);
+  // The oldest order needs the smooth plate. Then the textured plate: white is loaded, black and purple are not.
+  assert.deepEqual(got.map(g => [g.title, g.plate, g.color, g.now.length, g.change, g.load.join()]), [
+    ['Flower sheet', 'smooth', 'white', 1, 'smooth', ''], ['Case', 'textured', 'white', 3, 'textured', ''], ['Flower sheet', 'textured', 'white', 1, null, ''], ['Case', 'textured', 'black', 1, null, 'black,purple']]);
+  assert.equal(got[1].saves.plates, 2);
+  assert.ok(got[1].saves.seconds > 900 && !got[1].exact);
+  const item = (id, choices) => ({ id, order_id: id, slug: STEM, name: 'Hyphi Stem', quantity: 2, choices: { color: 'white', topper: 'lily', light: 'double', ...choices } });
+  const facts = { jobs: [], filaments: [], items: [item(1), item(2, { case: 'gray-white' })], printed: [{ item: 1, piece: 1, part: 'flower' }], done: [], times: { 'stem-fold': 5 }, orders: [{ id: 1, status: 'paid' }, { id: 2, status: 'paid' }, { id: 3, status: 'fulfilled' }] };
+  const step = (p, id) => p.hand.filter(b => b.step === id).map(b => [b.now.length, b.later.length, b.seconds]);
+  let p = planWork(facts);
+  assert.deepEqual(step(p, 'stem-fold'), [[1, 3, 300]]);
+  assert.deepEqual(step(p, 'stem-solder'), [[4, 0, null]]);                       // not timed: no made-up time
+  assert.deepEqual(step(p, 'stem-case'), [[0, 2, null], [0, 2, null]]);            // white and gray are two batches
+  assert.deepEqual(p.ship.map(s => [s.kind, s.orders]), [['label', [3]]]);
+  for (const id of ['stem-fold', 'stem-solder', 'stem-shrink', 'stem-case']) for (const piece of [1, 2]) facts.done.push({ item: 1, piece, step: id });
+  p = planWork(facts);
+  assert.deepEqual(p.ship.map(s => [s.kind, s.orders]), [['label', [3]], ['pack', [1]]]);
+  assert.deepEqual(p.next.map(n => n.row.split('-')[0]), ['label', 'pack', 'stem']);
 });
 
 test('a short roll stops the last job, and a hold by hand stays', () => {
@@ -94,6 +166,26 @@ test('a design file is found by content, and an edited one is refused', () => {
   assert.throws(() => findFile(d, { name: 'part.stl', sha256: hash('new') }), /has changed/);
   assert.throws(() => findFile(d, { name: 'gone.stl', sha256: hash('x') }), /is not in/);
   assert.throws(() => findFile(d, { name: '../part.stl', sha256: hash('x') }), /not a file name/);
+});
+
+const MODEL = `<model><resources><object id="1" name="Front"><mesh><vertices><vertex x="0" y="0" z="0"/><vertex x="1" y="0" z="0"/><vertex x="0" y="1" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>
+<object id="2" name="Logo"><mesh><vertices><vertex x="5" y="5" z="0"/><vertex x="6" y="5" z="0"/><vertex x="5" y="6" z="0"/></vertices><triangles><triangle v1="0" v2="1" v3="2"/></triangles></mesh></object>
+<object id="3" name="Cover"><components><component objectid="1"/><component objectid="2"/></components></object></resources><build><item objectid="3" transform="1 0 0 0 1 0 0 0 1 60 85 0"/><item objectid="1"/></build></model>`;
+const threeMf = (xml) => writeZip(new Map([['3D/3dmodel.model', makeEntry('3D/3dmodel.model', xml)]]));
+
+test('a plate list keeps the parts of one thing together and gives the logo the second filament', () => {
+  const d = dir(), path = join(d, 'case.3mf');
+  writeFileSync(path, threeMf(MODEL));
+  const { list, objects } = writePlate(d, [{ path, count: 2 }], ['Logo']);
+  const parts = JSON.parse(readFileSync(list, 'utf8')).plates[0].objects;
+  assert.equal(objects, 4);
+  assert.deepEqual(parts.map(p => [p.count, p.filaments, p.assemble_index]), [[2, [1], [1, 2]], [2, [2], [1, 2]], [2, [1], undefined]]);
+  const logo = readFileSync(parts[1].path);
+  assert.deepEqual([logo.length, logo.readUInt32LE(80), logo.readFloatLE(96)], [134, 1, 5]);
+  assert.throws(() => writePlate(d, [{ path, count: 1 }], ['Name']), /no part named Name/);
+  assert.throws(() => partsOf3mf(threeMf(MODEL.replace('1 0 0 0 1 0 0 0 1 60', '0 1 0 -1 0 0 0 0 1 60'))), /turned or scaled/);
+  assert.throws(() => partsOf3mf(threeMf(MODEL.replace('v3="2"', 'v3="9"'))), /damaged/);
+  assert.equal(stl([]).length, 84);
 });
 
 test('presets follow their parents and templates, and drop the links', () => {
@@ -206,6 +298,67 @@ test('slicing that fails is tried twice, then waits for a person', { skip }, asy
   assert.equal((await call('print')).jobs[0].state, 'queued');
 });
 
+test('several cases on one plate: one file, one start, one bad piece', { skip }, async () => {
+  await signIn(); await approveAll();
+  await order({ qty: 3, config: { color: 'white', finish: 'textured', case: 'black-purple' } }); const other = await order({ config: { color: 'white', finish: 'textured', case: 'black-purple' } });
+  for (const [color, slot] of [['white', 1], ['black', 2], ['purple', 3]]) await call('print/filaments', { color, name: color, material: 'PLA', grams: 100, slot });
+  const cases = async () => (await call('print')).jobs.filter(j => j.part === 'case');
+  const ids = (await cases()).map(j => j.id);
+  assert.equal((await call('print/plate', { ids: ids.slice(0, 1) })).status, 409);
+  assert.equal((await call('print/plate', {})).status, 400);
+  assert.equal((await call('print/plate', { ids })).status, 200);
+  const { key } = await call('print/key', {}), config = { site: SITE, key, out: dir() }, specs = [];
+  const slice = async (spec) => { specs.push(spec); return { ...(await fakeSlice(spec)), ...(spec.parts && { seconds: 4000, grams: 24, accentGrams: 1.2 }) }; };
+  const opts = { api: shopApi(config, helperFetch), slice, say: () => {} };
+  let ready = await pass(config, opts);
+  const plate = specs.find(s => s.parts);
+  assert.deepEqual([specs.length, plate.parts.map(p => p.count), plate.accent.parts], [5, [4], ['Logo', 'HYPHI']]);
+  assert.match(ready.find(r => r.count > 1).label, /^\d{4} Case x4, Black and Light purple, Textured PEI plate$/);
+  assert.equal(ready.find(r => r.count > 1).seconds, 4000);
+  assert.deepEqual((await cases()).map(j => [j.state, j.seconds, j.grams, j.accent_grams]), ids.map(() => ['ready', 1000, 6, 0.3]));
+  assert.equal((await call('summary')).print, 5);
+  // A refund takes its piece off the plate, and the PC slices the rest again.
+  await applyRefund(db, { payment_intent: other.pi, amount_refunded: 3000, amount_captured: 3000 });
+  assert.deepEqual((await cases()).map(j => [j.state, j.run]).sort(), [['cancelled', null], ...Array(3).fill(['queued', ids[0]])].sort());
+  specs.length = 0;
+  ready = await pass(config, opts);
+  assert.deepEqual(specs.map(s => s.parts?.[0].count), [3]);
+  // One press starts all three. One comes out bad: two are done, one waits to be printed again.
+  await call(`print/jobs/${ids[1]}/start`, {});
+  assert.deepEqual((await cases()).filter(j => j.state === 'printing').length, 3);
+  await call(`print/jobs/${ids[0]}/fail`, { pieces: [ids[2]], reason: 'Stringy' });
+  assert.deepEqual((await cases()).filter(j => ids.slice(0, 3).includes(j.id)).sort((a, b) => a.id - b.id).map(j => [j.state, j.run, j.error, j.print_tries]), [['done', null, null, 0], ['done', null, null, 0], ['failed', null, 'Stringy', 1]]);
+  const left = Object.fromEntries((await call('print')).filaments.map(f => [f.color, f.grams_left]));
+  assert.deepEqual([left.black, left.purple, left.white], [77.2, 98.8, 100]);
+  assert.equal((await call(`print/jobs/${ids[2]}/again`, {})).state, 'queued');
+});
+
+test('hand work: steps and times are written down once and can be taken back', { skip }, async () => {
+  await signIn(); await approveAll();
+  const o = await order({ qty: 2 });
+  let work = await call('work');
+  assert.equal(work.status, 200);
+  const item = work.items[0].id, mark = (more) => call('work/steps', { step: 'stem-solder', pieces: [{ item, piece: 1 }, { item, piece: 2 }], ...more });
+  assert.deepEqual([work.items.length, work.items[0].order_id, work.items[0].choices.color, work.orders.map(x => x.id)], [1, o.id, 'white', [o.id]]);
+  assert.equal((await mark()).changed, 2);
+  assert.equal((await mark()).changed, 0);
+  assert.equal((await mark({ pieces: [{ item, piece: 3 }] })).changed, 0);        // there is no third piece
+  assert.equal((await mark({ done: false, pieces: [{ item, piece: 2 }] })).changed, 1);
+  for (const bad of [{ step: 'dance' }, { pieces: [] }, { pieces: [{ item: 'x', piece: 1 }] }]) assert.equal((await mark(bad)).status, 400);
+  await call('work/times', { step: 'stem-solder', minutes: '7.5' });
+  for (const minutes of [0, -1, 9999, 'long']) assert.equal((await call('work/times', { step: 'stem-solder', minutes })).status, 400);
+  await db.query(`UPDATE print_jobs SET state = 'done', hold = NULL WHERE part = 'flower' AND piece = 1`);
+  work = await call('work');
+  assert.deepEqual([work.done, work.times, work.printed], [[{ item, piece: 1, step: 'stem-solder' }], { 'stem-solder': 7.5 }, [{ item, piece: 1, part: 'flower' }]]);
+  await call('work/times', { step: 'stem-solder', minutes: '' });
+  assert.deepEqual((await call('work')).times, {});
+  await markFulfilled(db, o.id);
+  work = await call('work');
+  assert.deepEqual([work.items, work.orders.map(x => x.status)], [[], ['fulfilled']]);
+  cookie = null;
+  assert.equal((await call('work')).status, 401);
+});
+
 test('the helper key opens only the helper, holds no buyer details, and the old one stops', { skip }, async () => {
   await signIn(); await approveAll(); await order();
   assert.equal((await helperFetch(`${SITE}/api/print-helper/next`, { method: 'POST' })).status, 401);
@@ -253,7 +406,7 @@ test('the sample queue runs the same rules', async () => {
   const { default: sample } = await import('../admin/sample.js');
   const jobs = async () => (await sample('print')).jobs;
   const first = await jobs();
-  assert.deepEqual([...new Set(first.map(j => j.hold ?? j.state))].sort(), ['filament', 'queued', 'ready', 'test']);
+  assert.deepEqual([...new Set(first.map(j => j.hold ?? j.state))].sort(), ['done', 'filament', 'queued', 'ready']);
   const ready = first.find(j => j.state === 'ready');
   await sample(`print/jobs/${ready.id}/start`, {});
   await sample(`print/jobs/${ready.id}/fail`, { reason: 'Warped' });

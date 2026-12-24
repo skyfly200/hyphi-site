@@ -45,7 +45,7 @@ export default function samplePrint(orders) {
   const done = [], times = {}, steps = ['stem-fold', 'stem-solder', 'stem-shrink', 'stem-case'];
   for (const j of jobs) if ([5, 6].includes(j.order_id)) Object.assign(j, { state: 'done', hold: null, finished_at: iso(600) });
   for (const step of steps) done.push({ item: 500, piece: 1, step });
-  const white = jobs.find(j => j.part === 'flower' && j.color === 'white');
+  const white = jobs.find(j => j.part === 'flower' && j.color === 'white' && j.state === 'queued');
   if (white) Object.assign(white, { state: 'ready', hold: null, sliced: { layers: 2, slicer: 'BambuStudio 02.09.02.62', warnings: [] } });
 
   function run(name, body) {

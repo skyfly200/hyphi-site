@@ -38,7 +38,7 @@
         { "key": "light", "kind": "option" },
         { "key": "topper", "kind": "option" },
         { "key": "case", "kind": "option" },
-        { "key": "len", "kind": "number", "label": "Stem length", "role": "build", "min": 40, "max": 120, "decimals": 0, "unit": " mm" }
+        { "key": "len", "kind": "number", "label": "Stem length", "role": "build", "min": 40, "max": 120, "decimals": 0, "unit": " cm", "scale": 0.1, "default": 120, "receipt": true }
       ]
     }
   }

@@ -134,7 +134,7 @@ The table `product_terms` holds the brand's own terms for each product (line, fo
 
 ### Print queue
 
-Paid orders turn into print jobs for the A1 Mini, one job per plate, under **Print** in `/admin/`. See `print/README.md`. Run `npm run db:migrate` (migration 010) before this goes live.
+Paid orders turn into print jobs for the A1 Mini, one job per plate, under **Print** in `/admin/`. **Work** puts the same work from all orders together: prints that share a plate, hand work by step, and packing. See `print/README.md`. Run `npm run db:migrate` (migrations 010 and 011) before this goes live.
 
 ## Admin page
 
@@ -156,7 +156,7 @@ Paid orders turn into print jobs for the A1 Mini, one job per plate, under **Pri
 
 Orders, pre-orders, designs, stock and the email decisions all use one table (`admin/list.js`). A row opens its details below the table, one row at a time. The open row is in the address (`#orders/12`), so it stays open after an action. The file starts with instructions. `print.js` gets the same `list` function.
 
-Order details show each pick with its color. The color comes from `swatch` on the choice in `products/catalog.json`: one color, or a list of two for a two-color part. When an option is added later, older orders show its default choice with "(standard)".
+Order details show each pick with its color. The color comes from `swatch` on the choice in `products/catalog.json`, with `accent` for the second color of a two-color part. When an option is added later, older orders show its default choice with "(standard)".
 
 ## Shipping labels
 
@@ -175,7 +175,7 @@ On an order in "To pack" or "Packed" (`lib/labels.mjs`, migration 005):
 - A label needs the full ship-from address in Netlify: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE` and `SHIP_FROM_ZIP`. The address is printed on the label.
 - Orders to Canada need a customs form that a person signs. Buy those labels on easypost.com and paste the tracking number.
 - For real labels (Skyler): a production EasyPost key in Netlify and a payment method on the EasyPost account.
-- Migration 005 is on the preview database only (Dec 23). Apply it to the main database before go-live, because the order pages read its columns.
+- Migration 005 is on both databases, preview and main (Dec 23).
 
 ## Analytics
 

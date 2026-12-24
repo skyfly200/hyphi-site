@@ -109,10 +109,10 @@
   document.addEventListener('click', (e) => { const a = document.querySelector('.account'); if (!a.contains(e.target)) a.open = false; });
 
   /* ── Frame ── */
-  let summary = null, catalog = null, list = null;   // list: admin/list.js
+  let summary = null, catalog = null, schema = null, list = null;   // list: admin/list.js
   const TABS = [
     ['orders', 'Orders', () => summary?.orders.pack], ['preorders', 'Pre-orders', () => summary?.orders.preorder],
-    ['print', 'Print', () => summary?.print],
+    ['work', 'Work'], ['print', 'Print', () => summary?.print],
     ['designs', 'Designs'], ['stock', 'Stock'], ['email', 'Email', () => summary?.review],
   ];
   const tab = () => TABS.find(([id]) => id === location.hash.slice(1).split('/')[0])?.[0] ?? 'orders';
@@ -139,7 +139,10 @@
     try {
       const fresh = refresh();   // the views show counts from it
       const [nodes] = await Promise.all([VIEWS[id](fresh), fresh]);
-      if (mine === drawing) view.replaceChildren(...nodes.flat().filter(Boolean));
+      if (mine === drawing) {
+        view.replaceChildren(...nodes.flat().filter(Boolean));
+        view.querySelector('.seg [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
     } catch (e) {
       if (e instanceof SignedOut || mine !== drawing) return;
       view.replaceChildren(h('div', { className: 'empty error' }, h('b', {}, 'This did not load'), h('p', {}, e.message), h('p', {}, action('Try again', show))));
@@ -148,8 +151,9 @@
   async function start(email) {
     $('gate').hidden = true; $('app').hidden = false; $('who').textContent = email;
     $('sample-note').hidden = !SAMPLE;
-    [catalog, list] = await Promise.all([
+    [catalog, schema, list] = await Promise.all([
       catalog ?? fetch('/products/catalog.json').then(r => r.json()).catch(() => ({ products: [] })),
+      schema ?? fetch('/products/design-schema.json').then(r => r.json()).catch(() => ({ products: {} })),
       list ?? import('./list.js').then(m => m.default({ h })),
     ]);
     show();
@@ -166,11 +170,21 @@
       const c = o.choices.find(x => x.default) ?? o.choices.find(x => !x.soon);
       return c && { key: o.id, label: o.label, text: `${c.label} (standard)`, choice: c, later: true };
     }).filter(Boolean);
+    for (const f of schema.products[slug]?.fields ?? []) {
+      if (f.default == null || f.kind !== 'number' || (details ?? []).some(d => d.key === f.key)) continue;
+      later.push({ key: f.key, label: f.label, text: `${f.default * (f.scale ?? 1)}${f.unit ?? ''} (standard)`, later: true });
+    }
     const known = (d) => options.find(o => o.id === d.key)?.choices.find(c => c.label === d.text);
     return [...made.map(d => ({ ...d, choice: known(d) })), ...later];
   }
-  const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${[c.swatch].flat().length > 1 ? `linear-gradient(90deg, ${c.swatch[0]} 50%, ${c.swatch[1]} 50%)` : [c.swatch].flat()[0]}` }) : null);
-  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later).map(d => d.text).join(' · ');
+  /** One choice in words: { label, text, choice }. No value: the standard one. */
+  function choiceOf(slug, key, value) {
+    const o = product(slug)?.options.find(x => x.id === key), f = schema.products[slug]?.fields.find(x => x.key === key);
+    if (o) { const c = o.choices.find(x => x.id === value) ?? o.choices.find(x => x.default) ?? o.choices.find(x => !x.soon); return { label: o.label, text: c?.label ?? '', choice: c }; }
+    return f ? { label: f.label, text: value == null && f.default == null ? '' : `${(value ?? f.default) * (f.scale ?? 1)}${f.unit ?? ''}` } : { label: key, text: String(value ?? '') };
+  }
+  const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${c.accent} 60%)` : c.swatch}` }) : null);
+  const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later && !(d.key === 'look' && d.text === '1')).map(d => (d.key === 'look' ? `Look ${d.text}` : d.label === 'Case color' ? `Case ${d.text.toLowerCase()}` : d.text)).join(' · ');
   function specs(slug, details) {
     const made = picked(slug, details), seen = (details ?? []).filter(d => d.role === 'preview');
     const li = (d) => h('li', {}, h('b', {}, `${d.label} `), d.text);
@@ -273,7 +287,7 @@
     return kids;
   }
   const stateTags = (o) => h('span', { className: 'row' },
-    h('span', { className: `tag${o.waiting ? ' wait' : ''}` }, o.waiting ? 'Waiting pre-order' : STATUS[o.status] ?? o.status),
+    h('span', { className: `tag${o.waiting ? ' wait' : ''}` }, o.waiting ? 'Pre-order' : STATUS[o.status] ?? o.status),
     o.livemode ? null : h('span', { className: 'tag test' }, 'Test'));
   const orderTable = (label, orders, mixed = false) => list({
     label, rows: orders, title: (o) => ref(o.id), detail: orderDetail,
@@ -288,7 +302,7 @@
     ].filter(Boolean),
   });
 
-  let printTab = null;
+  let printTab = null, workTab = null;
   const VIEWS = {
     async orders(fresh) {
       const [{ orders }] = await Promise.all([api(`orders?view=${orderView}`), fresh]);
@@ -313,6 +327,12 @@
         interest.length ? h('section', { className: 'card' }, h('h3', {}, 'People waiting to hear'), h('p', { className: 'sub' }, 'Confirmed on the email list, by the product they asked about.'),
           h('ul', { className: 'specs' }, interest.map(i => h('li', {}, h('b', {}, `${product(i.slug)?.name ?? i.slug} `), String(i.people))))) : null,
       ];
+    },
+
+    // Work to batch across orders (work.js, with the rules in print/batch.mjs).
+    async work(fresh) {
+      workTab ??= (await import('./work.js')).default({ h, api, action, show, ref, plural, empty, list, choiceOf, swatch, orderDetail });
+      return workTab(fresh);
     },
 
     // The print queue has its own file (print.js), loaded the first time it is opened.

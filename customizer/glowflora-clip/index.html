@@ -98,6 +98,15 @@
         </fieldset>
 
         <fieldset class="cz-group">
+          <legend>Case and stem</legend>
+          <label for="case" class="cz-label">Case colour</label>
+          <select id="case"></select>
+          <label for="len" class="cz-label">Stem length <output id="len-out" for="len">about 12 cm</output></label>
+          <input type="range" id="len" min="40" max="120" step="10" value="120">
+          <p class="cz-hint">Lengths are approximate: they vary a little with where the flower sits on the stem and how far up the wires are twisted.</p>
+        </fieldset>
+
+        <fieldset class="cz-group">
           <legend>Stem pose (preview)</legend>
           <label for="pose" class="cz-label">Shape</label>
           <select id="pose"></select>

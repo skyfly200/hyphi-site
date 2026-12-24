@@ -53,7 +53,8 @@ function fieldValue(field, raw, product) {
     const n = Number(raw);
     if (!Number.isFinite(n) || n < field.min || n > field.max) return null;
     const v = Number(n.toFixed(field.decimals));
-    return { value: v, label: field.label, text: `${v.toFixed(field.decimals)}${field.unit ?? ''}` };
+    const shown = field.scale ? Number((v * field.scale).toFixed(2)) : v.toFixed(field.decimals);   // stored in mm, read in cm
+    return { value: v, label: field.label, text: `${shown}${field.unit ?? ''}` };
   }
   if (field.kind === 'seed') {
     const s = clean(raw);
@@ -75,7 +76,7 @@ export function cleanDesign({ schema, catalog }, slug, raw = {}, options = {}) {
   const input = { ...(raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}), ...options };
   const settings = {}, details = [];
   for (const field of spec.fields) {
-    const v = fieldValue(field, input[field.key], product);
+    const v = fieldValue(field, input[field.key], product) ?? fieldValue(field, field.default, product);
     if (!v) continue;
     settings[field.key] = v.value;
     details.push({ key: field.key, label: v.label, text: v.text, role: field.kind === 'option' ? 'option' : field.role });
@@ -99,14 +100,16 @@ function fingerprint(spec, seed, look = 1) {
 
 /**
  * Give each priced cart line its design. A line without one (added on the
- * product page) still gets a record of its options. The seed and look join the line's
- * description, so it is on the receipt and in the order emails.
+ * product page) still gets a record of its options. The seed, the look and fields
+ * marked `receipt` join the line's description, so they are on the receipt and in
+ * the order emails.
  */
 export function attachDesigns(ctx, lines, items = []) {
   return lines.map((line, i) => {
     const design = cleanDesign(ctx, line.product.slug, items[i]?.design, line.options);
     const { seed, look } = design?.settings ?? {};
-    return { ...line, design, description: [line.description, seed && `Seed: ${seed}`, seed && look > 1 && `Look: ${look}`].filter(Boolean).join(' · ') };
+    const shown = ctx.schema.products[line.product.slug]?.fields.filter(f => f.receipt).map(f => design.details.find(d => d.key === f.key)) ?? [];
+    return { ...line, design, description: [line.description, ...shown.map(d => d && `${d.label}: ${d.text}`), seed && `Seed: ${seed}`, seed && look > 1 && `Look: ${look}`].filter(Boolean).join(' · ') };
   });
 }
 

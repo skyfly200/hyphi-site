@@ -109,7 +109,7 @@
   document.addEventListener('click', (e) => { const a = document.querySelector('.account'); if (!a.contains(e.target)) a.open = false; });
 
   /* ── Frame ── */
-  let summary = null, catalog = null, list = null;   // list: admin/list.js
+  let summary = null, catalog = null, schema = null, list = null;   // list: admin/list.js
   const TABS = [
     ['orders', 'Orders', () => summary?.orders.pack], ['preorders', 'Pre-orders', () => summary?.orders.preorder],
     ['print', 'Print', () => summary?.print],
@@ -151,8 +151,9 @@
   async function start(email) {
     $('gate').hidden = true; $('app').hidden = false; $('who').textContent = email;
     $('sample-note').hidden = !SAMPLE;
-    [catalog, list] = await Promise.all([
+    [catalog, schema, list] = await Promise.all([
       catalog ?? fetch('/products/catalog.json').then(r => r.json()).catch(() => ({ products: [] })),
+      schema ?? fetch('/products/design-schema.json').then(r => r.json()).catch(() => ({ products: {} })),
       list ?? import('./list.js').then(m => m.default({ h })),
     ]);
     show();
@@ -169,10 +170,14 @@
       const c = o.choices.find(x => x.default) ?? o.choices.find(x => !x.soon);
       return c && { key: o.id, label: o.label, text: `${c.label} (standard)`, choice: c, later: true };
     }).filter(Boolean);
+    for (const f of schema.products[slug]?.fields ?? []) {
+      if (f.default == null || f.kind !== 'number' || (details ?? []).some(d => d.key === f.key)) continue;
+      later.push({ key: f.key, label: f.label, text: `${f.default * (f.scale ?? 1)}${f.unit ?? ''} (standard)`, later: true });
+    }
     const known = (d) => options.find(o => o.id === d.key)?.choices.find(c => c.label === d.text);
     return [...made.map(d => ({ ...d, choice: known(d) })), ...later];
   }
-  const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${[c.swatch].flat().length > 1 ? `linear-gradient(90deg, ${c.swatch[0]} 50%, ${c.swatch[1]} 50%)` : [c.swatch].flat()[0]}` }) : null);
+  const swatch = (c) => (c?.swatch ? h('i', { className: 'dot', style: `background:${c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${c.accent} 60%)` : c.swatch}` }) : null);
   const picksLine = (slug, details) => picked(slug, details).filter(d => !d.later && !(d.key === 'look' && d.text === '1')).map(d => (d.key === 'look' ? `Look ${d.text}` : d.text)).join(' · ');
   function specs(slug, details) {
     const made = picked(slug, details), seen = (details ?? []).filter(d => d.role === 'preview');

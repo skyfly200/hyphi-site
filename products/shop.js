@@ -218,7 +218,7 @@
           track('customizer_change', { product: product.slug, option: o.id, choice: c.id, surface: 'product_page' }); });
         row.append(el('label', { for: id, class: 'choice', title: c.meta || c.label },
           input,
-          o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.swatch}` }) : null,
+          o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${c.accent} 60%)` : c.swatch}` }) : null,
           el('span', { class: 'choice-label' }, c.label),
           c.delta ? el('span', { class: 'choice-delta' }, `+${fmt(c.delta)}`) : null,
           c.soon ? el('span', { class: 'choice-soon' }, 'Coming soon') : null));

@@ -88,6 +88,13 @@
             <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200">
             <button type="button" id="seed-random">New seed</button>
           </div>
+          <label for="look" class="cz-label">Look</label>
+          <div class="cz-row cz-look">
+            <button type="button" id="look-prev" aria-label="Previous look">&minus;</button>
+            <input id="look" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" aria-describedby="look-hint">
+            <button type="button" id="look-next">Next look</button>
+          </div>
+          <p class="cz-hint" id="look-hint">One seed grows many looks. The seed of a finished light comes from its own chip, so you will step through the looks of your real chip before we print it.</p>
         </fieldset>
 
         <fieldset class="cz-group">

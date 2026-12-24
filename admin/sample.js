@@ -3,10 +3,10 @@
 import samplePrint from './print-sample.js';
 
 const DESIGNS = {
-  clipA: {"id":"g1dd1rqb65jz1nwv","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"textured","light":"double"},"details":[{"key":"color","label":"Flower color","text":"White","role":"option"},{"key":"finish","label":"Flower finish","text":"Textured","role":"option"},{"key":"light","label":"Light top","text":"Double-ended filament","role":"preview"}]},
-  clipB: {"id":"0rv80ggeck43mmkh","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"red","finish":"glossy","light":"rgb"},"details":[{"key":"color","label":"Flower color","text":"Red","role":"option"},{"key":"finish","label":"Flower finish","text":"Glossy","role":"option"},{"key":"light","label":"Light top","text":"5 mm color-cycling LED","role":"preview"}]},
-  sprout: {"id":"s4a13fcmh7zzfp81","slug":"smart-sprout","name":"Hyphi Sprout","settings":{"solid":"dodeca","seed":"midnight garden","pattern":"hyphae","opattern":"voronoi","case":"violet","stem":"mint"},"details":[{"key":"solid","label":"Bloom shape","text":"Dodecahedron","role":"option"},{"key":"seed","label":"Seed","text":"midnight garden","role":"build"},{"key":"pattern","label":"Case texture","text":"Hyphae","role":"build"},{"key":"opattern","label":"Window pattern","text":"Voronoi","role":"build"},{"key":"case","label":"Case color","text":"Violet","role":"preview"},{"key":"stem","label":"Stem color","text":"Mint","role":"preview"}]},
-  home: {"id":"c0rn9nhvfc2dm0aa","slug":"glow-flora-home","name":"Hyphi Planter","settings":{"blooms":"3","pot":"black","seed":"creek stones","sp":"pebbles","tp":"auto","size":3,"depth":0.6,"paper":"gold"},"details":[{"key":"blooms","label":"Blooms","text":"3 blooms","role":"option"},{"key":"pot","label":"Pot","text":"Matte black","role":"option"},{"key":"seed","label":"Seed","text":"creek stones","role":"build"},{"key":"sp","label":"Side pattern","text":"Pebbles","role":"build"},{"key":"tp","label":"Top pattern","text":"Chosen by the seed","role":"build"},{"key":"size","label":"Pattern size","text":"3.0x","role":"build"},{"key":"depth","label":"Groove depth","text":"0.6 mm","role":"build"},{"key":"paper","label":"Petal paper","text":"Iridescent gold","role":"preview"}]},
+  clipA: {"id":"emwqh6ajpgy2mm64","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"textured","light":"double","topper":"lily"},"details":[{"key":"color","label":"Flower color","text":"White","role":"option"},{"key":"finish","label":"Flower finish","text":"Textured","role":"option"},{"key":"light","label":"Light","text":"Double-ended filament","role":"option"},{"key":"topper","label":"Flower top","text":"Folded lily","role":"option"}]},
+  clipB: {"id":"h7sdrp9vk4tey1k0","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"red","finish":"glossy","light":"rgb","topper":"lily"},"details":[{"key":"color","label":"Flower color","text":"Red","role":"option"},{"key":"finish","label":"Flower finish","text":"Glossy","role":"option"},{"key":"light","label":"Light","text":"5 mm color-cycling LED","role":"option"},{"key":"topper","label":"Flower top","text":"Folded lily","role":"option"}]},
+  sprout: {"id":"9k78v3cx8pq21fvt","slug":"smart-sprout","name":"Hyphi Sprout","settings":{"solid":"dodeca","seed":"midnight garden","look":4,"pattern":"hyphae","opattern":"voronoi","case":"violet","stem":"mint"},"details":[{"key":"solid","label":"Bloom shape","text":"Dodecahedron","role":"option"},{"key":"seed","label":"Seed","text":"midnight garden","role":"build"},{"key":"look","label":"Look","text":"4","role":"build"},{"key":"pattern","label":"Case texture","text":"Hyphae","role":"build"},{"key":"opattern","label":"Window pattern","text":"Voronoi","role":"build"},{"key":"case","label":"Case color","text":"Violet","role":"preview"},{"key":"stem","label":"Stem color","text":"Mint","role":"preview"}]},
+  home: {"id":"2vh5x2qrx2p1s2cj","slug":"glow-flora-home","name":"Hyphi Planter","settings":{"blooms":"3","pot":"black","seed":"creek stones","look":1,"sp":"pebbles","tp":"auto","size":3,"depth":0.6,"paper":"gold"},"details":[{"key":"blooms","label":"Blooms","text":"3 blooms","role":"option"},{"key":"pot","label":"Pot","text":"Matte black","role":"option"},{"key":"seed","label":"Seed","text":"creek stones","role":"build"},{"key":"look","label":"Look","text":"1","role":"build"},{"key":"sp","label":"Side pattern","text":"Pebbles","role":"build"},{"key":"tp","label":"Top pattern","text":"Chosen by the seed","role":"build"},{"key":"size","label":"Pattern size","text":"3.0x","role":"build"},{"key":"depth","label":"Groove depth","text":"0.6 mm","role":"build"},{"key":"paper","label":"Petal paper","text":"Iridescent gold","role":"preview"}]},
 };
 
 const DAY = 864e5;
@@ -95,12 +95,18 @@ export default async function sample(path, body) {
   if (name === 'review') return { people: [] };
   if (name === 'subscribers/resync') return { candidates: 0, synced: 0 };
   if (name === 'subscribers/erase') return { erased: false };
-  const [, id, step] = name.match(/^orders\/(\d+)\/(\w+)$/) ?? [];
+  const [, id, step, part] = name.match(/^orders\/(\d+)\/(\w+)(?:\/(\w+))?$/) ?? [];
   const o = orders.find(x => x.id === Number(id));
   if (!o) throw new Error('The sample does not have that.');
   if (step === 'fulfil') o.status = 'fulfilled';
   if (step === 'release') o.waiting = false;
   if (step === 'notes') o.notes = body.notes;
+  if (step === 'label') {
+    if (part === 'buy') Object.assign(o, { label_url: '/admin/sample-label.svg', label_service: 'USPS Ground Advantage', label_cents: 635, tracking_carrier: 'USPS', tracking_number: 'SAMPLE-TRACKING' });
+    else if (part === 'cancel') Object.assign(o, { label_url: null, tracking_carrier: null, tracking_number: null });
+    else return { bought: false, shipment: 'sample', rate: 'sample', cents: 635, service: 'USPS Ground Advantage', asPicked: true, weightOz: body.weightOz ?? 5, test: true };
+    return {};
+  }
   if (step === 'ship') Object.assign(o, { status: 'shipped', tracking_carrier: body.carrier, tracking_number: body.number });
   return { emailed: false };
 }

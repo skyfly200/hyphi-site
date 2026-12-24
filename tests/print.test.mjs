@@ -29,7 +29,7 @@ const hash = (s) => createHash('sha256').update(s).digest('hex');
 /* ── Rules ── */
 test('every choice the shop sells has a plate, a color and a file', () => {
   for (const p of catalog.products.filter(x => PRODUCTS[x.slug])) {
-    const combos = p.options.reduce((all, o) => all.flatMap(c => o.choices.map(x => ({ ...c, [o.id]: x.id }))), [{}]);
+    const combos = p.options.reduce((all, o) => all.flatMap(c => o.choices.filter(x => !x.soon).map(x => ({ ...c, [o.id]: x.id }))), [{}]);
     for (const choices of combos) {
       const jobs = jobsFor({ slug: p.slug, name: p.name, choices });
       assert.ok(jobs.every(j => j.part !== 'none' && COLORS[j.color] && PLATES[j.plate] && /^[0-9a-f]{64}$/.test(j.spec.file.sha256)), JSON.stringify(choices));
@@ -42,6 +42,7 @@ test('the finish picks the plate, and an unknown choice waits instead of guessin
   assert.deepEqual(['textured', 'glossy', 'holographic'].map(f => flower(f).plate), ['textured', 'smooth', 'holographic']);
   assert.equal(flower('glossy').spec.bedType, 'High Temp Plate');
   for (const choices of [{ color: 'red', finish: 'velvet' }, { finish: 'glossy' }, { color: 'constructor' }]) assert.equal(jobsFor({ slug: STEM, name: 'S', choices })[0].part, 'none');
+  assert.equal(jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', topper: 'morel' } })[0].part, 'none');
   assert.equal(jobsFor({ slug: 'smart-sprout', name: 'Hyphi Sprout' })[0].part, 'none');
   assert.equal(testJob(STEM, 'case').title, 'Case fit test');
   assert.equal(testJob(STEM, 'case', true).title, 'Case');

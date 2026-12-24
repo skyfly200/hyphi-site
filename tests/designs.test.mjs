@@ -50,7 +50,7 @@ test('numbers are rounded, seeds are trimmed, a bad hex seed has no fingerprint'
 });
 
 test('a cart line keeps its design, at the catalog price, with the charged options', () => {
-  const items = [{ slug: 'glow-flora-clip', qty: 2, options: { color: 'pink' }, design: { color: 'red', light: 'rgb', bend: '0.5', price: 1 } }];
+  const items = [{ slug: 'glow-flora-clip', qty: 2, options: { color: 'pink', light: 'rgb' }, design: { color: 'red', light: 'chase', bend: '0.5', price: 1 } }];
   const [line] = attachDesigns(ctx, priceCart(catalog, items), items);
   assert.equal(line.unitAmount, 3000);
   assert.equal(line.design.settings.color, 'pink');       // what was charged wins

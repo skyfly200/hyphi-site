@@ -35,7 +35,35 @@ export function randomSeed() {
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 export function fillSelect(sel, entries, value) {
-  sel.replaceChildren(...entries.map(([v, label]) => new Option(label, v, false, v === value)));
+  sel.replaceChildren(...entries.map(([v, label, soon]) => {
+    const o = new Option(label, v, false, v === value);
+    o.disabled = !!soon;
+    return o;
+  }));
+}
+const plusPrice = (cents) => `+$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
+/** Catalog choices as entries for fillSelect: what each one adds to the price, and "coming soon" ones that can't be picked. */
+export const choiceEntries = (choices) => choices.map((c) => [c.id, [c.label, c.delta ? `(${plusPrice(c.delta)})` : "", c.soon ? "coming soon" : ""].filter(Boolean).join(" "), c.soon]);
+/** The price in cents of a product with these options picked. */
+export const priceOf = (product, picked) => (product.options ?? []).reduce((sum, o) => sum + (o.choices.find((c) => c.id === picked[o.id])?.delta ?? 0), product.price);
+
+/**
+ * The "Look" stepper under a seed: one seed grows many looks (look.js).
+ * changed() runs after a step, and the caller calls reset() when the seed itself changes.
+ */
+export function lookStepper(state, max, changed) {
+  const draw = () => {
+    $("look").value = state.look;
+    $("look-prev").disabled = Number(state.look) <= 1;
+    $("look-next").disabled = Number(state.look) >= max;
+  };
+  const go = (n) => { state.look = String(Math.min(max, Math.max(1, Math.round(n) || 1))); draw(); };
+  const step = (by) => () => { go(Number(state.look) + by); changed(); };
+  $("look-prev").onclick = step(-1);
+  $("look-next").onclick = step(1);
+  $("look").onchange = () => { go(Number($("look").value)); changed(); };
+  go(Number(state.look));
+  return { reset: () => go(1) };
 }
 export function geometryOf(m, matrix) {
   const geo = new THREE.BufferGeometry();

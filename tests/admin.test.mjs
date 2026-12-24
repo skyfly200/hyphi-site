@@ -111,7 +111,7 @@ test('five wrong passwords lock the account for a while', { skip }, async () => 
 // A catalog where Hyphi Sprout takes pre-orders; the real one stays "coming soon".
 const open = { ...catalog, products: catalog.products.map(p => (p.slug === 'smart-sprout' ? { ...p, status: 'preorder' } : p)) };
 const SPROUT = { slug: 'smart-sprout', qty: 2, options: { solid: 'cube' }, design: { seed: 'moss', pattern: 'hyphae', case: 'bone' } };
-const CLIP = { slug: 'glow-flora-clip', qty: 1, options: { color: 'pink' }, design: { light: 'rgb' } };
+const CLIP = { slug: 'glow-flora-clip', qty: 1, options: { color: 'pink', light: 'rgb' }, design: {} };
 const linesOf = (items) => attachDesigns({ schema, catalog: open }, priceCart(open, items), items);
 const paid = (id, over = {}) => ({ id, livemode: false, currency: 'usd', amount_subtotal: 100, amount_total: 100, customer_details: { email: 'b@example.com' }, payment_intent: `pi_${id}`, metadata: {}, ...over });
 async function order(id, items) {
@@ -129,7 +129,7 @@ test('an order keeps each full design; the admin list and the file show it', { s
   assert.deepEqual(s.settings, { solid: 'cube', seed: 'moss', pattern: 'hyphae', case: 'bone' });
   assert.equal(s.preorder, true);
   assert.match(s.description, /Seed: moss/);
-  assert.equal(o.items[0].details.find(d => d.key === 'light').role, 'preview');
+  assert.equal(o.items[0].details.find(d => d.key === 'light').role, 'option');
   await db.query(`INSERT INTO product_terms (product_slug, line) VALUES ('smart-sprout', 'Test line')`);
   const file = await call(`designs/${s.design}/file`, { cookie });
   assert.match(file.headers.get('content-disposition'), /smart-sprout-/);

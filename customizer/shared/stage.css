@@ -168,6 +168,8 @@ body.cz { overscroll-behavior: none; }
 .cz-hint { font-size: .78rem; color: #a0a0bc; line-height: 1.45; }
 .cz-row { display: flex; gap: .5rem; }
 .cz-actions > * { flex: 1; }
+.cz-look button { min-width: 44px; }
+.cz-look input { flex: 1; min-width: 0; text-align: center; }
 .cz-check { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-size: .9rem; cursor: pointer; }
 #summary { display: grid; grid-template-columns: auto 1fr; gap: .35rem .9rem; font-size: .85rem; margin: .25rem 0 .5rem; }
 #summary dt { color: #a0a0bc; }

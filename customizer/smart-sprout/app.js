@@ -3,7 +3,8 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, lookStepper, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
 const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
 const SHAPE_FALLBACK = [
@@ -34,14 +35,14 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  solid: "dodeca", seed: "", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", mode: "customize",
+  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", mode: "customize",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
   explode: 0, xray: false, flat: false, labels: true, selected: null,
 };
-const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", mode: "mode" }, "smart-sprout");
-// short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>&m=c"; old long links still open
+const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look", mode: "mode" }, "smart-sprout");
+// short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
-hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES } });
+hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES }, look: { default: "1" } });
 function readHash() {
   hash.read();
   if (!SHAPES[state.solid]) state.solid = "dodeca";
@@ -120,7 +121,7 @@ async function growCase() {
   const job = ++caseJob;
   busy("Growing the case texture");
   try {
-    const r = await call("preview", { seed: seedValue(), pattern: state.pattern }, (m) => busyText(`${STEP_WORDS[m.step] ?? "Growing the case"} ${Math.round(m.fraction * 100)}%`));
+    const r = await call("preview", { seed: lookSeed(seedValue(), state.look), pattern: state.pattern }, (m) => busyText(`${STEP_WORDS[m.step] ?? "Growing the case"} ${Math.round(m.fraction * 100)}%`));
     if (job !== caseJob) return;
     clear(parts.shell.group);
     for (const p of r.parts) {
@@ -160,7 +161,7 @@ async function growOrnament() {
   const job = ++ornJob;
   busy("Growing the bloom");
   try {
-    const r = await call("ornament-preview", { seed: seedValue(), shape: SHAPES[state.solid], pattern: state.opattern });
+    const r = await call("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: SHAPES[state.solid], pattern: state.opattern });
     if (job !== ornJob) return;
     ornInfo = r.info;
     ornFaces = r.faces;
@@ -287,6 +288,7 @@ function renderSummary() {
   const rows = [
     ["Bloom", shape],
     ["Seed", seedValue()],
+    ["Look", state.look],
     ["Case", caseInfo ? PATTERN_NAMES[caseInfo.pattern] ?? caseInfo.pattern : "growing"],
     ["Windows", ornInfo ? PATTERN_NAMES[ornInfo.pattern] ?? ornInfo.pattern : "growing"],
   ];
@@ -298,15 +300,18 @@ function renderSummary() {
 
 // customize controls
 let seedTimer = 0;
+const regrow = () => { writeHash(); renderSummary(); growCase(); growOrnament(); };
 $("seed").addEventListener("input", () => {
   state.seed = $("seed").value;
+  looks.reset();
   clearTimeout(seedTimer);
-  seedTimer = setTimeout(() => { writeHash(); renderSummary(); growCase(); growOrnament(); }, 600);
+  seedTimer = setTimeout(regrow, 600);
 });
 $("seed-random").onclick = () => {
   state.seed = randomSeed();
   $("seed").value = state.seed;
-  writeHash(); renderSummary(); growCase(); growOrnament();
+  looks.reset();
+  regrow();
 };
 $("solid").onchange = () => { state.solid = $("solid").value; shapeMeta(); writeHash(); renderSummary(); growOrnament(); };
 $("opattern").onchange = () => { state.opattern = $("opattern").value; writeHash(); growOrnament(); };
@@ -371,6 +376,7 @@ async function setupCart() {
 // ---------------------------------------------------------------- start
 readHash();
 if (!state.seed) state.seed = randomSeed();
+const looks = lookStepper(state, MAX_LOOK, regrow);
 writeHash();
 fillSelect($("solid"), SHAPE_FALLBACK.map(([v, l]) => [v, l]), state.solid);
 fillSelect($("case-colour"), Object.entries(CASE_COLOURS).map(([k, [l]]) => [k, l]), state.caseColour);

@@ -8,7 +8,7 @@ export class CartError extends Error {
 }
 
 export function defaultChoice(option) {
-  return option.choices.find(c => c.default) ?? option.choices[0];
+  return option.choices.find(c => c.default) ?? option.choices.find(c => !c.soon);
 }
 
 /** Resolve one cart line against the catalog. Throws CartError on anything off. */
@@ -35,6 +35,7 @@ export function priceLine(catalog, item) {
     const want = picked[option.id];
     const choice = want == null ? defaultChoice(option) : option.choices.find(c => c.id === want);
     if (!choice) throw new CartError(`Unknown ${option.label}: ${String(want).slice(0, 40)}`);
+    if (choice.soon) throw new CartError(`${choice.label} isn't ready yet. Pick another ${option.label.toLowerCase()}.`);
     unit += choice.delta ?? 0;
     chosen.push({ option, choice });
   }

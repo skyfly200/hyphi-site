@@ -42,14 +42,14 @@
   }).format(cents / 100);
 
   const productBySlug = (slug) => catalog.products.find(p => p.slug === slug);
-  const defaultChoice = (o) => o.choices.find(c => c.default) ?? o.choices[0];
+  const defaultChoice = (o) => o.choices.find(c => c.default) ?? o.choices.find(c => !c.soon);
 
   function resolve(product, options = {}) {
     let unit = product.price;
     const parts = [];
     const clean = {};
     for (const o of product.options ?? []) {
-      const c = o.choices.find(x => x.id === options[o.id]) ?? defaultChoice(o);
+      const c = o.choices.find(x => x.id === options[o.id] && !x.soon) ?? defaultChoice(o);
       clean[o.id] = c.id;
       unit += c.delta ?? 0;
       parts.push(`${o.label}: ${c.label}`);
@@ -213,14 +213,15 @@
       const row = el('div', { class: `choices choices-${o.type || 'choice'}` });
       o.choices.forEach(c => {
         const id = `opt-${o.id}-${c.id}`;
-        const input = el('input', { type: 'radio', name: o.id, id, value: c.id });
+        const input = el('input', { type: 'radio', name: o.id, id, value: c.id, disabled: c.soon });
         input.addEventListener('change', () => { state = { ...state, [o.id]: c.id }; update(true);
           track('customizer_change', { product: product.slug, option: o.id, choice: c.id, surface: 'product_page' }); });
         row.append(el('label', { for: id, class: 'choice', title: c.meta || c.label },
           input,
           o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.swatch}` }) : null,
           el('span', { class: 'choice-label' }, c.label),
-          c.delta ? el('span', { class: 'choice-delta' }, `+${fmt(c.delta)}`) : null));
+          c.delta ? el('span', { class: 'choice-delta' }, `+${fmt(c.delta)}`) : null,
+          c.soon ? el('span', { class: 'choice-soon' }, 'Coming soon') : null));
       });
       if (o.preview === 'solid' && window.HyphiSolids) {
         const canvas = el('canvas', { class: 'solid-preview', role: 'img', 'aria-label': `${product.name} preview` });

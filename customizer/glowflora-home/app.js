@@ -6,8 +6,9 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
+import { lookSeed, MAX_LOOK } from "../shared/look.js";
 
 // ---------------------------------------------------------------- case geometry (v2s E4, gfh_v2s_model.py)
 const R0 = 55, R1 = 59;                         // pot taper: foot and top radius
@@ -102,15 +103,15 @@ const showTag = (id) => { const st = STEPS[Math.round(state.explode * 100)] ?? S
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", mode: "customize",
+  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", mode: "customize",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "rainbow", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0, xray: false, labels: true, selected: null,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", mode: "mode" }, "glow-flora-home");
-// short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>&m=c"; old long links still open
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", mode: "mode" }, "glow-flora-home");
+// short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
-hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 } });
+hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" } });
 const okPattern = (p) => PATTERN_NAMES[p] != null;
 function readHash() {
   hash.read();
@@ -125,12 +126,13 @@ function readHash() {
 }
 const writeHash = hash.write;
 const seedValue = () => state.seed.trim() || "hyphi";
+const growSeed = () => lookSeed(seedValue(), state.look);
 /** the option a face shows: its own pick, or for "Chosen by the seed" one of the seven, picked by the seed */
 function optionFor(face) {
   const p = face === "side" ? state.sidePattern : state.topPattern;
   if (p === "none") return null;
   if (OPTIONS[p]) return p;
-  return OPTION_IDS[seedDigest(seedValue(), "glowflorahome.top.v1|")[0] % OPTION_IDS.length];
+  return OPTION_IDS[seedDigest(growSeed(), "glowflorahome.top.v1|")[0] % OPTION_IDS.length];
 }
 let sizeFor = null;                // the side option that the size slider was set for
 function syncSize() {
@@ -167,7 +169,7 @@ const stage = createStage({
     status: `${bloomLabel()} · Lights ${state.power ? "on" : "off"}`, on: state.power,
     customize: `${potLabel()} pot · ${patternInfo ? PATTERN_NAMES[patternInfo.side] ?? patternInfo.side : "pattern growing"}`,
     control: state.power ? `Blooms ${$("f-effect").selectedOptions[0]?.text ?? ""} · Ring ${$("r-effect").selectedOptions[0]?.text ?? ""}` : "Off",
-    order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
+    order: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each` : undefined,
   }),
 });
 const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit, markDirty } = stage;
@@ -357,7 +359,7 @@ async function growPattern() {
   syncSize();
   busy("Growing the pattern");
   try {
-    const r = await call("grow", { seed: seedValue(), side: faceJob("side"), top: faceJob("top") },
+    const r = await call("grow", { seed: growSeed(), side: faceJob("side"), top: faceJob("top") },
       (m) => busyText(m.step === "top" ? "Growing the top pattern" : "Growing the pattern"));
     if (job !== growJob) return;
     maps = { side: r.side, top: r.top };
@@ -607,19 +609,21 @@ function renderSummary() {
   const name = (p) => PATTERN_NAMES[p] ?? p;
   const rows = [
     ["Seed", seedValue()],
+    ["Look", state.look],
     ["Sides", patternInfo ? name(patternInfo.side) : "growing"],
     ["Top", patternInfo ? name(patternInfo.top) : "growing"],
     ["Pattern size", `${Number(state.scale).toFixed(1)}x`],
     ["Blooms", bloomLabel()],
     ["Pot", potLabel()],
   ];
+  if (catalogProduct?.price) rows.push(["Price", `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each`]);
   if (patternInfo?.digest) rows.push(["Fingerprint", patternInfo.digest.slice(0, 16)]);
   $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
   stage.refreshInfo();
   $("back-link").href = `/products/glow-flora-home/`;
 }
 function fillOptions() {
-  fillSelect($("blooms"), (optionChoices("blooms") ?? BLOOM_FALLBACK.map(([id, label]) => ({ id, label }))).map((c) => [c.id, c.label]), state.blooms);
+  fillSelect($("blooms"), choiceEntries(optionChoices("blooms") ?? BLOOM_FALLBACK.map(([id, label]) => ({ id, label }))), state.blooms);
   fillSelect($("pot"), (optionChoices("pot") ?? Object.entries(POT_FALLBACK).map(([id, [label]]) => ({ id, label }))).map((c) => [c.id, c.label]), state.pot);
 }
 
@@ -627,11 +631,12 @@ let seedTimer = 0;
 const regrow = () => { syncSize(); writeHash(); renderSummary(); growPattern(); };
 $("seed").addEventListener("input", () => {
   state.seed = $("seed").value;
+  looks.reset();
   featureBase();
   clearTimeout(seedTimer);
   seedTimer = setTimeout(regrow, 600);
 });
-$("seed-random").onclick = () => { state.seed = randomSeed(); $("seed").value = state.seed; featureBase(); regrow(); };
+$("seed-random").onclick = () => { state.seed = randomSeed(); $("seed").value = state.seed; looks.reset(); featureBase(); regrow(); };
 $("side-pattern").onchange = () => { state.sidePattern = $("side-pattern").value; featureBase("side"); regrow(); };
 $("top-pattern").onchange = () => { state.topPattern = $("top-pattern").value; featureBase("top"); regrow(); };
 let scaleTimer = 0;
@@ -771,6 +776,7 @@ async function setupCart() {
 // ---------------------------------------------------------------- start
 readHash();
 if (!state.seed) state.seed = randomSeed();
+const looks = lookStepper(state, MAX_LOOK, () => { featureBase(); regrow(); });
 syncSize();
 writeHash();
 fillSelect($("side-pattern"), PATTERNS, state.sidePattern);

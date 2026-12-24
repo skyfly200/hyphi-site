@@ -81,6 +81,8 @@
 
         <fieldset class="cz-group">
           <legend>Flower</legend>
+          <label for="topper" class="cz-label">Flower top</label>
+          <select id="topper"></select>
           <label for="color" class="cz-label">Colour</label>
           <select id="color"></select>
           <label for="finish" class="cz-label">Finish</label>
@@ -89,10 +91,10 @@
         </fieldset>
 
         <fieldset class="cz-group">
-          <legend>Light (preview)</legend>
-          <label for="light" class="cz-label">Light top</label>
+          <legend>Light</legend>
+          <label for="light" class="cz-label">Light type</label>
           <select id="light"></select>
-          <p class="cz-hint">Flexible LED filaments have solder tabs at one or both ends. The animated and colour-cycling LEDs are 5 mm through-hole parts. The light type is not part of the order yet; we keep your pick with your design.</p>
+          <p class="cz-hint">Flexible LED filaments have solder tabs at one or both ends. The animated and colour-cycling LEDs are 5 mm through-hole parts.</p>
         </fieldset>
 
         <fieldset class="cz-group">
@@ -120,11 +122,17 @@
 
       <!-- How it works -->
       <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Pull it apart and tap a part to learn what it does. Outside this view, tap the clip on the model to open it.</p>
+        <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Take it apart one step at a time, and tap a part to learn what it does. Outside this view, tap the clip on the model to open it.</p>
         <fieldset class="cz-group">
-          <legend>View</legend>
-          <label for="explode" class="cz-label">Take apart <output id="explode-out" for="explode">0%</output></label>
-          <input type="range" id="explode" min="0" max="100" step="1" value="0">
+          <legend>Take it apart</legend>
+          <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <output id="explode-out" for="explode">Step 0 of 7</output></p>
+          <p class="cz-hint" id="step-text"></p>
+          <div class="cz-row">
+            <button type="button" id="step-back">Back</button>
+            <button type="button" id="step-next" class="cz-primary">Next step</button>
+          </div>
+          <label for="explode" class="cz-label">Go to a step</label>
+          <input type="range" id="explode" min="0" max="7" step="1" value="0">
           <label for="clip-open" class="cz-label">Open the clip <output id="clip-open-out" for="clip-open">0%</output></label>
           <input type="range" id="clip-open" min="0" max="100" step="1" value="0">
           <label class="cz-check"><input type="checkbox" id="xray"> See through the case and stem</label>

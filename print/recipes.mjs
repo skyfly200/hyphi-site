@@ -46,7 +46,10 @@ export const PRODUCTS = {
     parts: [
       {
         id: 'flower', name: 'Flower sheet',
-        file: { name: 'Lily_Single Color-100mm.stl', sha256: '07bc29a115bae26c5f965efde08b412ef7826d9eaa5516919afce5600fade99a' },
+        // The morel top is "soon" in the shop. Until its file is here, an order for one waits.
+        file: { from: 'topper', otherwise: 'lily', values: {
+          lily: { name: 'Lily_Single Color-100mm.stl', sha256: '07bc29a115bae26c5f965efde08b412ef7826d9eaa5516919afce5600fade99a' },
+        } },
         color: { from: 'color' },
         // The plate makes the finish, so the customer's finish picks the plate.
         plate: { from: 'finish', values: { textured: 'textured', glossy: 'smooth', holographic: 'holographic' }, otherwise: 'textured' },

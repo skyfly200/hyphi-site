@@ -255,7 +255,7 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 
 ## Before launch: decisions for Skyler
 
-- Real prices (all marked `"placeholder": true`): what the Hyphi Stem's light and flower top add (proposed Dec 23), and the extra for 4 and 5 blooms on the Hyphi Planter. The Planter itself is $300 (Skyler, Dec 23). Set the price of a choice with its `delta` in the catalog. `"soon": true` shows a choice that cannot be bought yet.
+- Real prices (all marked `"placeholder": true`): the Hyphi Sprout, and the extra for 4 and 5 blooms on the Hyphi Planter. Set by Skyler on Dec 23: the Planter is $300; the Hyphi Stem is $30, plus $10 for three glowing stamens and $5 for the printed morel. Set the price of a choice with its `delta` in the catalog. `"soon": true` shows a choice that cannot be bought yet.
 - Sales tax: decided Dec 15, Stripe Tax (see Sales tax).
 - Shipping countries: decided Dec 15, US and Canada only. Other countries wait on a customs plan.
 - Handling fee: decided Dec 15, none. Packing cost is added into the shipping rate instead.

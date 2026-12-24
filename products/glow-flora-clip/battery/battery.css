@@ -1,0 +1,27 @@
+/* Battery and repair guide. Colors, fonts, menu and footer come from ../../product.css. */
+.guide { --quiet: #b0b0c8; max-width: 860px; margin: 0 auto; padding: 8.5rem 2rem 5rem; font-weight: 400; line-height: 1.7; }
+.guide h1 { font: 400 clamp(2.8rem, 8vw, 5rem)/1 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1.2rem; }
+.guide h2 { font: 400 clamp(1.8rem, 4.5vw, 2.5rem)/1.1 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1rem; }
+.guide h3 { font-size: 1.1rem; font-weight: 500; margin: 1.6rem 0 .4rem; }
+.guide p, .guide li { max-width: 62ch; color: var(--quiet); text-wrap: pretty; }
+.guide p + p { margin-top: .8rem; }
+.guide .lead { font-size: 1.2rem; color: var(--text); }
+.guide section { margin-top: 3.5rem; scroll-margin-top: 5.5rem; }
+.guide ol, .guide ul { padding-left: 1.5rem; }
+.guide li { padding-left: .3rem; }
+.guide li + li { margin-top: .7rem; }
+.guide li::marker { color: var(--accent); font-weight: 500; }
+.guide b, .guide strong { color: var(--text); font-weight: 500; }
+.guide a { text-decoration-color: var(--accent); text-underline-offset: .25em; color: var(--text); }
+.guide a:hover { color: var(--accent); }
+.guide a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.guide .danger { border: 2px solid var(--accent); border-radius: var(--r); background: var(--panel); padding: 1.5rem 1.6rem; margin-top: 2.2rem; }
+.guide .danger h2 { font-size: 1.8rem; color: var(--accent); }
+.guide .danger li, .guide .danger p { color: var(--text); }
+.guide .danger p { margin-top: 1rem; }
+.guide .call { white-space: nowrap; }
+.guide figure { margin: 1.6rem 0; }
+.guide figure img { display: block; width: 100%; max-width: 480px; height: auto; border: 1px solid var(--border); border-radius: 12px; }
+.guide figcaption { margin-top: .9rem; color: var(--quiet); }
+.guide .check { border: 1px dashed var(--accent2); border-radius: 4px; padding: .05em .4em; font-size: .85em; color: var(--text); }
+@media (max-width: 820px) { .guide { padding: 7rem 1rem 3.5rem; } .guide section { margin-top: 2.8rem; } }

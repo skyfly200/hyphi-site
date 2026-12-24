@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 470" role="img" aria-labelledby="t d" font-family="DM Sans, Arial, sans-serif">
+  <title id="t">Open battery holder, seen from above</title>
+  <desc id="d">The flap is folded back at the top. The battery is in the round pocket below it, with the plus side up. A small tab lies on the middle of the battery. A thin side spring is at the left wall. Two latch tabs are at the round end of the flap.</desc>
+  <defs><clipPath id="c"><rect x="0" y="226" width="480" height="244"/></clipPath></defs>
+  <rect width="480" height="470" rx="12" fill="#111118"/>
+  <!-- flap, folded back -->
+  <path d="M120 222V142A120 120 0 0 1 360 142V222Z" fill="#1d1d28" stroke="#b0b0c8" stroke-width="3"/>
+  <path d="M168 46 L143 72 M312 46 L337 72" stroke="#ff9a70" stroke-width="11" stroke-linecap="round"/>
+  <!-- base -->
+  <path d="M120 226V306A120 120 0 0 0 360 306V226Z" fill="#16161f" stroke="#b0b0c8" stroke-width="3"/>
+  <!-- battery -->
+  <g clip-path="url(#c)"><circle cx="240" cy="306" r="100" fill="#c9ccd6" stroke="#fff" stroke-width="2"/></g>
+  <path d="M283 366h30M298 351v30" stroke="#0a0a0f" stroke-width="7" stroke-linecap="round"/>
+  <!-- side spring -->
+  <path d="M129 232V290Q130 306 140 318" fill="none" stroke="#e0a070" stroke-width="7" stroke-linecap="round"/>
+  <!-- loose tab -->
+  <rect x="205" y="281" width="70" height="50" rx="5" fill="#0a0a0f" stroke="#ff9a70" stroke-width="3"/>
+  <!-- fold -->
+  <path d="M112 224H368" stroke="#e8e8f0" stroke-width="4" stroke-dasharray="10 7"/>
+  <g fill="none" stroke="#8d8daa" stroke-width="2"><path d="M60 170H150M420 330H330M420 250H262V288M60 270H126M420 60H330"/></g>
+  <g fill="#e8e8f0"><circle cx="44" cy="170" r="22"/><circle cx="436" cy="330" r="22"/><circle cx="436" cy="250" r="22"/><circle cx="44" cy="270" r="22"/><circle cx="436" cy="60" r="22"/></g>
+  <g fill="#0a0a0f" font-size="26" font-weight="600" text-anchor="middle"><text x="44" y="179">1</text><text x="436" y="339">2</text><text x="436" y="259">3</text><text x="44" y="279">4</text><text x="436" y="69">5</text></g>
+</svg>

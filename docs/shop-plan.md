@@ -152,6 +152,12 @@ Paid orders turn into print jobs for the A1 Mini, one job per plate, under **Pri
 - **Designs:** the latest saved designs, and per product how many were saved, shared, put in a cart and ordered.
 - **Stock:** batch sizes. **Email:** list counts, CSV, erase, Brevo sync.
 
+## Lists in the admin
+
+Orders, pre-orders, designs, stock and the email decisions all use one table (`admin/list.js`). A row opens its details below the table, one row at a time. The open row is in the address (`#orders/12`), so it stays open after an action. The file starts with instructions. `print.js` gets the same `list` function.
+
+Order details show each pick with its color. The color comes from `swatch` on the choice in `products/catalog.json`: one color, or a list of two for a two-color part. When an option is added later, older orders show its default choice with "(standard)".
+
 ## Shipping labels
 
 On an order in "To pack" or "Packed" (`lib/labels.mjs`, migration 005):

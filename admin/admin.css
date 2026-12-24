@@ -127,8 +127,10 @@ details.more > div { display: grid; gap: .6rem; }
 .cut { display: block; overflow: hidden; text-overflow: ellipsis; }
 .what + .what { margin-top: .3rem; }
 .when { color: var(--sub); }
-button.opener { min-height: 28px; padding: 0; background: none; border: 0; border-radius: 4px; justify-content: flex-start; max-width: 100%; text-align: left; }
-.list .fill button.opener { display: block; width: 100%; overflow: hidden; }
+button.opener { min-height: 0; padding: 0; gap: .6rem; background: none; border: 0; border-radius: 4px; justify-content: flex-start; max-width: 100%; text-align: left; font-size: inherit; line-height: inherit; }
+button.opener::before { content: ''; flex: none; width: .4em; height: .4em; border: solid var(--sub); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+button.opener[aria-expanded="true"]::before { transform: rotate(45deg); border-color: var(--accent); }
+button.opener > * { min-width: 0; }
 .detail { scroll-margin: 64px 0 1rem; }
 .detail-top { display: flex; align-items: center; gap: .75rem; }
 .detail-top h3 { min-width: 0; overflow-wrap: anywhere; font-size: 1.1rem; }

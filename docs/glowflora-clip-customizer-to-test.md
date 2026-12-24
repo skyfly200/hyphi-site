@@ -1,0 +1,162 @@
+# Glow Flora Clip 3D customizer: to test
+
+Page: `/customizer/glowflora-clip/`. Built on the shared stage (`customizer/shared/stage.js`), the same one Smart Sprout and GlowFlora Home use.
+
+## What it is
+- Case (changed Dec 17, Skyler: the case is a Blender file with two parts): "Cover V2.blend" from the current Hyphi Drive folder (Jun 19 2026). Baked to 5 GLB files with its booleans applied: Front (28.5 mm round body with a neck, logo and HYPHI cut into the face), Back (slides on rails and snaps with spring arms and nubs), Switch Cover, and the Logo and HYPHI inlays. The hidden QR code and spiral are left out.
+- Orientation: neck up, logo to the front, back cover to the back. The stem leaves through the round hole in the top of the neck.
+- Drawn in the page (not in Cover V2): the folded lily (4 outer and 4 inner creased petals), the LED filament ring, the calyx heat shrink, the stem, the battery holder with its leads, a CR2032 coin cell, and an alligator clip on the back cover.
+- Stem: 150 mm tube from the hole in the top of the neck. Poses: straight, gentle curve, S curve, nodding, and the 90 degree shipping bend. The pose is a preview only and does not go in the cart.
+- Finish: textured (grain and layer lines), glossy (clear coat), glossy holographic (iridescent).
+- Switch: the on/off box turns the glow on or off and slides the switch cover 2 mm along its channel. Which end is on is a guess. Surroundings: daylight, dusk, night.
+- Glow colour and brightness are shown but turned off, with the reason: one warm LED filament, no firmware.
+- Colour, finish, price and max quantity come from `products/catalog.json`. Add to cart is live because the Clip is "available"; it adds `{color, finish}` with qty 1 to 10.
+- Product page: "Customize in 3D" button added; "Get updates" is now a ghost button.
+
+## Checked in the cloud (headless Chromium, software WebGL, Dec 17)
+- Desktop 1440 x 900 and phone 390 x 844: no console errors or failed requests.
+- All poses, colours and finishes; take apart; clip opening; switch off; night view.
+- Cart: pink holographic, qty 25 is capped to 10 and saved as one line in `hyphi-cart-v1`.
+- Link keeps colour, finish, pose, bend and mode. Bend turns off with a reason for straight and shipping poses.
+- axe-core (WCAG 2.1 AA and best practice): no violations in any mode.
+
+## Needs a person
+- [ ] Case orientation and which way the clip faces, next to a real Clip.
+- [x] Is Cover V2 the case that ships? Yes, Skyler confirmed Dec 17.
+- [ ] Battery holder size and shape next to a real one. The page draws it to fill the inside of Cover V2, round at the bottom with the switch at the top (see below).
+- [ ] Which way the switch slides for on.
+- [ ] Clip angle and how far the jaws reach past the case, next to a real Clip.
+- [ ] The product page says "Runs on a single CR2032 coin cell" and "On/off switch built into the battery holder". Not changed.
+- [ ] Flower shape and size next to a real folded lily (drawn, not scanned).
+- [ ] Colours and holographic finish next to real prints.
+- [ ] Real phone and GPU: frame rate, touch, bend slider speed.
+- [ ] Reduced motion: instant camera.
+- [ ] Add to cart on the deploy preview, then checkout in test mode.
+
+## Not built yet
+- A 3D scan or model of the folded flower.
+- A smart Clip with colour control.
+
+## Tesla-style layout (Dec 17, all three customizers)
+
+Skyler asked for the feel of the Tesla app. The shared stage now has:
+
+- A grey studio sweep behind the product and a glossy floor with a soft reflection.
+- The product name at the top left, with a menu to switch product, and a live status line under it.
+- Four round quick buttons under the product (power, a product action, take apart, fit view).
+- An overview of four rows (Customize, How it works, Lights, Order). Each row opens its settings with a back button. Escape also goes back.
+- A link with no mode opens on the overview rows.
+
+Checked headless (Dec 17): desktop 1440 x 900 and phone 390 x 844 for all three, no page errors; axe finds no violations in the overview and the three detail views; cart still saves the right options; rows, back, Escape, product menu and quick buttons work.
+
+Needs a person:
+
+- [ ] On a real phone: the sheet height, the quick buttons above it and the grab bar to hide the sheet.
+- [ ] Is the floor reflection strong enough, or too strong, on a real screen?
+- [ ] Does the studio grey read well on a bright phone screen?
+
+## Cover V2 case (Dec 17)
+- Replaces the Mico files used earlier the same day. Skyler said Mico is not the Clip case.
+- Checked: desktop and phone shots, take apart (front, back, switch, coin cell and clip each move out), clip opening, switch off, night view. No console errors.
+- axe: no violations in home, customize, how and control. Cart and the row, quick button and menu tests pass. The status line reads "CR2032 coin cell · On · Dusk".
+- The case is to scale, so it is small next to the 150 mm stem and the flower. Zoom in to see it.
+
+## Battery holder and angled clip (Dec 17)
+Skyler's notes: the clip goes on at an angle, opposite the stem and clear of the switch, stuck across the back with 3M tape, and it is the Smart Sprout clip. Inside is the stock battery holder; the switch cover slots onto its switch. The holder's red and black leads are twisted around the aluminium wire, and the wire is glued to the base of the holder.
+- Battery holder: the black CR2032 holder with a built-in switch from the AliExpress order of March 2026 ("25PCS Battery Holder Coin Cel...", black). The mail has no size, so it is drawn to fill the inside of Cover V2: 23.2 mm wide, round at the bottom, flat at the top, 5.8 mm thick. Its switch nub sits in the switch cover's slot (Cover V2 "Switch Cover Slot Cut", 2 x 2 mm) and slides with it.
+- Leads: red and black, from the top left of the holder, up the wire channel in the case ("Stem Wire Clearance Cutaway"), out of the stem hole, twisted around the aluminium wire. A glue blob holds the wire end at the holder base.
+- Clip: no Smart Sprout clip model was found (repo, Drive or the Smart Sprout page), so it is drawn as a stock 45 mm steel alligator hair clip. It sits at 45 degrees on a 1.1 mm foam tape pad: jaws past the lower left of the case (seen from the front), lever at the upper right, away from the switch.
+- Take apart: front, back, holder, switch cover, coin cell and clip each move out. The switch cover lifts straight up off the holder's nub. 10 parts in all.
+- Checked: back, front, see-through, take apart (two angles), clip open and phone shots. No console errors. axe: no violations in home, customize, how and control. Cart and nav tests pass.
+
+## Wire, stem wiring and light tops (Dec 18)
+
+Changed:
+- The aluminium wire now comes down the stem, bends over the top corner of the battery holder beside the switch housing, and runs down the wire channel on the side of the holder. Its end is glued at the base.
+- The red and black leads leave the side of the holder and twist around the wire, then go all the way up the stem to the light, inside the heat shrink. Turn on "See through the case and stem" in How it works to see them.
+- New "Light top" choice in Customize, saved in the link (`light=`), not in the cart:
+  - Double-ended filament: about 40 mm, a tab at each end, curled into a loop (AliExpress, warm, 40 mm).
+  - Single-ended filament: 25 mm, both tabs at one end, coiled up (AliExpress "3V LED Same End Filament", 2200 K).
+  - 5 mm animated LED: through-hole, several LEDs inside that light in turn. No order was found for this part, so its colour and pattern are a guess.
+  - 5 mm colour-cycling LED: through-hole, slow RGB cycle (SparkFun COM-11450).
+- The two 5 mm LEDs animate when the switch is on. With reduced motion turned on, they hold a steady glow.
+
+Checked in the cloud: no console errors in 15 views; axe has no violations in all four panels; each light type updates the link, status line and part card; bend and pose changes rebuild the stem wires.
+
+Needs a person:
+- Is the wire bend at the right corner? I drew it over the top corner on the stem side, next to the switch housing.
+- Real lengths and how each light top sits in the flower.
+- The animated 5 mm LED: which part it is and what its pattern looks like.
+- The product page still names only the LED filament. I did not change it.
+
+## Clip height, tight lead coil, hot glue (Dec 18, later)
+
+- Skyler confirmed the wire bend over the holder corner as drawn.
+- The clip is moved up 8 mm and in 1 mm, so its lever end just shows past the top corner on the stem side, where a finger can reach it.
+- The red and black leads are wound tight around the aluminium wire, with the turns touching, inside the case and up the whole stem.
+- A blob of hot glue covers the solder joints at the base of each light top.
+
+Needs a person: is 8 mm the right height for the clip lever on the real case?
+
+## Clip, joints and lead twist (Dec 18, latest)
+
+- The clip sits a little further out and up (mount z +9.4), so its lever edge is just past the top corner and clear of the stem.
+- Hot glue and the filament's soldered lead stubs show only when the Clip is assembled (Take apart at 0). Taken apart, the light shows on its own.
+- The red and black leads come straight up out of the top of the holder beside the wire's bend and twist from that bend up the stem. Along the case the aluminium wire runs bare.
+- The twist is now a middle setting (2.4 mm per turn): close turns with a little aluminium showing between them.
+- To check: open the How view, tick See through, look at the top of the holder from the front and back; drag Take apart and see the glue and lead stubs go.
+
+## Round of Dec 24 (Skyler's notes of Dec 23)
+- The Power and Open clip buttons under the model are gone. Hover the clip or the switch on the model: it lights up and a small hint says what a click does. A click or tap opens or closes the clip (animated) or turns the light on or off.
+- Phones: tap the clip or the switch. Keyboard: the On box (Light panel) and the Open the clip slider (How it works panel) still do the same.
+- Pose and bend are a preview only. They are no longer in the link, the saved design, the cart line or the order. Old links that carry them still open, and set the view.
+- Shorter links on all three customizers: `#d=1.<values in a fixed order>&m=<mode letter>`. Example for the Stem: `#d=1.white.textured.d&m=c`. Old long links still open and are rewritten to the short form. Saved designs keep their settings object, so they are not affected. The shop and admin read the settings object, not the link.
+- The stem joint: the calyx heat shrink is now a smooth tube that hugs the stem and ends just inside the base of the flower. No more flat cylinder.
+
+### Checked in the cloud (headless Chromium, software WebGL)
+- Hover over the switch shows "Click to switch it off"; a click turns it off. Hover over the clip shows "Click to open the clip"; a click opens it to 100%.
+- Old Stem link with pose=s and bend=0.6 opens with that pose and is rewritten to `#d=1.pink.glossy.r&m=c`. Old Planter and Sprout links open and are rewritten too.
+- Phone 390 x 844 and desktop 1300 x 850: no console errors.
+- npm test: 123 pass, including a new short link test.
+
+### Needs a person
+- [ ] Real hover and tap on a phone and a mouse. Software WebGL cannot show real touch.
+- [ ] Is the hint pill easy to read over the model?
+
+## Take apart in steps (Dec 24, Skyler's notes)
+- How it works now takes the Stem apart in 7 steps, like the Planter, with Back and Next step buttons. Each step shows only the labels of the parts it takes off. Parts stay where they were moved, so step 7 is the whole exploded view.
+- Steps: cut off the calyx; pull the flower off the light; slide off the stem heat shrink; peel the clip off the back; slide off the back cover; take off the front cover and the switch cover; take out the coin cell.
+- The battery holder comes with its leads, so the holder, its leads and the aluminium wire twisted around them are one part: "Battery holder and stem core". The stem heat shrink is its own part and slides off sideways to show the bare core.
+- The calyx is a second piece of heat shrink, its own part, cut off to the other side. A printed calyx can replace it later in one place in the code.
+- The light and the flower come further apart. The hot glue shows until the light comes off.
+- The 3M foam tape is its own part, between the back cover and the clip.
+- Checked: no label overlaps at 1300 x 850 or 390 x 844 at any step, no console errors.
+
+## One-button take apart and the real battery holder (Dec 24)
+- How it works: one Take it apart button plays every step in turn, waiting on each long enough to read it, then the same button puts it back together. Back and Next are small buttons under it; the Go to a step slider stays. Reduced motion: parts jump to each step instead of moving. The Planter uses the same player (customizer/shared/stepper.js).
+- The battery holder is modelled from Skyler's photos: base with the pocket and two screws, a fixed lid at the straight end, and the round flap on a living hinge with two grooves, two latch tabs at the round end, a copper side spring on the left wall and an L-shaped strip on the floor. A rectangular cut in the right wall.
+- Step 7 turns the view to the lid side; the tabs spring free and the flap folds back toward the wires. Step 8: the coin cell tips up at the round end and slides out.
+- Size: kept at the room Cover V2 was built around (23.2 x 29.8 x 5.8 mm). The photos suggest a little longer (about 1.34 to 1 against 1.28 to 1), but they have no scale.
+- Which face of the holder faces the back cover: the lid, taken from the photos (wires at the left, switch right of centre, seen from the lid). Check against a real Stem.
+
+## Stem length and case colours (Dec 24)
+- Stem length: 4 to 12 cm in 1 cm steps, shown as "about N cm". Opens at 12 cm, about today's length (Skyler: 11 or 12 cm). The model was 15 cm before. In the short link and saved design as `len` (mm); old links and designs open at 12 cm.
+- Checked: at every length from 4 cm and every pose, the flower's points stay out of the case, switch and clip boxes. At 4 cm the Nodding pose hangs the flower in front of the case.
+- Case colour (catalog option `case`, shared with the shop): white (default), black with purple logo, black with white logo, gray with white logo. The accent is the Hyphi logo and name set into the front cover. Black and the light purple are not confirmed in the Filament Inventory sheet.
+- Topper colours: not added yet; the printed morel is still "soon".
+
+## New editing layout, all three customizers (Dec 24)
+- Phones: the settings sit in a sheet under the model with three heights: model only (a 48 px handle), half (the model above, about 46% of the screen for settings) and tall (74%, the model still in view at the top; the status line and view buttons step aside). Drag the handle between them, or tap it to fold and unfold.
+- Wide screens: the side panel folds away with the tab on its edge, and the model takes the whole screen.
+- A Full screen button sits with Take apart and Fit view; it toggles the model-only view and the last editing state.
+- Each section with two or more groups shows one group at a time, with tabs at the top (arrow keys move between tabs). The Order row opens the summary tab.
+- Zoom to what a setting changes, and clicking the clip and switch on the model, work in every state. The sheet drags only by its handle, so it does not clash with the model.
+- Checked: Stem, Planter and Sprout at 390 x 844 and the Stem at 1300 x 850; no console errors; axe-core finds no violations in any mode.
+
+## Click the device instead of buttons (Dec 24, Skyler's yes)
+- Stem: click the clip to open or close it, the switch to turn it on or off, and the stem to bend it to the next pose (gentle curve, S curve, nodding, straight, bent to ship). The pose, bend, clip and On controls are gone from the settings. The pose is still a preview only.
+- Planter and Sprout: click the blooms to switch the lights on or off. The Lights button under the model is gone; the Light panel keeps its switch, because those lights are also switched from the app.
+- A soft holographic band passes over each part you can click, about 2.5 s after the model loads and then every 45 s, and stops on a part once you have used it. None with reduced motion.
+- Keyboard and screen readers: each clickable part has a button that stays hidden until it takes the focus, with the same words as the hover hint.
+- A click only counts when the pointer moves less than 6 px, so turning the model by drag never clicks a part.
+- Checked: hover hints, clicks, keyboard buttons and the shimmer on all three; the Stem at 390 x 844; no console errors; npm test passes.

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Unsubscribe - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/products/glow-flora-clip/">Hyphi Stem</a></li>
+    <li><a href="/products/glow-flora-home/">Hyphi Planter</a></li>
+    <li><a href="/products/smart-sprout/">Hyphi Sprout</a></li>
+  </ul>
+</nav>
+
+<main class="checkout-page">
+  <h1 data-title>Leave the <strong>list</strong></h1>
+  <p data-copy>Type your email and you are off the list right away. No questions. You still get receipts and shipping notes for things you order.</p>
+  <form class="unsub" action="/api/unsubscribe" method="post" novalidate>
+    <input type="email" name="email" placeholder="your@email.com" autocomplete="email" aria-label="Email" required>
+    <button type="submit" class="btn-primary">Unsubscribe</button>
+  </form>
+  <p class="unsub-status" role="status" aria-live="polite"></p>
+</main>
+
+<footer>
+  <a href="/">← Hyphi home</a>
+  <span>© 2026 Hyphi</span>
+</footer>
+
+<script>
+  (() => {
+    const title = document.querySelector('[data-title]');
+    const copy = document.querySelector('[data-copy]');
+    const form = document.querySelector('.unsub');
+    const out = document.querySelector('.unsub-status');
+    const done = () => {
+      title.innerHTML = "You're <strong>off</strong>";
+      copy.textContent = 'You will not get Hyphi updates any more. Thanks for having been here.';
+      form.hidden = true; out.textContent = '';
+    };
+    // Without JavaScript the form posts to /api/unsubscribe, which sends people back here.
+    const status = new URLSearchParams(location.search).get('status');
+    if (status === 'done') return done();
+    if (status === 'invalid') out.textContent = 'Please enter a valid email address.';
+    if (status === 'error') out.textContent = 'That did not work. Try again in a minute, or email inquiry@hyphi.art.';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = form.querySelector('button');
+      if (!form.email.checkValidity()) { out.textContent = 'Please enter a valid email address.'; form.email.focus(); return; }
+      button.disabled = true; out.textContent = 'One moment…';
+      try {
+        const res = await fetch('/api/unsubscribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: form.email.value }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error);
+        done();
+      } catch (err) {
+        out.textContent = err.message || 'That did not work. Try again in a minute, or email inquiry@hyphi.art.';
+      } finally { button.disabled = false; }
+    });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+# GlowFlora Home 3D customizer: to test
+
+Page: `/customizer/glowflora-home/`. Built on the shared stage (`customizer/shared/stage.js`), the same one Smart Sprout now uses.
+
+## What it is
+- Case parts: the current CAD rebuild (`hardware/glowflora-home/v2-rebuild`, "v2r"), baked to GLB (17 files, 3 MB).
+- Shell and lid: drawn in the page as surfaces of revolution from the v2r numbers, so the pattern can be pressed in. A new case profile (the tapered redesign) only needs new numbers at the top of `app.js`.
+- Pattern: `pattern-worker.js` runs the shared engine (`src/patterns.js`, unchanged) in a worker. Sides are an unrolled strip that fades flat at the back (behind the port); the top is a disk that fades round the nut. New seed domains (`glowflora-home.side.v1|`, `glowflora-home.top.v1|`), so GlowFlora patterns differ from Smart Sprout ones for the same seed. Pattern size 2x to 5x of Smart Sprout's, groove depth 0 to 1.2 mm.
+- Blooms: stand-in lilies (6 creased petals, iridescent paper look). No folded origami model exists yet; the only lily file on Drive is the flat crease pattern.
+- Board: a plain 100 mm disk (no board model in the v2r set). The 12 underside LEDs, wires and the 18650 are the v2r reference parts.
+- Lights: two zones like the app, blooms and base ring, each with effect, colour and brightness. "Music" is a made-up beat, not real audio.
+- Blooms (3, 4, 5) and pot colour come from `products/catalog.json`. Add to cart stays off while the product is "coming-soon".
+
+## Checked in the cloud (headless Chromium, software WebGL, Dec 17)
+- Desktop 1440 x 900 and phone 390 x 844: no console errors or failed requests.
+- All 7 patterns grow in under 0.3 s each (reaction about 1.3 s). Seed, pattern, size, depth, blooms, pot and paper all update the view and the link.
+- Take apart, see-through case, part picking and labels, light effects.
+- axe-core (WCAG 2.1 AA and best practice): no violations in any mode.
+- Smart Sprout retested after the stage move: same results, axe clean.
+
+## Needs a person
+- [ ] Real phone and GPU: speed of the depth slider, frame rate with 5 blooms lit, touch controls.
+- [ ] Pattern size and depth look right on the real 106 mm case. Is 3x the right default?
+- [ ] Bloom count and stem height: the stand-in stems put the blooms 230 to 270 mm up.
+- [ ] Part fits next to the v2r renders.
+- [ ] Glow colour and brightness next to the real lamp.
+- [ ] Reduced motion: still frame for effects, instant camera.
+
+## Not built yet
+- STL export of the patterned shell and lid for printing.
+- Controlling a real lamp (WLED) from the page.
+
+## 14 mm base and the seven base patterns (Dec 22)
+
+The Planter customizer now shows the 14 mm base (v2s variant E4) and offers the seven base patterns as customer options.
+
+- Body: a pot taper from 110 mm at the foot to 118 mm at the rim, with the lip, the flat rim ring and the lid 2 mm down inside it. The shell edge is at 14 mm, above the glow band. The USB-C slot, the thumb wheel dish and the IR window are in the shell wall. The lid has the six-sepal calyx round the nut. The base and glow band are the print files (`models/v2s_base.glb`, `models/v2s_glow_band.glb`, made from the STL files with `models/stl2glb.py`). The shell and lid are drawn from the numbers in `gfh_v2s_model.py`.
+- Patterns: Voronoi, Hyphae (denser), Contours, Pebbles (smaller), Truchet, Cellular automata (rule 30) and Moire ripples. Each has its own size and fixed settings from `hyphi/patterns/presets.json`. Cellular and ripples come from the shared Hyphi pattern module, copied into `customizer/src/hyphi/` (the engine files in `customizer/src/` are unchanged).
+- The worker is the same code as `gfh_v2s_gen_maps.mjs`, with the same seed domains. With the seed `glowflora`, each option gives the same pattern fingerprint and settings as its print files (checked in Node for voronoi, hyphae, cellular and moire ripples).
+- Picking a pattern sets its own size. The size slider then changes it. Groove depth is for the sides (default 1.0 mm); the top is 0.8 of it.
+- Old links still open. A link with the old Reaction pattern opens on "Chosen by the seed". The seed draws a new pattern on the new base, because the base and seed scheme changed. The design record engine is now `glowflora-home-v2s-e4+seed-v2`.
+
+Differences from the print files:
+- The relief is drawn on a 0.35 mm grid, so very thin grooves (Pebbles, 0.4 mm floors) look softer than in the STL.
+- The opening shapes are close to the CAD (the same sizes and 45 degree flares), but the channels behind them are not drawn.
+- The skin and inner wall of the shell are separate surfaces, not one solid.
+
+To check: open the customizer with `#seed=glowflora&sp=<option>&tp=<option>` and compare with `hardware/glowflora-home/v2s-shell-redesign/renders/gfh_v2s_E4_7patterns_hero_2026-12-22b.jpg`.
+
+## Zoom to the change, and stems that bend out (Dec 22, later)
+
+Skyler: the view should zoom in on what a setting changes, above all the pattern when the seed changes; and the stems bend straight out from where they join, so the flowers face out, with no S bend back up.
+
+- A new seed, a pattern, size, depth or pot change zooms to the base (side pattern: low view; top pattern: high view; the rest: a 3/4 view). Blooms or paper zoom to the flowers. The camera keeps its direction round the planter. Fit view goes back to the whole planter. (`focus()` in `shared/stage.js`.)
+- Stems: one stem rises from the nut and ends in the top bloom, leaning about 18 degrees. The other blooms branch off it lower down, and each branch only leans further out along its length (20 to 58-68 degrees), so its bloom faces out. Reference: the event photo of the Planter.
+- Checked: desktop 1300 x 850 and phone 390 x 844, no console errors.
+
+## Take it apart in steps (Dec 22, later)
+
+Skyler: How it works should be a stepper that takes the planter apart one stage at a time, with fewer labels, each stage about different parts.
+
+- How it works now has Back and Next step buttons, a step title and one line on what happens, and a "Go to a step" slider (0 to 7). The quick Take apart button takes off the next part each time.
+- Each step lifts the parts it takes off, shows only their labels and zooms to them (small parts get some of the planter round them). Parts from the step before are set aside, so the view is never busy. Tapping a part in the list goes to the step that takes it off. Leaving How it works puts it back together.
+- Order: the v2r assembly order (`hardware/glowflora-home/v2-rebuild/README.md`, steps 9 to 2) run backwards: nut, lid, shell, collar, frame with the stem, board with the battery, glow band off the base.
+- Inferred, not in the files: the lid comes off before the shell on the 14 mm base (the v2r notes say "lift the shell and lid off" together); the battery comes out with the board (the notes do not say where it sits); the collar slides up the stem (it is one part in the view, so it does not open into two halves).
+- Stage hooks added for this (`explodeAt`, `showTag` in `shared/stage.js`); Smart Sprout and the Clip do not use them, so their Take apart slider is unchanged.

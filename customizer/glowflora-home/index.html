@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Customize Hyphi Planter in 3D · Hyphi</title>
+  <meta name="description" content="Grow your own Hyphi Planter: seed the pattern on the case, pick the blooms and the pot, see how it works and try the two light zones, all in 3D.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+  <link rel="stylesheet" href="../shared/stage.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body class="cz">
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <a class="cz-back" href="/products/glow-flora-home/" id="back-link">Hyphi Planter page</a>
+</nav>
+
+<main class="cz-stage" id="stage">
+  <canvas id="canvas" aria-label="3D view of your Hyphi Planter. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
+  <div id="tags" class="cz-tags" hidden></div>
+
+  <header class="cz-hero" id="hero">
+    <div class="cz-switch">
+      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu">Hyphi Planter<span data-icon="down"></span></button></h1>
+      <ul class="cz-menu" id="product-menu" hidden>
+          <li><a href="/customizer/smart-sprout/">Hyphi Sprout</a></li>
+          <li><a href="/customizer/glowflora-home/" aria-current="page">Hyphi Planter</a></li>
+          <li><a href="/customizer/glowflora-clip/">Hyphi Stem</a></li>
+      </ul>
+    </div>
+    <p class="cz-status" id="status"><span id="status-text"></span></p>
+  </header>
+
+
+  <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
+    <button type="button" id="v-fit" title="Fit the whole Hyphi Planter in view (Home)">Fit</button>
+    <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
+    <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
+    <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
+  </div>
+
+  <div class="cz-quick" id="quick" role="toolbar" aria-label="Quick actions">
+    <button type="button" class="cz-qa" data-quick-click="seed-random"><span class="cz-ico" data-icon="seed"></span><span>New seed</span></button>
+    <button type="button" class="cz-qa" data-quick-range="explode"><span class="cz-ico" data-icon="apart"></span><span>Take apart</span></button>
+    <button type="button" class="cz-qa" data-quick-fit><span class="cz-ico" data-icon="fit"></span><span>Fit view</span></button>
+  </div>
+
+  <div class="cz-busy" id="busy" role="status" aria-live="polite" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+  <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+
+  <aside class="cz-panel" id="panel" aria-label="Settings">
+    <button type="button" class="cz-sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" aria-label="Hide the settings"></button>
+    <div class="cz-detail-head" id="detail-head" hidden>
+      <button type="button" id="panel-back" aria-label="Back to all sections"><span data-icon="back"></span></button>
+      <h2 id="sheet-title" tabindex="-1">Customize</h2>
+    </div>
+    <div class="cz-panel-body" id="panel-body">
+
+      <div class="cz-rows" id="panel-home" role="group" aria-label="Hyphi Planter sections">
+        <button type="button" class="cz-rowbtn" data-open="customize"><span class="cz-ico" data-icon="customize"></span><span><span class="cz-row-t">Customize</span><span class="cz-row-s" id="row-customize-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="how"><span class="cz-ico" data-icon="how"></span><span><span class="cz-row-t">How it works</span><span class="cz-row-s" id="row-how-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="control"><span class="cz-ico" data-icon="control"></span><span><span class="cz-row-t">Lights</span><span class="cz-row-s" id="row-control-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+        <button type="button" class="cz-rowbtn" data-open="customize" data-scroll-to="sum-h"><span class="cz-ico" data-icon="order"></span><span><span class="cz-row-t">Order</span><span class="cz-row-s" id="row-order-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+      </div>
+
+      <!-- Customize -->
+      <section role="region" id="panel-customize" aria-labelledby="sheet-title" hidden>
+        <p class="cz-lede">Generatively grown. Uniquely yours. One seed grows the pattern round the case and across the top.</p>
+
+        <fieldset class="cz-group">
+          <legend>Seed</legend>
+          <label for="seed" class="cz-label">Any word, name or 0x address</label>
+          <div class="cz-row">
+            <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200">
+            <button type="button" id="seed-random">New seed</button>
+          </div>
+          <label for="look" class="cz-label">Look</label>
+          <div class="cz-row cz-look">
+            <button type="button" id="look-prev" aria-label="Previous look">&minus;</button>
+            <input id="look" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" aria-describedby="look-hint">
+            <button type="button" id="look-next">Next look</button>
+          </div>
+          <p class="cz-hint" id="look-hint">One seed grows many looks. The seed of a finished light comes from its own chip, so you will step through the looks of your real chip before we print it.</p>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Case pattern</legend>
+          <label for="side-pattern" class="cz-label">Round the sides</label>
+          <select id="side-pattern"></select>
+          <label for="top-pattern" class="cz-label">Across the top</label>
+          <select id="top-pattern"></select>
+          <label for="scale" class="cz-label">Pattern size <output id="scale-out" for="scale">4.5x</output></label>
+          <input type="range" id="scale" min="20" max="50" step="1" value="45">
+          <label for="depth" class="cz-label">Groove depth <output id="depth-out" for="depth">1.0 mm</output></label>
+          <input type="range" id="depth" min="0" max="12" step="1" value="10">
+          <p class="cz-hint">Seven patterns, each drawn at its own size. Picking a pattern sets its size again. The depth is for the sides; the top is a little shallower. The case is the new 14 mm base design.</p>
+        </fieldset>
+
+        <fieldset class="cz-group">
+          <legend>Blooms and pot</legend>
+          <label for="blooms" class="cz-label">Blooms</label>
+          <select id="blooms"></select>
+          <label for="pot" class="cz-label">Pot colour</label>
+          <select id="pot"></select>
+          <label for="paper" class="cz-label">Petal paper (preview)</label>
+          <select id="paper"></select>
+          <p class="cz-hint">The blooms are a stand-in lily shape. The folded origami models are not in 3D yet.</p>
+        </fieldset>
+
+        <div class="cz-group cz-summary" aria-labelledby="sum-h">
+          <h2 id="sum-h" class="cz-h2" tabindex="-1">Your design</h2>
+          <dl id="summary"></dl>
+          <div class="cz-row cz-actions">
+            <button type="button" id="share">Copy link</button>
+            <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+          </div>
+          <p class="cz-hint" id="cart-reason" role="status">Checking if orders are open.</p>
+        </div>
+      </section>
+
+      <!-- How it works -->
+      <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
+        <p class="cz-lede">Take it apart one step at a time, and tap a part to learn what it does.</p>
+        <fieldset class="cz-group">
+          <legend>Take it apart</legend>
+          <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <output id="explode-out" for="explode">Step 0 of 7</output></p>
+          <p class="cz-hint" id="step-text"></p>
+          <button type="button" id="step-play" class="cz-primary cz-play" aria-pressed="false">Take it apart</button>
+          <div class="cz-row cz-step-row">
+            <button type="button" id="step-back" class="cz-small">Back</button>
+            <button type="button" id="step-next" class="cz-small">Next</button>
+          </div>
+          <label for="explode" class="cz-label">Go to a step</label>
+          <input type="range" id="explode" min="0" max="7" step="1" value="0">
+          <label class="cz-check"><input type="checkbox" id="xray"> See through the case</label>
+          <label class="cz-check"><input type="checkbox" id="labels" checked> Show part labels</label>
+        </fieldset>
+        <ul class="cz-parts" id="parts"></ul>
+        <p class="cz-hint">The base, glow band, shell and lid are the 14 mm base design (v2s). The frame, collar, nut and board come from the CAD rebuild (v2r). The board is drawn as a plain 100 mm disk, and the blooms are stand-ins.</p>
+      </section>
+
+      <!-- Control -->
+      <section role="region" id="panel-control" aria-labelledby="sheet-title" hidden>
+        <p class="cz-lede">A simulation of the two light zones, as the app controls them: the blooms, and the glow ring at the base.</p>
+        <fieldset class="cz-group">
+          <legend>Power</legend>
+          <label class="cz-check"><input type="checkbox" id="power" checked> Lights on</label>
+          <label for="speed" class="cz-label">Speed <output id="speed-out" for="speed">50%</output></label>
+          <input type="range" id="speed" min="0" max="100" step="1" value="50">
+          <p class="cz-hint" id="motion-note" hidden>Your device asks for less motion, so effects show one still frame.</p>
+        </fieldset>
+        <fieldset class="cz-group">
+          <legend>Blooms zone</legend>
+          <label for="f-effect" class="cz-label">Effect</label>
+          <select id="f-effect" data-effects></select>
+          <label for="f-colour" class="cz-label">Colour</label>
+          <input type="color" id="f-colour" value="#ff6bd5" aria-describedby="f-colour-reason">
+          <p class="cz-hint" id="f-colour-reason" hidden></p>
+          <label for="f-bright" class="cz-label">Brightness <output id="f-bright-out" for="f-bright">80%</output></label>
+          <input type="range" id="f-bright" min="0" max="100" step="1" value="80">
+        </fieldset>
+        <fieldset class="cz-group">
+          <legend>Base ring zone</legend>
+          <label for="r-effect" class="cz-label">Effect</label>
+          <select id="r-effect" data-effects></select>
+          <label for="r-colour" class="cz-label">Colour</label>
+          <input type="color" id="r-colour" value="#7b5cfa" aria-describedby="r-colour-reason">
+          <p class="cz-hint" id="r-colour-reason" hidden></p>
+          <label for="r-bright" class="cz-label">Brightness <output id="r-bright-out" for="r-bright">70%</output></label>
+          <input type="range" id="r-bright" min="0" max="100" step="1" value="70">
+        </fieldset>
+        <p class="cz-hint">Hyphi Planter runs WLED, so the real lamp also has smart home, music and Art-Net control. Controlling a real lamp from this page is not built yet.</p>
+      </section>
+    </div>
+  </aside>
+</main>
+
+<script src="/products/designs.js"></script>
+<script src="/products/shop.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

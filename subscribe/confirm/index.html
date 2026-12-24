@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Confirm your email - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/products/glow-flora-clip/">Hyphi Stem</a></li>
+    <li><a href="/products/glow-flora-home/">Hyphi Planter</a></li>
+    <li><a href="/products/smart-sprout/">Hyphi Sprout</a></li>
+  </ul>
+</nav>
+
+<main class="checkout-page">
+  <h1 data-title>Confirm your <strong>email</strong></h1>
+  <p data-copy>One click and you're on the list. We only write when there is something really cool to share.</p>
+  <div class="actions">
+    <button type="button" class="btn-primary" data-confirm>Yes, sign me up</button>
+    <a class="btn-ghost" href="/#products">Back to products</a>
+  </div>
+</main>
+
+<footer>
+  <a href="/">← Hyphi home</a>
+  <span>© 2026 Hyphi</span>
+</footer>
+
+<script>
+  // The emailed link opens this page; only the button press confirms. That keeps
+  // email security scanners, which open links on their own, from signing people up.
+  (() => {
+    const token = new URLSearchParams(location.search).get('token') || '';
+    const title = document.querySelector('[data-title]');
+    const copy = document.querySelector('[data-copy]');
+    const button = document.querySelector('[data-confirm]');
+    const show = (t, c, keepButton = false) => { title.innerHTML = t; copy.textContent = c; button.hidden = !keepButton; };
+    const DONE = {
+      confirmed: ["You're <strong>in</strong>", 'Thanks for confirming. You will hear from us when there is something really cool to share.'],
+      already: ["You're already <strong>in</strong>", 'This email is already confirmed. Nothing else to do.'],
+      expired: ['This link <strong>expired</strong>', 'Links last 7 days. Sign up again from the home page and we will send a fresh one.'],
+      invalid: ['This link <strong>does not work</strong>', 'It may be incomplete. Try copying the whole link from the email, or sign up again.'],
+    };
+    if (!token) return show(...DONE.invalid);
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      button.textContent = 'Confirming…';
+      try {
+        const res = await fetch('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
+        const { state } = await res.json();
+        if (DONE[state]) return show(...DONE[state]);
+        throw new Error(state);
+      } catch {
+        button.disabled = false;
+        button.textContent = 'Try again';
+        show('Something <strong>went wrong</strong>', 'We could not confirm right now. Please try again in a minute.', true);
+      }
+    });
+  })();
+</script>
+</body>
+</html>

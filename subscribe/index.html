@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Check your inbox - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/products/glow-flora-clip/">Hyphi Stem</a></li>
+    <li><a href="/products/glow-flora-home/">Hyphi Planter</a></li>
+    <li><a href="/products/smart-sprout/">Hyphi Sprout</a></li>
+  </ul>
+</nav>
+
+<main class="checkout-page">
+  <h1 data-title>Check your <strong>inbox</strong></h1>
+  <p data-copy>We sent you a link to confirm your email. Click it and you're in. If it hasn't arrived in a few minutes, check spam or promotions.</p>
+  <div class="actions"><a class="btn-ghost" href="/#products">Back to products</a></div>
+</main>
+
+<footer>
+  <a href="/">← Hyphi home</a>
+  <span>© 2026 Hyphi</span>
+</footer>
+
+<script>
+  // /api/subscribe sends people here when the form was posted without JavaScript.
+  const s = new URLSearchParams(location.search).get('status');
+  const msg = {
+    invalid: ['That email <strong>looks off</strong>', 'Please go back and check the address.'],
+    error: ['Something <strong>went wrong</strong>', 'Please try again in a minute.'],
+  }[s];
+  if (msg) { document.querySelector('[data-title]').innerHTML = msg[0]; document.querySelector('[data-copy]').textContent = msg[1]; }
+</script>
+</body>
+</html>

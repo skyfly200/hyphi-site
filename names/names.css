@@ -1,0 +1,48 @@
+/* Name changes page. Colors, fonts, menu and footer come from products/product.css. */
+.names { --quiet: #b0b0c8; max-width: 1060px; margin: 0 auto; padding: 8.5rem 2rem 5rem; font-weight: 400; line-height: 1.7; }
+
+.names h1 { font: 400 clamp(3.2rem, 9vw, 6.4rem)/.95 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1.6rem; }
+.names h2 { font: 400 clamp(2rem, 4.5vw, 2.8rem)/1.05 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1rem; }
+.names p { max-width: 62ch; color: var(--quiet); }
+.names p { text-wrap: pretty; }
+.names p + p { margin-top: .9rem; }
+.names .lead { font-size: 1.25rem; line-height: 1.55; color: var(--text); }
+.names .since { margin-top: 1.4rem; color: var(--text); }
+.names section { margin-top: 4.5rem; scroll-margin-top: 5.5rem; }
+.names p a { color: var(--text); text-decoration-color: var(--accent); text-underline-offset: .25em; }
+.names a:hover { color: var(--accent); }
+.names a:focus-visible, .renamed a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* A value that is not set yet. */
+.open { border: 1px dashed var(--accent2); border-radius: 4px; padding: .05em .4em; }
+
+/* ── OLD AND NEW ── */
+.pairs { width: 100%; border-collapse: collapse; }
+.pairs th, .pairs td { text-align: left; vertical-align: middle; font-weight: 400; }
+.pairs thead th { padding: 0 1.5rem .8rem 0; font-size: .95rem; color: var(--quiet); }
+.pairs tbody tr { border-top: 1px solid var(--border); }
+.pairs tbody tr:last-child { border-bottom: 1px solid var(--border); }
+.pairs tbody td, .pairs tbody th { padding: 1.3rem 1.5rem 1.3rem 0; }
+.pairs .photo { width: 156px; }
+.pairs img { display: block; width: 132px; height: 184px; object-fit: cover; border-radius: var(--r); }
+.pairs .old { width: 27%; font-size: 1.15rem; color: var(--text); }
+.pairs .new b { display: block; width: fit-content; font: 400 clamp(1.9rem, 4vw, 2.6rem)/1.1 'Bebas Neue', sans-serif; letter-spacing: .04em; color: var(--accent); }
+.pairs .new b.open { font: 400 1.15rem/1.5 'DM Sans', sans-serif; letter-spacing: 0; color: var(--text); }
+.pairs .new p { margin-top: .5rem; font-size: 1rem; line-height: 1.55; }
+.pairs .new a { display: inline-block; }
+.pairs .tag { display: none; }
+.names .after { margin-top: 1.2rem; }
+
+@media (max-width: 820px) {
+  .names { padding: 7rem 1rem 3.5rem; }
+  .names section { margin-top: 3.5rem; }
+  .pairs thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .pairs, .pairs tbody { display: block; }
+  .pairs tbody tr { display: grid; grid-template-columns: 104px 1fr; column-gap: 1.1rem; padding: 1.3rem 0; }
+  .pairs tbody td, .pairs tbody th { padding: 0; }
+  .pairs .photo { width: auto; grid-row: 1 / span 2; }
+  .pairs img { width: 104px; height: 156px; }
+  .pairs .old { width: auto; }
+  .pairs .new { margin-top: .5rem; }
+  .pairs .tag { display: block; font-size: .9rem; line-height: 1.4; color: var(--quiet); }
+}

@@ -1,15 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E33048QPGB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-E33048QPGB');
-  </script>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hyphi - Living Light</title>
@@ -21,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="products/badges.css">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -423,12 +417,95 @@
 
     .pillar-links a:hover { color: var(--accent); }
 
+    .pillar-talk { margin-top: 1.1rem; max-width: 480px; }
+    .talk-frame {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #05080a;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+      overflow: hidden;
+      padding: .7rem;
+      color: var(--sub);
+    }
+    .talk-frame:hover, .talk-frame:focus-visible { border-color: var(--accent); outline: none; }
+    .talk-play {
+      position: absolute; top: 50%; left: 50%;
+      width: 3.4rem; height: 3.4rem; margin: -1.7rem 0 0 -1.7rem;
+      border-radius: 50%;
+      border: 1px solid var(--accent);
+    }
+    .talk-play::after {
+      content: ''; position: absolute; top: 50%; left: 54%;
+      transform: translate(-50%, -50%);
+      border-style: solid; border-width: .55rem 0 .55rem .9rem;
+      border-color: transparent transparent transparent var(--accent);
+    }
+    .talk-hint { font-family: 'DM Mono', monospace; font-size: .6rem; letter-spacing: .15em; text-transform: uppercase; }
+    .pillar-talk iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 4px; display: block; }
+    .pillar-talk figcaption { font-size: .78rem; line-height: 1.6; color: var(--sub); margin-top: .5rem; }
+    .pillar-talk figcaption a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
     /* ── OPEN SOURCE ── */
     .open-source {
       position: relative;
       z-index: 1;
       padding: 8rem 2rem;
     }
+
+    .badge-legend-intro {
+      margin-top: 1.6rem;
+      font-family: 'DM Mono', monospace;
+      font-size: .72rem;
+      letter-spacing: .06em;
+      color: var(--sub);
+    }
+    [data-badge-legend] { margin-top: .8rem; }
+
+    /* Clip build steps under the Ethos section. */
+    .build-guide {
+      max-width: 1080px;
+      margin: 5rem auto 0;
+      padding: 2.2rem 2.4rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      scroll-margin-top: 6rem;
+    }
+    .build-guide h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.9rem;
+      font-weight: 400;
+      letter-spacing: .03em;
+      margin-bottom: .6rem;
+    }
+    .build-guide h4 {
+      font-family: 'DM Mono', monospace;
+      font-size: .62rem;
+      font-weight: 400;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 .5rem;
+    }
+    .build-intro, .build-fix { font-size: .9rem; line-height: 1.7; color: var(--sub); max-width: 720px; }
+    .build-fix strong { color: var(--text); font-weight: 500; }
+    .build-cols {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 2.5rem;
+      margin: 1.8rem 0;
+    }
+    .build-kit ul { list-style: none; margin: 0 0 1.4rem; padding: 0; font-size: .82rem; line-height: 1.75; color: var(--sub); }
+    .build-steps { margin: 0; padding-left: 1.3rem; font-size: .88rem; line-height: 1.7; color: var(--sub); }
+    .build-steps li { margin-bottom: .7rem; padding-left: .3rem; }
+    .build-steps li::marker { color: var(--accent); font-family: 'DM Mono', monospace; }
+    .build-steps strong { color: var(--text); font-weight: 500; }
 
     .open-source-inner {
       max-width: 1080px;
@@ -491,14 +568,14 @@
       color: var(--sub);
     }
 
-    /* Mailchimp form wrapper */
-    #mc_embed_signup {
+    /* Sign-up form (posts to /api/subscribe: Neon + Brevo, double opt-in) */
+    #signup-form-wrap {
       background: transparent;
       max-width: 480px;
       margin: 0 auto;
     }
 
-    .mc-field-group {
+    .signup-field-group {
       display: flex;
       border: 1px solid var(--border);
       border-radius: var(--r);
@@ -507,12 +584,12 @@
       transition: box-shadow .3s;
     }
 
-    .mc-field-group:focus-within {
+    .signup-field-group:focus-within {
       box-shadow: 0 0 48px var(--glow);
       border-color: var(--accent);
     }
 
-    #mce-EMAIL {
+    #signup-email {
       flex: 1;
       padding: 1rem 1.4rem;
       background: var(--surface);
@@ -524,7 +601,7 @@
       font-weight: 300;
     }
 
-    #mce-EMAIL::placeholder { color: var(--sub); }
+    #signup-email::placeholder { color: var(--sub); }
 
     .button {
       padding: 1rem 2rem;
@@ -543,6 +620,13 @@
 
     .button:hover { opacity: .85; }
 
+    .signup-status {
+      min-height: 1.4em;
+      margin-top: 1rem;
+      font-size: .9rem;
+      color: var(--green, #3dffc0);
+    }
+
     .signup-note {
       margin-top: 1.1rem;
       font-family: 'DM Mono', monospace;
@@ -551,6 +635,7 @@
       color: var(--sub);
       opacity: .5;
     }
+    .signup-note a { color: inherit; }
 
     /* ── FOOTER ── */
     footer {
@@ -640,13 +725,25 @@
       .open-source-inner { grid-template-columns: 1fr; gap: 3rem; }
       .open-source-inner .about-body { order: -1; }
       .open-source-inner .pillars-mini { order: 1; }
+      .build-guide { padding: 1.6rem 1.3rem; margin-top: 3rem; }
+      .build-cols { grid-template-columns: 1fr; gap: 1.2rem; }
       .hero { justify-content: flex-start; }
       .hero-wordmark { font-size: 3.2rem; }
       .hero-orb { width: 200px; height: 200px; margin-top: -100px; margin-left: -100px; }
       footer { flex-direction: column; gap: 1.2rem; text-align: center; }
-      .mc-field-group { flex-direction: column; }
+      .signup-field-group { flex-direction: column; }
       .button { border-left: none; border-top: 1px solid var(--accent); }
     }
+    /* ── PRODUCT VIDEO SLOT (see products/video-slot.js, media/README.md) ── */
+    .home-video { margin-top: 3rem; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--surface); border: 1px solid var(--border); }
+    .home-video video { width: 100%; height: 100%; display: block; background: #000; }
+    .home-video.is-empty {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem;
+      border-style: dashed; color: var(--sub); font-family: 'DM Mono', monospace; font-size: .7rem;
+      letter-spacing: .15em; text-transform: uppercase; text-align: center; padding: 1rem;
+    }
+    .home-video.is-empty::before { content: '\25B6'; font-size: 1.6rem; color: var(--muted); }
+    .home-video.is-empty code { font-size: .6rem; text-transform: none; opacity: .7; }
   </style>
 </head>
 <body>
@@ -673,36 +770,36 @@
       </defs>
       <circle cx="0" cy="0" r="74" fill="url(#gB)"/>
       <g filter="url(#sS)">
-        <circle cx="0.44" cy="1.93" r="8.21" fill="url(#sG)"/>
-        <circle cx="-3.28" cy="2.22" r="8.37" fill="url(#sG)"/>
-        <circle cx="-4.89" cy="-3.37" r="8.52" fill="url(#sG)"/>
-        <circle cx="1.83" cy="-7.71" r="8.68" fill="url(#sG)"/>
-        <circle cx="9.81" cy="-1.36" r="8.83" fill="url(#sG)"/>
-        <circle cx="5.79" cy="10.37" r="8.99" fill="url(#sG)"/>
-        <circle cx="-8.83" cy="10.68" r="9.14" fill="url(#sG)"/>
-        <circle cx="-15.04" cy="-4.98" r="9.30" fill="url(#sG)"/>
-        <circle cx="-0.9" cy="-17.8" r="9.46" fill="url(#sG)"/>
-        <circle cx="18.07" cy="-8.1" r="9.61" fill="url(#sG)"/>
-        <circle cx="15.51" cy="15.29" r="9.77" fill="url(#sG)"/>
-        <circle cx="-9.42" cy="21.81" r="9.92" fill="url(#sG)"/>
-        <circle cx="-25.72" cy="-0.95" r="10.08" fill="url(#sG)"/>
-        <circle cx="-9.09" cy="-26.19" r="10.23" fill="url(#sG)"/>
-        <circle cx="22.62" cy="-19.24" r="10.39" fill="url(#sG)"/>
-        <circle cx="27.88" cy="15.05" r="10.55" fill="url(#sG)"/>
-        <circle cx="-4.17" cy="33.4" r="10.70" fill="url(#sG)"/>
-        <circle cx="-34.56" cy="8.7" r="10.86" fill="url(#sG)"/>
-        <circle cx="-21.78" cy="-30.68" r="11.01" fill="url(#sG)"/>
-        <circle cx="21.79" cy="-33.07" r="11.17" fill="url(#sG)"/>
-        <circle cx="40.65" cy="8.74" r="11.32" fill="url(#sG)"/>
-        <circle cx="6.89" cy="43.01" r="11.48" fill="url(#sG)"/>
-        <circle cx="-39.3" cy="23.01" r="11.64" fill="url(#sG)"/>
-        <circle cx="-37.24" cy="-29.52" r="11.79" fill="url(#sG)"/>
-        <circle cx="14.6" cy="-47.3" r="11.95" fill="url(#sG)"/>
-        <circle cx="51.35" cy="-3.67" r="12.10" fill="url(#sG)"/>
-        <circle cx="22.88" cy="48.32" r="12.26" fill="url(#sG)"/>
-        <circle cx="-38.1" cy="40.27" r="12.41" fill="url(#sG)"/>
-        <circle cx="-53.17" cy="-21.67" r="12.57" fill="url(#sG)"/>
-        <circle cx="0.96" cy="-59.39" r="12.73" fill="url(#sG)"/>
+        <circle cx="-0.49" cy="2.12" r="9.01" fill="url(#sG)"/>
+        <circle cx="-4.3" cy="0.62" r="9.18" fill="url(#sG)"/>
+        <circle cx="-3.2" cy="-5.68" r="9.35" fill="url(#sG)"/>
+        <circle cx="5.51" cy="-6.72" r="9.52" fill="url(#sG)"/>
+        <circle cx="10.33" cy="3.38" r="9.69" fill="url(#sG)"/>
+        <circle cx="0.71" cy="13.02" r="9.86" fill="url(#sG)"/>
+        <circle cx="-13.86" cy="6.28" r="10.03" fill="url(#sG)"/>
+        <circle cx="-12.43" cy="-12.16" r="10.2" fill="url(#sG)"/>
+        <circle cx="7.69" cy="-17.99" r="10.37" fill="url(#sG)"/>
+        <circle cx="21.72" cy="0.72" r="10.55" fill="url(#sG)"/>
+        <circle cx="7.92" cy="22.56" r="10.72" fill="url(#sG)"/>
+        <circle cx="-19.8" cy="16.97" r="10.89" fill="url(#sG)"/>
+        <circle cx="-24.91" cy="-13.33" r="11.06" fill="url(#sG)"/>
+        <circle cx="3.66" cy="-30.21" r="11.23" fill="url(#sG)"/>
+        <circle cx="31.59" cy="-8.08" r="11.4" fill="url(#sG)"/>
+        <circle cx="20.24" cy="28.28" r="11.57" fill="url(#sG)"/>
+        <circle cx="-20.21" cy="30.93" r="11.74" fill="url(#sG)"/>
+        <circle cx="-38.28" cy="-8.08" r="11.91" fill="url(#sG)"/>
+        <circle cx="-6.69" cy="-40.75" r="12.08" fill="url(#sG)"/>
+        <circle cx="37.43" cy="-22.11" r="12.25" fill="url(#sG)"/>
+        <circle cx="35.88" cy="28.21" r="12.43" fill="url(#sG)"/>
+        <circle cx="-13.93" cy="45.74" r="12.6" fill="url(#sG)"/>
+        <circle cx="-49.85" cy="3.76" r="12.77" fill="url(#sG)"/>
+        <circle cx="-22.5" cy="-47.06" r="12.94" fill="url(#sG)"/>
+        <circle cx="37.19" cy="-39.61" r="13.11" fill="url(#sG)"/>
+        <circle cx="52.41" cy="21.12" r="13.28" fill="url(#sG)"/>
+        <circle cx="-0.72" cy="58.68" r="13.45" fill="url(#sG)"/>
+        <circle cx="-56.99" cy="21.35" r="13.62" fill="url(#sG)"/>
+        <circle cx="-42" cy="-47" r="13.79" fill="url(#sG)"/>
+        <circle cx="29.57" cy="-58.11" r="13.96" fill="url(#sG)"/>
       </g>
     </svg>
     <span class="nav-wordmark">Hyphi</span>
@@ -743,36 +840,36 @@
       </defs>
       <circle cx="0" cy="0" r="74" fill="url(#gBh)"/>
       <g filter="url(#sSh)">
-        <circle cx="0.44" cy="1.93" r="8.21" fill="url(#sGh)"/>
-        <circle cx="-3.28" cy="2.22" r="8.37" fill="url(#sGh)"/>
-        <circle cx="-4.89" cy="-3.37" r="8.52" fill="url(#sGh)"/>
-        <circle cx="1.83" cy="-7.71" r="8.68" fill="url(#sGh)"/>
-        <circle cx="9.81" cy="-1.36" r="8.83" fill="url(#sGh)"/>
-        <circle cx="5.79" cy="10.37" r="8.99" fill="url(#sGh)"/>
-        <circle cx="-8.83" cy="10.68" r="9.14" fill="url(#sGh)"/>
-        <circle cx="-15.04" cy="-4.98" r="9.30" fill="url(#sGh)"/>
-        <circle cx="-0.9" cy="-17.8" r="9.46" fill="url(#sGh)"/>
-        <circle cx="18.07" cy="-8.1" r="9.61" fill="url(#sGh)"/>
-        <circle cx="15.51" cy="15.29" r="9.77" fill="url(#sGh)"/>
-        <circle cx="-9.42" cy="21.81" r="9.92" fill="url(#sGh)"/>
-        <circle cx="-25.72" cy="-0.95" r="10.08" fill="url(#sGh)"/>
-        <circle cx="-9.09" cy="-26.19" r="10.23" fill="url(#sGh)"/>
-        <circle cx="22.62" cy="-19.24" r="10.39" fill="url(#sGh)"/>
-        <circle cx="27.88" cy="15.05" r="10.55" fill="url(#sGh)"/>
-        <circle cx="-4.17" cy="33.4" r="10.70" fill="url(#sGh)"/>
-        <circle cx="-34.56" cy="8.7" r="10.86" fill="url(#sGh)"/>
-        <circle cx="-21.78" cy="-30.68" r="11.01" fill="url(#sGh)"/>
-        <circle cx="21.79" cy="-33.07" r="11.17" fill="url(#sGh)"/>
-        <circle cx="40.65" cy="8.74" r="11.32" fill="url(#sGh)"/>
-        <circle cx="6.89" cy="43.01" r="11.48" fill="url(#sGh)"/>
-        <circle cx="-39.3" cy="23.01" r="11.64" fill="url(#sGh)"/>
-        <circle cx="-37.24" cy="-29.52" r="11.79" fill="url(#sGh)"/>
-        <circle cx="14.6" cy="-47.3" r="11.95" fill="url(#sGh)"/>
-        <circle cx="51.35" cy="-3.67" r="12.10" fill="url(#sGh)"/>
-        <circle cx="22.88" cy="48.32" r="12.26" fill="url(#sGh)"/>
-        <circle cx="-38.1" cy="40.27" r="12.41" fill="url(#sGh)"/>
-        <circle cx="-53.17" cy="-21.67" r="12.57" fill="url(#sGh)"/>
-        <circle cx="0.96" cy="-59.39" r="12.73" fill="url(#sGh)"/>
+        <circle cx="-0.49" cy="2.12" r="9.01" fill="url(#sGh)"/>
+        <circle cx="-4.3" cy="0.62" r="9.18" fill="url(#sGh)"/>
+        <circle cx="-3.2" cy="-5.68" r="9.35" fill="url(#sGh)"/>
+        <circle cx="5.51" cy="-6.72" r="9.52" fill="url(#sGh)"/>
+        <circle cx="10.33" cy="3.38" r="9.69" fill="url(#sGh)"/>
+        <circle cx="0.71" cy="13.02" r="9.86" fill="url(#sGh)"/>
+        <circle cx="-13.86" cy="6.28" r="10.03" fill="url(#sGh)"/>
+        <circle cx="-12.43" cy="-12.16" r="10.2" fill="url(#sGh)"/>
+        <circle cx="7.69" cy="-17.99" r="10.37" fill="url(#sGh)"/>
+        <circle cx="21.72" cy="0.72" r="10.55" fill="url(#sGh)"/>
+        <circle cx="7.92" cy="22.56" r="10.72" fill="url(#sGh)"/>
+        <circle cx="-19.8" cy="16.97" r="10.89" fill="url(#sGh)"/>
+        <circle cx="-24.91" cy="-13.33" r="11.06" fill="url(#sGh)"/>
+        <circle cx="3.66" cy="-30.21" r="11.23" fill="url(#sGh)"/>
+        <circle cx="31.59" cy="-8.08" r="11.4" fill="url(#sGh)"/>
+        <circle cx="20.24" cy="28.28" r="11.57" fill="url(#sGh)"/>
+        <circle cx="-20.21" cy="30.93" r="11.74" fill="url(#sGh)"/>
+        <circle cx="-38.28" cy="-8.08" r="11.91" fill="url(#sGh)"/>
+        <circle cx="-6.69" cy="-40.75" r="12.08" fill="url(#sGh)"/>
+        <circle cx="37.43" cy="-22.11" r="12.25" fill="url(#sGh)"/>
+        <circle cx="35.88" cy="28.21" r="12.43" fill="url(#sGh)"/>
+        <circle cx="-13.93" cy="45.74" r="12.6" fill="url(#sGh)"/>
+        <circle cx="-49.85" cy="3.76" r="12.77" fill="url(#sGh)"/>
+        <circle cx="-22.5" cy="-47.06" r="12.94" fill="url(#sGh)"/>
+        <circle cx="37.19" cy="-39.61" r="13.11" fill="url(#sGh)"/>
+        <circle cx="52.41" cy="21.12" r="13.28" fill="url(#sGh)"/>
+        <circle cx="-0.72" cy="58.68" r="13.45" fill="url(#sGh)"/>
+        <circle cx="-56.99" cy="21.35" r="13.62" fill="url(#sGh)"/>
+        <circle cx="-42" cy="-47" r="13.79" fill="url(#sGh)"/>
+        <circle cx="29.57" cy="-58.11" r="13.96" fill="url(#sGh)"/>
       </g>
     </svg>
     <h1 class="hero-title">
@@ -814,21 +911,21 @@
       <div class="pillar-row">
         <span class="pillar-icon">🌸</span>
         <div class="pillar-text">
-          <h3>Glow Flora <span class="badge-soon">Coming Soon</span></h3>
-          <p>Organic LED blooms from tabletop accents to room-filling installations. Battery-powered and endlessly programmable.</p>
+          <h3>GlowFlora <span class="badge-soon">Coming Soon</span></h3>
+          <p>Our origami flower designs, lit from within: organic LED blooms from tabletop accents to room-filling installations. Battery-powered and endlessly programmable.</p>
           <ul class="pillar-links">
-            <li><a href="products/glow-flora-clip/">Clip →</a></li>
-            <li><a href="products/glow-flora-home/">Home →</a></li>
+            <li><a href="products/glow-flora-clip/">Hyphi Stem →</a></li>
+            <li><a href="products/glow-flora-home/">Hyphi Planter →</a></li>
           </ul>
         </div>
       </div>
       <div class="pillar-row">
         <span class="pillar-icon">🌱</span>
         <div class="pillar-text">
-          <h3>Smart Sprout <span class="badge-soon">In Development</span></h3>
+          <h3>Hyphi Sprout <span class="badge-soon">In Development</span></h3>
           <p>Interactive sculptures that respond to touch, sound, and presence. Living light, rooted in the wild.</p>
           <ul class="pillar-links">
-            <li><a href="products/smart-sprout/">Smart Sprout →</a></li>
+            <li><a href="products/smart-sprout/">Hyphi Sprout →</a></li>
           </ul>
         </div>
       </div>
@@ -840,6 +937,8 @@
         </div>
       </div>
     </div>
+    <!-- PRODUCT VIDEO: drop the film at media/hyphi-product.mp4 (poster: media/hyphi-product.jpg). -->
+    <div class="video-slot home-video reveal" data-src="media/hyphi-product.mp4" data-poster="media/hyphi-product.jpg" data-label="Hyphi product film"></div>
   </div>
 </section>
 
@@ -884,7 +983,19 @@
         <span class="pillar-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172.238 127" style="width:2rem;height:auto" fill="#0099B0"><path d="M152.336,57.604l-16.439-3.057c-0.4-0.075-0.838-0.451-0.973-0.837l-5.039-11.756c-0.188-0.363-0.152-0.933,0.08-1.271l9.578-13.96c0.229-0.336,0.184-0.847-0.105-1.136l-11.963-11.963c-0.289-0.289-0.799-0.336-1.135-0.105l-14.205,9.748c-0.336,0.231-0.912,0.272-1.277,0.092l-11.396-4.665c-0.387-0.128-0.764-0.561-0.84-0.962L95.457,0.729C95.383,0.328,94.988,0,94.58,0H77.66c-0.407,0-0.802,0.328-0.876,0.729L73.62,17.732c-0.076,0.401-0.452,0.834-0.84,0.962l-11.397,4.665c-0.366,0.18-0.942,0.139-1.277-0.092l-14.204-9.748c-0.337-0.231-0.848-0.184-1.136,0.105L32.802,25.587c-0.288,0.289-0.336,0.8-0.105,1.136l9.579,13.96c0.23,0.338,0.266,0.908,0.079,1.271l-5.04,11.756c-0.134,0.386-0.571,0.762-0.973,0.837l-16.438,3.057c-0.402,0.076-0.729,0.47-0.729,0.878l0.001,16.919c0,0.408,0.328,0.805,0.729,0.878l16.035,2.984c0.401,0.073,0.83,0.454,0.952,0.843l5.006,12.505c0.179,0.367,0.137,0.941-0.095,1.277l-9.108,13.273c-0.23,0.336-0.183,0.848,0.105,1.137l11.965,11.963c0.288,0.287,0.799,0.334,1.136,0.105l13.038-8.949c0.336-0.23,0.899-0.248,1.25-0.043l5.75,3.07c0.364,0.186,0.789,0.029,0.945-0.348L78.74,85.449c0.157-0.377,0-0.858-0.348-1.071l-1.439-0.881c-0.266-0.162-0.627-0.441-0.91-0.697c-5.191-3.324-8.635-9.139-8.635-15.761c0-10.334,8.378-18.711,18.711-18.711c10.333,0,18.71,8.377,18.71,18.711c0,6.622-3.443,12.437-8.635,15.761c-0.281,0.256-0.643,0.535-0.908,0.697l-1.439,0.881c-0.346,0.213-0.504,0.694-0.348,1.071l11.855,28.648c0.156,0.377,0.58,0.533,0.945,0.348l5.75-3.07c0.352-0.205,0.914-0.188,1.25,0.043l13.039,8.949c0.336,0.229,0.848,0.182,1.135-0.105l11.965-11.963c0.289-0.289,0.336-0.801,0.105-1.137l-9.109-13.273c-0.23-0.336-0.273-0.91-0.094-1.277l5.006-12.505c0.123-0.389,0.549-0.77,0.951-0.843l16.035-2.984c0.4-0.073,0.729-0.47,0.729-0.878l0.002-16.919C153.064,58.074,152.736,57.68,152.336,57.604"/></svg></span>
         <div class="pillar-text">
           <h3>Open Source Hardware</h3>
-          <p>Every schematic, PCB layout, and BOM is published. Build it yourself, mod it, or give back to the community.</p>
+          <p>Boards, cases, mounts and stems are published under CERN-OHL-S 2.0, each product&rsquo;s files by the time it ships. Charm designs, build guides and photos are CC BY-SA 4.0, and the scripts that generate designs are MIT. Build it yourself, mod it, or give back to the community.</p>
+          <ul class="pillar-links">
+            <li><a href="https://wiki.hyphi.art/open-source" target="_blank" rel="noopener">Licenses</a></li>
+            <li><a href="https://oshwlab.com/skyfly200/glow-flora-home" target="_blank" rel="noopener">Hyphi Planter on OSHWLab (it still says GlowFlora Home)</a></li>
+            <li><a href="https://oshwlab.com/skyfly200" target="_blank" rel="noopener">All Hyphi designs on OSHWLab</a></li>
+          </ul>
+          <figure class="pillar-talk" id="oshw-talk">
+            <button type="button" class="talk-frame" data-video="Rfu_MKgu2Ik" aria-label="Play Nathan Seidle's TEDxBoulder 2012 talk">
+              <span class="talk-play" aria-hidden="true"></span>
+              <span class="talk-hint">Play the talk (loads YouTube)</span>
+            </button>
+            <figcaption>Why share designs instead of patenting them. Nathan Seidle, founder of SparkFun, at TEDxBoulder 2012. <a href="https://tedxboulder.com/speakers/nathan-seidle" target="_blank" rel="noopener">Speaker page</a></figcaption>
+          </figure>
         </div>
       </div>
       <div class="pillar-row">
@@ -895,10 +1006,14 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon">🔧</span>
+        <span class="pillar-icon"><span class="badge-mark" style="--mark:url('/media/badges/repair-symbol.svg');width:1.9rem;height:1.9rem;color:#4daaef" role="img" aria-label="Open repair symbol"></span></span>
         <div class="pillar-text">
           <h3>Right to Repair</h3>
           <p>Modular, documented, and built to last. Not another cheap disposable item. We stand with the <a href="https://www.fulu.org/" target="_blank" rel="noopener">FULU Foundation</a> in the fight for your right to repair.</p>
+          <ul class="pillar-links">
+            <li><a href="#build-clip">Hyphi Stem build steps</a></li>
+            <li><a href="https://wiki.hyphi.art/diy/" target="_blank" rel="noopener">Build and fix guides</a></li>
+          </ul>
         </div>
       </div>
       <div class="pillar-row">
@@ -914,7 +1029,55 @@
       <h2 class="about-heading">Built in the <em>open</em></h2>
       <p>Every Hyphi product is designed to be understood, modified, and repaired. We publish our schematics, firmware, and specs because the best hardware belongs to its community.</p>
       <p>Open hardware is not just a license. It's a commitment to the people who build, hack, and create with our tools.</p>
+      <p class="badge-legend-intro">Look for these marks on each product page. They say how it is built and what it is made of. Open one to see the docs behind it.</p>
+      <ul data-badge-legend aria-label="Product badges"></ul>
     </div>
+  </div>
+
+  <!-- Clip build steps, from the Hyphi wiki guide (wiki.hyphi.art/diy/build-clip), shortened. -->
+  <div class="build-guide reveal" id="build-clip">
+    <span class="section-tag">Make one or fix yours</span>
+    <h3>Build a Hyphi Stem</h3>
+    <p class="build-intro">Hyphi Stem is an LED filament, a coin cell holder with a switch, and a flower on a short stem. You can build one in about an hour. Use the same steps to open yours, fix it or change it.</p>
+    <div class="build-cols">
+      <div class="build-kit">
+        <h4>Parts</h4>
+        <ul>
+          <li>LED filament</li>
+          <li>CR2032 holder with switch</li>
+          <li>CR2032 coin cell</li>
+          <li>Alligator clip</li>
+          <li>Flower (the guide folds a 10 cm paper lily)</li>
+          <li>Twist tie or 24 AWG steel wire</li>
+          <li>Heat shrink tube</li>
+          <li>Hot glue</li>
+        </ul>
+        <h4>Tools</h4>
+        <ul>
+          <li>Soldering iron</li>
+          <li>Hot glue gun</li>
+          <li>Scissors</li>
+          <li>Heat gun or lighter</li>
+          <li>Printed soldering jig (optional)</li>
+        </ul>
+      </div>
+      <ol class="build-steps">
+        <li><strong>Make the stem.</strong> Tin the holder's two wires and twist them together with the twist tie. Glue the tie to the back of the holder, clear of the lid and switch. Shrink a tube over the twist and leave 5 to 10 mm of wire past its end.</li>
+        <li><strong>Make the flower.</strong> Fold it, then cut about 5 mm off its base so the wires can pass through.</li>
+        <li><strong>Add the collar.</strong> Slide a 12 mm piece of heat shrink onto the stem now. You cannot add it later.</li>
+        <li><strong>Fit the flower.</strong> Slide it loosely down the stem. Do not glue it yet.</li>
+        <li><strong>Test the polarity.</strong> Switch on and touch the filament's leads to the wires. If it does not light, turn the filament around. Note which lead is positive.</li>
+        <li><strong>Solder.</strong> Hold the parts in the jig. Tin the filament's ends, then solder each wire fast so the filament does not get too hot.</li>
+        <li><strong>Relieve the strain.</strong> Cover the joints and wire ends with hot glue.</li>
+        <li><strong>Fix the flower.</strong> Put a small bead of glue on the stem just above the tube. Push the flower's base onto it and hold until it sets.</li>
+        <li><strong>Close the joint.</strong> Slide the 12 mm collar up over the joint between stem and flower and shrink it.</li>
+      </ol>
+    </div>
+    <p class="build-fix"><strong>If it does not work:</strong> no light, check the battery direction and the filament polarity. Flicker, reheat the joint. Dim, fit a new CR2032.</p>
+    <ul class="pillar-links">
+      <li><a href="https://wiki.hyphi.art/diy/build-clip" target="_blank" rel="noopener">Full guide with photos and the jig file (it still says GlowFlora Clip)</a></li>
+      <li><a href="https://wiki.hyphi.art/diy/" target="_blank" rel="noopener">All build guides</a></li>
+    </ul>
   </div>
 </section>
 
@@ -925,41 +1088,35 @@
   <div class="signup-bloom"></div>
   <span class="signup-tag">Be early</span>
   <h2 class="signup-title reveal">Join the <strong>Glow</strong></h2>
-  <p class="signup-sub reveal">New products, OWLS updates and deals.</p>
+  <p class="signup-sub reveal">We only write when there is something really cool to share.</p>
 
-  <!--
-    MAILCHIMP SETUP:
-    1. Log in to Mailchimp → Audience → Signup forms → Embedded forms
-    2. Copy your form action URL - it looks like:
-       https://hyphi.us1.list-manage.com/subscribe/post?u=XXXXXXXX&amp;id=XXXXXXXX
-    3. Replace the action URL below with yours
-    4. The hidden fields (b_ input) are anti-bot - copy them from your Mailchimp embed code too
-  -->
-  <div id="mc_embed_signup" class="reveal">
-    <form action="https://art.us6.list-manage.com/subscribe/post?u=ac305ca222d2841ab524e6ea3&amp;id=4baeb2e2b3&amp;f_id=00d41de2f0"
-          method="post"
-          id="mc-embedded-subscribe-form"
-          name="mc-embedded-subscribe-form"
-          target="_blank"
-          novalidate>
-      <div class="mc-field-group">
+  <!-- Posts to /api/subscribe (netlify/functions/subscribe.mjs). Works without
+       JavaScript too: the function then redirects to /subscribe/. -->
+  <div id="signup-form-wrap" class="reveal">
+    <form action="/api/subscribe" method="post" id="signup-form" novalidate>
+      <input type="hidden" name="source" value="site" />
+      <!-- Set from /?interest=<product>#signup, the "Get updates" link on product pages. -->
+      <input type="hidden" name="interest" value="" />
+      <div class="signup-field-group">
         <input type="email"
-               name="EMAIL"
-               id="mce-EMAIL"
+               name="email"
+               id="signup-email"
                placeholder="your@email.com"
                autocomplete="email"
+               aria-label="Email"
                required />
         <!-- real people should not fill this in - anti-bot honeypot -->
         <div style="position:absolute;left:-5000px" aria-hidden="true">
-          <input type="text" name="b_ac305ca222d2841ab524e6ea3_4baeb2e2b3" tabindex="-1" value="" />
+          <input type="text" name="website" tabindex="-1" value="" autocomplete="off" />
         </div>
-        <button type="submit" name="subscribe" id="mc-embedded-subscribe" class="button">
+        <button type="submit" class="button">
           Notify me
         </button>
       </div>
     </form>
+    <p class="signup-status" id="signup-status" role="status" aria-live="polite"></p>
   </div>
-  <p class="signup-note">No spam. Unsubscribe any time.</p>
+  <p class="signup-note">Rare emails, not a feed. <a href="/unsubscribe/">Unsubscribe</a> any time, in one step.</p>
 </section>
 
 <!-- FOOTER -->
@@ -982,36 +1139,36 @@
       </defs>
       <circle cx="0" cy="0" r="74" fill="url(#gBf)"/>
       <g filter="url(#sSf)">
-        <circle cx="0.44" cy="1.93" r="8.21" fill="url(#sGf)"/>
-        <circle cx="-3.28" cy="2.22" r="8.37" fill="url(#sGf)"/>
-        <circle cx="-4.89" cy="-3.37" r="8.52" fill="url(#sGf)"/>
-        <circle cx="1.83" cy="-7.71" r="8.68" fill="url(#sGf)"/>
-        <circle cx="9.81" cy="-1.36" r="8.83" fill="url(#sGf)"/>
-        <circle cx="5.79" cy="10.37" r="8.99" fill="url(#sGf)"/>
-        <circle cx="-8.83" cy="10.68" r="9.14" fill="url(#sGf)"/>
-        <circle cx="-15.04" cy="-4.98" r="9.30" fill="url(#sGf)"/>
-        <circle cx="-0.9" cy="-17.8" r="9.46" fill="url(#sGf)"/>
-        <circle cx="18.07" cy="-8.1" r="9.61" fill="url(#sGf)"/>
-        <circle cx="15.51" cy="15.29" r="9.77" fill="url(#sGf)"/>
-        <circle cx="-9.42" cy="21.81" r="9.92" fill="url(#sGf)"/>
-        <circle cx="-25.72" cy="-0.95" r="10.08" fill="url(#sGf)"/>
-        <circle cx="-9.09" cy="-26.19" r="10.23" fill="url(#sGf)"/>
-        <circle cx="22.62" cy="-19.24" r="10.39" fill="url(#sGf)"/>
-        <circle cx="27.88" cy="15.05" r="10.55" fill="url(#sGf)"/>
-        <circle cx="-4.17" cy="33.4" r="10.70" fill="url(#sGf)"/>
-        <circle cx="-34.56" cy="8.7" r="10.86" fill="url(#sGf)"/>
-        <circle cx="-21.78" cy="-30.68" r="11.01" fill="url(#sGf)"/>
-        <circle cx="21.79" cy="-33.07" r="11.17" fill="url(#sGf)"/>
-        <circle cx="40.65" cy="8.74" r="11.32" fill="url(#sGf)"/>
-        <circle cx="6.89" cy="43.01" r="11.48" fill="url(#sGf)"/>
-        <circle cx="-39.3" cy="23.01" r="11.64" fill="url(#sGf)"/>
-        <circle cx="-37.24" cy="-29.52" r="11.79" fill="url(#sGf)"/>
-        <circle cx="14.6" cy="-47.3" r="11.95" fill="url(#sGf)"/>
-        <circle cx="51.35" cy="-3.67" r="12.10" fill="url(#sGf)"/>
-        <circle cx="22.88" cy="48.32" r="12.26" fill="url(#sGf)"/>
-        <circle cx="-38.1" cy="40.27" r="12.41" fill="url(#sGf)"/>
-        <circle cx="-53.17" cy="-21.67" r="12.57" fill="url(#sGf)"/>
-        <circle cx="0.96" cy="-59.39" r="12.73" fill="url(#sGf)"/>
+        <circle cx="-0.49" cy="2.12" r="9.01" fill="url(#sGf)"/>
+        <circle cx="-4.3" cy="0.62" r="9.18" fill="url(#sGf)"/>
+        <circle cx="-3.2" cy="-5.68" r="9.35" fill="url(#sGf)"/>
+        <circle cx="5.51" cy="-6.72" r="9.52" fill="url(#sGf)"/>
+        <circle cx="10.33" cy="3.38" r="9.69" fill="url(#sGf)"/>
+        <circle cx="0.71" cy="13.02" r="9.86" fill="url(#sGf)"/>
+        <circle cx="-13.86" cy="6.28" r="10.03" fill="url(#sGf)"/>
+        <circle cx="-12.43" cy="-12.16" r="10.2" fill="url(#sGf)"/>
+        <circle cx="7.69" cy="-17.99" r="10.37" fill="url(#sGf)"/>
+        <circle cx="21.72" cy="0.72" r="10.55" fill="url(#sGf)"/>
+        <circle cx="7.92" cy="22.56" r="10.72" fill="url(#sGf)"/>
+        <circle cx="-19.8" cy="16.97" r="10.89" fill="url(#sGf)"/>
+        <circle cx="-24.91" cy="-13.33" r="11.06" fill="url(#sGf)"/>
+        <circle cx="3.66" cy="-30.21" r="11.23" fill="url(#sGf)"/>
+        <circle cx="31.59" cy="-8.08" r="11.4" fill="url(#sGf)"/>
+        <circle cx="20.24" cy="28.28" r="11.57" fill="url(#sGf)"/>
+        <circle cx="-20.21" cy="30.93" r="11.74" fill="url(#sGf)"/>
+        <circle cx="-38.28" cy="-8.08" r="11.91" fill="url(#sGf)"/>
+        <circle cx="-6.69" cy="-40.75" r="12.08" fill="url(#sGf)"/>
+        <circle cx="37.43" cy="-22.11" r="12.25" fill="url(#sGf)"/>
+        <circle cx="35.88" cy="28.21" r="12.43" fill="url(#sGf)"/>
+        <circle cx="-13.93" cy="45.74" r="12.6" fill="url(#sGf)"/>
+        <circle cx="-49.85" cy="3.76" r="12.77" fill="url(#sGf)"/>
+        <circle cx="-22.5" cy="-47.06" r="12.94" fill="url(#sGf)"/>
+        <circle cx="37.19" cy="-39.61" r="13.11" fill="url(#sGf)"/>
+        <circle cx="52.41" cy="21.12" r="13.28" fill="url(#sGf)"/>
+        <circle cx="-0.72" cy="58.68" r="13.45" fill="url(#sGf)"/>
+        <circle cx="-56.99" cy="21.35" r="13.62" fill="url(#sGf)"/>
+        <circle cx="-42" cy="-47" r="13.79" fill="url(#sGf)"/>
+        <circle cx="29.57" cy="-58.11" r="13.96" fill="url(#sGf)"/>
       </g>
     </svg>
     <span class="footer-wordmark">Hyphi</span>
@@ -1019,12 +1176,14 @@
   <ul class="footer-links">
     <li><a href="https://wiki.hyphi.art" target="_blank">Wiki</a></li>
     <li><a href="https://hub.hyphi.art" target="_blank">Hub</a></li>
+    <li><a href="names/">New names</a></li>
     <li><a href="https://instagram.com/hyphi.creations" target="_blank" aria-label="Instagram" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg></a></li>
     <li><a href="mailto:inquiry@hyphi.art" aria-label="Email" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg></a></li>
   </ul>
   <span class="footer-copy">© 2025 Hyphi</span>
 </footer>
 
+<script src="products/badges.js"></script>
 <script>
   /* ── PARTICLE BG ── */
   const canvas = document.getElementById('bg');
@@ -1103,5 +1262,52 @@
   document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
 </script>
 
+<script src="products/video-slot.js"></script>
+<script>
+  // Sign-up: send to /api/subscribe and answer in place (double opt-in email follows).
+  (() => {
+    const form = document.getElementById('signup-form');
+    const out = document.getElementById('signup-status');
+    if (!form) return;
+    form.elements.interest.value = new URLSearchParams(location.search).get('interest') || '';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = form.elements.email;
+      if (!email.checkValidity()) { email.reportValidity(); return; }
+      const button = form.querySelector('button');
+      button.disabled = true;
+      out.textContent = '';
+      try {
+        const res = await fetch('/api/subscribe', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: email.value, source: form.elements.interest.value ? 'product' : 'site', interest: form.elements.interest.value, website: form.elements.website.value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error);
+        form.reset();
+        window.HyphiTrack?.('newsletter_signup', { product: form.elements.interest.value || 'none' });
+        out.textContent = 'Almost there: check your inbox for a link to confirm.';
+      } catch (err) {
+        out.textContent = err.message || 'Something went wrong. Please try again in a minute.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
+<script>
+  // Load YouTube only when the visitor asks for the talk.
+  document.querySelectorAll('.talk-frame[data-video]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(btn.dataset.video) + '?autoplay=1';
+      f.title = btn.getAttribute('aria-label');
+      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      f.allowFullscreen = true;
+      f.loading = 'lazy';
+      btn.replaceWith(f);
+    });
+  });
+</script>
 </body>
 </html>

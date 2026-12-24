@@ -1,27 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E33048QPGB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-E33048QPGB');
-  </script>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Glow Flora Home - Hyphi</title>
-  <meta name="description" content="A potted LED bouquet for shelves, desks, and living spaces." />
+  <title>Hyphi Planter - Hyphi</title>
+  <meta name="description" content="A light shaped like a potted bouquet, for shelves, desks, and living spaces." />
   <link rel="icon" type="image/x-icon" href="../../favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
   <link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+  <script src="../../names/names.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../product.css">
+  <link rel="stylesheet" href="../badges.css">
 </head>
 <body>
 
@@ -31,14 +26,14 @@
     <span class="nav-wordmark">Hyphi</span>
   </a>
   <ul class="nav-links">
-    <li><a href="../glow-flora-clip/">Glow Flora Clip</a></li>
-    <li><a href="../glow-flora-home/" aria-current="page">Glow Flora Home</a></li>
-    <li><a href="../smart-sprout/">Smart Sprout</a></li>
+    <li><a href="../glow-flora-clip/">Hyphi Stem</a></li>
+    <li><a href="../glow-flora-home/" aria-current="page">Hyphi Planter</a></li>
+    <li><a href="../smart-sprout/">Hyphi Sprout</a></li>
     <li><a href="https://wiki.hyphi.art" target="_blank">Wiki</a></li>
   </ul>
 </nav>
 
-<main class="product">
+<main class="product" data-product="glow-flora-home">
   <!--
     PHOTOS: each <li> below is one photo slot. Drop a file at its data-src path
     (relative to this page) and it appears; missing files show a placeholder.
@@ -56,10 +51,10 @@
   </div>
 
   <div class="info">
-    <p class="eyebrow">Glow Flora <span class="badge">Coming Soon</span></p>
-    <h1>Glow Flora <strong>Home</strong></h1>
-    <p class="tagline">A bouquet of programmable LED blooms, potted and ready for your shelf.</p>
-      <p>Glow Flora Home brings the blooms indoors: a potted arrangement of addressable LED flowers driven by an ESP32 running WLED, so every petal can fade, pulse, and react. Control it over Wi-Fi or from the Hyphi Hub app over Bluetooth.</p>
+    <p class="eyebrow">Home light <span class="badge">Coming Soon</span></p>
+    <h1>Hyphi <strong>Planter</strong></h1>
+    <p class="tagline">A programmable LED light, shaped like a bouquet in a pot and ready for your shelf.</p>
+      <p>Hyphi Planter brings the blooms indoors: a potted arrangement of addressable LED flowers driven by an ESP32 running WLED, so every petal can fade, pulse, and react. Control it over Wi-Fi or from the Hyphi Hub app over Bluetooth.</p>
 
     <h2>Features</h2>
     <ul class="features">
@@ -83,19 +78,30 @@
     </table>
 
     <div class="actions">
-      <a class="btn-primary" href="../../#signup" data-signup="glow-flora-home">Get updates</a>
+      <a class="btn-primary" href="/customizer/glowflora-home/" data-customize="glow-flora-home">Customize in 3D</a>
+      <a class="btn-ghost" href="../../?interest=glow-flora-home#signup" data-signup="glow-flora-home">Get updates</a>
       <a class="btn-ghost" href="/w/gfhome" target="_blank">Docs on the wiki</a>
+      <a class="btn-ghost" href="https://oshwlab.com/skyfly200/glow-flora-home" target="_blank" rel="noopener">Design files on OSHWLab</a>
     </div>
   </div>
 </main>
+
+<!--
+  PRODUCT VIDEO: drop the rendered film at /media/hyphi-product.mp4 (poster at
+  /media/hyphi-product.jpg). Point data-src at a product-specific file to override.
+-->
+<section class="video-section" aria-label="Product video">
+  <h2>See it glow</h2>
+  <div class="video-slot" data-src="/media/hyphi-product.mp4" data-poster="/media/hyphi-product.jpg" data-label="Hyphi Planter film"></div>
+</section>
 
 <div class="divider"></div>
 
 <section class="more">
   <h2>More from Hyphi</h2>
   <div class="more-grid">
-      <a class="more-card" href="../glow-flora-clip/"><h3>Glow Flora Clip</h3><p>A pocket-sized bloom for bags, costumes, tents, and festival gear.</p></a>
-      <a class="more-card" href="../smart-sprout/"><h3>Smart Sprout</h3><p>An interactive light sculpture that responds to touch, sound, and presence.</p></a>
+      <a class="more-card" href="../glow-flora-clip/"><h3>Hyphi Stem</h3><p>A pocket-sized bloom for bags, costumes, tents, and festival gear.</p></a>
+      <a class="more-card" href="../smart-sprout/"><h3>Hyphi Sprout</h3><p>An interactive light sculpture that responds to touch, sound, and presence.</p></a>
   </div>
 </section>
 
@@ -105,5 +111,9 @@
 </footer>
 
 <script src="../product.js"></script>
+<script src="../video-slot.js"></script>
+<script src="../designs.js"></script>
+<script src="../shop.js"></script>
+<script src="../badges.js"></script>
 </body>
 </html>

@@ -9,15 +9,17 @@ Page: `/products/glow-flora-clip/battery/`. New Dec 23, 2026. Linked from the St
 - Skyler said that a loose tab of heat shrink sits above the battery.
 
 ## Skyler to check with a real Stem
-- [ ] The back cover slides off to show the holder, and the flap faces the back. This comes from the Cover V6 notes and the 3D model.
-- [ ] The battery comes out when you lift it at the round end and slide it.
+- [ ] The back cover steps are for Cover V7 (Dec 24, not printed yet). Stems with an older case can open in a different way. Which cases do customers have?
+- [ ] The flap faces the back. This comes from the 3D model.
+- [ ] How the two latch tabs release: both together, or one and then the other. The photos do not show it. (An earlier draft said to lift the flap with one fingernail. That was not proved.)
+- [ ] The battery comes out with a thin tool in the side slot. Skyler said on Dec 24 that the slot is for that. The exact move is not checked.
 - [ ] What to tell a customer who lost the tab.
 - [ ] Questions go to inquiry@hyphi.art. This is the address on the home page.
 - [ ] Photos: the page uses plain drawings. Skyler decides if the photos can go on it.
 
 When these are checked, remove each `class="check"` mark and the `noindex` line.
 
-## When the taped press pad replaces the loose tab
+## When a fixed tab (foam tape or printed) replaces the loose tab
 Change the steps that remove and replace the tab, the parts list, both drawings, and "The small tab is lost". Keep the old steps for Stems that have a loose tab.
 
 ## Safety text

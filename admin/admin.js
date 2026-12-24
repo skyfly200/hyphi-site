@@ -167,6 +167,42 @@
     openUrl(slug, settings) ? h('a', { className: 'link', href: openUrl(slug, settings), target: '_blank', rel: 'noopener' }, 'Open in 3D') : null,
     SAMPLE ? null : h('a', { className: 'link', href: `/api/admin/designs/${id}/file`, download: '' }, 'Design file')) : null);
 
+  /* ── Shipping label: see the price, buy it, print it ── */
+  function labelBox(o, reload) {
+    const box = h('div', { className: 'label-box' });
+    const bought = (l) => [
+      h('p', {}, `Label: ${l.service}, ${money(l.cents)}`, h('span', { className: 'sub' }, ` · ${l.number}`)),
+      h('div', { className: 'row' },
+        l.url ? h('a', { className: 'btn primary', href: l.url, target: '_blank', rel: 'noopener noreferrer' }, 'Print label') : null,
+        l.qr ? h('a', { className: 'btn', href: l.qr, target: '_blank', rel: 'noopener noreferrer' }, 'Post office code') : null,
+        action('Cancel label', async () => {
+          await api(`orders/${o.id}/label/cancel`, {}); await reload();
+          return 'Label cancelled. The refund can take a few weeks.';
+        }, { confirm: 'Cancel and ask for a refund?' })),
+      l.qr ? h('p', { className: 'sub' }, 'No printer? Show the post office code at the counter, and they print the label.') : null,
+    ];
+    if (o.label_url) {
+      box.append(...bought({ service: o.label_service, cents: o.label_cents, number: o.tracking_number, url: o.label_url, qr: o.label_qr_url }).filter(Boolean));
+      return box;
+    }
+    const oz = h('input', { type: 'number', min: 0.1, step: 0.1, inputMode: 'decimal', placeholder: 'Estimate', 'aria-label': 'Packed weight in ounces' });
+    const out = h('div', { role: 'status' });
+    const price = action('Get label price', async () => {
+      const q = await api(`orders/${o.id}/label`, oz.value ? { weightOz: Number(oz.value) } : {});
+      if (q.bought) { await reload(); return 'This order already has its label.'; }
+      out.replaceChildren(
+        h('p', {}, `${q.service}, ${money(q.cents)} at ${q.weightOz} oz`),
+        h('p', { className: 'sub' }, [q.asPicked ? null : `The buyer picked ${o.shipping_service}, which is not on offer now.`,
+          q.test ? 'Test mode: this label is free and only a sample.' : `The buyer paid ${money(o.shipping_cents, o.currency)} for shipping.`].filter(Boolean).join(' ')),
+        action(`Buy label, ${money(q.cents)}`, async () => {
+          await api(`orders/${o.id}/label/buy`, { shipment: q.shipment, rate: q.rate, cents: q.cents }); await reload();
+          return `${ref(o.id)} has its label. Print it, then ship.`;
+        }, { primary: true, confirm: q.test ? 'Get the sample label?' : `Spend ${money(q.cents)}?` }));
+    });
+    box.append(h('div', { className: 'row' }, h('label', { className: 'oz' }, oz, ' oz packed'), price), out);
+    return box;
+  }
+
   /* ── Orders ── */
   const ORDER_VIEWS = [['pack', 'To pack'], ['packed', 'Packed'], ['shipped', 'Shipped'], ['refunded', 'Refunded'], ['unpaid', 'Not paid'], ['all', 'All']];
   const STATUS = { pending: 'Checkout started', paid: 'Paid', fulfilled: 'Packed', shipped: 'Shipped', cancelled: 'Cancelled', refunded: 'Refunded' };
@@ -202,6 +238,7 @@
 
     if (o.waiting) kids.push(h('div', { className: 'row' }, action('Ready to pack', post('release', {}, `${ref(o.id)} moved to the orders to pack`), { primary: true })));
     else if (['paid', 'fulfilled', 'shipped'].includes(o.status)) {
+      const label = o.status !== 'shipped' && a ? labelBox(o, show) : null;
       const carrier = h('select', { 'aria-label': 'Carrier' }, ['USPS', 'UPS', 'FedEx', 'DHL', 'Canada Post'].map(c => h('option', { value: c, selected: c === o.tracking_carrier }, c)));
       const num = h('input', { placeholder: 'Tracking number', 'aria-label': 'Tracking number', value: o.tracking_number ?? '', autocomplete: 'off' });
       const send = (resend) => async () => {
@@ -214,7 +251,7 @@
         o.status === 'shipped' ? [action('Save', send(false)), action('Save and email again', send(true), { confirm: 'Email the buyer?' })]
           : action('Ship and email buyer', send(false), { primary: true, confirm: summary?.email === false ? null : 'Email the buyer?' }));
       if (o.status === 'paid') kids.push(h('div', { className: 'row' }, action('Mark as packed', post('fulfil', {}, `${ref(o.id)} is packed`), { primary: true })));
-      kids.push(o.status === 'fulfilled' ? form : h('details', { className: 'more' }, h('summary', {}, o.status === 'shipped' ? 'Change tracking' : 'Ship it now'), h('div', {}, form)));
+      kids.push(o.status === 'fulfilled' ? [label, form].filter(Boolean) : h('details', { className: 'more' }, h('summary', {}, o.status === 'shipped' ? 'Change tracking' : 'Ship it now'), h('div', {}, label, form)));
     }
     const notes = h('textarea', { value: o.notes ?? '', maxLength: 2000, 'aria-label': `Private note on ${ref(o.id)}`, placeholder: 'Only you see this' });
     kids.push(h('details', { className: 'more', open: !!o.notes }, h('summary', {}, o.notes ? 'Note' : 'Add a note'), h('div', {}, notes,

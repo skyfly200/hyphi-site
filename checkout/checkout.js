@@ -100,7 +100,7 @@
     // exist (the Clip's old paper colors). Keep only options the catalog still
     // has; the rest fall back to the default choice, as on the product page.
     const tidy = (product, options = {}) => Object.fromEntries((product?.options ?? [])
-      .filter(o => o.choices.some(c => c.id === options[o.id]))
+      .filter(o => o.choices.some(c => c.id === options[o.id] && !c.soon))
       .map(o => [o.id, options[o.id]]));
     const items = readCart()
       .filter(l => !catalog || BUYABLE.has(catalog.products.find(p => p.slug === l.slug)?.status))

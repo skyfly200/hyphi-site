@@ -107,7 +107,7 @@ A design is a product, the generator version that drew it, and the settings the 
 | --- | --- |
 | `option` | A priced choice from `catalog.json` |
 | `build` | Needed to make the piece (seed, patterns, groove depth) |
-| `preview` | Shown in the customizer, not part of the order (Clip light top and pose, preview colors) |
+| `preview` | Shown in the customizer, not part of the order (preview colors) |
 
 Where a design is kept:
 
@@ -131,23 +131,43 @@ The table `product_terms` holds the brand's own terms for each product (line, fo
 | --- | --- |
 | Print files and slicing | A worker that reads the design file, runs the generator, and slices with one saved profile per printer. The Smart Sprout engine can already export 3MF and STL (`customizer/web/worker.js`). GlowFlora Home has no print export yet. |
 | Work queue | One row per piece (an order for 2 is 2 builds): design, printer, state. It starts when an order is in "To pack" or a pre-order is released. |
-| Shipping labels | Buying from the EasyPost rate the buyer picked, with a live EasyPost key and a payment method on it. Each label costs its postage. The tracking number then fills in by itself. |
-| Twins | A manifest per finished piece, made from its design file. Waits for the PhysNFT spec to settle. |
+| Shipping labels | Built, see Shipping labels below. Canada still needs a signed customs form. |
+| Twins | A manifest per finished piece, made from its design file. The look of a piece comes from its chip and the number its buyer picked: `docs/chip-looks.md`. |
 
 ## Admin page
 
 `/admin/` needs a personal sign-in: email and password, then a cookie for 30 days (`lib/auth.mjs`). Five wrong passwords lock the account for 15 minutes.
 
 - **First sign-in, or a forgotten password:** `DATABASE_URL=... SITE_URL=https://hyphi.art npm run admin:invite` prints a setup link. It works once, for 7 days. The link is a key to the shop. Do not post it.
-- **Continue with Google** (`lib/google.mjs`): Google's OpenID Connect code flow, with state, nonce and PKCE. The server asks Google who it is, and only a verified address on the `ADMIN_EMAILS` list gets in. Anyone else gets a plain refusal, and no account is made. The same address is the same account as the email login, which stays as the backup. The button hides until all three settings below are in Netlify.
+- **Continue with Google** (`lib/google.mjs`), on hold until the real site is live (Skyler, Dec 23): Google's OpenID Connect code flow, with state, nonce and PKCE. The server asks Google who it is, and only a verified address on the `ADMIN_EMAILS` list gets in. Anyone else gets a plain refusal, and no account is made. The same address is the same account as the email login, which stays as the backup. The button hides until all three settings below are in Netlify.
   - `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from a "Web application" client in the Google Cloud console, `ADMIN_EMAILS` as a comma-separated list.
   - Google returns only to addresses registered on that client, letter for letter: `<site>/api/admin/google/callback` for `https://hyphi.art` and for each preview that needs it, such as `https://deploy-preview-19--hyphi.netlify.app`. Another preview needs its own line there.
   - Taking an address off the list stops new Google sign-ins. It does not end a session that is open, and it does not touch the email login.
 - **Sample orders:** `/admin/?sample` shows the page with made-up orders (`admin/sample.js`). It works on previews without a database, and is off on hyphi.art.
 - **Orders:** To pack, Packed, Shipped, Refunded, Not paid. Each item shows its design, "Open in 3D" and "Design file". "Ship and email buyer" sends the shipping email once. Refunds are made in Stripe; the order links there.
+- **Labels:** see Shipping labels below.
 - **Pre-orders:** a paid order with a pre-order item waits here and cannot be packed or shipped until it is released, one order or a whole product at a time. It also shows how many confirmed subscribers asked about each product. This works while no product is on pre-order. To open pre-orders for a product, set its status to `preorder` in `catalog.json`.
 - **Designs:** the latest saved designs, and per product how many were saved, shared, put in a cart and ordered.
 - **Stock:** batch sizes. **Email:** list counts, CSV, erase, Brevo sync.
+
+## Shipping labels
+
+On an order in "To pack" or "Packed" (`lib/labels.mjs`, migration 005):
+
+1. Weigh the packed box and type the ounces, or leave it empty to use the estimate from the catalog.
+2. "Get label price" asks EasyPost for the service that the buyer picked. If that service is gone, it shows the cheapest one and says so. This costs nothing.
+3. "Buy label" takes a second press and shows the amount. The tracking number fills in by itself.
+4. "Print label" opens a 4 x 6 inch PDF. Print it at actual size, on a label printer or on plain paper. "Post office code" opens a USPS QR code: a participating post office prints the label from it. Do not put tape over the barcode.
+5. "Ship and email buyer" stays its own step, so the buyer hears about it when the box leaves.
+
+"Cancel label" asks for the postage back. USPS allows this for 30 days if the label was not scanned.
+
+- One order has one label at a time. If an answer is lost, the page finds the label again and does not buy a second one.
+- With the EasyPost test key, labels are free samples. A test key refuses real orders, and a live key refuses test orders.
+- A label needs the full ship-from address in Netlify: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE` and `SHIP_FROM_ZIP`. The address is printed on the label.
+- Orders to Canada need a customs form that a person signs. Buy those labels on easypost.com and paste the tracking number.
+- For real labels (Skyler): a production EasyPost key in Netlify and a payment method on the EasyPost account.
+- Migration 005 is on the preview database only (Dec 23). Apply it to the main database before go-live, because the order pages read its columns.
 
 ## Analytics
 
@@ -166,6 +186,10 @@ Google Analytics property G-E33048QPGB, loaded by `products/analytics.js` on the
 Never sent: the seed (only "typed" or "random"), an email, an address, the Stripe session id.
 
 One step in Google Analytics (Skyler): Admin > Custom definitions > Create custom dimension, event scope, for `product`, `option`, `choice`, `start` and `surface`. Event counts show without this; the breakdown per option needs it, and it only fills from then on.
+
+### Customer accounts (later)
+
+Skyler, Dec 23: buyers may get accounts with Google sign-in at some point. The test screen can show a notice from Google until then. Before the first customer sees it, the Google app needs its brand check (name, logo, home page and privacy policy on hyphi.art), so that no notice shows. The site has no privacy policy page yet.
 
 ## Newsletter tone and unsubscribe
 
@@ -207,7 +231,7 @@ The checkout page also covers Stripe.js being blocked (asks to allow js.stripe.c
 
 Notes:
 
-- Creating an EasyPost shipment only quotes a rate. Nothing here buys a label or spends money.
+- Creating an EasyPost shipment only quotes a rate. Checkout never buys a label or spends money. Only the admin page does that (see Shipping labels).
 - Customs data is sent uncertified (`customs_certify: false`) because a quote needs no signature. Buying a real label later needs a signer.
 - Every `ship` size, weight, HS code and the country list are placeholders until real parcels are weighed.
 - Apple Pay and Google Pay buttons (Express Checkout) don't work with dynamic shipping, so they are not shown.
@@ -229,7 +253,7 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 
 ## Before launch: decisions for Skyler
 
-- Real prices (all marked `"placeholder": true`), option names (Clip filament colors and finish prices, Home bloom prices and pots), shipping countries.
+- Real prices (all marked `"placeholder": true`): what the Hyphi Stem's light and flower top add (proposed Dec 23), and the extra for 4 and 5 blooms on the Hyphi Planter. The Planter itself is $300 (Skyler, Dec 23). Set the price of a choice with its `delta` in the catalog. `"soon": true` shows a choice that cannot be bought yet.
 - Sales tax: decided Dec 15, Stripe Tax (see Sales tax).
 - Shipping countries: decided Dec 15, US and Canada only. Other countries wait on a customs plan.
 - Handling fee: decided Dec 15, none. Packing cost is added into the shipping rate instead.

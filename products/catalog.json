@@ -1,5 +1,5 @@
 {
-  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch.",
+  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be picked or bought.",
   "currency": "usd",
   "testMode": true,
   "enabled": true,
@@ -21,6 +21,7 @@
       "name": "Hyphi Stem",
       "status": "available",
       "price": 3000,
+      "_priceNote": "The base price is a Stem with the folded lily and one light. The light and the flower top add to it, by the hand work, print time and filament each one takes (Skyler, Dec 23).",
       "maxQty": 10,
       "image": "/products/glow-flora-clip/images/01.jpg",
       "customizer": "/customizer/glowflora-clip/",
@@ -48,6 +49,31 @@
             { "id": "glossy",      "label": "Glossy",             "delta": 0 },
             { "id": "holographic", "label": "Glossy holographic", "delta": 0 }
           ]
+        },
+        {
+          "id": "topper",
+          "label": "Flower top",
+          "type": "choice",
+          "placeholder": true,
+          "_todo": "Proposed prices, waiting on Skyler. Take \"soon\" off a top after its test print passes.",
+          "choices": [
+            { "id": "lily",  "label": "Folded lily",   "delta": 0 },
+            { "id": "morel", "label": "Printed morel", "delta": 500, "soon": true }
+          ]
+        },
+        {
+          "id": "light",
+          "label": "Light",
+          "type": "choice",
+          "placeholder": true,
+          "_todo": "Proposed prices, waiting on Skyler. Take \"soon\" off the stamens after the bench test passes.",
+          "choices": [
+            { "id": "double",  "label": "Double-ended filament",    "delta": 0 },
+            { "id": "single",  "label": "Single-ended filament",    "delta": 0 },
+            { "id": "chase",   "label": "5 mm animated LED",        "delta": 0 },
+            { "id": "rgb",     "label": "5 mm color-cycling LED",   "delta": 0 },
+            { "id": "stamens", "label": "Three glowing stamens",    "delta": 1000, "soon": true }
+          ]
         }
       ]
     },
@@ -56,8 +82,8 @@
       "name": "Hyphi Planter",
       "status": "coming-soon",
       "_statusNote": "Coming soon, no checkout, until a full product revision: circuit board, case and stem manufacturing (Skyler, Dec 15).",
-      "price": 14900,
-      "placeholder": true,
+      "price": 30000,
+      "_priceNote": "Skyler, Dec 23. With 3 blooms; the extra for 4 and 5 blooms is still a placeholder.",
       "maxQty": 4,
       "image": "/products/glow-flora-home/images/01.jpg",
       "customizer": "/customizer/glowflora-home/",

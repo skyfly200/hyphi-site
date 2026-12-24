@@ -10,6 +10,9 @@
 //   GET    summary                      orders per list, subscribers, campaign state
 //   GET    orders?view=pack             orders with items and designs (views: lib/orders.mjs VIEWS)
 //   POST   orders/:id/fulfil            to pack -> packed
+//   POST   orders/:id/label             { weightOz? } what a label costs, or the label it has
+//   POST   orders/:id/label/buy         { shipment, rate, cents } buy it: spends money with a live key
+//   POST   orders/:id/label/cancel      ask for the postage back
 //   POST   orders/:id/ship              { carrier, number, resend? } -> shipped + shipping email
 //   POST   orders/:id/release           waiting pre-order -> to pack
 //   POST   orders/:id/notes             { notes } private note
@@ -34,6 +37,8 @@ import { ship, syncContact, syncUnsubscribe, sendCatchUpWelcome } from './lib/fl
 import { mailingAddress, campaignBatches } from './lib/campaign.mjs';
 import { listOrders, orderCounts, markFulfilled, preorderSummary, releasePreorder, releaseProduct, setNotes } from './lib/orders.mjs';
 import { subscriberCounts, listSubscribers, eraseSubscriber, normalizeEmail, toCsv, reviewList } from './lib/subscribers.mjs';
+import { quoteLabel, buyLabel, cancelLabel } from './lib/labels.mjs';
+import catalog from '../../products/catalog.json' with { type: 'json' };
 import { json, readBody } from './lib/http.mjs';
 import { batchState, setBatch } from './lib/batches.mjs';
 import { listDesigns, getDesign, designFile } from './lib/designs.mjs';
@@ -90,7 +95,7 @@ async function session(req, path, { db, env }) {
 }
 
 /** Everything behind the sign-in. */
-export async function route(req, { db, brevo, env }) {
+export async function route(req, { db, brevo, env, fetch }) {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/admin\/?/, '');
 
@@ -147,6 +152,11 @@ export async function route(req, { db, brevo, env }) {
     }
     const order = await markFulfilled(db, id);
     return order ? json({ order }) : json({ error: 'Only paid orders that are not waiting pre-orders can be packed' }, 409);
+  }
+  const lab = path.match(/^orders\/(\d{1,15})\/label(?:\/(buy|cancel))?$/);
+  if (lab) {
+    const run = { buy: buyLabel, cancel: cancelLabel }[lab[2]] ?? quoteLabel;
+    return json(await run({ db, env, catalog, fetch }, Number(lab[1]), body));
   }
   if (path === 'preorders/release') {
     const slug = slugOf(body.slug);
@@ -209,6 +219,7 @@ export async function handle(req, deps) {
     // status (Brevo, Neon) must not pass for ours: its 401 is not a sign-out.
     if (err?.status && err.name === 'Error') return json({ error: err.message }, err.status);
     console.error('[admin]', err?.name, err?.code, err?.message);
+    if (err?.name === 'EasyPostError') return json({ error: `EasyPost said: ${err.message}` }, 502);
     return err?.name === 'BrevoError' ? json({ error: `Brevo said: ${err.message}` }, 502)
       : json({ error: 'Something went wrong here. Try again in a minute.' }, 500);
   }

@@ -73,6 +73,11 @@ h3 { font-size: 1rem; font-weight: 500; }
 .tag { font-size: .78rem; border: 1px solid var(--border); border-radius: 99px; padding: .15em .7em; color: var(--sub); white-space: nowrap; }
 .tag.wait { color: var(--amber); border-color: currentColor; }
 .tag.test { color: var(--mint); border-color: currentColor; }
+.label-box { display: grid; gap: .6rem; padding: .8rem; background: var(--panel); border-radius: var(--r); }
+.label-box > :empty { display: none; }
+.label-box [role=status] { display: grid; gap: .5rem; justify-items: start; }
+.label-box input { width: 6.5rem; background: var(--surface); }
+.oz { display: flex; align-items: center; gap: .5rem; color: var(--sub); font-size: .9rem; }
 .item { padding: .8rem 0 0; border-top: 1px solid var(--border); }
 .item > * + * { margin-top: .4rem; }
 .specs { display: flex; flex-wrap: wrap; gap: .35rem; list-style: none; }

@@ -126,6 +126,8 @@ test('short links write d=1.<values> and read back, and old long links still ope
   assert.deepEqual(decodeCompact(d, keys, spec), { seed: 'moss.garden ~x', sp: 'voronoi', size: '4.5' });
   assert.equal(decodeCompact('2.a.b.c', keys, spec), null);
   assert.equal(decodeCompact('1.a.b', keys, spec), null);
+  // a key added later: links from before it get its default
+  assert.deepEqual(decodeCompact('1.a.v', keys, { ...spec, size: { default: '4' } }), { seed: 'a', sp: 'voronoi', size: '4' });
 
   globalThis.location = { hash: '#solid=icosa&seed=theirs&case=ember&mode=how', pathname: '/customizer/smart-sprout/', reload() {} };
   const state = { solid: 'dodeca', seed: '', caseColour: 'sage', mode: 'customize' };
@@ -140,4 +142,24 @@ test('short links write d=1.<values> and read back, and old long links still ope
   h2.useCompact({ case: { map: { ember: 'e' } } });
   h2.read();
   assert.deepEqual([again.solid, again.seed, again.caseColour, again.mode], ['icosa', 'theirs', 'ember', 'how']);
+});
+
+test('a link from before a setting existed is still a whole design', () => {
+  const page = (hash) => {
+    globalThis.location = { hash, pathname: '/customizer/smart-sprout/', reload() {} };
+    const state = { solid: 'dodeca', seed: '', caseColour: 'sage', look: '1', mode: 'customize' };
+    const h = hashState(state, { solid: 'solid', seed: 'seed', case: 'caseColour', look: 'look', mode: 'mode' }, 'smart-sprout');
+    h.useCompact({ look: { default: '1' } });
+    h.read();
+    return { state, h };
+  };
+  const mine = page('#solid=cube&seed=mine&case=sage&look=5');
+  mine.h.write(); mine.state.caseColour = 'bone'; mine.h.write();
+  assert.equal(HyphiDesigns.current('smart-sprout').settings.look, '5');
+  for (const old of ['#d=1.icosa.theirs.ember&m=c', FULL]) {
+    const { state, h } = page(old);
+    assert.deepEqual([state.seed, state.look], ['theirs', '1']);       // not my look 5
+    h.write();
+    assert.equal(HyphiDesigns.current('smart-sprout').settings.seed, 'mine');
+  }
 });

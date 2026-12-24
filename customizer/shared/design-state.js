@@ -10,6 +10,7 @@ const MODE_OF = Object.fromEntries(Object.entries(MODE_CODE).map(([m, c]) => [c,
  * spec[key] can give { map: { value: code } } (short codes for fixed choices) and/or { scale: n }
  * (a number stored as a whole number of 1/n steps, so "4.5" with scale 10 is "45"). Any other value goes in as
  * itself, URL-encoded, with "." and "~" encoded too, since "." splits the tokens. Version "1" leads the list.
+ * A key added after links were already shared goes last and gets { default }, so the older links still open.
  */
 export function encodeCompact(settings, keys, spec = {}) {
   const tok = (k, v) => {
@@ -23,10 +24,14 @@ export function encodeCompact(settings, keys, spec = {}) {
 /** The settings in a short link, or null when it is not one this page can read. */
 export function decodeCompact(d, keys, spec = {}) {
   const parts = String(d).split(".");
-  if (parts[0] !== "1" || parts.length !== keys.length + 1) return null;
+  if (parts[0] !== "1" || parts.length > keys.length + 1) return null;
+  // a key added later has a default, so links from before it still open
+  if (keys.slice(parts.length - 1).some((k) => spec[k]?.default == null)) return null;
   const out = {};
   keys.forEach((k, i) => {
-    const t = parts[i + 1], f = spec[k] ?? {};
+    const f = spec[k] ?? {};
+    if (i + 1 >= parts.length) { out[k] = f.default; return; }
+    const t = parts[i + 1];
     const back = f.map && Object.entries(f.map).find(([, c]) => c === t);
     let v;
     if (back) v = back[0];
@@ -86,8 +91,10 @@ export function hashState(state, keys, slug) {
       // read d raw: URLSearchParams would decode the %2E that keeps a "." inside a value
       const rawD = /(?:^|&)d=([^&]*)/.exec(location.hash.slice(1))?.[1];
       const short = compact && rawD != null ? decodeCompact(rawD, designKeys.map(([k]) => k), compact) : null;
-      const has = (k) => (short ? k in short : p.has(k));
-      const get = (k) => (short ? short[k] : p.get(k));
+      const late = (k) => compact?.[k]?.default;   // the value for links made before this key existed
+      const whole = !short && designKeys.every(([k]) => p.has(k) || late(k) != null) && designKeys.some(([k]) => p.has(k));
+      const has = (k) => (short ? k in short : p.has(k) || (whole && late(k) != null));
+      const get = (k) => (short ? short[k] : p.get(k) ?? late(k));
       fullLink = designKeys.every(([k]) => has(k));
       const mine = store?.current(slug)?.settings ?? {};
       for (const [k, s] of designKeys) {

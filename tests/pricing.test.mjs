@@ -9,18 +9,29 @@ const forSale = { ...catalog, products: catalog.products.map(p => ({ ...p, statu
 test('base price with default options', () => {
   const l = priceLine(catalog, { slug: 'glow-flora-clip', qty: 2 });
   assert.equal(l.unitAmount, 3000);
-  assert.deepEqual(l.options, { color: 'white', finish: 'textured' });
+  assert.deepEqual(l.options, { color: 'white', finish: 'textured', topper: 'lily', light: 'double' });
 });
 
 test('option deltas add to the unit price', () => {
   const l = priceLine(forSale, { slug: 'glow-flora-home', qty: 1, options: { blooms: '5', pot: 'terracotta' } });
-  assert.equal(l.unitAmount, 14900 + 4000);
+  assert.equal(l.unitAmount, 30000 + 4000);
   assert.match(l.description, /5 blooms/);
 });
 
 test('default flag picks the default choice', () => {
   const l = priceLine(forSale, { slug: 'smart-sprout', qty: 1 });
   assert.equal(l.options.solid, 'dodeca');
+});
+
+test('the Stem price follows its light and flower top; what is not ready cannot be bought', () => {
+  const stem = (options, cat = catalog) => priceLine(cat, { slug: 'glow-flora-clip', qty: 1, options });
+  assert.equal(stem({ light: 'rgb' }).unitAmount, 3000);
+  assert.throws(() => stem({ topper: 'morel' }), /isn't ready yet/);
+  const ready = structuredClone(catalog);
+  const clip = ready.products.find(p => p.slug === 'glow-flora-clip');
+  for (const c of clip.options.flatMap(o => o.choices)) delete c.soon;
+  const adds = (id, choice) => clip.options.find(o => o.id === id).choices.find(c => c.id === choice).delta;
+  assert.equal(stem({ topper: 'morel', light: 'stamens' }, ready).unitAmount, 3000 + adds('topper', 'morel') + adds('light', 'stamens'));
 });
 
 test('client-sent prices are ignored', () => {
@@ -57,6 +68,8 @@ test('every catalog option has valid choices and integer amounts', () => {
       assert.ok(o.choices.length > 0, `${p.slug}.${o.id}`);
       assert.ok(o.choices.filter(c => c.default).length <= 1);
       for (const c of o.choices) assert.ok(Number.isInteger(c.delta ?? 0));
+      const first = o.choices.find(c => c.default) ?? o.choices.find(c => !c.soon);
+      assert.ok(first && !first.soon && !first.delta, `${p.slug}.${o.id}: the starting choice is ready and included in the price`);
     }
   }
 });

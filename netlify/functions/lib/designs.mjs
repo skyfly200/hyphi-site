@@ -9,6 +9,7 @@
 // repeat and a stored row never changes.
 import { createHash } from 'node:crypto';
 import { seedDigest, toHex, DOMAIN_TOP, DOMAIN_SIDE } from '../../../customizer/src/seed.js';
+import { lookSeed } from '../../../customizer/shared/look.js';
 
 export const MAX_SEED = 200;          // same as the customizers' input
 export const SAVES_PER_HOUR = 500;    // new designs from links and carts; a guard against floods
@@ -41,7 +42,7 @@ function fieldValue(field, raw, product) {
   if (raw == null || raw === '') return null;
   if (field.kind === 'option') {
     const o = product?.options?.find(x => x.id === field.key);
-    const c = o?.choices.find(x => x.id === String(raw));
+    const c = o?.choices.find(x => x.id === String(raw) && !x.soon);
     return c ? { value: c.id, label: o.label, text: c.label } : null;
   }
   if (field.kind === 'choice') {
@@ -82,15 +83,15 @@ export function cleanDesign({ schema, catalog }, slug, raw = {}, options = {}) {
   return {
     id: designId(slug, spec.engine, settings),
     slug, name: product.name, version: schema.version, engine: spec.engine,
-    settings, details, fingerprint: fingerprint(spec, settings.seed),
+    settings, details, fingerprint: fingerprint(spec, settings.seed, settings.look),
   };
 }
 
 /** The sha256 the generator grows from; the customizer shows its first 16 characters. */
-function fingerprint(spec, seed) {
+function fingerprint(spec, seed, look = 1) {
   if (!spec.fingerprint || !seed) return null;
   try {
-    return toHex(seedDigest(seed, spec.fingerprint === 'side' ? DOMAIN_SIDE : DOMAIN_TOP));
+    return toHex(seedDigest(lookSeed(seed, look), spec.fingerprint === 'side' ? DOMAIN_SIDE : DOMAIN_TOP));
   } catch {
     return null; // "0x" followed by something that isn't hex
   }
@@ -98,14 +99,14 @@ function fingerprint(spec, seed) {
 
 /**
  * Give each priced cart line its design. A line without one (added on the
- * product page) still gets a record of its options. The seed joins the line's
+ * product page) still gets a record of its options. The seed and look join the line's
  * description, so it is on the receipt and in the order emails.
  */
 export function attachDesigns(ctx, lines, items = []) {
   return lines.map((line, i) => {
     const design = cleanDesign(ctx, line.product.slug, items[i]?.design, line.options);
-    const seed = design?.settings.seed;
-    return { ...line, design, description: [line.description, seed && `Seed: ${seed}`].filter(Boolean).join(' · ') };
+    const { seed, look } = design?.settings ?? {};
+    return { ...line, design, description: [line.description, seed && `Seed: ${seed}`, seed && look > 1 && `Look: ${look}`].filter(Boolean).join(' · ') };
   });
 }
 
@@ -160,12 +161,16 @@ export async function getDesign(db, id) {
  * The design as a file, laid out like the PhysNFT twin manifest (physnft
  * docs/SPEC.md section 7, draft of Dec 2026): ERC-721 metadata, `relic`, and
  * our own `hyphi` block with everything a generator or slicer needs.
+ * Generators take `growFrom` as their seed: it is the seed with its look worked in.
  *
  * This is one design, before a piece exists. A finished piece gets its own
  * manifest: the PhysNFT side fills image, relic.mainKey, relic.appKeys and
  * relic.designFiles, and sets relic.previous when the twin changes.
  */
 export function designFile(row) {
+  const { seed, look = 1 } = row.settings;
+  let growFrom = null;
+  try { if (seed) growFrom = lookSeed(seed, look); } catch { /* "0x" and then something that isn't hex */ }
   return {
     name: row.product_name,
     description: row.details.filter(d => d.role !== 'preview').map(d => `${d.label}: ${d.text}`).join(' · '),
@@ -174,7 +179,7 @@ export function designFile(row) {
     relic: { version: 1, previous: null, mainKey: null, appKeys: [], designFiles: null, state: {} },
     hyphi: {
       design: row.id, product: row.product_slug, terms: row.terms ?? null, schema: row.schema_version, engine: row.engine,
-      settings: row.settings, fingerprint: row.fingerprint,
+      settings: row.settings, growFrom, fingerprint: row.fingerprint,
       previewOnly: row.details.filter(d => d.role === 'preview').map(d => d.key),
       createdAt: row.created_at,
     },

@@ -303,8 +303,8 @@ const holderNub = new THREE.Group();
 parts.front.anchor.set(-9, -1, CASE_Z - 7);
 parts.back.anchor.set(12, BACK_Y, CASE_Z - 9);
 parts.switch.anchor.set(-4, 3.5, CASE_Z + 25);
-parts.holder.anchor.set(-11, 3.5, CASE_Z - 6);
-parts.battery.anchor.set(4, 3.5, CASE_Z + 4);
+parts.holder.anchor.set(-11, 3.5, CASE_Z + 4);
+parts.battery.anchor.set(6, 3.5, CASE_Z - 10);
 
 // ---------------------------------------------------------------- alligator clip on the back cover
 // the Hyphi Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws

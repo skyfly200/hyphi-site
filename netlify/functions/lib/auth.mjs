@@ -1,4 +1,5 @@
 // Personal sign-in for /admin/: email and password, then a session cookie.
+// Google sign-in (lib/google.mjs) ends in the same accounts and sessions.
 //
 // - Passwords: scrypt hashes. Nobody can read one back, us included.
 // - Accounts are made from a setup link that works once and expires in 7 days
@@ -39,6 +40,9 @@ export async function checkPassword(password, stored) {
 let dummy;
 const dummyHash = () => (dummy ??= hashPassword(randomBytes(16).toString('hex')));
 
+/** An account made by Google sign-in. No password opens it until a setup link sets one. */
+const NO_PASSWORD = 'none';
+
 const fail = (message, status) => Object.assign(new Error(message), { status });
 const newToken = () => randomBytes(32).toString('base64url');
 
@@ -75,7 +79,8 @@ export async function signIn(db, { email, password }) {
   const addr = normalizeEmail(email);
   const [user] = addr ? await db.query(
     `SELECT id, email, password_hash, locked_until > now() AS locked FROM admin_users WHERE email = $1`, [addr]) : [];
-  const ok = await checkPassword(password ?? '', user?.password_hash ?? await dummyHash());
+  const stored = user && user.password_hash !== NO_PASSWORD ? user.password_hash : await dummyHash();
+  const ok = await checkPassword(password ?? '', stored);
   if (user?.locked) throw fail(`Too many wrong passwords. Try again in ${LOCK_MINUTES} minutes.`, 429);
   if (!user || !ok) {
     if (user) {
@@ -87,6 +92,17 @@ export async function signIn(db, { email, password }) {
     }
     throw fail('Wrong email or password.', 401);
   }
+  return { token: await startSession(db, user.id), email: user.email };
+}
+
+/**
+ * Start a session for an address that Google has verified and ADMIN_EMAILS allows.
+ * The same address is the same account, whichever way they sign in.
+ */
+export async function signInVerified(db, email) {
+  const [user] = await db.query(
+    `INSERT INTO admin_users (email, password_hash) VALUES ($1::citext, $2)
+     ON CONFLICT (email) DO UPDATE SET email = admin_users.email RETURNING id, email`, [email, NO_PASSWORD]);
   return { token: await startSession(db, user.id), email: user.email };
 }
 

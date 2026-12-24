@@ -28,6 +28,11 @@ button:disabled { opacity: .5; cursor: default; }
 .gate h1 { font: 400 2.6rem/1 'Bebas Neue', sans-serif; letter-spacing: .04em; margin: 1rem 0 .5rem; }
 .gate p { color: var(--sub); }
 .gate form { display: grid; gap: .4rem; margin-top: 1.5rem; }
+.google { margin-top: 1.5rem; }
+.google .btn { width: 100%; min-height: 48px; }
+.google .or { display: flex; align-items: center; gap: .8rem; margin-top: 1.2rem; font-size: .85rem; }
+.google .or::before, .google .or::after { content: ''; flex: 1; border-top: 1px solid var(--border); }
+.google + form { margin-top: 0; }
 .gate label { font-size: .85rem; color: var(--sub); margin-top: .6rem; }
 .gate button { margin-top: 1.2rem; min-height: 48px; }
 .gate .msg { min-height: 1.5em; margin-top: .8rem; color: var(--amber); }

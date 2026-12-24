@@ -76,7 +76,7 @@ h3 { font-size: 1rem; font-weight: 500; }
 .label-box { display: grid; gap: .6rem; padding: .8rem; background: var(--panel); border-radius: var(--r); }
 .label-box > :empty { display: none; }
 .label-box [role=status] { display: grid; gap: .5rem; justify-items: start; }
-.label-box input { width: 6.5rem; background: var(--surface); }
+.label-box input { width: 8rem; background: var(--surface); }
 .oz { display: flex; align-items: center; gap: .5rem; color: var(--sub); font-size: .9rem; }
 .item { padding: .8rem 0 0; border-top: 1px solid var(--border); }
 .item > * + * { margin-top: .4rem; }

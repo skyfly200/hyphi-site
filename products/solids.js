@@ -63,9 +63,11 @@
     const css = getComputedStyle(document.documentElement);
     const accent = css.getPropertyValue('--accent').trim() || '#ff6b35';
     const accent2 = css.getPropertyValue('--accent2').trim() || '#7b5cfa';
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // Still for people who ask for less motion, and while "Pause motion" is on (motion.js).
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const still = () => window.HyphiMotion?.off() ?? calm.matches;
     let current = solid('dodeca');
-    let t0 = performance.now();
+    let turned = 0.6, last = null;
     let raf;
 
     function frame(now) {
@@ -75,7 +77,10 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      const ay = still ? 0.6 : (now - t0) / 2600;
+      const moving = !still();
+      if (moving && last != null) turned += (now - last) / 2600;
+      last = moving ? now : null;
+      const ay = turned;
       const ax = -0.45;
       const s = Math.min(w, h) * 0.34;
       const proj = (p) => { const r = rotate(p, ay, ax); const k = 3.2 / (3.2 - r[2]); return [w / 2 + r[0] * s * k, h / 2 - r[1] * s * k, r[2]]; };
@@ -108,11 +113,13 @@
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(cx, cy, r * 2.4, 0, Math.PI * 2); ctx.fill();
       }
-      if (!still) raf = requestAnimationFrame(frame);
+      if (moving) raf = requestAnimationFrame(frame);
     }
 
     const start = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(frame); };
     start();
+    document.addEventListener('hyphi:motion', start);
+    addEventListener('resize', start);
     return {
       set(name) { if (V[name]) { current = solid(name); start(); } },
       faces: (name) => (V[name] ? solid(name).faces.length : 0),

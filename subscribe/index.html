@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<a class="skip-link" href="#main">Skip to content</a>
+
 <nav>
   <a class="nav-logo" href="/">
     <img src="/products/hyphi-mark.svg" alt="">
@@ -25,7 +27,7 @@
   </ul>
 </nav>
 
-<main class="checkout-page">
+<main id="main" tabindex="-1" class="checkout-page">
   <h1 data-title>Check your <strong>inbox</strong></h1>
   <p data-copy>We sent you a link to confirm your email. Click it and you're in. If it hasn't arrived in a few minutes, check spam or promotions.</p>
   <div class="actions"><a class="btn-ghost" href="/#products">Back to products</a></div>
@@ -40,10 +42,10 @@
   // /api/subscribe sends people here when the form was posted without JavaScript.
   const s = new URLSearchParams(location.search).get('status');
   const msg = {
-    invalid: ['That email <strong>looks off</strong>', 'Please go back and check the address.'],
-    error: ['Something <strong>went wrong</strong>', 'Please try again in a minute.'],
+    invalid: ['That email <strong>looks off</strong>', 'Please go back and check the address.', 'Check the address'],
+    error: ['Something <strong>went wrong</strong>', 'Please try again in a minute.', 'Sign-up did not work'],
   }[s];
-  if (msg) { document.querySelector('[data-title]').innerHTML = msg[0]; document.querySelector('[data-copy]').textContent = msg[1]; }
+  if (msg) { document.querySelector('[data-title]').innerHTML = msg[0]; document.querySelector('[data-copy]').textContent = msg[1]; document.title = `${msg[2]} - Hyphi`; }
 </script>
 </body>
 </html>

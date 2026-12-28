@@ -152,7 +152,20 @@
     renderList(list, ul);
     const anchor = main.querySelector('.info .tagline') || main.querySelector('.info h1');
     if (!anchor) return;
-    anchor.after(ul);
+    // The hover notes, in words anyone can open: touch and keyboard have no hover.
+    const notes = document.createElement('details');
+    notes.className = 'badge-notes';
+    const dl = document.createElement('dl');
+    for (const b of list) {
+      const dt = document.createElement('dt'), dd = document.createElement('dd');
+      dt.textContent = BADGES[b.id].label;
+      dd.textContent = b.note || BADGES[b.id].text;
+      dl.append(dt, dd);
+    }
+    const summary = document.createElement('summary');
+    summary.textContent = 'What these marks mean';
+    notes.append(summary, dl);
+    anchor.after(ul, notes);
     mountCredits(list.map(b => b.id));
   }
 

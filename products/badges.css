@@ -35,6 +35,13 @@
 .product-badges li a:focus-visible { outline: 2px solid var(--accent, #ff6b35); outline-offset: 2px; }
 .product-badges svg,
 .product-badges .badge-mark { color: var(--accent, #ff6b35); flex: none; }
+/* The same texts as the badges' hover notes, for touch and keyboard. */
+.badge-notes { margin: -.4rem 0 1.4rem; font-size: .85rem; line-height: 1.6; color: var(--sub, #8a8aaa); }
+.badge-notes summary { width: fit-content; min-height: 24px; cursor: pointer; }
+.badge-notes summary:hover { color: var(--accent, #ff6b35); }
+.badge-notes summary:focus-visible { outline: 2px solid var(--accent, #ff6b35); outline-offset: 2px; }
+.badge-notes dt { margin-top: .6rem; color: var(--text, #e8e8f0); }
+.badge-notes dd { margin: 0; }
 /* Outside marks (media/badges/*.svg) drawn as a mask so they take the accent colour. */
 .badge-mark {
   display: inline-block;
@@ -59,7 +66,7 @@
   font-size: .58rem;
   letter-spacing: .06em;
   line-height: 1.7;
-  color: var(--sub, #7a7a9a);
+  color: var(--sub, #8a8aaa);
 }
 .badge-credits a { color: inherit; }
 .badge-credits a:hover { color: var(--accent, #ff6b35); }

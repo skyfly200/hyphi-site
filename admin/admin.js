@@ -25,10 +25,13 @@
   let toastTimer;
   function toast(text, bad = false) {
     const t = $('toast');
-    t.textContent = text; t.className = bad ? 'bad' : ''; t.hidden = false;
+    // The box stays in the page while empty (admin.css hides it), or a screen reader misses the text.
+    t.textContent = text; t.className = bad ? 'bad' : '';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, bad ? 7000 : 3500);
+    if (!bad) toastTimer = setTimeout(clearToast, 5000);   // a problem stays until the next message, a press or another tab
   }
+  function clearToast() { clearTimeout(toastTimer); $('toast').textContent = ''; }
+  $('toast').addEventListener('click', clearToast);
 
   // Sample mode (/admin/?sample): made-up orders held in this tab, to try the page
   // before the database is connected. Never on the real shop.
@@ -52,19 +55,25 @@
   /** A button that shows it is busy, says what happened, and can ask for a second press. */
   function action(label, run, { primary = false, confirm = null } = {}) {
     const b = h('button', { type: 'button', className: primary ? 'primary' : '' }, label);
-    let armed = 0;
-    const disarm = () => { clearTimeout(armed); armed = 0; b.textContent = label; b.classList.remove('armed'); };
+    let armed = 0, busy = false;
+    const disarm = () => { armed = 0; b.textContent = label; b.classList.remove('armed'); };
+    // It waits for the second press as long as it has the focus. No time limit.
+    b.addEventListener('blur', () => { if (armed) disarm(); });
     b.addEventListener('click', async () => {
+      if (busy) return;
       if (confirm && !armed) {
-        b.textContent = confirm; b.classList.add('armed');
-        armed = setTimeout(disarm, 5000);
+        b.textContent = confirm; b.classList.add('armed'); armed = Date.now();
+        b.focus();   // Safari does not do this on a press
+        toast(`${confirm} Press again to confirm.`);
         return;
       }
-      if (armed) disarm();
-      b.disabled = true;
+      if (armed && Date.now() - armed < 400) return;   // a double click is not a second thought
+      if (armed) { disarm(); clearToast(); }
+      // aria-disabled keeps the focus here; disabled would drop it.
+      busy = true; b.setAttribute('aria-disabled', 'true');
       try { const said = await run(b); if (said) toast(said); }
       catch (e) { if (!(e instanceof SignedOut)) toast(e.message, true); }
-      finally { b.disabled = false; }
+      finally { busy = false; b.removeAttribute('aria-disabled'); }
     });
     return b;
   }
@@ -84,6 +93,8 @@
     $('gate-copy').textContent = setup ? 'Pick the email and password you will use here. This link works once.' : 'Sign in to manage orders.';
     $('gate-go').textContent = setup ? 'Save and sign in' : 'Sign in';
     $('password-hint').hidden = !setup;
+    $('password').setAttribute('aria-describedby', setup ? 'password-hint gate-msg' : 'gate-msg');
+    document.title = setup ? 'Set up your sign-in - Hyphi shop' : 'Sign in - Hyphi shop';
     $('gate-google').hidden = setup || !google;
     $('gate-sample').hidden = setup || !canSample;
     $('password').autocomplete = setup ? 'new-password' : 'current-password';
@@ -108,6 +119,8 @@
   });
   document.addEventListener('click', (e) => { const a = document.querySelector('.account'); if (!a.contains(e.target)) a.open = false; });
 
+  $('skip').addEventListener('click', () => $('view').focus());   // not a link: the address picks the tab
+
   /* ── Frame ── */
   let summary = null, catalog = null, schema = null, list = null;   // list: admin/list.js
   const TABS = [
@@ -117,30 +130,50 @@
   ];
   const tab = () => TABS.find(([id]) => id === location.hash.slice(1).split('/')[0])?.[0] ?? 'orders';
   function drawTabs() {
+    const here = $('tabs').contains(document.activeElement);
     $('tabs').replaceChildren(...TABS.map(([id, label, n]) => {
       const count = n?.();
       return h('a', { href: `#${id}`, 'aria-current': id === tab() ? 'page' : null }, label,
-        count ? h('span', { className: 'n hot', 'aria-label': `${count} waiting` }, String(count)) : null);
+        count ? [' ', h('span', { className: 'n hot' }, String(count), h('span', { className: 'sr-only' }, ' waiting'))] : null);
     }));
-    $('tabs').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const now = $('tabs').querySelector('[aria-current]');
+    now?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (here) now?.focus({ preventScroll: true });
+    document.title = `${TABS.find(([id]) => id === tab())[1]} - Hyphi shop`;
     $('mode').hidden = !summary?.test;
   }
   async function refresh() { summary = await api('summary'); drawTabs(); }
 
   const empty = (title, copy) => h('div', { className: 'empty' }, h('b', {}, title), copy);
+  /* A view is drawn again after each action, so the pressed button is gone. Put the
+   * focus back on the same control, or on the open details, or on the view. */
+  const nameOf = (n) => `${n.tagName} ${(n.getAttribute('aria-label') ?? n.closest('label')?.textContent ?? n.textContent).replace(/\d+$/, '')}`;
+  const controls = (view) => [...view.querySelectorAll('button, a[href], input, select, textarea, summary')];
+  function keepFocus(view, draw) {
+    const was = document.activeElement;
+    const inside = view.contains(was) && was !== view, name = inside && nameOf(was);
+    const nth = inside ? controls(view).filter(n => nameOf(n) === name).indexOf(was) : -1;
+    draw();
+    if (!inside) return;
+    const same = controls(view).filter(n => nameOf(n) === name)[nth];
+    (same ?? view.querySelector('.detail:not([hidden]) .shut') ?? view).focus({ preventScroll: true });
+  }
   let drawing = 0;
   async function show() {
     const mine = ++drawing, id = tab();
     drawTabs();
     const view = $('view');
     view.setAttribute('aria-busy', 'true');
-    if (view.dataset.tab !== id) view.replaceChildren(h('p', { className: 'sub' }, 'Loading…'));
+    if (view.dataset.tab !== id) {
+      if (view.contains(document.activeElement)) view.focus({ preventScroll: true });   // came by a link in the old tab
+      view.replaceChildren(h('p', { className: 'sub' }, 'Loading…'));
+    }
     view.dataset.tab = id;
     try {
       const fresh = refresh();   // the views show counts from it
       const [nodes] = await Promise.all([VIEWS[id](fresh), fresh]);
       if (mine === drawing) {
-        view.replaceChildren(...nodes.flat().filter(Boolean));
+        keepFocus(view, () => view.replaceChildren(...nodes.flat().filter(Boolean)));
         view.querySelector('.seg [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     } catch (e) {
@@ -158,7 +191,7 @@
     ]);
     show();
   }
-  window.addEventListener('hashchange', () => { if (!$('app').hidden) { show(); scrollTo(0, 0); } });
+  window.addEventListener('hashchange', () => { if (!$('app').hidden) { clearToast(); show(); scrollTo(0, 0); } });
 
   /* ── Designs, shared by orders and the Designs tab ── */
   const product = (slug) => catalog.products.find(p => p.slug === slug);
@@ -200,16 +233,18 @@
   /* ── Shipping label: see the price, buy it, print it ── */
   function labelBox(o, reload) {
     const box = h('div', { className: 'label-box' });
+    const refunded = o.status === 'refunded';   // nothing to send, so the label can only be cancelled
     const bought = (l) => [
       h('p', {}, `Label: ${l.service}, ${money(l.cents)}`, h('span', { className: 'sub' }, ` · ${l.number}`)),
+      refunded ? h('p', { className: 'note' }, 'This order was refunded. If the label was not used, cancel it to get the postage back.') : null,
       h('div', { className: 'row' },
-        l.url ? h('a', { className: 'btn primary', href: l.url, target: '_blank', rel: 'noopener noreferrer' }, 'Print label') : null,
-        l.qr ? h('a', { className: 'btn', href: l.qr, target: '_blank', rel: 'noopener noreferrer' }, 'Post office code') : null,
+        l.url && !refunded ? h('a', { className: 'btn primary', href: l.url, target: '_blank', rel: 'noopener noreferrer' }, 'Print label') : null,
+        l.qr && !refunded ? h('a', { className: 'btn', href: l.qr, target: '_blank', rel: 'noopener noreferrer' }, 'Post office code') : null,
         action('Cancel label', async () => {
           await api(`orders/${o.id}/label/cancel`, {}); await reload();
           return 'Label cancelled. The refund can take a few weeks.';
         }, { confirm: 'Cancel and ask for a refund?' })),
-      l.qr ? h('p', { className: 'sub' }, 'No printer? Show the post office code at the counter, and they print the label.') : null,
+      l.qr && !refunded ? h('p', { className: 'sub' }, 'No printer? Show the post office code at the counter, and they print the label.') : null,
     ];
     if (o.label_url) {
       box.append(...bought({ service: o.label_service, cents: o.label_cents, number: o.tracking_number, url: o.label_url, qr: o.label_qr_url }).filter(Boolean));
@@ -280,6 +315,7 @@
       if (o.status === 'paid') kids.push(h('div', { className: 'row' }, action('Mark as packed', post('fulfil', {}, `${ref(o.id)} is packed`), { primary: true })));
       kids.push(o.status === 'fulfilled' ? [label, form].filter(Boolean) : h('details', { className: 'more' }, h('summary', {}, o.status === 'shipped' ? 'Change tracking' : 'Ship it now'), h('div', {}, label, form)));
     }
+    else if (o.status === 'refunded' && o.label_url) kids.push(labelBox(o, show));
     const notes = h('textarea', { value: o.notes ?? '', maxLength: 2000, 'aria-label': `Private note on ${ref(o.id)}`, placeholder: 'Only you see this' });
     kids.push(h('details', { className: 'more', open: !!o.notes }, h('summary', {}, o.notes ? 'Note' : 'Add a note'), h('div', {}, notes,
       h('div', { className: 'row' }, action('Save note', async () => { await api(`orders/${o.id}/notes`, { notes: notes.value }); return 'Note saved'; }),

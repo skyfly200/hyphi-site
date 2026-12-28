@@ -6,9 +6,16 @@
 (() => {
   const CART_KEY = 'hyphi-cart-v1';
   const main = document.querySelector('.order-result');
+  const TITLES = { loading: 'Your order', paid: 'Order received', pending: 'Confirming your payment', shipping: 'Not charged', unpaid: 'Checkout not finished', error: 'Order details did not load' };
   const show = (name) => {
     main.dataset.state = name;
     for (const s of main.querySelectorAll('[data-show]')) s.hidden = s.dataset.show !== name;
+    document.title = `${TITLES[name]} - Hyphi`;
+    // The heading of the result takes the focus, so a screen reader reads it.
+    if (name === 'loading') return;
+    const heading = main.querySelector(`[data-show="${name}"] h1`);
+    heading.tabIndex = -1;
+    heading.focus({ preventScroll: true });
   };
   const clearCart = () => {
     localStorage.removeItem(CART_KEY);

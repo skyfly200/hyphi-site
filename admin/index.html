@@ -25,9 +25,9 @@
   </div>
   <form id="gate-form" novalidate>
     <label for="email">Email</label>
-    <input id="email" name="email" type="email" autocomplete="username" required>
+    <input id="email" name="email" type="email" autocomplete="username" aria-describedby="gate-msg" required>
     <label for="password">Password</label>
-    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <input id="password" name="password" type="password" autocomplete="current-password" aria-describedby="gate-msg" required>
     <p class="hint" id="password-hint" hidden>At least 12 characters. Only you know it; the shop stores a one-way hash.</p>
     <button class="primary" id="gate-go">Sign in</button>
   </form>
@@ -36,6 +36,8 @@
 </main>
 
 <div id="app" hidden>
+  <button type="button" class="skip-link" id="skip">Skip to content</button>
+  <h1 class="sr-only">Hyphi shop</h1>
   <header class="bar">
     <details class="account">
       <summary aria-label="Account menu"><img src="/products/hyphi-mark.svg" alt="" width="36" height="36"></summary>
@@ -51,7 +53,7 @@
   <p class="sample-note" id="sample-note" hidden>Sample orders. Nothing here is real or saved.</p>
   <main id="view" tabindex="-1"></main>
 </div>
-<div id="toast" role="status" aria-live="polite" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script src="./admin.js"></script>
 </body>

@@ -2,6 +2,7 @@
 // WebGL here, so this checks positions, colors and controls, not the picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { openCustomizer, runWorker, tick, until } from './helpers/page.mjs';
 
 let THREE;
@@ -317,4 +318,17 @@ test('the page stays simple: the short name, one bar, and no tray, panel, part l
     assert.doesNotMatch(page, /how it works|CR2032|cz-sheet|cz-panel|cz-parts|<details/i, dir);
     assert.ok(page.match(/<fieldset/g).length <= 6, dir);
   }
+});
+
+test('each customizer shows the Hyphi loader until its picture is ready, and never the raw form', async () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+  for (const dir of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    const page = read(`customizer/${dir}/index.html`);
+    assert.match(page, /<main class="cz-stage is-loading" id="stage">\s*<div class="cz-load"><img src="\/brand\/motion\/hyphi-loader\.svg"/, dir);
+  }
+  assert.match(read('customizer/shared/stage.css'), /\.is-loading > :not\(\.cz-load\) \{ visibility: hidden/);
+  assert.match(read('brand/motion/hyphi-loader.svg'), /prefers-reduced-motion:reduce/);
+  const p = await openCustomizer('glowflora-clip');
+  await caseReady(p);
+  assert.equal(p.$('stage').classList.contains('is-loading'), false, 'the page shows once the case is there');
 });

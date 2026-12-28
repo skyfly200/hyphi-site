@@ -204,7 +204,7 @@ To test by hand, on a phone and on a computer. No test has seen the picture:
 Asked for by Skyler. The color-cycling LED stays.
 
 - **Fairy light stamens:** three fairy lights of different lengths. Each has one LED in a clear drop, on a thin flexible tail. The tails come together at the base, where their wires meet the two leads. The price is +$10. The part is not on sale yet: the model shows it, a link and a saved design keep it, and Add to cart says "Coming soon".
-- **Filaments:** both are the same flexible strip, 2.1 mm wide and covered in yellow rubber. The double-ended one is about 40 mm long, has one tab at each end and makes a loop. The single-ended one is about 25 mm long, has both tabs side by side at one end, and its other end is free and rounded in rubber. These lengths and the width are estimates. Measure the real parts.
+- **Filaments:** both are the same flexible strip, 2.1 mm wide and covered in yellow rubber. The double-ended one is about 40 mm long, has one tab at each end and makes a loop. The single-ended one is about 25 mm long, has both tabs side by side at one end, and its other end is free and rounded in rubber. It stands almost straight, with about 1 mm of bend. These lengths and the width are estimates. Measure the real parts.
 - **Fit:** each light now stays between the inner petals. Before, the lights went through them. The 5 mm LED sits 14 mm above the base of the flower, on its long legs.
 - **Joints:** each lead now goes from its real end in the stem to its own tab, in each bend and at each length. Taken apart, the light has no lead, solder or glue on it.
 - **Details:** the button shows five tags on the model, and one line about the open tag in the bar, with Back and Next. The model turns to the feature. A tag opens its own line. Close, or Escape, goes back to the same view. The text has only facts from the product page. Run time, size and weight are not there, because they are not settled. The Planter and the Sprout still link to the product page.
@@ -214,3 +214,13 @@ To test by hand, on a phone and on a computer. No test has seen the picture:
 1. Look at each light, on and off, assembled and taken apart. Compare the filaments with the real parts.
 2. Look at the wires and the heat shrink below each light, in each bend.
 3. Open Details and step through the five tags. Look at the place of each tag and its line.
+
+## Softer light and the loader (Dec 28, 11:40 PM)
+
+Asked for by Skyler after a look at the preview.
+
+- **Light:** all four lights were so bright that the flower and the lights turned white. The light inside the flower is much lower now, and the glow in the air has no edge. A lit part is brightest in its middle and darker at its outline, where its gloss catches the room. The numbers are in `paintGlow` in `customizer/glowflora-clip/app.js`.
+- **How it was checked:** a rough software picture with the same light units, tone curve and blending as three.js. It showed the same white-out before the change. It is not the real picture.
+- **Loader:** all three customizers show the Hyphi loader from the brand page until the first picture is ready, or for 8 seconds at most. The options stay hidden until then. With reduced motion the mark is still.
+
+To test by hand: open each customizer on a phone. Look at the first second, then at each light in the flower and taken apart.

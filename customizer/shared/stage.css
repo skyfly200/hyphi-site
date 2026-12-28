@@ -25,6 +25,15 @@ body.cz { overscroll-behavior: none; }
     radial-gradient(ellipse 60% 45% at 50% 44%, rgba(120, 124, 136, .30), transparent 70%),
     radial-gradient(ellipse 120% 90% at 50% 40%, #34363d 0%, #202126 40%, #111114 75%, #0a0a0c 100%);
 }
+/* While the page gets ready: the Hyphi loader alone. The rest is laid out but not shown, so nothing jumps when it appears. */
+.cz-stage > * { transition: opacity .35s; }
+.is-loading > :not(.cz-load) { visibility: hidden; opacity: 0; }
+.cz-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.cz-stage:not(.is-loading) > .cz-load { visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
+.cz-load img { width: 96px; height: 96px; }
+.cz-load p { position: absolute; top: calc(50% + 80px); padding: 0 1rem; color: var(--muted); font-size: .9rem; text-align: center; opacity: 0; animation: cz-late 0s 12s forwards; }
+@keyframes cz-late { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cz-stage > *, .cz-stage:not(.is-loading) > .cz-load { transition: none; } }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
 

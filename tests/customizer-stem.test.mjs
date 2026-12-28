@@ -10,7 +10,7 @@ function light(p) {
   const group = p.stage.parts.led.group.children[0], [body, joints] = group.children;
   return { group, body: body.children.filter(m => m.isMesh), joints };
 }
-const mats = (p) => { const [strip, rubber, , , metal] = [...p.stage.parts.led.materials]; return { strip, rubber, metal }; };
+const mats = (p) => { const [strip, tip, rubber, , , metal] = [...p.stage.parts.led.materials]; return { strip, tip, rubber, metal }; };
 const box = (T, m) => { m.updateMatrix(); return new T.Box3().setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(m.matrix); };
 
 test('both filaments are the same rubber strip: one tab on each end, or both tabs on one end and a free end', async () => {
@@ -33,18 +33,19 @@ test('both filaments are the same rubber strip: one tab on each end, or both tab
     // rounded off in rubber at both ends
     for (const i of [0, rows - 1]) assert.ok(v.fromBufferAttribute(at, i * ring).distanceTo(mid[i]) < 0.01, `${id}: end ${i}`);
     const near = (end) => tabs.filter(t => box(T, t).distanceToPoint(end) < 0.6).length;
-    shape[id] = { wide: wide.toFixed(2), ends: [near(mid[0]), near(mid.at(-1))], long };
+    shape[id] = { wide: wide.toFixed(2), ends: [near(mid[0]), near(mid.at(-1))], long, bend: mid.at(-1).clone().sub(mid[0]).angleTo(mid[Math.floor(rows / 2)].clone().sub(mid[0])) };
   }
   assert.equal(shape.double.wide, shape.single.wide);
   assert.deepEqual(shape.double.ends, [1, 1]);
   assert.deepEqual(shape.single.ends, [2, 0], 'no metal on the free end');
+  assert.ok(shape.single.bend > 0.02 && shape.single.bend < 0.1, `the free one stands almost straight: ${shape.single.bend}`);
   assert.ok(Math.abs(shape.double.long - 40) < 4 && Math.abs(shape.single.long - 25) < 1, JSON.stringify(shape));
 });
 
 test('the stamens: three LEDs, each in a drop of rubber on its own thin tail, that come together at the base', async () => {
-  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { strip, rubber } = mats(p);
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { tip, rubber } = mats(p);
   p.set('light', 'stamens');
-  const { body } = light(p), leds = body.filter(m => m.material === strip), soft = body.filter(m => m.material === rubber);
+  const { body } = light(p), leds = body.filter(m => m.material === tip), soft = body.filter(m => m.material === rubber);
   assert.deepEqual([leds.length, soft.length], [3, 6]);
   const drops = soft.filter(m => box(T, m).min.z > 10);
   for (const led of leds) assert.ok(drops.some(d => box(T, d).containsBox(box(T, led))), 'inside its drop');
@@ -141,4 +142,21 @@ test('Details: five tags on the model, one line in the bar, and back to the same
   assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').textContent, document.activeElement.id], [true, true, 'Details', 'details']);
   assert.equal(at(), was, 'the same view');
   assert.equal(location.hash, link, 'the same design');
+});
+
+test('the light glows and is not a white patch: no lit part is near full white, and it is all off with the switch', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
+  for (const id of ['double', 'single', 'rgb', 'stamens']) {
+    p.set('light', id);
+    const { group } = light(p), lamp = group.children.find(o => o.isPointLight), halos = [];
+    group.traverse(o => { if (o.isSprite) halos.push(o.material.color.r); });
+    // what the lamp puts on something 3 mm away, the closest anything gets: under the key light of the room
+    assert.ok(lamp.intensity / 3 ** lamp.decay < 2.2, `${id}: the lamp`);
+    assert.ok(Math.max(...halos) <= 0.12, `${id}: the glow in the air`);
+    assert.ok(p.stage.parts.flower.group.children[0].children[0].material.emissive.r < 0.15, `${id}: the petals`);
+  }
+  p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the light off/.test(b.textContent)).click();
+  const { group } = light(p);
+  assert.equal(group.children.find(o => o.isPointLight).intensity, 0);
+  group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
 });

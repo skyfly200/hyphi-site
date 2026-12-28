@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -126,13 +126,36 @@ const alMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.35,
 const glueMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.3, transparent: true, opacity: 0.85 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.45, side: THREE.DoubleSide });   // open tubes: you can look in
 const calyxMat = stemMat.clone();
-const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
-const epoxyMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.25, transparent: true, opacity: 0.45, emissive: 0x000000 });
+/** A lit body, not a flat white shape: brightest where you look straight into it, darker toward its outline, where its gloss catches the room. */
+function glowing(m, edge, power) {
+  m.userData.glow = { edge, power };
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      totalEmissiveRadiance *= mix(${edge.toFixed(2)}, 1.0, pow(saturate(abs(dot(normal, normalize(vViewPosition)))), ${power.toFixed(2)}));`);
+  };
+  m.customProgramCacheKey = () => `glow ${edge} ${power}`;
+  return m;
+}
+// the yellow rubber of a filament, the LED in a stamen, and the clear epoxy of a 5 mm LED
+const RUBBER = 0xe0b04c;
+const ledMat = glowing(new THREE.MeshPhysicalMaterial({ color: RUBBER, roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.16, emissive: 0x000000 }), 0.16, 1.6);
+const tipMat = glowing(new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 }), 0.4, 1);
+const epoxyMat = glowing(new THREE.MeshPhysicalMaterial({ color: 0x8f8d88, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.55, emissive: 0x000000 }), 0.15, 1.5);
 const dieMat = new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 });
 const ledGlueMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.25, transparent: true, opacity: 0.6 });
 // clear rubber: the drop and the tail of a stamen
-const dropMat = new THREE.MeshPhysicalMaterial({ color: 0xfff6e6, roughness: 0.25, clearcoat: 0.6, transparent: true, opacity: 0.5, depthWrite: false, emissive: 0x000000 });
-const tipGlowMat = new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+const dropMat = glowing(new THREE.MeshPhysicalMaterial({ color: 0x8a7a66, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, transparent: true, opacity: 0.6, depthWrite: false, emissive: 0x000000 }), 0.12, 2.2);
+// light in the air: strongest at the source and gone softly, with no rim you can see
+const softGlow = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (let i = 0; i <= 16; i++) grad.addColorStop(i / 16, `rgba(255,255,255,${((1 - i / 16) ** 2.6).toFixed(4)})`);
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const tipGlowMat = new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
 const tabMat = new THREE.MeshStandardMaterial({ color: 0xc59a52, roughness: 0.35, metalness: 0.8 });
 const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35, metalness: 0.85 });
 // the wires inside the stem: their own materials, so they stand out with the stem and not with the holder
@@ -185,7 +208,7 @@ const stage = createStage({
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -655,9 +678,8 @@ function buildLight() {
     lightBody.add(strip([...half.map(([x, z]) => V(-x, 0, z)), V(0, 0, 22.7), ...half.map(([x, z]) => V(x, 0, z)).reverse()]), tab(-0.65, 0, 1.3), tab(0.65, 0, 1.3));
     ends = [V(-0.75, 0, 1.8), V(0.75, 0, 1.8)];
   } else if (L.id === "single") {
-    // 25 mm, both tabs side by side at the bottom end. The other end is free: it stands up, curls over and just stops in the rubber
-    const pts = [V(0, 0, 3.6)], n = 50, step = 25 / n;
-    for (let i = 0; i < n; i++) { const s = (i + 0.5) / n, a = 4.3 * Math.max(0, (s - 0.6) / 0.4) ** 1.2 - 0.1; pts.push(pts.at(-1).clone().add(V(Math.sin(a) * step, 0, Math.cos(a) * step))); }
+    // 25 mm, both tabs side by side at the bottom end. It stands almost straight: about 1 mm of bend in all. The other end is free and just stops in the rubber
+    const pts = [0, 0.25, 0.5, 0.75, 1].map((s) => V(1.1 * s * s, 0, 3.6 + 25 * s));
     lightBody.add(strip(pts), tab(0, -0.55, 0.6), tab(0, 0.55, 0.6));
     ends = [V(0, -0.65, 1.8), V(0, 0.65, 1.8)];
   } else if (L.id === "stamens") {
@@ -668,7 +690,7 @@ function buildLight() {
       const at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z), line = [at(0.6, 2.6), at(0.65, 6.5), at(0.65 + (out - 0.65) * 0.45, 6.5 + (top - 6.5) * 0.55), at(out, top)];
       const tail = new THREE.CatmullRomCurve3(line), dir = tail.getTangent(1), turn = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir);
       lightBody.add(thin(line, 0.5, dropMat));
-      const drop = new THREE.Mesh(DROP, dropMat), led = new THREE.Mesh(new THREE.CapsuleGeometry(0.6, 1, 6, 12).rotateX(Math.PI / 2), ledMat), halo = new THREE.Sprite(tipGlowMat);
+      const drop = new THREE.Mesh(DROP, dropMat), led = new THREE.Mesh(new THREE.CapsuleGeometry(0.6, 1, 6, 12).rotateX(Math.PI / 2), tipMat), halo = new THREE.Sprite(tipGlowMat);
       for (const [m, up] of [[drop, -0.6], [led, 2], [halo, 2.2]]) { m.position.copy(tail.getPoint(1)).addScaledVector(dir, up); m.quaternion.copy(turn); }
       halo.scale.setScalar(11);
       lightBody.add(led, drop, halo);
@@ -700,10 +722,10 @@ function buildLight() {
   joinLight();
   markDirty();
 }
-const glowLight = new THREE.PointLight(0xffb35c, 0, 140, 1.6);
+const glowLight = new THREE.PointLight(0xffb35c, 0, 110, 0.5);
 glowLight.position.set(0, 0, 9);
 ledGroup.add(glowLight);
-const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
 glowSprite.position.set(0, 0, 10);
 glowSprite.scale.setScalar(46);
 ledGroup.add(glowSprite);
@@ -861,15 +883,19 @@ function paintGlow(t = performance.now()) {
   const color = lightNow(t);
   // the thin print glows in its own colour, tinted by the light
   const tint = new THREE.Color(swatch()).lerp(color, 0.5);
-  petalMat.emissive.copy(tint).multiplyScalar(on ? 0.1 + 0.3 * (1 - ROOM) : 0);
-  ledMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 2.2 : 0);
-  epoxyMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 0.5 : 0);
-  dropMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 0.45 : 0);
-  tipGlowMat.color.copy(on ? color : BLACK).multiplyScalar(on ? 0.7 : 0);
-  dieMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 4 : 0);
-  glowLight.intensity = on ? 900 : 0;
-  glowLight.color.copy(tint);
-  glowSprite.material.color.copy(on ? tint : BLACK).multiplyScalar(on ? 0.35 + 0.5 * (1 - ROOM) : 0);
+  const lit = (c, m, k) => c.copy(on ? m : BLACK).multiplyScalar(on ? k : 0);
+  // low enough that every part keeps its colour and its shape: near full white, the picture shows neither
+  lit(petalMat.emissive, tint, 0.09);
+  ledMat.color.setHex(RUBBER).multiplyScalar(on ? 0.3 : 1);        // lit, the rubber shows its own light and not the light around it
+  lit(ledMat.emissive, color, 1.5);
+  lit(tipMat.emissive, color, 1.6);
+  lit(epoxyMat.emissive, color, 0.45);
+  lit(dropMat.emissive, color, 0.4);
+  lit(dieMat.emissive, color, 2);
+  lit(tipGlowMat.color, color, 0.1);
+  lit(glowSprite.material.color, color, 0.1);
+  glowLight.intensity = on ? 2.8 : 0;
+  glowLight.color.copy(color);
   markDirty();
 }
 function applyGlow() {

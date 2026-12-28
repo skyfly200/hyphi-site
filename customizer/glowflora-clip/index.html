@@ -12,6 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="/brand/motion/hyphi-loader.svg">
   <link rel="stylesheet" href="/products/product.css">
   <link rel="stylesheet" href="../shared/stage.css">
   <script type="importmap">
@@ -27,7 +28,8 @@
   </a>
 </nav>
 
-<main class="cz-stage" id="stage">
+<main class="cz-stage is-loading" id="stage">
+  <div class="cz-load"><img src="/brand/motion/hyphi-loader.svg" width="96" height="96" alt=""><p>Still loading. If this stays, refresh the page.</p></div>
   <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Stem. Tap the stem to bend it, the flower or the case for the light, and the clip to open it. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
 
   <header class="cz-hero" id="hero">

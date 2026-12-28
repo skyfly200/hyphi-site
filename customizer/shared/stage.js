@@ -327,6 +327,10 @@ export function createStage(o) {
   // ---------------------------------------------------------------- busy / error
   // The banner is for the eye; screen readers hear when work starts and when it is all done, not each percent.
   let busyCount = 0, readyTimer = 0;
+  // the page shows the Hyphi loader until the first picture is whole. A long job, such as growing a pattern on a slow phone,
+  // goes on behind the page after a while, with its own banner.
+  const reveal = () => $("stage").classList.remove("is-loading");
+  setTimeout(reveal, 8000);
   function busy(text) {
     if (text) {
       if (!busyCount++ && !readyTimer) announce(text);
@@ -335,6 +339,7 @@ export function createStage(o) {
       $("busy-text").textContent = text; $("busy").hidden = false;
     } else if (--busyCount <= 0) {
       busyCount = 0; $("busy").hidden = true; startShimmer?.();
+      reveal();
       clearTimeout(readyTimer);
       readyTimer = setTimeout(() => { readyTimer = 0; if ($("error").hidden) announce("The picture is ready."); }, 400);
     }

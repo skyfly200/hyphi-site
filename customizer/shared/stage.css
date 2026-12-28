@@ -18,12 +18,6 @@ body.cz { overscroll-behavior: none; }
 /* nav floats over the stage */
 .cz nav { padding: 1rem 1.25rem; background: none; pointer-events: none; }
 .cz nav > * { pointer-events: auto; }
-.cz-back {
-  margin-left: 1.5rem; font-family: 'DM Mono', monospace; font-size: .75rem; letter-spacing: .08em;
-  text-transform: uppercase; color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border);
-  padding: .9rem 0 .2rem; min-height: 44px; display: inline-flex; align-items: flex-end;
-}
-.cz-back:hover { border-color: var(--accent); }
 .cz nav .cart-btn { margin-left: auto; min-height: 44px; }
 
 /* studio: a soft grey sweep, brightest behind the product, like a photo studio */
@@ -180,10 +174,16 @@ body.cz { overscroll-behavior: none; }
 .cz-look button { min-width: 44px; }
 .cz-look input { flex: 1; min-width: 0; text-align: center; }
 .cz-check { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-size: .9rem; cursor: pointer; }
-#summary { display: grid; grid-template-columns: auto 1fr; gap: .35rem .9rem; font-size: .85rem; margin: .25rem 0 .5rem; }
-#summary dt { color: #a0a0bc; }
-#summary dd { font-family: 'DM Mono', monospace; font-size: .78rem; word-break: break-all; }
+#summary, .cz-specs dl { display: grid; grid-template-columns: auto 1fr; gap: .35rem .9rem; font-size: .85rem; margin: .25rem 0 .5rem; }
+#summary dt, .cz-specs dt { color: #a0a0bc; }
+#summary dd, .cz-specs dd { font-family: 'DM Mono', monospace; font-size: .78rem; word-break: break-all; }
 
+.cz-specs { border-top: 1px solid var(--hair); }
+.cz-specs summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: .9rem; cursor: pointer; list-style: none; }
+.cz-specs summary::-webkit-details-marker { display: none; }
+.cz-specs summary::after { content: '+'; color: var(--muted); font-size: 1.1rem; }
+.cz-specs[open] summary::after { content: '\2212'; }
+.cz-specs a { display: inline-flex; align-items: center; min-height: 44px; font-size: .85rem; color: var(--focus); }
 .cz-parts { list-style: none; display: flex; flex-direction: column; gap: .5rem; margin: 1rem 0; }
 .cz-parts button {
   width: 100%; text-align: left; padding: .75rem .9rem; display: block; height: auto;
@@ -209,7 +209,6 @@ body.cz { overscroll-behavior: none; }
   :root { --sheet-h: 44vh; }
   .cz-stage { --sx: 50%; }
   .cz nav { padding: .6rem .75rem; }
-  .cz-back { margin-left: .75rem; font-size: .68rem; }
   .cz-hero { top: 3.7rem; left: 1rem; max-width: calc(100vw - 5rem); }
   .cz-title button { font-size: 1.9rem; }
   .cz-status { font-size: .85rem; }

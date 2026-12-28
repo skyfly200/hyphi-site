@@ -73,7 +73,7 @@ const stage = createStage({
   describe: () => {
     const shape = $("solid").selectedOptions[0]?.text ?? SHAPES[state.solid];
     return {
-      status: `${shape} · Lights ${state.power ? "on" : "off"}`, on: state.power,
+      status: `Lights ${state.power ? "on" : "off"}`, on: state.power,
       customize: `${shape} · ${CASE_COLOURS[state.caseColour]?.[0] ?? state.caseColour} case`,
       control: state.power ? $("effect").selectedOptions[0]?.text ?? "On" : "Off",
       order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,

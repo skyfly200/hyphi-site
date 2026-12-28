@@ -34,7 +34,7 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
     assert.ok(html.includes(`<title>${shown} - Hyphi</title>`));
     assert.equal(html.match(/<h1>(.*?)<\/h1>/)[1].replace(/<[^>]+>/g, ''), shown);
     for (const file of pages().filter(f => f.endsWith('.html'))) {
-      for (const [, label] of read(file).matchAll(new RegExp(`<li><a href="[^"]*/${slug}/"[^>]*>([^<]*)<`, 'g'))) {
+      for (const [, label] of read(file).replaceAll('<span class="sr-only">Hyphi </span>', 'Hyphi ').matchAll(new RegExp(`<li><a href="[^"]*/${slug}/"[^>]*>([^<]*)<`, 'g'))) {
         assert.equal(label.replace(' →', ''), shown, file);
       }
     }
@@ -52,6 +52,7 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
 test('set-name also changes a name that a title splits', () => {
   assert.equal(swap('<h1>GlowFlora <strong>Home</strong></h1> GlowFlora Home', 'GlowFlora Home', 'Hyphi Example'),
     '<h1>Hyphi <strong>Example</strong></h1> Hyphi Example');
+  assert.equal(swap('<span class="sr-only">Hyphi </span>Stem<', 'Hyphi Stem', 'Hyphi Example'), '<span class="sr-only">Hyphi </span>Example<');
 });
 
 test('every local link and image on the page exists', () => {

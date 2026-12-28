@@ -222,8 +222,9 @@ function createRenderer(canvas) {
  * @param {(id, t) => ({offset: number[], visible: boolean})} [o.explodeAt]  a page's own take-apart (for example in steps);
  *        without it every part moves along its partInfo explode vector times t
  * @param {(id) => boolean} [o.showTag]  which part labels to show now (default: all)
- * @param {Record<string, {hint: () => string, run: () => void}>} [o.hotspots]  parts you work on the model itself:
- *        hovering one shows its hint and a click (or a tap) runs it, outside How it works, where a tap picks a part
+ * @param {Record<string, {hint: () => string, run: () => void, also?: string[]}>} [o.hotspots]  parts you work on the
+ *        model itself: hovering one shows its hint and a click (or a tap) runs it, outside How it works, where a tap picks a
+ *        part. A tap close to a part counts too. also: other parts that do the same, for a bigger target
  */
 export function createStage(o) {
   const { partInfo, state } = o;
@@ -532,6 +533,41 @@ export function createStage(o) {
     while (obj && !obj.userData.part) obj = obj.parent;
     return obj?.userData.part ?? null;
   }
+  // A thin stem or a small switch is hard to hit, above all with a finger, so a tap close to a hotspot counts as well.
+  const REACH = { touch: 34, pen: 22, mouse: 12 };     // screen pixels
+  const sameAs = {};                                   // part -> the hotspot that also works it
+  for (const [id, spot] of Object.entries(o.hotspots ?? {})) for (const part of spot.also ?? []) sameAs[part] = id;
+  /** the closest of these parts that shows within reach pixels of a point on the canvas, or null */
+  function partNear(ids, x, y, reach) {
+    const r = canvas.getBoundingClientRect(), v = new THREE.Vector3(), near = [];
+    for (const id of ids) {
+      const p = parts[id];
+      if (!p?.ready || !p.group.visible) continue;
+      const found = [];
+      p.group.traverseVisible((m) => {
+        const at = m.isMesh && m.material.opacity > 0.3 ? m.geometry.attributes.position : null;
+        if (!at) return;
+        for (let i = 0, step = Math.max(1, Math.floor(at.count / 150)); i < at.count; i += step) {
+          v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).project(camera);
+          if (Math.abs(v.z) > 1) continue;
+          const sx = r.left + ((v.x + 1) / 2) * r.width, sy = r.top + ((1 - v.y) / 2) * r.height, d = Math.hypot(sx - x, sy - y);
+          if (d <= reach) found.push({ id, d, x: sx, y: sy });
+        }
+      });
+      found.sort((a, b) => a.d - b.d);
+      // a few points spread over what is in reach: enough to tell a part that shows from one behind another
+      for (let k = 0; k < 5 && found.length; k++) { const c = found[Math.floor((k * (found.length - 1)) / 4)]; if (!near.includes(c)) near.push(c); }
+    }
+    return near.sort((a, b) => a.d - b.d).find((c) => partAt(c.x, c.y) === c.id)?.id ?? null;
+  }
+  /** which hotspot a pointer at this point works, or null */
+  function spotAt(x, y, pointerType) {
+    const hit = partAt(x, y), reach = REACH[pointerType] ?? REACH.mouse;
+    if (o.hotspots[hit]) return hit;
+    // on a part that does the same as a hotspot, a small hotspot right beside the finger still goes first
+    return partNear(Object.keys(o.hotspots), x, y, sameAs[hit] ? reach / 2 : reach)
+      ?? sameAs[hit] ?? sameAs[partNear(Object.keys(sameAs), x, y, reach)] ?? null;
+  }
   // hotspots: a hint follows the pointer over a part you can work, and that part lights up a little
   const hotHint = document.createElement("div");
   hotHint.className = "cz-hot-hint";
@@ -559,7 +595,7 @@ export function createStage(o) {
     canvas.addEventListener("pointermove", (e) => {
       if (e.pointerType === "touch" || e.buttons) { setHot(null); return; }
       cancelAnimationFrame(hotFrame);
-      hotFrame = requestAnimationFrame(() => setHot(partAt(e.clientX, e.clientY), e.clientX, e.clientY));
+      hotFrame = requestAnimationFrame(() => setHot(spotAt(e.clientX, e.clientY, e.pointerType), e.clientX, e.clientY));
     });
     canvas.addEventListener("pointerleave", () => { cancelAnimationFrame(hotFrame); setHot(null); });
   }
@@ -574,6 +610,7 @@ export function createStage(o) {
     o.hotspots[id].run();
     if (hotPart === id) lightUp(id, true);
     shimmer.used.add(id);
+    outline();
     // relabel once the action has settled (the clip takes a moment to open)
     const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) b.textContent = keyLabel(k); };
     requestAnimationFrame(relabel);
@@ -612,6 +649,10 @@ export function createStage(o) {
           vec3 holo = 0.5 + 0.5 * cos(6.2832 * (dot(vShimW, vec3(0.045, 0.03, 0.038)) + vec3(0.0, 0.33, 0.67)));
           outgoingLight += holo * exp(-d * d / (uShim.y * uShim.y)) * uShim.z;
         }
+        if (uShim.w > 0.0) {
+          float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+          outgoingLight += vec3(0.72, 0.58, 1.0) * edge * edge * edge * uShim.w;
+        }
         #include <opaque_fragment>`);
     };
     const key = m.customProgramCacheKey?.bind(m);
@@ -629,12 +670,28 @@ export function createStage(o) {
       const lo = Math.min(...pts), hi = Math.max(...pts), w = Math.max(3, (hi - lo) * 0.18), t0 = performance.now();
       const step = (now) => {
         const u = Math.min(1, (now - t0) / dur);
-        for (const m of mats) if (m.userData.shim) m.userData.shim.uShim.value.set(lo - w + (hi - lo + 2 * w) * u, w, 0.55 * Math.sin(Math.PI * u), 0);
+        for (const m of mats) if (m.userData.shim) { const s = m.userData.shim.uShim.value; s.x = lo - w + (hi - lo + 2 * w) * u; s.y = w; s.z = 0.55 * Math.sin(Math.PI * u); }
         dirty = true;
         if (u < 1) requestAnimationFrame(step); else { for (const m of mats) if (m.userData.shim) m.userData.shim.uShim.value.z = 0; dirty = true; done(); }
       };
       requestAnimationFrame(step);
     });
+  }
+  /** the answer to a click: the edges of the whole product light up for a moment. It is on the picture, not on the light. */
+  let outlineFrame = 0;
+  function outline(dur = 700) {
+    if (reduceMotion.matches) return;
+    cancelAnimationFrame(outlineFrame);
+    const mats = Object.values(parts).flatMap((p) => [...p.materials]);
+    mats.forEach(patchShimmer);
+    const t0 = performance.now();
+    const step = (now) => {
+      const u = Math.min(1, Math.max(0, (now - t0) / dur));
+      for (const m of mats) if (m.userData.shim) m.userData.shim.uShim.value.w = u < 1 ? 1.6 * Math.sin(Math.PI * Math.sqrt(u)) : 0;
+      dirty = true;
+      if (u < 1) outlineFrame = requestAnimationFrame(step);
+    };
+    outlineFrame = requestAnimationFrame(step);
   }
   async function shimmerRound() {
     if (reduceMotion.matches || document.hidden || state.mode === "how") return;
@@ -646,6 +703,7 @@ export function createStage(o) {
   }
   function startShimmer() {
     if (!o.hotspots || shimmer.timer) return;
+    for (const p of Object.values(parts)) p.materials.forEach(patchShimmer);   // now, so the first click doesn't wait for it
     shimmer.timer = setTimeout(function again() { shimmerRound(); shimmer.timer = setTimeout(again, 45000); }, 2500);
   }
   // a click is one pointer, the main button, and no move away in between: not a drag back to its start, not a pinch
@@ -655,18 +713,19 @@ export function createStage(o) {
     down.add(e.pointerId);
     downAt = down.size === 1 && !e.button ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
   });
+  const slack = (e) => (e.pointerType === "touch" ? 12 : 6);     // a finger rolls a little during a tap
   canvas.addEventListener("pointermove", (e) => {
-    if (downAt?.id === e.pointerId && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) downAt = null;
+    if (downAt?.id === e.pointerId && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > slack(e)) downAt = null;
   });
   canvas.addEventListener("pointercancel", (e) => { down.delete(e.pointerId); downAt = null; });
   canvas.addEventListener("pointerup", (e) => {
     const at = downAt;
     down.delete(e.pointerId);
     downAt = null;
-    if (!at || at.id !== e.pointerId || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 6) return;
+    if (!at || at.id !== e.pointerId || Math.hypot(e.clientX - at.x, e.clientY - at.y) > slack(e)) return;
     if (state.mode !== "how") {
-      const id = o.hotspots ? partAt(e.clientX, e.clientY) : null;
-      if (id && o.hotspots[id]) {
+      const id = o.hotspots ? spotAt(e.clientX, e.clientY, e.pointerType) : null;
+      if (id) {
         runSpot(id);
         if (e.pointerType !== "touch") setHot(id, e.clientX, e.clientY);   // the hint now says what a click does next
       }

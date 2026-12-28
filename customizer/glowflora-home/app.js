@@ -179,7 +179,7 @@ const stage = createStage({
   tick: (t) => updateLights(t),
   saveState: () => writeHash(),
   describe: () => ({
-    status: `${bloomLabel()} · Lights ${state.power ? "on" : "off"}`, on: state.power,
+    status: `Lights ${state.power ? "on" : "off"}`, on: state.power,
     customize: `${potLabel()} pot · ${patternInfo ? PATTERN_NAMES[patternInfo.side] ?? patternInfo.side : "pattern growing"}`,
     control: state.power ? `Blooms ${$("f-effect").selectedOptions[0]?.text ?? ""} · Ring ${$("r-effect").selectedOptions[0]?.text ?? ""}` : "Off",
     order: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each` : undefined,

@@ -202,9 +202,10 @@ const stage = createStage({
   // work the clip and the switch on the model: hover shows what a click does, a click or tap does it
   hotspots: {
     clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
-    switch: { hint: () => (state.power ? "Click to switch it off" : "Click to switch it on"), run: () => { state.power = !state.power; applySwitch(); applyGlow(); stage.refreshInfo(); } },
+    // the flower and the case work the switch too: the switch itself is only 10 mm wide
+    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; applySwitch(); applyGlow(); stage.refreshInfo(); } },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
-    stem: { hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
+    stem: { also: ["calyx"], hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
   animated: () => state.power && !!lightOf().animated && !reduceMotion.matches,
   tick: (t) => paintGlow(t),
@@ -212,7 +213,7 @@ const stage = createStage({
   describe: () => {
     const room = ROOMS.find(([id]) => id === state.room)?.[1] ?? state.room;
     return {
-      status: `CR2032 coin cell · ${lightLabel()} · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
+      status: `Light ${state.power ? "on" : "off"}`, on: state.power,
       customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)} · ${lightLabel()}`,
       control: `${state.power ? "On" : "Off"} · ${room}`,
       order: catalogProduct?.price ? priceEach() : undefined,
@@ -724,15 +725,46 @@ glowSprite.scale.setScalar(46);
 ledGroup.add(glowSprite);
 // The calyx is, for now, a second short piece of heat shrink, shrunk over the two solder joints and the base of the flower. Shrunk, it
 // hugs what is under it: tight on the 3 mm stem, a soft swell over the joints, then up round the flower's point.
+// It bends with the stem under it: each ring sits square on the stem's curve (bendCalyx).
 const calyxMesh = (() => {
   const prof = [[STEM_R + 0.06, -13], [STEM_R + 0.16, -12.8], [STEM_R + 0.18, -10.5], [1.88, -8], [2.02, -6.2], [1.96, -4.4], [2.0, -2.6],
     [2.12, -1.2], [2.24, 0.0], [2.27, 0.5], [2.2, 0.7]];   // the top edge ends just inside the flower's point
+  // rings every half millimetre, so a bend stays smooth
+  for (let i = prof.length - 1; i > 0; i--) {
+    const [[r0, z0], [r1, z1]] = [prof[i - 1], prof[i]], n = Math.ceil((z1 - z0) / 0.5);
+    prof.splice(i, 0, ...Array.from({ length: n - 1 }, (_, k) => [r0 + ((r1 - r0) * (k + 1)) / n, z0 + ((z1 - z0) * (k + 1)) / n]));
+  }
   const g = new THREE.LatheGeometry(prof.map(([r, z]) => new THREE.Vector2(r, z)), 32);
   g.rotateX(Math.PI / 2);
   return new THREE.Mesh(g, calyxMat);
 })();
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
+const calyxRest = { position: calyxMesh.geometry.attributes.position.clone(), normal: calyxMesh.geometry.attributes.normal.clone() };
+const Z_UP = new THREE.Vector3(0, 0, 1);
+/** lay the calyx along the last 13 mm of the stem; above the tip it goes straight on, up the flower's point */
+function bendCalyx(curve) {
+  const { position, normal } = calyxMesh.geometry.attributes, length = curve.getLength();
+  const v = new THREE.Vector3(), at = new THREE.Vector3(), q = new THREE.Quaternion(), rings = new Map();
+  for (let i = 0; i < position.count; i++) {
+    v.fromBufferAttribute(calyxRest.position, i);
+    const z = v.z, key = z.toFixed(4);
+    if (!rings.has(key)) {
+      const u = Math.min(1, 1 + z / length), dir = curve.getTangentAt(u).normalize();
+      at.copy(curve.getPointAt(u)).addScaledVector(dir, Math.max(0, z));
+      rings.set(key, [at.clone(), q.setFromUnitVectors(Z_UP, dir).clone()]);
+    }
+    const [centre, turn] = rings.get(key);
+    v.z = 0;
+    v.applyQuaternion(turn).add(centre);
+    position.setXYZ(i, v.x, v.y, v.z);
+    v.fromBufferAttribute(calyxRest.normal, i).applyQuaternion(turn);
+    normal.setXYZ(i, v.x, v.y, v.z);
+  }
+  position.needsUpdate = normal.needsUpdate = true;
+  calyxMesh.geometry.computeBoundingBox();
+  calyxMesh.geometry.computeBoundingSphere();
+}
 
 // ---------------------------------------------------------------- the posable stem
 // Each pose is the stem's angle from vertical along its length (s from 0 at the case to 1 at the flower).
@@ -743,7 +775,9 @@ const POSE_FN = {
   droop: (s, b) => b * 2.5 * Math.pow(s, 2),
   ship: (s) => (s < 0.38 ? 0 : s < 0.48 ? ((s - 0.38) / 0.1) * (Math.PI / 2) : Math.PI / 2),
 };
-const POSE_DIR = { straight: [1, 0], curve: [1, 0], s: [1, 0], droop: [0.55, -0.83], ship: [0, 1] };
+const STIFF_END = 8;     // mm at the tip that stay straight: the glued solder joints under the calyx
+// the nod goes sideways as the page opens, so the flower does not come down in front of the stem you tap
+const POSE_DIR = { straight: [1, 0], curve: [1, 0], s: [1, 0], droop: [-0.84, -0.55], ship: [0, 1] };
 let stemMesh = null;
 let stemWires = null;
 function buildStem() {
@@ -755,7 +789,7 @@ function buildStem() {
   const p = new THREE.Vector3(8, 3.5, CASE_Z + 22.5);   // out of the stem hole in the top of the neck
   pts.push(p.clone());
   for (let i = 0; i < N; i++) {
-    const a = fn((i + 0.5) / N, b);
+    const a = fn(Math.min(1, (i + 0.5) / N / (1 - STIFF_END / stemLen())), b);
     p.add(new THREE.Vector3(Math.sin(a) * px, Math.sin(a) * py, Math.cos(a)).multiplyScalar(stemLen() / N));
     pts.push(p.clone());
   }
@@ -776,8 +810,9 @@ function buildStem() {
   const tip = curve.getPoint(1);
   const dir = curve.getTangent(1).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  // flower, LED and calyx ride on the end of the stem
-  for (const id of ["flower", "led", "calyx"]) {
+  // the flower and the LED ride on the end of the stem, and the calyx bends along it
+  bendCalyx(curve);
+  for (const id of ["flower", "led"]) {
     const g = parts[id].group.children[0];
     g.position.copy(tip);
     g.quaternion.copy(q);

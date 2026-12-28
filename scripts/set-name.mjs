@@ -22,10 +22,11 @@ export const pages = () => [...new Set([
     .filter(f => /\.(html|js)$/.test(f)).map(f => `${dir}/${f.replaceAll('\\', '/')}`)),
 ])];
 
-/** Swap a name in text, also where a title splits it: Hyphi <strong>Stem</strong>. */
+/** Swap a name in text, also where a title splits it: Hyphi <strong>Stem</strong>, or shows only its last part. */
 export function swap(text, from, to) {
   const split = n => n.replace(/^(\S+) (.+)$/, '$1 <strong>$2</strong>');
-  return text.replaceAll(split(from), split(to)).replaceAll(from, to);
+  const short = n => n.replace(/^(\S+) (.+)$/, '<span class="sr-only">$1 </span>$2');
+  return text.replaceAll(split(from), split(to)).replaceAll(short(from), short(to)).replaceAll(from, to);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

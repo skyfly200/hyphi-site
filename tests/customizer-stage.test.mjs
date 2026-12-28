@@ -152,3 +152,93 @@ test('on a phone, taps on the sheet handle reach all three heights', async () =>
   for (let i = 0; i < 3; i++) { p.$('sheet-toggle').click(); seen.push(['view', 'edit', 'max'].find(x => has(`layout-${x}`))); }
   assert.deepEqual(seen, ['max', 'view', 'edit']);
 });
+
+/** Points along the stem on the screen, with the screen direction across it. */
+function stemOnScreen(p) {
+  const { scene, camera, parts } = p.stage;
+  scene.updateMatrixWorld(true); camera.updateMatrixWorld();
+  const mesh = parts.stem.group.children[0], at = mesh.geometry.attributes.position, ring = 13, rows = at.count / ring, v = new THREE.Vector3();
+  const mid = (i) => {
+    const c = new THREE.Vector3();
+    for (let k = 0; k < ring - 1; k++) c.add(v.fromBufferAttribute(at, i * ring + k));
+    c.divideScalar(ring - 1).applyMatrix4(mesh.matrixWorld).project(camera);
+    return { clientX: ((c.x + 1) / 2) * 1300, clientY: ((1 - c.y) / 2) * 850 };
+  };
+  return [0.15, 0.3, 0.45, 0.6].map((u) => mid(Math.round(u * (rows - 1))));
+}
+const tap = (p, at, o = {}) => { const e = { pointerType: 'touch', ...at, ...o }; pointer(p, 'pointerdown', e); pointer(p, 'pointerup', e); };
+const stemShape = (p) => [...p.stage.parts.stem.group.children[0].geometry.attributes.position.array.slice(-30)].map(n => n.toFixed(2)).join();
+const caseReady = (p) => until(() => p.stage.parts.front.ready && p.stage.parts.clip.ready && p.$('busy').hidden, 'the case', 20000);
+
+test('a tap on or near the stem bends it from every pose, all the way round', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  THREE = p.stage.THREE;
+  await caseReady(p);
+  p.stage.controls.enabled = false;
+  const seen = [];
+  for (let i = 0; i < 6; i++) {
+    await tick(900);                                    // the view settles after a bend
+    const before = stemShape(p);
+    // beside the stem, as a finger lands, and at a different height each time
+    const at = stemOnScreen(p)[i % 4];
+    tap(p, { clientX: at.clientX + (i % 2 ? 18 : -18), clientY: at.clientY });
+    assert.notEqual(stemShape(p), before, `tap ${i + 1} did not bend it`);
+    seen.push(stemShape(p));
+  }
+  assert.equal(new Set(seen).size, 5);
+  assert.equal(seen[5], seen[0], 'five taps go once round the bends');
+});
+
+test('the calyx bends with the stem in every pose and length', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  THREE = p.stage.THREE;
+  await caseReady(p);
+  const bend = p.doc.querySelectorAll('.cz-spot-keys button').find(b => /Bend the stem/.test(b.textContent));
+  for (const len of ['120', '40']) {
+    p.set('len', len, 'input'); await tick(60);
+    for (let i = 0; i < 5; i++) {
+      bend.click(); await tick(20);
+      const stem = p.stage.parts.stem.group.children[0].geometry, calyx = p.stage.parts.calyx.group.children[0].geometry.attributes.position;
+      const { path } = stem.parameters, on = path.getSpacedPoints(600), v = new THREE.Vector3(), tip = path.getPoint(1), up = path.getTangent(1);
+      let out = 0, inside = 9;
+      for (let k = 0; k < calyx.count; k++) {
+        v.fromBufferAttribute(calyx, k);
+        if (v.clone().sub(tip).dot(up) > 0) continue;   // past the tip it is the flower's point
+        const d = Math.min(...on.map(q => q.distanceTo(v)));
+        out = Math.max(out, d); inside = Math.min(inside, d);
+      }
+      assert.ok(out < 2.4 && inside > 1.5, `length ${len}, bend ${i}: ${inside.toFixed(2)} to ${out.toFixed(2)} mm from the middle of the stem`);
+    }
+  }
+});
+
+test('a tap on the flower, on the case or close to it switches the light; one in empty space does nothing', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  THREE = p.stage.THREE;
+  await caseReady(p);
+  p.stage.controls.enabled = false;
+  const light = () => p.$('status-text').textContent;
+  assert.equal(light(), 'Light on');
+  tap(p, spot(p, 'front')); assert.equal(light(), 'Light off', 'the case');
+  tap(p, spot(p, 'flower')); assert.equal(light(), 'Light on', 'the flower');
+  const { scene, camera, parts } = p.stage, v = new THREE.Vector3();
+  scene.updateMatrixWorld(true);
+  let left = null;
+  parts.front.group.traverse(m => { const a = m.geometry?.attributes.position; for (let i = 0; a && i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(camera); const x = ((v.x + 1) / 2) * 1300, y = ((1 - v.y) / 2) * 850; if (!left || x < left.clientX) left = { clientX: x, clientY: y }; } });
+  const shape = stemShape(p);
+  tap(p, { ...left, clientX: left.clientX - 20 }); assert.equal(light(), 'Light off', 'just beside the case');
+  tap(p, { clientX: 5, clientY: 5 }); assert.equal(light(), 'Light off', 'empty space');
+  assert.equal(stemShape(p), shape);
+});
+
+test('the top of each customizer shows the short name, and the specs sit with the order', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const [dir, name, slug] of [['glowflora-clip', 'Stem', 'glow-flora-clip'], ['glowflora-home', 'Planter', 'glow-flora-home'], ['smart-sprout', 'Sprout', 'smart-sprout']]) {
+    const page = readFileSync(new URL(`../customizer/${dir}/index.html`, import.meta.url), 'utf8');
+    assert.ok(page.includes(`aria-controls="product-menu"><span class="sr-only">Hyphi </span>${name}<`), dir);
+    const order = page.slice(page.indexOf('id="sum-h"'), page.indexOf('</section>', page.indexOf('id="sum-h"')));
+    assert.match(order, /<summary>Specs<\/summary>/);
+    assert.ok(order.includes(`href="/products/${slug}/"`), 'a way back to the product page');
+    assert.ok(!page.slice(0, page.indexOf('id="panel"')).includes('CR2032'));
+  }
+});

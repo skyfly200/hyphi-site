@@ -160,3 +160,19 @@ Needs a person: is 8 mm the right height for the clip lever on the real case?
 - Keyboard and screen readers: each clickable part has a button that stays hidden until it takes the focus, with the same words as the hover hint.
 - A click only counts when the pointer moves less than 6 px, so turning the model by drag never clicks a part.
 - Checked: hover hints, clicks, keyboard buttons and the shimmer on all three; the Stem at 390 x 844; no console errors; npm test passes.
+
+## Easier to touch, less text (Dec 27)
+
+Asked for by Skyler after a look at the preview.
+
+- **Touch:** a tap within 34 px of the stem, the clip or the switch counts (12 px for a mouse). The flower and the case also switch the light. The calyx also bends the stem.
+- **Bends:** the nodding bend goes sideways. Before, the flower came down in front of the stem and took the taps. The calyx bends along the stem. The last 8 mm stay straight, as the glued joints do.
+- **Glimmer:** stays on the parts that nobody has used yet. When you tap a part, the edges of the whole product light up for 0.7 s. Neither runs with reduced motion.
+- **Text:** the top shows the logo, the short name (Stem, Sprout, Planter) and if the light is on. The specs and the link to the product page are under the order. All three customizers do this.
+
+To test by hand, on a phone and on a computer:
+
+1. Tap the stem at different heights through all five bends.
+2. Tap the case, the flower and the clip.
+3. Look at the calyx in each bend, at 4 cm and at 12 cm.
+4. Look at the light on the edges after a tap. It is new, and no test has seen the picture.

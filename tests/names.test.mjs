@@ -21,6 +21,8 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
     assert.ok(cell, 'has a new name cell');
     // The new names are also in the HTML, so the table is right without JavaScript.
     if (next) assert.equal(cell, next);
+    // The search description and the link preview name it too.
+    if (next) assert.equal(page.split(`${old} is now ${next}`).length - 1, 2);
     assert.ok(read(`products/${slug}/index.html`).includes('../../names/names.js'));
   });
 }

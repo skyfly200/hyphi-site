@@ -49,7 +49,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const page = `${root}names/index.html`;
   writeFileSync(page, readFileSync(page, 'utf8')
     .replace(new RegExp(`<b[^>]* data-names-new="${slug}">[^<]*`), `<b data-names-new="${slug}">${name}`)
-    .replace(`${product.old} is now ${from}`, `${product.old} is now ${name}`));
+    .replaceAll(`${product.old} is now ${from}`, `${product.old} is now ${name}`));
   const line = p => `{ "old": ${JSON.stringify(p.old)}, "new": ${JSON.stringify(p.new)} }`;
   const { products, ...rest } = names;
   writeFileSync(`${root}names/names.json`, `${JSON.stringify(rest, null, 2).slice(0, -2)},\n  "products": {\n${

@@ -77,16 +77,14 @@ Changed:
 - New "Light top" choice in Customize, saved in the link (`light=`), not in the cart:
   - Double-ended filament: about 40 mm, a tab at each end, curled into a loop (AliExpress, warm, 40 mm).
   - Single-ended filament: 25 mm, both tabs at one end, coiled up (AliExpress "3V LED Same End Filament", 2200 K).
-  - 5 mm animated LED: through-hole, several LEDs inside that light in turn. No order was found for this part, so its colour and pattern are a guess.
   - 5 mm colour-cycling LED: through-hole, slow RGB cycle (SparkFun COM-11450).
-- The two 5 mm LEDs animate when the switch is on. With reduced motion turned on, they hold a steady glow.
+- The color-cycling LED changes color when the switch is on. With reduced motion turned on, it holds a steady glow.
 
 Checked in the cloud: no console errors in 15 views; axe has no violations in all four panels; each light type updates the link, status line and part card; bend and pose changes rebuild the stem wires.
 
 Needs a person:
 - Is the wire bend at the right corner? I drew it over the top corner on the stem side, next to the switch housing.
 - Real lengths and how each light top sits in the flower.
-- The animated 5 mm LED: which part it is and what its pattern looks like.
 - The product page still names only the LED filament. I did not change it.
 
 ## Clip height, tight lead coil, hot glue (Dec 18, later)
@@ -194,3 +192,10 @@ To test by hand, on a phone and on a computer. No test has seen the picture:
 2. Press Take apart, then press the button again in the middle. Do this a few times.
 3. Open each tab and look at the size and the place of the product.
 4. Turn the phone on its side.
+
+## Case logo and light choices (Dec 27, 9:20 PM)
+
+- **White case:** the logo and the name are black now. Before, they were white on white. Every case has a logo in another color, and a test checks it. An old link or design with the white case opens with the black logo.
+- **Cost:** a white case now prints in two colors. That is 27 minutes in place of 20, and it needs a black roll. Black is not confirmed in the Filament Inventory sheet.
+- **Animated LED:** taken out. An old link, design or cart with it goes to the double-ended filament. The 5 mm color-cycling LED is a different part, and it stays.
+- **Next:** the fairy light stamens in its place, and a new model of the single-ended filament.

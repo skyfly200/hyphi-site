@@ -50,7 +50,7 @@ test('numbers are rounded, seeds are trimmed, a bad hex seed has no fingerprint'
 });
 
 test('a cart line keeps its design, at the catalog price, with the charged options', () => {
-  const items = [{ slug: 'glow-flora-clip', qty: 2, options: { color: 'pink', light: 'rgb' }, design: { color: 'red', light: 'chase', bend: '0.5', price: 1 } }];
+  const items = [{ slug: 'glow-flora-clip', qty: 2, options: { color: 'pink', light: 'rgb' }, design: { color: 'red', light: 'single', bend: '0.5', price: 1 } }];
   const [line] = attachDesigns(ctx, priceCart(catalog, items), items);
   assert.equal(line.unitAmount, 3000);
   assert.equal(line.design.settings.color, 'pink');       // what was charged wins
@@ -110,7 +110,7 @@ test('a Stem keeps its case color and length, on the order and on the receipt', 
   assert.match(made.description, /Case color: Black with purple logo .* Stem length: 8 cm$/);
   assert.equal(made.unitAmount, 3000);                        // no case color costs more
   // bought on the product page, or with a length we don't make: the standard one
-  assert.deepEqual([text(cart({}), 'case'), text(cart({}), 'len')], ['White', '12 cm']);
+  assert.deepEqual([text(cart({}), 'case'), text(cart({}), 'len')], ['White with black logo', '12 cm']);
   assert.equal(text(cart({ design: { len: 200 } }), 'len'), '12 cm');
   assert.equal(cleanDesign(ctx, 'glow-flora-clip', { len: 40 }).details.at(-1).text, '4 cm');
 });

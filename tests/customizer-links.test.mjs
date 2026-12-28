@@ -55,6 +55,26 @@ test('choices the shop does not sell fall back, without counting as a change by 
   assert.deepEqual([settings.color, settings.light, settings.topper, settings.finish, touched], ['white', 'double', 'lily', 'glossy', false]);
 });
 
+test('the logo shows on every case, and a design with the old white case or the animated LED still opens', async () => {
+  const light = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const cases = catalog.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'case').choices;
+  for (const c of cases) {
+    const [a, b] = [light(c.swatch), light(c.accent)].sort((x, y) => y - x);
+    assert.ok((a + 0.05) / (b + 0.05) > 2.5, `${c.label}: the logo is hard to see`);
+  }
+  for (const o of [{ hash: '#d=1.red.glossy.c.lily.w.80&m=c' }, { hash: '#color=red&finish=glossy&light=chase' },
+    { disk: newDisk({ 'hyphi-designs-v1': { 'glow-flora-clip': { current: { settings: { color: 'red', finish: 'glossy', light: 'chase', case: 'white' }, touched: true } } } }) }]) {
+    const p = await openCustomizer('glowflora-clip', o);
+    assert.deepEqual([p.$('color').value, p.$('finish').value, p.$('light').value, p.$('case').value], ['red', 'glossy', 'double', 'white']);
+    assert.deepEqual(p.errors, []);
+    for (const c of cases) {
+      p.set('case', c.id);
+      const inlay = p.stage.parts.front.materials, colors = [...inlay].map(m => m.color.getHexString());
+      assert.ok(colors.includes(c.swatch.slice(1)) && colors.includes(c.accent.slice(1)), `${c.label} on the model: ${colors}`);
+    }
+  }
+});
+
 test('hostile links open a working page and save nothing broken', async () => {
   const bad = ['constructor', '__proto__', 'NaN', '', '1e999', '0xzz', '\ud83c', 'x'.repeat(5000), '<img src=x onerror=alert(1)>', '%E0%A4%A'];
   const keys = {

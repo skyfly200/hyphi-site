@@ -54,14 +54,15 @@
           "id": "case",
           "label": "Case color",
           "type": "swatch",
-          "_note": "Body color, then accent: the color of the Hyphi logo and name set into the front. White is the default (Skyler, Dec 23). Skyler said 'or' between the other three, so all are offered until Skyler cuts any. Gray and white are loaded; black and the light purple are not confirmed in the Filament Inventory sheet.",
+          "_note": "Body color, then accent: the color of the Hyphi logo and name set into the front. The logo must show on every case, so the two are never the same color (Skyler, Dec 27). White is the default (Skyler, Dec 23); its logo was white too until Dec 27, and black is our pick. Skyler said 'or' between the other three, so all are offered until Skyler cuts any. Gray and white are loaded; black and the light purple are not confirmed in the Filament Inventory sheet.",
           "choices": [
             {
               "id": "white",
-              "label": "White",
+              "label": "White with black logo",
               "swatch": "#efebe2",
-              "accent": "#efebe2",
-              "delta": 0
+              "accent": "#1c1c22",
+              "delta": 0,
+              "_filament": "black not confirmed"
             },
             {
               "id": "black-purple",
@@ -106,7 +107,6 @@
           "choices": [
             { "id": "double",  "label": "Double-ended filament",    "delta": 0 },
             { "id": "single",  "label": "Single-ended filament",    "delta": 0 },
-            { "id": "chase",   "label": "5 mm animated LED",        "delta": 0 },
             { "id": "rgb",     "label": "5 mm color-cycling LED",   "delta": 0 },
             { "id": "stamens", "label": "Three glowing stamens",    "delta": 1000, "soon": true }
           ]

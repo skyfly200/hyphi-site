@@ -54,10 +54,10 @@ Measured with Bambu Studio 02.09.02 on the A1 Mini, Dec 23, 2026 (sliced, not pr
 | Stem part | Alone | Full plate |
 | --- | --- | --- |
 | Flower sheet, 100 mm | 22 min, 3.2 g | One sheet fills the plate |
-| Case, white | 20 min, 5.3 g | 8 cases: 1 h 39 min, 41.7 g |
+| Case, one color | 20 min, 5.3 g | 8 cases: 1 h 39 min, 41.7 g |
 | Case, two colors | 27 min, 6.7 g | 7 cases: 1 h 43 min, 37.6 g |
 
-The second color of a case is its logo and name, in the first two layers. Thus a plate changes filament 4 times, for 1 case or for 7.
+The second color of a case is its logo and name, in the first two layers. Every case in the shop has two colors, so that the logo shows. Thus a plate changes filament 4 times, for 1 case or for 7.
 
 ## Work across orders
 

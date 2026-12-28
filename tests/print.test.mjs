@@ -54,8 +54,7 @@ test('the finish picks the plate, and an unknown choice waits instead of guessin
 test('the case color sets one or two filaments', () => {
   const box = (c) => jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', ...(c && { case: c }) } })[1];
   assert.deepEqual([undefined, 'white', 'black-purple', 'black-white', 'gray-white'].map(c => [box(c).color, box(c).accent]),
-    [['white', null], ['white', null], ['black', 'purple'], ['black', 'white'], ['gray', 'white']]);
-  assert.equal(box().spec.accent, undefined);
+    [['white', 'black'], ['white', 'black'], ['black', 'purple'], ['black', 'white'], ['gray', 'white']]);
   assert.deepEqual(box('black-purple').spec.accent, { hex: COLORS.purple.hex, parts: ['Logo', 'HYPHI'] });
   assert.equal(jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', case: 'plaid' } })[0].part, 'none');
   assert.equal(testJob(STEM, 'case').accent, null);
@@ -64,8 +63,10 @@ test('the case color sets one or two filaments', () => {
 /** Print jobs as the database returns them. */
 const rowsOf = (list) => list.map((c, n) => ({ id: n + 1, order_item_id: n + 1, order_id: n + 1, piece: 1, product_slug: STEM, run: null, priority: 0, state: 'queued', hold: null, sliced: null, ...jobsFor({ slug: STEM, name: 'Hyphi Stem', choices: { color: 'white', finish: 'textured', ...c } })[c.part === 'flower' ? 0 : 1], ...c.more }));
 
+const PLAIN = { more: { accent: null } };          // a case in one color, as the shop had until Dec 27
+
 test('pieces share a plate only when they fit and match, and the time is shared', () => {
-  const white = rowsOf(Array(9).fill({})), put = (jobs, changes) => { for (const c of changes) Object.assign(jobs.find(j => j.id === c.id), c); return jobs; };
+  const white = rowsOf(Array(9).fill(PLAIN)), put = (jobs, changes) => { for (const c of changes) Object.assign(jobs.find(j => j.id === c.id), c); return jobs; };
   assert.throws(() => combine(white, [1, 2, 3, 4, 5, 6, 7, 8, 9]), /8 fit on one plate/);
   assert.throws(() => combine(rowsOf([{}, { case: 'gray-white' }]), [1, 2]), /same colors/);
   assert.throws(() => combine(rowsOf([{ part: 'flower' }, { part: 'flower' }]), [1, 2]), /same part/);   // one lily fills the plate
@@ -100,7 +101,7 @@ test('two colors take filament from two rolls', () => {
 });
 
 test('batches: fewest changes first, and steps wait for what they need', () => {
-  const f = { part: 'flower' }, jobs = rowsOf([{ ...f, finish: 'glossy' }, f, { case: 'black-purple' }, {}, {}, {}]);
+  const f = { part: 'flower' }, jobs = rowsOf([{ ...f, finish: 'glossy' }, f, { case: 'black-purple' }, PLAIN, PLAIN, PLAIN]);
   const got = printBatches(jobs, [{ color: 'white', grams_left: 500, slot: 2 }]);
   // The oldest order needs the smooth plate. Then the textured plate: white is loaded, black and purple are not.
   assert.deepEqual(got.map(g => [g.title, g.plate, g.color, g.now.length, g.change, g.load.join()]), [
@@ -249,7 +250,7 @@ test('a refund or an order packed from stock takes its prints off the list', { s
 
 test('the helper slices, a person prints, fails, retries and finishes', { skip }, async () => {
   await signIn(); await approveAll(); await order();
-  for (const r of [{ color: 'white', name: 'White', material: 'PLA', grams: 100, slot: 2 }]) assert.equal((await call('print/filaments', r)).status, 200);
+  for (const r of [{ color: 'white', name: 'White', material: 'PLA', grams: 100, slot: 2 }, { color: 'black', name: 'Black', material: 'PLA', grams: 100, slot: 3 }]) assert.equal((await call('print/filaments', r)).status, 200);
   const { key } = await call('print/key', {});
   const config = { site: SITE, key, out: dir() }, opts = { api: shopApi(config, helperFetch), slice: fakeSlice, say: () => {} };
   const ready = await pass(config, opts);
@@ -259,13 +260,13 @@ test('the helper slices, a person prints, fails, retries and finishes', { skip }
   const id = ready[0].id, go = (what, body = {}) => call(`print/jobs/${id}/${what}`, body);
   const job = async () => (await call('print')).jobs.find(j => j.id === id);
   assert.equal((await go('done')).state, 'done');
-  assert.equal((await call('print')).filaments[0].grams_left, 95.5);
+  assert.equal((await call('print')).filaments.find(f => f.color === 'white').grams_left, 95.5);
   assert.equal((await go('again')).state, 'ready');
   assert.equal((await go('start')).state, 'printing');
   assert.equal((await go('cancel')).status, 409);
   assert.equal((await go('fail', { reason: 'Came off the plate' })).state, 'failed');
   assert.deepEqual([(await job()).error, (await job()).print_tries], ['Came off the plate', 1]);
-  assert.equal((await call('print')).filaments[0].grams_left, 91);
+  assert.equal((await call('print')).filaments.find(f => f.color === 'white').grams_left, 91);
   assert.equal((await go('again')).state, 'ready');
   assert.equal((await go('hold')).hold, 'manual');
   assert.equal((await job()).hold, 'manual');

@@ -85,9 +85,9 @@ export const PRODUCTS = {
           contours: cover('Full case, Contours', '8e70afc75be43e8867c64dc79fd4566296330d75ad972b3614a2d6480f6f9877'),
           pebbles: cover('Full case, Pebbles', '46bd500b2d6e6435bf925214c05e4703a1dca19c9b760ffd847e3bccef1594e1'),
         } },
-        // White is one color, logo included. The ids are the shop's `case` option.
+        // The logo never has the color of the case (Skyler, Dec 27). The ids are the shop's `case` option.
         color: { from: 'case', otherwise: 'white', values: { white: 'white', 'black-purple': 'black', 'black-white': 'black', 'gray-white': 'gray' } },
-        accent: { from: 'case', otherwise: 'white', values: { white: null, 'black-purple': 'purple', 'black-white': 'white', 'gray-white': 'white' } },
+        accent: { from: 'case', otherwise: 'white', values: { white: 'black', 'black-purple': 'purple', 'black-white': 'white', 'gray-white': 'white' } },
         accentParts: ['Logo', 'HYPHI'],
         plate: 'textured', material: 'PLA', process: '0.20mm Standard @BBL A1M', settings: {},
         arrange: false,

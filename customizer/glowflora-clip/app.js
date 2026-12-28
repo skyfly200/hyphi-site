@@ -35,18 +35,17 @@ const POSE_BEND = { straight: 0, curve: 0.5, s: 0.55, droop: 0.6, ship: 1 };
 const POSE_CYCLE = ["curve", "s", "droop", "straight", "ship"];
 const nextPose = () => POSE_CYCLE[(POSE_CYCLE.indexOf(state.pose) + 1) % POSE_CYCLE.length];
 const ROOM = 0.6;                 // how bright it is around the Stem: dusk, so the glow and the case both show
-// Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the effect LEDs are 5 mm through-hole parts.
+// Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the color-cycling LED is a 5 mm through-hole part.
 const LIGHTS = [
   { id: "double", label: "Double-ended filament", color: 0xffb35c },
   { id: "single", label: "Single-ended filament", color: 0xff9a3c },
-  { id: "chase", label: "5 mm animated LED", color: 0xffc27a, animated: true },
   { id: "rgb", label: "5 mm color-cycling LED", color: 0xff3030, animated: true },
   { id: "stamens", label: "Three glowing stamens", color: 0xffc98a },
 ];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
 const CASE_FALLBACK = [
-  { id: "white", label: "White", swatch: "#efebe2", accent: "#efebe2" },
+  { id: "white", label: "White with black logo", swatch: "#efebe2", accent: "#1c1c22" },
   { id: "black-purple", label: "Black with purple logo", swatch: "#1c1c22", accent: "#b49cf2" },
   { id: "black-white", label: "Black with white logo", swatch: "#1c1c22", accent: "#efebe2" },
   { id: "gray-white", label: "Gray with white logo", swatch: "#8b8d92", accent: "#efebe2" },
@@ -79,7 +78,7 @@ const state = {
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
 const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len" }, "glow-flora-clip");
-hash.useCompact({ light: { map: { double: "d", single: "s", chase: "c", rgb: "r" } }, topper: { default: "lily" },
+hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) } });
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
@@ -128,7 +127,7 @@ const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.4
 const calyxMat = stemMat.clone();
 const ledMat = new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 });
 const epoxyMat = new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.25, transparent: true, opacity: 0.45, emissive: 0x000000 });
-const dieMats = [0, 1, 2].map(() => new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 }));
+const dieMat = new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 });
 const ledGlueMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.25, transparent: true, opacity: 0.6 });
 const tabMat = new THREE.MeshStandardMaterial({ color: 0xc59a52, roughness: 0.35, metalness: 0.8 });
 const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35, metalness: 0.85 });
@@ -182,7 +181,7 @@ const stage = createStage({
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
-const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, ...dieMats, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -656,13 +655,10 @@ function buildLight() {
     const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), epoxyMat);
     dome.rotation.x = Math.PI / 2; dome.position.z = 11.1;
     lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 6.5), hotGlue(2.4, 2.6));
-    // the tiny chips inside the dome: three for the animated LED, one for the colour cycler
-    const n = L.id === "chase" ? 3 : 1;
-    for (let i = 0; i < n; i++) {
-      const d = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.4), dieMats[i]);
-      d.position.set(n === 1 ? 0 : (i - 1) * 1.1, 0, n === 1 ? 7.6 : 7.2 + i * 1.3);
-      lightBody.add(d);
-    }
+    // the tiny chip inside the dome
+    const die = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.4), dieMat);
+    die.position.set(0, 0, 7.6);
+    lightBody.add(die);
   }
   joints = lightBody.children.filter((m) => m.userData.joint);
   markDirty();
@@ -813,37 +809,25 @@ const baseLights = [];
 scene.traverse((o) => { if (o.isLight && !o.isPointLight) baseLights.push([o, o.intensity]); });
 const BLACK = new THREE.Color(0);
 const hsl = new THREE.Color();
-// The colour and level of the light right now. The animated parts change these every frame.
+// The colour of the light right now. The color-cycling LED changes it every frame.
 function lightNow(t) {
   const L = lightOf();
   const base = new THREE.Color(L.color);
-  const still = reduceMotion.matches || !state.power;
-  if (L.id === "rgb") {
-    if (still) return { color: base, level: 1, dies: [1, 0, 0] };
-    hsl.setHSL(((t / 1000) / 15) % 1, 1, 0.5);   // slow cycle: about 15 s round the colour wheel
-    return { color: hsl.clone(), level: 1, dies: [1, 0, 0] };
-  }
-  if (L.id === "chase") {
-    if (still) return { color: base, level: 1, dies: [1, 1, 1] };
-    const step = (t / 1000) * 3;                 // three chips, about a third of a second each
-    const dies = [0, 1, 2].map((i) => { const d = ((step - i) % 3 + 3) % 3; return d < 1 ? 1 - d * 0.6 : 0.08; });
-    return { color: base, level: 0.55 + 0.45 * Math.max(...dies), dies };
-  }
-  return { color: base, level: 1, dies: [0, 0, 0] };
+  if (L.id !== "rgb" || reduceMotion.matches || !state.power) return base;
+  return hsl.setHSL(((t / 1000) / 15) % 1, 1, 0.5).clone();      // slow cycle: about 15 s round the colour wheel
 }
 function paintGlow(t = performance.now()) {
   const on = state.power;
-  const { color, level, dies } = lightNow(t);
-  const k = on ? level : 0;
+  const color = lightNow(t);
   // the thin print glows in its own colour, tinted by the light
   const tint = new THREE.Color(swatch()).lerp(color, 0.5);
-  petalMat.emissive.copy(tint).multiplyScalar(on ? (0.1 + 0.3 * (1 - ROOM)) * k : 0);
-  ledMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 2.2 * k : 0);
-  epoxyMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 0.5 * k : 0);
-  dieMats.forEach((m, i) => m.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 4 * dies[i] : 0));
-  glowLight.intensity = on ? 900 * k : 0;
+  petalMat.emissive.copy(tint).multiplyScalar(on ? 0.1 + 0.3 * (1 - ROOM) : 0);
+  ledMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 2.2 : 0);
+  epoxyMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 0.5 : 0);
+  dieMat.emissive.copy(on ? color : BLACK).multiplyScalar(on ? 4 : 0);
+  glowLight.intensity = on ? 900 : 0;
   glowLight.color.copy(tint);
-  glowSprite.material.color.copy(on ? tint : BLACK).multiplyScalar(on ? (0.35 + 0.5 * (1 - ROOM)) * k : 0);
+  glowSprite.material.color.copy(on ? tint : BLACK).multiplyScalar(on ? 0.35 + 0.5 * (1 - ROOM) : 0);
   markDirty();
 }
 function applyGlow() {

@@ -48,10 +48,10 @@ export default function samplePrint(orders) {
   const white = jobs.find(j => j.part === 'flower' && j.color === 'white' && j.state === 'queued');
   if (white) Object.assign(white, { state: 'ready', hold: null, sliced: { layers: 2, slicer: 'BambuStudio 02.09.02.62', warnings: [] } });
   // And one plate with two cases is sliced.
-  const pair = jobs.filter(j => j.part === 'case' && j.color === 'white' && !j.accent && j.state === 'queued').slice(0, 2);
+  const pair = jobs.filter(j => j.part === 'case' && j.color === 'white' && j.state === 'queued').slice(0, 2);
   if (pair.length === 2) {
     save(combine(jobs, pair.map(j => j.id)));
-    for (const j of pair) Object.assign(j, { state: 'ready', hold: null, sliced: { layers: 41, slicer: 'BambuStudio 02.09.02.62', warnings: [], plate: { seconds: 1804, grams: 10.5 } } });
+    for (const j of pair) Object.assign(j, { state: 'ready', hold: null, sliced: { layers: 41, slicer: 'BambuStudio 02.09.02.62', warnings: [], plate: { seconds: 2397, grams: 11.9 } } });
   }
 
   function run(name, body) {

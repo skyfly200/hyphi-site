@@ -19,8 +19,8 @@
 //
 // Enable these events on the webhook endpoint in Stripe (test mode first).
 // Without DATABASE_URL, payments still settle and paid orders are only logged.
-import catalog from '../../products/catalog.json';
-import schema from '../../products/design-schema.json';
+import catalog from '../../products/catalog.json' with { type: 'json' };
+import schema from '../../products/design-schema.json' with { type: 'json' };
 import { db } from './lib/db.mjs';
 import { brevoConfig } from './lib/brevo.mjs';
 import { processWebhook } from './lib/webhook.mjs';

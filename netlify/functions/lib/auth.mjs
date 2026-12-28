@@ -74,24 +74,25 @@ async function startSession(db, userId) {
   return token;
 }
 
-/** Returns { token, email } or throws an error with a status and a message for the page. */
+const REFUSED = `Wrong email or password. After ${MAX_FAILS} wrong tries, sign-in rests for ${LOCK_MINUTES} minutes.`;
+
+/**
+ * Returns { token, email } or throws an error with a status and a message for the page.
+ * Every try is counted before the password is checked, so tries sent at the
+ * same moment can't slip past the limit. A good password clears the count. The
+ * answer is the same for an unknown email, a wrong password and a locked account.
+ */
 export async function signIn(db, { email, password }) {
   const addr = normalizeEmail(email);
   const [user] = addr ? await db.query(
-    `SELECT id, email, password_hash, locked_until > now() AS locked FROM admin_users WHERE email = $1`, [addr]) : [];
+    `UPDATE admin_users SET
+       locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(mins => $3) END,
+       failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END
+     WHERE email = $1 AND (locked_until IS NULL OR locked_until <= now())
+     RETURNING id, email, password_hash`, [addr, MAX_FAILS, LOCK_MINUTES]) : [];
   const stored = user && user.password_hash !== NO_PASSWORD ? user.password_hash : await dummyHash();
   const ok = await checkPassword(password ?? '', stored);
-  if (user?.locked) throw fail(`Too many wrong passwords. Try again in ${LOCK_MINUTES} minutes.`, 429);
-  if (!user || !ok) {
-    if (user) {
-      await db.query(
-        `UPDATE admin_users SET
-           locked_until = CASE WHEN failed_logins + 1 >= $2 THEN now() + make_interval(mins => $3) END,
-           failed_logins = CASE WHEN failed_logins + 1 >= $2 THEN 0 ELSE failed_logins + 1 END
-         WHERE id = $1`, [user.id, MAX_FAILS, LOCK_MINUTES]);
-    }
-    throw fail('Wrong email or password.', 401);
-  }
+  if (!user || !ok) throw fail(REFUSED, 401);
   return { token: await startSession(db, user.id), email: user.email };
 }
 

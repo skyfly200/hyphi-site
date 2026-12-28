@@ -5,8 +5,8 @@
 // Nothing about the visitor is stored: no address, no cookie, no account.
 //
 // Saving is never in the visitor's way: the pages don't wait for the answer.
-import catalog from '../../products/catalog.json';
-import schema from '../../products/design-schema.json';
+import catalog from '../../products/catalog.json' with { type: 'json' };
+import schema from '../../products/design-schema.json' with { type: 'json' };
 import { db } from './lib/db.mjs';
 import { cleanDesign, saveDesign } from './lib/designs.mjs';
 import { json, readBody } from './lib/http.mjs';

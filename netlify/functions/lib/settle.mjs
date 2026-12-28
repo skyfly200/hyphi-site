@@ -13,7 +13,8 @@
 // It runs from the Stripe webhook and from the success page (/api/order-status),
 // whichever comes first. It is safe to run twice: it reads the PaymentIntent's
 // state first, and if a capture or cancel races with another call, it reads
-// the state again. If neither ever runs, the card hold simply expires after
+// the state again. A hold that is still there after that is an error, so the
+// webhook answers 500 and Stripe tries again. If neither ever runs, the card hold simply expires after
 // about 7 days and nothing is charged.
 import { stripeRequest } from './stripe.mjs';
 
@@ -88,6 +89,9 @@ export async function settle(key, sessionId) {
     // Most likely another call settled it a moment ago. Read it again.
     console.warn('[settle] capture/cancel failed, re-reading', session.id, err?.message);
     const fresh = await stripeRequest(key, 'GET', `/payment_intents/${pi.id}`);
+    // Still only a hold: Stripe was busy or down, or another call holds the lock.
+    // Say so, so the webhook answers 500 and Stripe sends the event again.
+    if (fresh.status === 'requires_capture') throw Object.assign(err, { unsettled: true });
     return { state: STATE_BY_PI[fresh.status] ?? 'pending', reason: fresh.status === 'canceled' ? shipping : undefined, session };
   }
 }

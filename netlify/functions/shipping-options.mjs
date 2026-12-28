@@ -11,7 +11,7 @@
 // placeholder rate can never be paid; the buyer sees an error and starts over.
 // If this endpoint never runs at all (script blocked, network drop), the
 // capture step in lib/settle.mjs releases the card hold instead.
-import catalog from '../../products/catalog.json';
+import catalog from '../../products/catalog.json' with { type: 'json' };
 import { priceLine, checkKey } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
 import { easypostRates, easypostErrorCode } from './lib/easypost.mjs';

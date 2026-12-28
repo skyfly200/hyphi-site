@@ -24,7 +24,17 @@ test('one parcel: weights add up, biggest box wins', () => {
   assert.equal(p.weight, Math.ceil(pkg + 2 * clip().product.ship.weightOz + sprout().product.ship.weightOz));
   const boxes = [clip().product.ship, sprout().product.ship].map((s) => [s.lengthIn, s.widthIn, s.heightIn]);
   const biggest = boxes.reduce((a, b) => (b[0] * b[1] * b[2] > a[0] * a[1] * a[2] ? b : a));
-  assert.deepEqual([p.length, p.width, p.height], biggest);
+  assert.ok(p.length * p.width * p.height >= biggest[0] * biggest[1] * biggest[2]);
+  assert.deepEqual((({ length, width, height }) => [length, width, height])(parcelFor(catalog, [clip(1)])), boxes[0]);
+});
+
+test('one parcel: several pieces get a box with room for all of them', () => {
+  const s = clip().product.ship, one = s.lengthIn * s.widthIn * s.heightIn;
+  for (const n of [2, 3, 7, 10]) {
+    const p = parcelFor(catalog, [clip(n)]);
+    assert.ok(p.length * p.width * p.height >= n * one, `${n} pieces`);
+    assert.ok(p.length <= 24, `${n} pieces: ${p.length} in is not a long tube`);
+  }
 });
 
 test('customs lines carry line totals and no certification', () => {

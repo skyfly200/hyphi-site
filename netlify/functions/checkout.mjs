@@ -1,4 +1,4 @@
-// POST /api/checkout  { items: [{ slug, qty, options, design? }], newsletter? }  ->  { clientSecret, publishableKey }
+// POST /api/checkout  { items: [{ slug, qty, options, design? }], newsletter?, previous? }  ->  { clientSecret, publishableKey }
 //
 // Creates a Stripe Checkout Session for the embedded form on /checkout/.
 // Prices come from products/catalog.json, never from the request. Live keys
@@ -24,21 +24,35 @@
 // sees how many are left. If the database can't be read the check is skipped
 // and the sale goes through (logged), as with the pending order row.
 //
+// `previous` is the checkout this browser tab opened before (a reload, "Try
+// again"). It is closed first, so one shopper never holds the same stock twice.
+//
 // Errors reply { error, code } with code closed | unavailable | cart | sold_out | bad_request.
-import catalog from '../../products/catalog.json';
-import schema from '../../products/design-schema.json';
+import catalog from '../../products/catalog.json' with { type: 'json' };
+import schema from '../../products/design-schema.json' with { type: 'json' };
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
 import { checkoutParams } from './lib/session.mjs';
 import { isTaxSetupError } from './lib/tax.mjs';
 import { db } from './lib/db.mjs';
-import { createPendingOrder } from './lib/orders.mjs';
-import { attachDesigns } from './lib/designs.mjs';
+import { createPendingOrder, markCancelled } from './lib/orders.mjs';
+import { attachDesigns, designProblem } from './lib/designs.mjs';
 import { batchState, checkLines, batchMessage } from './lib/batches.mjs';
 
 const CLOSED = 'Checkout is not available right now. Please try again later.';
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+/** Close an earlier checkout of the same shopper. One that was paid stays as it is. */
+async function closePrevious(id) {
+  if (!/^cs_(test|live)_[A-Za-z0-9]+$/.test(String(id ?? ''))) return;
+  try {
+    await stripeRequest(process.env.STRIPE_SECRET_KEY, 'POST', `/checkout/sessions/${id}/expire`);
+    if (process.env.DATABASE_URL) await markCancelled(db(), id, 'opened checkout again');
+  } catch (err) {
+    console.log('[checkout] earlier checkout left as it is', err?.status ?? err?.name);
+  }
+}
 
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed', code: 'bad_request' }, 405);
@@ -55,15 +69,23 @@ export default async (req) => {
     return json({ error: CLOSED, code: 'closed' }, 503);
   }
 
-  let lines, newsletter;
+  let lines, newsletter, previous;
   try {
     const body = await req.json();
-    lines = attachDesigns({ catalog, schema }, priceCart(catalog, body?.items), body.items);
+    lines = priceCart(catalog, body?.items);
+    lines.forEach((l, i) => {
+      const problem = designProblem({ catalog, schema }, l.product.slug, body.items[i].design, l.options);
+      if (problem) throw new CartError(problem);
+    });
+    lines = attachDesigns({ catalog, schema }, lines, body.items);
+    previous = body.previous;
     newsletter = body?.newsletter === true;
   } catch (err) {
     if (err instanceof CartError) return json({ error: err.message, code: 'cart' }, 400);
     return json({ error: 'Something went wrong reading your cart. Please try again.', code: 'bad_request' }, 400);
   }
+
+  await closePrevious(previous);
 
   if (process.env.DATABASE_URL) {
     try {
@@ -99,4 +121,6 @@ export default async (req) => {
   }
 };
 
-export const config = { path: '/api/checkout' };
+// Netlify answers 429 past this, before the function runs. The free plan allows
+// two such rules in a project: this one and the one in subscribe.mjs.
+export const config = { path: '/api/checkout', rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ['ip', 'domain'] } };

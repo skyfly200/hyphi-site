@@ -10,6 +10,12 @@ import { isIP } from 'node:net';
 export const SOURCES = new Set(['site', 'footer', 'product', 'checkout', 'instagram', 'event', 'import']);
 export const RESEND_MINUTES = 10;
 export const TOKEN_DAYS = 7;
+// Each new address costs one email, and Brevo's free plan sends 300 a day,
+// order confirmations included. A shared connection (a market, a dorm) still
+// gets a whole group through.
+export const PER_IP_HOUR = 20;
+export const PER_DAY = 150;
+const MAX_INTERESTS = 20;
 
 const EMAIL = /^[^\s@"<>()[\]\\,;:]{1,64}@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
@@ -37,7 +43,11 @@ const cleanList = (xs, max = 10) => [...new Set((Array.isArray(xs) ? xs : [xs]).
  *   already    already confirmed (interests are merged); nothing to send
  *   suppressed address bounced; never email it
  * The caller answers the visitor the same way in every case, so the form
- * never reveals who is on the list.
+ * never reveals who is on the list. Past PER_IP_HOUR or PER_DAY it throws an
+ * error with status 429, whatever the address.
+ *
+ * Someone who unsubscribed stays unsubscribed until they click the new link:
+ * anyone can type an address into the form.
  */
 export async function requestSubscription(db, { email, source = 'site', interests = [], ip, ua }) {
   const addr = normalizeEmail(email);
@@ -45,25 +55,30 @@ export async function requestSubscription(db, { email, source = 'site', interest
   const src = SOURCES.has(source) ? source : 'site';
   const ints = cleanList(interests);
   const { token, hash } = newToken();
+  const from = cleanIp(ip);
+
+  const [sent] = await db.query(
+    `SELECT count(*)::int AS day, (count(*) FILTER (WHERE consent_ip = $1::inet AND confirm_sent_at > now() - interval '1 hour'))::int AS ip
+     FROM subscribers WHERE confirm_sent_at > now() - interval '1 day'`, [from]);
+  if (sent.ip >= PER_IP_HOUR) throw Object.assign(new Error('Too many sign-ups from this connection. Please try again in an hour.'), { status: 429 });
+  if (sent.day >= PER_DAY) throw Object.assign(new Error('Sign-ups are very busy today. Please try again tomorrow.'), { status: 429 });
 
   const [row] = await db.query(
     `INSERT INTO subscribers (email, source, interests, consent_at, consent_ip, consent_ua, confirm_token_hash, confirm_sent_at)
      VALUES ($1, $2, $3, now(), $4, $5, decode($6, 'hex'), now())
      ON CONFLICT (email) DO UPDATE SET
-       status = 'pending',
-       interests = ARRAY(SELECT DISTINCT unnest(subscribers.interests || EXCLUDED.interests)),
+       interests = (ARRAY(SELECT DISTINCT unnest(subscribers.interests || EXCLUDED.interests)))[1:${MAX_INTERESTS}],
        consent_at = now(), consent_ip = EXCLUDED.consent_ip, consent_ua = EXCLUDED.consent_ua,
-       confirm_token_hash = EXCLUDED.confirm_token_hash, confirm_sent_at = now(),
-       unsubscribed_at = NULL
+       confirm_token_hash = EXCLUDED.confirm_token_hash, confirm_sent_at = now()
      WHERE subscribers.status IN ('pending', 'unsubscribed')
        AND (subscribers.confirm_sent_at IS NULL OR subscribers.confirm_sent_at < now() - make_interval(mins => $7))
      RETURNING id, status`,
-    [addr, src, ints, cleanIp(ip), ua ? String(ua).slice(0, 300) : null, hash, RESEND_MINUTES]);
+    [addr, src, ints, from, ua ? String(ua).slice(0, 300) : null, hash, RESEND_MINUTES]);
   if (row) return { action: 'send', token, subscriber: row };
 
   // The upsert was skipped: find out why. Confirmed people still get new interests merged.
   const [cur] = await db.query(
-    `UPDATE subscribers SET interests = ARRAY(SELECT DISTINCT unnest(interests || $2::text[]))
+    `UPDATE subscribers SET interests = (ARRAY(SELECT DISTINCT unnest(interests || $2::text[])))[1:${MAX_INTERESTS}]
      WHERE email = $1 RETURNING id, status, interests`, [addr, ints]);
   if (!cur) throw new Error('subscriber vanished');
   if (cur.status === 'confirmed') return { action: 'already', subscriber: cur };
@@ -80,16 +95,16 @@ export async function confirmToken(db, token) {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(String(token ?? ''))) return { state: 'invalid' };
   const hash = hashToken(token);
   const [done] = await db.query(
-    `UPDATE subscribers SET status = 'confirmed', confirmed_at = now(),
+    `UPDATE subscribers SET status = 'confirmed', confirmed_at = now(), unsubscribed_at = NULL,
        tags = ARRAY(SELECT DISTINCT unnest(tags || '{subscriber}'::text[]))
-     WHERE confirm_token_hash = decode($1, 'hex') AND status = 'pending'
+     WHERE confirm_token_hash = decode($1, 'hex') AND status IN ('pending', 'unsubscribed')
        AND confirm_sent_at > now() - make_interval(days => $2)
      RETURNING *`, [hash, TOKEN_DAYS]);
   if (done) return { state: 'confirmed', subscriber: done };
   const [cur] = await db.query(`SELECT id, status FROM subscribers WHERE confirm_token_hash = decode($1, 'hex')`, [hash]);
   if (!cur) return { state: 'invalid' };
   if (cur.status === 'confirmed') return { state: 'already' };
-  if (cur.status === 'pending') return { state: 'expired' };
+  if (cur.status === 'pending' || cur.status === 'unsubscribed') return { state: 'expired' };
   return { state: 'invalid' };
 }
 
@@ -140,24 +155,28 @@ const BREVO_STATUS = { unsubscribe: 'unsubscribed', unsubscribed: 'unsubscribed'
 /** Key that makes a Brevo event idempotent (Brevo sends no event id). */
 export const brevoEventKey = (ev) => [ev.event, String(ev.email ?? '').toLowerCase(), ev.ts_event ?? ev.date_event ?? '', ev.camp_id ?? ev['message-id'] ?? ''].join(':');
 
-/** Apply one Brevo webhook event. Returns 'duplicate' | 'applied' | 'recorded'. */
+/**
+ * Apply one Brevo webhook event. Returns 'duplicate' | 'applied' | 'recorded'.
+ * The event and what it changes are one statement, so an event is never on
+ * record without its effect: if the database fails, Brevo's retry does both.
+ */
 export async function applyBrevoEvent(db, ev) {
   const email = normalizeEmail(ev.email);
-  const [fresh] = await db.query(
-    `INSERT INTO brevo_events (event_key, event, email, payload) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (event_key) DO NOTHING RETURNING id`, [brevoEventKey(ev), String(ev.event), email, ev]);
-  if (!fresh) return 'duplicate';
-  const status = BREVO_STATUS[ev.event];
-  if (!status || !email) return 'recorded';
-  if (status === 'bounced') {
-    await db.query(`UPDATE subscribers SET status = 'bounced' WHERE email = $1 AND status <> 'erased'`, [email]);
+  const status = email ? BREVO_STATUS[ev.event] : null;
+  const change = {
     // A bounced buyer who never signed up still needs a row, so no path emails them again.
-    await db.query(`INSERT INTO subscribers (email, status, source) VALUES ($1, 'bounced', 'import') ON CONFLICT (email) DO NOTHING`, [email]);
-  } else {
-    await db.query(`UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = now()
-                    WHERE email = $1 AND status IN ('pending', 'confirmed')`, [email]);
-  }
-  return 'applied';
+    bounced: `, change AS (INSERT INTO subscribers (email, status, source) SELECT ev.email, 'bounced', 'import' FROM ev
+                ON CONFLICT (email) DO UPDATE SET status = 'bounced' WHERE subscribers.status <> 'erased')`,
+    // The token goes too, so an old confirm link can't undo this.
+    unsubscribed: `, change AS (UPDATE subscribers s SET status = 'unsubscribed', unsubscribed_at = now(), confirm_token_hash = NULL
+                FROM ev WHERE s.email = ev.email AND s.status IN ('pending', 'confirmed'))`,
+  }[status] ?? '';
+  const [fresh] = await db.query(
+    `WITH ev AS (INSERT INTO brevo_events (event_key, event, email, payload) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (event_key) DO NOTHING RETURNING id, email)${change}
+     SELECT id FROM ev`, [brevoEventKey(ev), String(ev.event), email, ev]);
+  if (!fresh) return 'duplicate';
+  return status ? 'applied' : 'recorded';
 }
 
 /** Unsubscribe by address, from our own page. Returns the row if it changed, else null. */
@@ -174,6 +193,7 @@ export async function eraseSubscriber(db, email) {
     `UPDATE subscribers SET email = 'erased-' || id || '@erased.invalid', status = 'erased', erased_at = now(),
        interests = '{}', tags = '{}', consent_ip = NULL, consent_ua = NULL, confirm_token_hash = NULL, brevo_contact_id = NULL
      WHERE email = $1 RETURNING id`, [normalizeEmail(email)]);
+  await db.query('DELETE FROM brevo_events WHERE email = $1', [normalizeEmail(email)]);
   return row ?? null;
 }
 

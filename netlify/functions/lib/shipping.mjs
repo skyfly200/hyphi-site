@@ -2,20 +2,41 @@
 // orders leaving the US), and EasyPost rates into Stripe shipping_options.
 // Everything here is pure so it can be tested without network calls.
 
-/** One parcel for the whole order: summed weight, largest box. */
 import { TAX_BEHAVIOR, taxCode } from './tax.mjs';
+
+/** The smallest box (by surface) that holds `n` of `box` side by side. */
+function boxFor(n, box) {
+  let best = null;
+  for (let a = 1; a <= n; a++) for (let b = 1; b <= Math.ceil(n / a); b++) {
+    const c = Math.ceil(n / (a * b));
+    const [l, w, h] = [box.length * a, box.width * b, box.height * c];
+    const size = l * w + w * h + l * h;
+    if (!best || size < best.size) best = { size, dims: [l, w, h].sort((x, y) => y - x) };
+  }
+  const [length, width, height] = best.dims;
+  return { length, width, height };
+}
+
+/**
+ * One parcel for the whole order: summed weight, and a box with room for every
+ * piece. A piece's catalog size is its own packed size, so several take
+ * several times the room. That is an estimate until a real multi-pack is tried.
+ */
 export function parcelFor(catalog, lines) {
   let weight = catalog.shipping?.packaging?.weightOz ?? 0;
+  let volume = 0;
   let box = { length: 0, width: 0, height: 0 };
   for (const { product, qty } of lines) {
     const s = product.ship;
     if (!s) throw new Error(`No shipping size for ${product.slug}`);
     weight += s.weightOz * qty;
+    volume += s.lengthIn * s.widthIn * s.heightIn * qty;
     if (s.lengthIn * s.widthIn * s.heightIn > box.length * box.width * box.height) {
       box = { length: s.lengthIn, width: s.widthIn, height: s.heightIn };
     }
   }
-  return { weight: Math.max(1, Math.ceil(weight)), ...box };
+  const n = Math.ceil(volume / (box.length * box.width * box.height));
+  return { weight: Math.max(1, Math.ceil(weight)), ...(n > 1 ? boxFor(n, box) : box) };
 }
 
 /**

@@ -4,7 +4,7 @@
 // says which products are sold out, never how many are left (Skyler, Dec 18:
 // batch sizes stay private). No database, or a database error, answers an
 // empty list: checkout still enforces the cap on its own.
-import catalog from '../../products/catalog.json';
+import catalog from '../../products/catalog.json' with { type: 'json' };
 import { db } from './lib/db.mjs';
 import { batchState, soldOutSlugs } from './lib/batches.mjs';
 import { checkKey } from './lib/pricing.mjs';

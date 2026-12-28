@@ -30,7 +30,7 @@ const STUDIO = WIN ? 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe'
 export function fileName(job, labels) {
   const colors = [job.color, job.accent].map(c => labels.colors[c]?.name).filter(Boolean).join(' and ');
   const words = [`${job.title}${job.count > 1 ? ` x${job.count}` : ''}`, colors, labels.plates[job.plate]].filter(Boolean).join(', ');
-  return `${String(job.id).padStart(4, '0')} ${words.replace(/[^\w ,.-]/g, '')}.gcode.3mf`;
+  return `${String(Number(job.id)).padStart(4, '0')} ${words.replace(/[^\w ,.-]/g, '')}.gcode.3mf`;
 }
 const idOf = (name) => Number(name.match(/^(\d+) .*\.gcode\.3mf$/)?.[1] ?? NaN);
 

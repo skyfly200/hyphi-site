@@ -91,6 +91,7 @@ export function createDb(url, opt = {}) {
         ...extraHeaders,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return res.json();
     if (res.status === 400) {

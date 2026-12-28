@@ -52,7 +52,14 @@ export function priceLine(catalog, item) {
 export function priceCart(catalog, items) {
   if (!Array.isArray(items) || items.length === 0) throw new CartError('Cart is empty');
   if (items.length > 20) throw new CartError('Too many cart lines');
-  return items.map(item => priceLine(catalog, item));
+  const lines = items.map(item => priceLine(catalog, item));
+  // The limit is per product, however many designs of it are in the cart.
+  for (const { product } of lines) {
+    const total = lines.reduce((n, l) => n + (l.product === product ? l.qty : 0), 0);
+    const max = product.maxQty ?? 10;
+    if (total > max) throw new CartError(`One order can hold up to ${max} of ${product.name}`);
+  }
+  return lines;
 }
 
 /**

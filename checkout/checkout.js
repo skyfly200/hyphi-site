@@ -67,6 +67,11 @@
 
   // Storage can be blocked (then every read throws) or hold something damaged.
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  // This tab's own open checkout, so a reload closes it instead of opening a second one.
+  const OPEN_KEY = 'hyphi-open-checkout';
+  const lastCheckout = () => { try { return sessionStorage.getItem(OPEN_KEY) ?? undefined; } catch { return undefined; } };
+  const rememberCheckout = (secret) => { try { sessionStorage.setItem(OPEN_KEY, String(secret).split('_secret_')[0]); } catch { /* blocked: the old one runs out by itself */ } };
+
   const readCart = () => {
     try {
       const lines = JSON.parse(stored(CART_KEY));
@@ -120,7 +125,7 @@
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ items, newsletter: stored('hyphi-newsletter-optin') === 'yes' }),
+        body: JSON.stringify({ items, newsletter: stored('hyphi-newsletter-optin') === 'yes', previous: lastCheckout() }),
       });
       data = await res.json().catch(() => ({}));
       if (!res.ok || !data.clientSecret) {
@@ -134,6 +139,7 @@
       return stopCheckout(MSG.offline);
     }
 
+    rememberCheckout(data.clientSecret);
     let checkout, form;
     try {
       const stripe = Stripe(data.publishableKey);

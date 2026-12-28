@@ -12,12 +12,14 @@ export const siteUrl = (env, origin) => String(env.SITE_URL || origin || '').rep
 export async function subscribe({ db, brevo, env, origin, fetch }, input) {
   const r = await requestSubscription(db, input);
   if (r.action !== 'send') return r.action;
+  // Without an email there is no link to click, so the wait before the next one must not start.
+  const again = () => db.query(`UPDATE subscribers SET confirm_sent_at = NULL WHERE id = $1`, [r.subscriber.id]);
   const confirmUrl = `${siteUrl(env, origin)}/subscribe/confirm/?token=${r.token}`;
   try {
-    await sendEmail(brevo, { to: input.email.trim().toLowerCase(), email: confirmEmail({ confirmUrl }, env), tags: ['double-opt-in'] }, fetch);
+    const res = await sendEmail(brevo, { to: input.email.trim().toLowerCase(), email: confirmEmail({ confirmUrl }, env), tags: ['double-opt-in'] }, fetch);
+    if (res.skipped) { await again(); return 'skipped'; }
   } catch (err) {
-    // Let them try again right away instead of waiting out the resend throttle.
-    await db.query(`UPDATE subscribers SET confirm_sent_at = NULL WHERE id = $1`, [r.subscriber.id]);
+    await again();
     throw err;
   }
   return 'send';
@@ -118,6 +120,8 @@ export async function recordPaid({ db, brevo, env, origin, fetch, catalog, schem
 
   // The confirmation claim also gates the newsletter step, so it runs once
   // per order even when /api/order-status marked the order paid first.
+  // A refund can be in before the order is: nothing to confirm then.
+  if (order.status === 'refunded') return { order, newlyPaid };
   if (!order.email || !(await claimEmail(db, order.id, 'confirmation_email_at'))) return { order, newlyPaid };
 
   if (!(await mayEmail(db, order.email, 'transactional'))) {
@@ -125,10 +129,12 @@ export async function recordPaid({ db, brevo, env, origin, fetch, catalog, schem
   } else {
     try {
       const items = await orderItems(db, order.id);
-      await sendEmail(brevo, {
+      const res = await sendEmail(brevo, {
         to: order.email, email: orderConfirmation({ order, items, siteUrl: siteUrl(env, origin) }, env),
         tags: ['order-confirmation'], idempotencyKey: `order-confirmation-${order.id}`,
       }, fetch);
+      // Email is not set up: the record must not say one was sent.
+      if (res.skipped) await releaseEmail(db, order.id, 'confirmation_email_at');
     } catch (err) {
       await releaseEmail(db, order.id, 'confirmation_email_at');
       throw err;
@@ -167,6 +173,7 @@ export async function ship({ db, brevo, env, fetch }, id, { carrier, number, res
           tags: ['order-shipped'], idempotencyKey: `order-shipped-${id}-${number}`,
         }, fetch);
         emailed = !res.skipped;
+        if (res.skipped) await releaseEmail(db, id, 'shipping_email_at');
       } catch (err) {
         await releaseEmail(db, id, 'shipping_email_at');
         throw err;

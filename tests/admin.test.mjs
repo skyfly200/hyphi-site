@@ -102,10 +102,18 @@ test('five wrong passwords lock the account for a while', { skip }, async () => 
   await signedIn();
   const tryIt = async (password, email = 'me@example.com') => (await call('session', { method: 'POST', body: { email, password } })).status;
   for (let i = 0; i < MAX_FAILS; i++) assert.equal(await tryIt('wrong'), 401);
-  assert.equal(await tryIt(PASS), 429);
+  assert.equal(await tryIt(PASS), 401, 'locked, and the answer does not say so');
   await db.query(`UPDATE admin_users SET locked_until = now() - interval '1 minute'`);
   assert.equal(await tryIt(PASS), 200);
   assert.equal(await tryIt(PASS, 'who@example.com'), 401);
+});
+
+test('tries sent at the same moment do not get past the lock', { skip }, async () => {
+  await signedIn();
+  const send = (password) => call('session', { method: 'POST', body: { email: 'me@example.com', password } });
+  const answers = await Promise.all([...Array.from({ length: 20 }, (_, i) => send(`guess ${i}`)), send(PASS)]);
+  assert.ok(answers.every(r => r.status === 401), 'the right password came after five wrong ones');
+  assert.equal((await db.query('SELECT locked_until > now() AS locked FROM admin_users'))[0].locked, true);
 });
 
 // A catalog where Hyphi Sprout takes pre-orders; the real one stays "coming soon".

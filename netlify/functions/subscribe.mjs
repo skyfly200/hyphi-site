@@ -25,6 +25,12 @@ async function handle(req, context, json) {
     console.error('[subscribe] DATABASE_URL is not set');
     return json({ error: 'Sign-up is not available right now. Please try again later.' }, 503);
   }
+  // No email, no confirm link: say so instead of "check your inbox".
+  const brevo = brevoConfig();
+  if (!brevo.key || !brevo.sender.email) {
+    console.error('[subscribe] Brevo is not set up');
+    return json({ error: 'Sign-up is not available right now. Please try again later.' }, 503);
+  }
   let body;
   try { body = await readBody(req); } catch { return json({ error: 'Bad request' }, 400); }
   if (body.website) return json({ ok: true }); // honeypot
@@ -32,7 +38,7 @@ async function handle(req, context, json) {
   if (!email) return json({ error: 'Please enter a valid email address.' }, 400);
 
   try {
-    const action = await subscribe({ db: db(), brevo: brevoConfig(), env: process.env, origin: new URL(req.url).origin }, {
+    const action = await subscribe({ db: db(), brevo, env: process.env, origin: new URL(req.url).origin }, {
       email, source: body.source, interests: [body.interest, ...(Array.isArray(body.interests) ? body.interests : [])],
       ip: clientIp(req, context), ua: req.headers.get('user-agent'),
     });
@@ -40,8 +46,10 @@ async function handle(req, context, json) {
     return json({ ok: true });
   } catch (err) {
     console.error('[subscribe] failed', err?.status ?? err?.code, err?.message);
+    if (err?.status === 429 && err.name === 'Error') return json({ error: err.message }, 429);
     return json({ error: 'Something went wrong. Please try again in a minute.' }, 502);
   }
 }
 
-export const config = { path: '/api/subscribe' };
+// See checkout.mjs: the free plan allows two of these.
+export const config = { path: '/api/subscribe', rateLimit: { windowLimit: 20, windowSize: 60, aggregateBy: ['ip', 'domain'] } };

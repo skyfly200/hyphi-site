@@ -14,6 +14,9 @@ import { parcelFor, toEasyPostAddress, fromAddress, pickRates, label as serviceN
 import { orderItems, getOrder } from './orders.mjs';
 
 const stop = (status, message) => Object.assign(new Error(message), { status });
+/** How long one purchase may run before another press can take over. EasyPost gets 20 seconds to answer. */
+const BUYING = `label_url IS NULL AND label_bought_at > now() - interval '2 minutes'`;
+const BUSY = 'This label is being bought right now, maybe in another tab. Look again in two minutes.';
 const isTestKey = (key) => /^EZTK/.test(key);
 
 function setup(env, order) {
@@ -83,6 +86,7 @@ export async function quoteLabel({ db, env, catalog, fetch }, id, { weightOz } =
     const old = await easypost(key, 'GET', `/shipments/${order.label_shipment_id}`, null, { fetch });
     if (old.postage_label && old.refund_status == null) return facts(await record(db, id, old));
   }
+  if ((await db.query(`SELECT 1 FROM orders WHERE id = $1 AND ${BUYING}`, [id])).length) throw stop(409, BUSY);
   const parcel = parcelOf(catalog, items);
   if (weightOz != null) {
     const w = Number(weightOz);
@@ -97,7 +101,9 @@ export async function quoteLabel({ db, env, catalog, fetch }, id, { weightOz } =
   const same = rates.filter(r => serviceName(r) === order.shipping_service).sort((a, b) => a.rate - b.rate)[0];
   const rate = same ?? pickRates(rates, order.currency, 1)[0];
   if (!rate) throw stop(409, 'EasyPost has no service for this address and weight.');
-  await db.query(`UPDATE orders SET label_shipment_id = $2 WHERE id = $1 AND label_url IS NULL`, [id, shipment.id]);
+  const kept = await db.query(
+    `UPDATE orders SET label_shipment_id = $2, label_bought_at = NULL WHERE id = $1 AND label_url IS NULL AND NOT COALESCE(${BUYING}, false) RETURNING id`, [id, shipment.id]);
+  if (!kept.length) throw stop(409, BUSY);
   return {
     bought: false, shipment: shipment.id, rate: rate.id, cents: Math.round(Number(rate.rate) * 100), service: serviceName(rate),
     asPicked: !!same, weightOz: parcel.weight, test: isTestKey(key),
@@ -114,8 +120,18 @@ export async function buyLabel({ db, env, fetch }, id, { shipment: sid, rate: ri
   if (!shipment.postage_label) {
     const rate = shipment.rates?.find(r => r.id === rid);
     if (!rate || Math.round(Number(rate.rate) * 100) !== cents) throw stop(409, 'That price is out of date. Get the label price again.');
-    // One EasyPost shipment holds one label, so a second purchase of it is refused there too.
-    shipment = await easypost(key, 'POST', `/shipments/${sid}/buy`, { rate: { id: rid } }, { fetch, timeoutMs: 20000 });
+    // Claimed first, so no other tab can ask for a new price and buy that one too.
+    const claim = await db.query(
+      `UPDATE orders SET label_bought_at = now() WHERE id = $1 AND label_shipment_id = $2 AND label_url IS NULL AND NOT COALESCE(${BUYING}, false) RETURNING id`, [id, sid]);
+    if (!claim.length) throw stop(409, BUSY);
+    try {
+      // One EasyPost shipment holds one label, so a second purchase of it is refused there too.
+      shipment = await easypost(key, 'POST', `/shipments/${sid}/buy`, { rate: { id: rid } }, { fetch, timeoutMs: 20000 });
+    } catch (err) {
+      // EasyPost said no: nothing was bought. With no answer at all, the claim stays until it runs out.
+      if (err?.name === 'EasyPostError' && err.status < 500) await db.query('UPDATE orders SET label_bought_at = NULL WHERE id = $1 AND label_url IS NULL', [id]);
+      throw err;
+    }
   }
   const row = await record(db, id, shipment);
   if (shipment.selected_rate.carrier !== 'USPS') return facts(row);
@@ -132,9 +148,13 @@ export async function buyLabel({ db, env, fetch }, id, { shipment: sid, rate: ri
 export async function cancelLabel({ db, env, fetch }, id) {
   const order = await getOrder(db, id);
   if (!order?.label_url) throw stop(409, 'This order has no label.');
-  if (!['paid', 'fulfilled'].includes(order.status)) throw stop(409, 'This order is already marked as shipped.');
+  // A refunded order is the usual reason to want the postage back.
+  if (!['paid', 'fulfilled', 'refunded'].includes(order.status) || order.shipped_at) throw stop(409, 'This order is already marked as shipped.');
   const { key } = setup(env, order);
-  const { refund_status: refund } = await easypost(key, 'POST', `/shipments/${order.label_shipment_id}/refund`, null, { fetch });
+  const at = `/shipments/${order.label_shipment_id}`;
+  // Asked for before, and the answer never reached the database? Then don't ask twice.
+  let { refund_status: refund } = await easypost(key, 'GET', at, null, { fetch });
+  if (!refund || refund === 'rejected') ({ refund_status: refund } = await easypost(key, 'POST', `${at}/refund`, null, { fetch }));
   if (refund === 'rejected') throw stop(409, 'The carrier refused the refund, so the label stays.');
   await db.query(
     `UPDATE orders SET label_shipment_id = NULL, label_url = NULL, label_service = NULL, label_cents = NULL, label_qr_url = NULL,

@@ -6,7 +6,7 @@
 // safe to repeat: rows key on the Checkout Session id, status changes are
 // guarded by the current status, and emails are claimed with a timestamp
 // column before sending, so a retry never double-sends.
-import { priceCart } from './pricing.mjs';
+import { priceLine } from './pricing.mjs';
 import { attachDesigns, storeDesigns } from './designs.mjs';
 
 /** Insert a pending order for a new Checkout Session. Does nothing if it exists. */
@@ -41,7 +41,8 @@ export function sessionFacts(session) {
     email: session.customer_details?.email?.trim().toLowerCase() || null,
     payment_intent: typeof pi === 'object' && pi ? pi.id : (pi ?? null),
     subtotal: session.amount_subtotal ?? 0,
-    shipping: session.shipping_cost?.amount_total ?? 0,
+    // Before tax: Stripe counts the tax on shipping in amount_tax too.
+    shipping: session.shipping_cost?.amount_subtotal ?? session.shipping_cost?.amount_total ?? 0,
     tax: session.total_details?.amount_tax ?? 0,
     total: session.amount_total ?? 0,
     shipping_name: ship?.name ?? session.customer_details?.name ?? null,
@@ -51,15 +52,34 @@ export function sessionFacts(session) {
   };
 }
 
-/** Lines from the session's `cart` metadata, for a paid session with no pending row. */
-function linesFromMetadata(catalog, schema, session) {
+/**
+ * One paid line from its metadata. The buyer paid for it, so it is kept even if
+ * the catalog has since changed, and at the price that was charged.
+ */
+function rebuildLine(catalog, [slug, qty, options, unitAmount]) {
   try {
-    const cart = JSON.parse(session.metadata?.cart ?? '[]');
-    const lines = priceCart(catalog, cart.map(([slug, qty, options]) => ({ slug, qty, options })));
+    const line = priceLine(catalog, { slug, qty, options });
+    return { ...line, unitAmount: unitAmount ?? line.unitAmount };
+  } catch {
+    const product = catalog.products.find(p => p.slug === slug) ?? { slug: String(slug), name: String(slug) };
+    const names = Object.entries(options ?? {}).map(([id, v]) => {
+      const o = product.options?.find(x => x.id === id);
+      return `${o?.label ?? id}: ${o?.choices.find(c => c.id === v)?.label ?? v}`;
+    });
+    return { product, qty, options: options ?? {}, unitAmount: unitAmount ?? 0, description: names.join(' · ') };
+  }
+}
+
+/** Lines from the session's metadata (lib/session.mjs), for a paid session with no pending row. */
+function linesFromMetadata(catalog, schema, session) {
+  const meta = session.metadata ?? {};
+  try {
+    const cart = [];
+    for (let i = 0; meta[`cart_${i}`]; i++) cart.push(JSON.parse(meta[`cart_${i}`]));
+    const lines = cart.map(l => rebuildLine(catalog, l));
     if (!schema) return lines;
-    // lib/session.mjs puts each line's design settings in metadata design_0, design_1, ...
     const designs = lines.map((_, i) => {
-      try { return { design: JSON.parse(session.metadata[`design_${i}`]) }; } catch { return {}; }
+      try { return { design: JSON.parse(meta[`design_${i}`]) }; } catch { return {}; }
     });
     return attachDesigns({ catalog, schema }, lines, designs);
   } catch (err) {
@@ -68,19 +88,33 @@ function linesFromMetadata(catalog, schema, session) {
   }
 }
 
+/** Written on a paid order whose items are not known, so it is never packed as an empty box. */
+const NO_ITEMS = 'The items of this order were not saved. Open the payment in Stripe to see them.';
+
+/** A refund that Stripe reported before this order was recorded. */
+async function missedRefund(db, order) {
+  if (!order.stripe_payment_intent_id) return null;
+  const [ev] = await db.query(
+    `SELECT payload->'data'->'object' AS charge FROM stripe_events
+     WHERE type = 'charge.refunded' AND payload->'data'->'object'->>'payment_intent' = $1
+     ORDER BY (payload->'data'->'object'->>'amount_refunded')::bigint DESC NULLS LAST LIMIT 1`, [order.stripe_payment_intent_id]);
+  return ev && applyRefund(db, ev.charge);
+}
+
 /**
  * Record a captured payment. Returns { order, newlyPaid }.
  * If checkout never wrote a pending row (DB was down then), the row is
- * rebuilt from the session's cart metadata, re-priced from the catalog.
+ * rebuilt from the session's cart metadata, at the prices that were charged.
  */
 export async function markPaid(db, session, catalog, schema) {
   const f = sessionFacts(session);
   const exists = await db.query(`SELECT id FROM orders WHERE stripe_checkout_session_id = $1`, [session.id]);
   if (!exists.length) {
+    const lines = linesFromMetadata(catalog, schema, session);
     await createPendingOrder(db, {
-      sessionId: session.id, livemode: session.livemode, currency: session.currency,
-      lines: linesFromMetadata(catalog, schema, session), newsletter: f.newsletter,
+      sessionId: session.id, livemode: session.livemode, currency: session.currency, lines, newsletter: f.newsletter,
     });
+    if (!lines.length) await db.query(`UPDATE orders SET notes = $2 WHERE stripe_checkout_session_id = $1 AND notes IS NULL`, [session.id, NO_ITEMS]);
   }
   const [paid] = await db.query(
     `UPDATE orders SET status = 'paid', paid_at = now(), email = $2, stripe_payment_intent_id = $3,
@@ -91,7 +125,7 @@ export async function markPaid(db, session, catalog, schema) {
      RETURNING *`,
     [session.id, f.email, f.payment_intent, f.subtotal, f.shipping, f.tax, f.total,
      f.shipping_name, f.shipping_address, f.shipping_service, !!session.livemode, f.newsletter]);
-  if (paid) return { order: paid, newlyPaid: true };
+  if (paid) return { order: (await missedRefund(db, paid)) ? await getOrder(db, paid.id) : paid, newlyPaid: true };
   const [order] = await db.query(`SELECT * FROM orders WHERE stripe_checkout_session_id = $1`, [session.id]);
   return { order, newlyPaid: false };
 }
@@ -104,12 +138,12 @@ export async function markCancelled(db, sessionId, reason) {
   return row ?? null;
 }
 
-/** charge.refunded: record the refunded total; a full refund sets status refunded. */
+/** charge.refunded: record the refunded total; a full refund sets status refunded. Events can arrive out of order. */
 export async function applyRefund(db, charge) {
   const pi = typeof charge.payment_intent === 'object' ? charge.payment_intent?.id : charge.payment_intent;
   if (!pi) return null;
   const [row] = await db.query(
-    `UPDATE orders SET refunded_cents = $2::int,
+    `UPDATE orders SET refunded_cents = GREATEST(refunded_cents, $2::int),
        status = CASE WHEN $2::int >= $3::int THEN 'refunded' ELSE status END
      WHERE stripe_payment_intent_id = $1 RETURNING id, status, refunded_cents`,
     [pi, charge.amount_refunded ?? 0, charge.amount_captured || charge.amount || 0]);
@@ -201,11 +235,16 @@ export async function releasePreorder(db, id) {
   return row ?? null;
 }
 
-/** Release every waiting order that has this product. Returns how many. */
+/**
+ * Release the waiting orders whose pre-order items are all this product. An
+ * order that also waits for another product stays, to be released on its own.
+ * Returns how many were released.
+ */
 export async function releaseProduct(db, slug) {
   const rows = await db.query(
     `UPDATE orders o SET preorder_released_at = now()
      WHERE ${VIEWS.preorder} AND EXISTS (SELECT 1 FROM order_items p WHERE p.order_id = o.id AND p.preorder AND p.product_slug = $1)
+       AND NOT EXISTS (SELECT 1 FROM order_items p WHERE p.order_id = o.id AND p.preorder AND p.product_slug <> $1)
      RETURNING o.id`, [slug]);
   return rows.length;
 }

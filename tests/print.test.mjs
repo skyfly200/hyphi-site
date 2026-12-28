@@ -416,3 +416,10 @@ test('the sample queue runs the same rules', async () => {
   for (const p of (await sample('print')).parts) await sample('print/files', { sha256: p.files[0].sha256, approved: true });
   assert.ok(!(await jobs()).some(j => j.hold === 'test'));
 });
+
+test('the shop can not send the helper a setting that runs a program', async () => {
+  const { fullPreset } = await import('../print/helper/profiles.mjs');
+  for (const k of ['post_process', 'machine_start_gcode', 'layer_change_gcode']) assert.throws(() => fullPreset('/nowhere', 'process', 'x', { [k]: 'calc' }), /may not change/);
+  const { fileName } = await import('../print/helper/run.mjs');
+  assert.ok(!/[\\/]/.test(fileName({ id: '../../x', title: 'Flower', color: 'c', plate: 'p' }, { colors: {}, plates: {} })));
+});

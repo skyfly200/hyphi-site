@@ -176,6 +176,7 @@ function parse(html, root) {
 }
 
 export const newDisk = (entries = {}) => new Map(Object.entries(entries).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]));
+const realTimeout = globalThis.setTimeout;
 const realFetch = globalThis.fetch;
 globalThis.ProgressEvent ??= class { constructor(type, o) { this.type = type; Object.assign(this, o); } };
 
@@ -205,8 +206,10 @@ export async function openPage(path, { hash = '', disk = new Map(), blocked = fa
     document: doc, window: globalThis, innerWidth: 1300, innerHeight: 850, devicePixelRatio: 1,
     addEventListener: (t, f) => win.addEventListener(t, f), removeEventListener: (t, f) => win.removeEventListener(t, f),
     matchMedia: () => ({ matches: false, addEventListener() {} }),
-    requestAnimationFrame: (f) => setTimeout(() => { if (globalThis.document === doc) f(performance.now()); }, 4),
+    requestAnimationFrame: (f) => realTimeout(() => { if (globalThis.document === doc) f(performance.now()); }, 4),
     cancelAnimationFrame: clearTimeout,
+    // A page that is gone runs no more timers, as in a browser.
+    setTimeout: (f, ms, ...a) => realTimeout(() => { if (globalThis.document === doc) f(...a); }, ms),
     ResizeObserver: class { observe() {} },
     Option: function Option(label, value, _, selected) { return Object.assign(new Element('option'), { own: label, typed: value, selected }); },
     Event: class { constructor(type, o = {}) { this.type = type; this.bubbles = !!o.bubbles; } },

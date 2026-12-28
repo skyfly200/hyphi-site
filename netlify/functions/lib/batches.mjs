@@ -5,21 +5,23 @@
 // many are left. A product with no batches row has no cap.
 //
 // Taken = units in this mode's orders since the batch started that are paid,
-// fulfilled or shipped, plus pending checkouts under 24 hours old (a Stripe
-// Checkout Session lives 24 hours, and an expired one is marked cancelled).
+// fulfilled or shipped, plus pending checkouts that can still be paid (a
+// Checkout Session lives SESSION_MINUTES, and an expired one is marked cancelled).
 // Test-mode orders never count against live stock, and the other way round.
 //
 // Two buyers checking out the very last units at the same moment can both get
 // through. At Hyphi's volume that is accepted; the admin page shows any
 // overshoot as a negative "left".
+import { SESSION_MINUTES } from './session.mjs';
 
-export const HOLD_HOURS = 24;
+/** A few minutes more than the session, for a payment made at the last moment. */
+export const HOLD_MINUTES = SESSION_MINUTES + 9;
 
 const TAKEN_SQL = `
   SELECT b.product_slug, b.cap, b.started_at, b.note,
          COALESCE(sum(i.quantity) FILTER (
            WHERE o.status IN ('paid', 'fulfilled', 'shipped')
-              OR (o.status = 'pending' AND o.created_at > now() - make_interval(hours => ${HOLD_HOURS}))
+              OR (o.status = 'pending' AND o.created_at > now() - make_interval(mins => ${HOLD_MINUTES}))
          ), 0)::int AS taken
   FROM batches b
   LEFT JOIN order_items i ON i.product_slug = b.product_slug

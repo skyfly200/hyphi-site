@@ -8,6 +8,9 @@ const API = 'https://api.stripe.com/v1';
 // matches the Stripe.js build the checkout page loads (js.stripe.com/endive).
 export const STRIPE_VERSION = '2026-09-30.endive';
 
+/** Give up on a call that hangs while there is still time to answer and be sent the event again. */
+const TIMEOUT_MS = 12_000;
+
 /** Stripe's form encoding: a[b][0][c]=v */
 export function formEncode(obj, prefix = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -28,6 +31,7 @@ export async function stripeRequest(key, method, path, params) {
       ...(method !== 'GET' && { 'content-type': 'application/x-www-form-urlencoded' }),
     },
     ...(params && method !== 'GET' && { body: formEncode(params) }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

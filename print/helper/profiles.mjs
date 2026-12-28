@@ -8,10 +8,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const LABELS = ['name', 'type', 'inherits', 'include', 'from', 'instantiation', 'setting_id', 'description'];
+// Settings that make the slicer run a program or write its own G-code. The shop
+// never needs them, so a change that names one is refused, whoever sent it.
+const UNSAFE = /gcode|post_process|script|host|cmd/i;
 const strip = (o) => Object.fromEntries(Object.entries(o).filter(([k]) => !LABELS.includes(k)));
 
 /** kind: machine | process | filament */
 export function fullPreset(profiles, kind, name, changes = {}) {
+  const bad = Object.keys(changes).find(k => UNSAFE.test(k));
+  if (bad) throw new Error(`The shop may not change the setting "${bad}".`);
   const read = (n) => {
     if (/[\\/]|\.\./.test(n)) throw new Error(`"${n}" is not a preset name.`);
     try { return JSON.parse(readFileSync(join(profiles, kind, `${n}.json`), 'utf8')); }

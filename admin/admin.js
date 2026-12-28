@@ -357,7 +357,7 @@
         h('p', { className: 'sub' }, open.length ? `Open for pre-order now: ${open.join(', ')}.` : 'No product is open for pre-order now. Paid pre-orders wait here until you release them.'),
         waiting.length ? h('div', { className: 'grid' }, waiting.map(w => h('section', { className: 'card' },
           h('h3', {}, w.name), h('p', { className: 'sub' }, `${plural(w.units, 'piece')} in ${plural(w.orders, 'order')}, oldest from ${day(w.oldest)}`),
-          action(`Release ${w.orders === 1 ? 'it' : `all ${w.orders}`}`, async () => { const r = await api('preorders/release', { slug: w.slug }); await show(); return `${plural(r.released, 'order')} moved to the orders to pack`; }, { confirm: 'Move them to pack?' })))) : null,
+          action(`Release ${w.orders === 1 ? 'it' : `all ${w.orders}`}`, async () => { const r = await api('preorders/release', { slug: w.slug }); await show(); return `${plural(r.released, 'order')} moved to the orders to pack${r.released < w.orders ? `. ${w.orders - r.released} also wait for another product: release them one by one` : ''}`; }, { confirm: 'Move them to pack?' })))) : null,
         orders.length ? orderTable('Waiting pre-orders', orders) : null,
         waiting.length ? null : empty('No waiting pre-orders', 'When a product is on pre-order, its paid orders wait here.'),
         interest.length ? h('section', { className: 'card' }, h('h3', {}, 'People waiting to hear'), h('p', { className: 'sub' }, 'Confirmed on the email list, by the product they asked about.'),

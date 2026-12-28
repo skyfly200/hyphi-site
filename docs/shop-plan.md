@@ -75,6 +75,8 @@ Neon (Postgres) is the record; Stripe takes payment; Brevo sends email. Schema: 
 
 ### Sign-up (double opt-in)
 
+Limits: 20 sign-ups an hour from one connection and 150 a day, because Brevo's free plan sends 300 emails a day and order emails use the same 300. A person who unsubscribed stays unsubscribed until they click a new confirm link. Until Brevo is set up, the form says that sign-up is not available.
+
 1. A form posts to `/api/subscribe`. The person is saved as `pending` with their consent details, and Brevo emails a confirm link. The reply is the same for every address, so the form never shows who is on the list. A 10-minute window stops repeat emails.
 2. The link opens `/subscribe/confirm/`. The person presses the button (an email scanner opening the link does not count). `/api/confirm` sets `confirmed`.
 3. The site adds the contact to the Brevo list (`BREVO_LIST_ID`) with `SOURCE`, `INTERESTS` and `CUSTOMER`. Brevo's welcome automation starts on list join (`email/brevo/README.md`).
@@ -171,6 +173,8 @@ On an order in "To pack" or "Packed" (`lib/labels.mjs`, migration 005):
 "Cancel label" asks for the postage back. USPS allows this for 30 days if the label was not scanned.
 
 - One order has one label at a time. If an answer is lost, the page finds the label again and does not buy a second one.
+- While a label is being bought, a second tab cannot ask for a price or buy. After two minutes it can.
+- A refunded order keeps its "Cancel label" button until it ships.
 - With the EasyPost test key, labels are free samples. A test key refuses real orders, and a live key refuses test orders.
 - A label needs the full ship-from address in Netlify: `SHIP_FROM_STREET1`, `SHIP_FROM_CITY`, `SHIP_FROM_STATE` and `SHIP_FROM_ZIP`. The address is printed on the label.
 - Orders to Canada need a customs form that a person signs. Buy those labels on easypost.com and paste the tracking number.
@@ -273,7 +277,7 @@ The Colorado and Boulder sales tax licenses are Skyler's to file. Stripe Tax cal
 - Pre-orders: the admin side works; no product is on pre-order.
 - Merge: decided Dec 17, PR 14 waits until the email backend is built to the v3 plan and tested.
 - Returns/warranty and shipping policy pages (Stripe Checkout can link to them).
-- Batch caps: decided Dec 18, each product sells from a batch whose size Skyler sets in /admin/. Shoppers never see the size or what is left; at zero the page shows Sold out and checkout refuses the product. Paid, packed and shipped orders count, plus checkouts started in the last 24 hours. No size set means no cap. Built in `netlify/functions/lib/batches.mjs` and migration 003.
+- Batch caps: decided Dec 18, each product sells from a batch whose size Skyler sets in /admin/. Shoppers never see the size or what is left; at zero the page shows Sold out and checkout refuses the product. Paid, packed and shipped orders count, plus checkouts that are still open (31 minutes). No size set means no cap. Built in `netlify/functions/lib/batches.mjs` and migration 003.
 
 ## Next PRs
 

@@ -10,6 +10,7 @@
 import { timingSafeEqual } from 'node:crypto';
 
 const API = 'https://api.brevo.com/v3';
+const TIMEOUT_MS = 8_000;
 
 export class BrevoError extends Error {
   constructor(message, status, code) { super(message); this.name = 'BrevoError'; this.status = status; this.code = code; }
@@ -29,6 +30,8 @@ async function brevo(cfg, method, path, body, doFetch = globalThis.fetch) {
     method,
     headers: { 'api-key': cfg.key, accept: 'application/json', ...(body && { 'content-type': 'application/json' }) },
     ...(body && { body: JSON.stringify(body) }),
+    // A hanging call must fail while the function still runs, so a claimed email is given back.
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (res.status === 204) return {};
   const data = await res.json().catch(() => ({}));

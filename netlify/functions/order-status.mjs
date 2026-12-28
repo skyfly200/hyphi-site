@@ -9,8 +9,8 @@
 // state: paid | not_charged | pending | open | expired. Returns no personal
 // details: only the outcome, a short reason the page can show, and for a paid
 // or pending order a summary of what was bought (see lib/summary.mjs).
-import catalog from '../../products/catalog.json';
-import schema from '../../products/design-schema.json';
+import catalog from '../../products/catalog.json' with { type: 'json' };
+import schema from '../../products/design-schema.json' with { type: 'json' };
 import { checkKey } from './lib/pricing.mjs';
 import { settle } from './lib/settle.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
@@ -54,6 +54,8 @@ export default async (req) => {
     }
     return json({ state, ...(state === 'not_charged' && { reason: reason ? 'shipping' : 'cancelled' }), ...(order && { order }) });
   } catch (err) {
+    // The hold stands and the webhook will capture it: not a failed order.
+    if (err?.unsettled) return json({ state: 'pending' });
     console.error('[order-status]', err?.status, err?.message);
     return json({ state: 'error' }, err?.status === 404 ? 404 : 502);
   }

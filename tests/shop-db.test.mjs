@@ -103,7 +103,7 @@ function paidSession(id, over = {}) {
     collected_information: { shipping_details: { name: 'Dee D', address: { line1: '1 Main', city: 'Boulder', state: 'CO', postal_code: '80302', country: 'US' } } },
     shipping_cost: { amount_total: 650, shipping_rate: { display_name: 'USPS Ground Advantage' } },
     payment_intent: { id: `pi_${id}`, status: 'succeeded' },
-    metadata: { cart: JSON.stringify([['glow-flora-clip', 2, { color: 'pink' }]]) },
+    metadata: { cart_0: JSON.stringify(['glow-flora-clip', 2, { color: 'pink' }, 3000]) },
     ...over,
   };
 }

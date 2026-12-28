@@ -34,7 +34,8 @@
     payFailed: "Your payment didn't go through, and you haven't been charged. Please press Pay again.",
   };
 
-  const say = (text) => { status.textContent = text; status.hidden = !text; };
+  // Never hidden, only emptied: a screen reader skips text that arrives in an element it couldn't see before.
+  const say = (text) => { status.textContent = text; status.style.margin = text ? '' : '0'; };
 
   /** Show a message with up to two actions in place of the form. */
   function stopCheckout(message, { retry = 'Try again', shop = true } = {}) {
@@ -64,8 +65,13 @@
     status.focus?.();
   }
 
+  // Storage can be blocked (then every read throws) or hold something damaged.
+  const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   const readCart = () => {
-    try { return JSON.parse(localStorage.getItem(CART_KEY)) ?? []; } catch { return []; }
+    try {
+      const lines = JSON.parse(stored(CART_KEY));
+      return Array.isArray(lines) ? lines.filter(l => typeof l?.slug === 'string') : [];
+    } catch { return []; }
   };
 
   /** Errors that already say what happened, ready to show as is. */
@@ -114,7 +120,7 @@
     try {
       const res = await fetch('/api/checkout', {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ items, newsletter: localStorage.getItem('hyphi-newsletter-optin') === 'yes' }),
+        body: JSON.stringify({ items, newsletter: stored('hyphi-newsletter-optin') === 'yes' }),
       });
       data = await res.json().catch(() => ({}));
       if (!res.ok || !data.clientSecret) {

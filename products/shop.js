@@ -14,6 +14,7 @@
  */
 (() => {
   const CATALOG_URL = '/products/catalog.json';
+  const SCHEMA_URL = '/products/design-schema.json';
   const CHECKOUT_PAGE = '/checkout/';
   const CART_KEY = 'hyphi-cart-v1';
   // The "email me updates" box in the cart. Unticked by default; /checkout/ reads it.
@@ -36,6 +37,7 @@
   };
 
   let catalog;
+  let schema = null;   // what a design holds; only used to show it, so the shop works without it
   const fmt = (cents) => new Intl.NumberFormat(undefined, {
     style: 'currency', currency: catalog.currency.toUpperCase(),
     minimumFractionDigits: cents % 100 ? 2 : 0,
@@ -57,35 +59,74 @@
     return { unit, options: clean, description: parts.join(' · ') };
   }
 
+  /** The parts of a design that go on the receipt, like the stem length. Same rule as attachDesigns() on the server. */
+  function receiptParts(slug, design = {}) {
+    const fields = schema?.products?.[slug]?.fields?.filter(f => f.receipt && f.kind === 'number') ?? [];
+    return fields.map((f) => {
+      const ok = (v) => v != null && v !== '' && Number.isFinite(Number(v)) && v >= f.min && v <= f.max;
+      const v = ok(design?.[f.key]) ? design[f.key] : f.default;
+      return ok(v) ? `${f.label}: ${Number((v * (f.scale ?? 1)).toFixed(2))}${f.unit ?? ''}` : null;
+    }).filter(Boolean);
+  }
+  const seedPart = (design) => (design?.seed ? `Seed: ${design.seed}${design.look > 1 ? ` · Look: ${design.look}` : ''}` : null);
+
   /* ── Cart store ── */
+  // Browser storage can be blocked, full or damaged. What can't be stored is kept in memory for this page.
+  const memory = new Map();
+  let stored = true;
+  const store = {
+    get(k) { try { return memory.has(k) ? memory.get(k) : localStorage.getItem(k); } catch { stored = false; return memory.get(k) ?? null; } },
+    set(k, v) { try { localStorage.setItem(k, v); memory.delete(k); stored = true; } catch { stored = false; memory.set(k, v); } },
+  };
+  const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+  /** A cart line with every field in a shape the rest of this file can use, or null. */
+  function lineOf(l) {
+    if (!isObject(l) || typeof l.slug !== 'string') return null;
+    const qty = Math.floor(Number(l.qty));
+    return { slug: l.slug, options: isObject(l.options) ? l.options : {}, qty: qty >= 1 ? qty : 1, ...(isObject(l.design) && { design: l.design }) };
+  }
+  const maxOf = (slug) => productBySlug(slug)?.maxQty ?? 10;
+  const others = (lines, slug, not) => lines.reduce((n, l) => (l.slug === slug && l !== not ? n + l.qty : n), 0);
+  const limitText = (slug) => `${maxOf(slug)} is the most ${productBySlug(slug)?.name ?? 'of these'} you can order at once.`;
   const cart = {
     read() {
-      try { return JSON.parse(localStorage.getItem(CART_KEY)) ?? []; } catch { return []; }
+      try {
+        const lines = JSON.parse(store.get(CART_KEY));
+        return Array.isArray(lines) ? lines.map(lineOf).filter(Boolean) : [];
+      } catch { return []; }
     },
     write(lines) {
-      localStorage.setItem(CART_KEY, JSON.stringify(lines));
+      store.set(CART_KEY, JSON.stringify(lines));
       document.dispatchEvent(new CustomEvent('hyphi:cart', { detail: lines }));
     },
     // Two seeds are two pieces, so the design is part of what makes a line.
     key: (slug, options, design = {}) => `${slug}|${JSON.stringify(Object.entries({ ...design, ...options }).map(([a, b]) => [a, String(b)]).sort())}`,
+    /** Returns how many were added (fewer than asked at the limit) and how many of this piece the cart holds now. */
     add(slug, options, qty = 1, design = null) {
       const lines = cart.read();
       const k = cart.key(slug, options, design);
-      const max = productBySlug(slug)?.maxQty ?? 10;
       const hit = lines.find(l => cart.key(l.slug, l.options, l.design) === k);
-      if (hit) hit.qty = Math.min(max, hit.qty + qty);
-      else lines.push({ slug, options, qty: Math.min(max, qty), ...(design && { design }) });
+      const before = hit?.qty ?? 0;
+      const max = maxOf(slug), room = max - others(lines, slug, hit);   // the limit counts every design of a product together
+      const now = Math.max(before, Math.min(room, before + qty));
+      if (hit) hit.qty = now;
+      else if (now > 0) lines.push({ slug, options, qty: now, ...(design && { design }) });
       cart.write(lines);
       designs?.send(slug, { ...design, ...options }, 'cart');
       const p = productBySlug(slug);
-      if (p) track('add_to_cart', gaCart([{ slug, options, qty }]));
+      if (p && now > before) track('add_to_cart', gaCart([{ slug, options, qty: now - before }]));
+      return { added: now - before, inCart: now, max };
     },
     set(i, qty) {
       const lines = cart.read();
       if (!lines[i]) return;
       if (qty <= 0) lines.splice(i, 1);
-      else lines[i].qty = Math.min(productBySlug(lines[i].slug)?.maxQty ?? 10, qty);
+      else {
+        const room = maxOf(lines[i].slug) - others(lines, lines[i].slug, lines[i]);
+        lines[i].qty = Math.max(1, Math.min(room, qty));
+      }
       cart.write(lines);
+      return qty <= 0 || lines[i].qty >= qty;   // false at the limit
     },
     // Drop lines for products that vanished or stopped selling.
     valid() {
@@ -109,7 +150,7 @@
     const nav = document.querySelector('nav');
     if (!nav) return;
     const count = el('span', { class: 'cart-count' });
-    const btn = el('button', { type: 'button', class: 'cart-btn', 'aria-label': 'Open cart' }, 'Cart ', count);
+    const btn = el('button', { type: 'button', class: 'cart-btn' }, 'Cart ', count);
     nav.append(btn);
 
     const list = el('ul', { class: 'cart-lines' });
@@ -117,8 +158,8 @@
     const status = el('p', { class: 'cart-status', role: 'status' });
     const checkout = el('button', { type: 'button', class: 'btn-primary cart-checkout' }, 'Checkout');
     const optin = el('input', { type: 'checkbox', id: 'cart-optin' });
-    optin.checked = localStorage.getItem(OPTIN_KEY) === 'yes';
-    optin.addEventListener('change', () => localStorage.setItem(OPTIN_KEY, optin.checked ? 'yes' : 'no'));
+    optin.checked = store.get(OPTIN_KEY) === 'yes';
+    optin.addEventListener('change', () => store.set(OPTIN_KEY, optin.checked ? 'yes' : 'no'));
     const note = catalog.testMode
       ? el('p', { class: 'test-note' }, 'Test mode: no real charges. Pay with card 4242 4242 4242 4242, any future date, any CVC.')
       : null;
@@ -144,6 +185,8 @@
       const n = lines.reduce((s, l) => s + l.qty, 0);
       count.textContent = n ? `(${n})` : '';
       btn.hidden = !n && !document.querySelector('[data-add-to-cart]');
+      // The list is drawn again, so the button that was just pressed is a new one: give it the focus back.
+      const at = list.contains(document.activeElement) ? document.activeElement.dataset.at : null;
       list.replaceChildren();
       let total = 0;
       const all = cart.read();
@@ -152,38 +195,48 @@
         const r = resolve(p, l.options);
         const i = all.findIndex(x => cart.key(x.slug, x.options, x.design) === cart.key(l.slug, l.options, l.design));
         total += r.unit * l.qty;
+        const details = [r.description, ...receiptParts(p.slug, l.design)].filter(Boolean).join(' · ');
+        const which = [p.name, details].filter(Boolean).join(', ');
         list.append(el('li', {},
           el('div', { class: 'cart-line-main' },
             el('a', { href: `/products/${p.slug}/` }, p.name, p.status === 'preorder' ? ' (pre-order)' : ''),
-            r.description ? el('small', {}, r.description) : null,
-            l.design?.seed ? el('small', {}, `Seed: ${l.design.seed}`) : null,
+            details ? el('small', {}, details) : null,
+            seedPart(l.design) ? el('small', {}, seedPart(l.design)) : null,
             l.design && p.customizer
               ? el('a', { class: 'cart-edit', href: `${p.customizer}#${new URLSearchParams({ ...l.design, ...l.options })}` }, 'See it in 3D') : null),
           el('div', { class: 'qty' },
-            el('button', { type: 'button', 'aria-label': `One fewer ${p.name}`, onclick: () => cart.set(i, l.qty - 1) }, '−'),
-            el('span', { 'aria-label': 'Quantity' }, String(l.qty)),
-            el('button', { type: 'button', 'aria-label': `One more ${p.name}`, onclick: () => cart.set(i, l.qty + 1) }, '+')),
+            el('button', { type: 'button', 'data-at': `${i}-`, 'aria-label': `One fewer ${which}`, onclick: () => cart.set(i, l.qty - 1) }, '−'),
+            el('span', {}, el('span', { class: 'sr-only' }, 'Quantity '), String(l.qty)),
+            el('button', { type: 'button', 'data-at': `${i}+`, 'aria-label': `One more ${which}`, onclick: () => { if (!cart.set(i, l.qty + 1)) status.textContent = limitText(l.slug); } }, '+')),
           el('span', { class: 'cart-line-price' }, fmt(r.unit * l.qty))));
       });
       if (!lines.length) list.append(el('li', { class: 'cart-empty' }, 'Your cart is empty.'));
       subtotal.textContent = fmt(total);
       checkout.disabled = !lines.length || !catalog.enabled;
+      if (at) {
+        (list.querySelector(`[data-at="${at}"]`) ?? dialog.querySelector('.signup-close')).focus();
+        status.textContent = n ? `${n} in cart, subtotal ${fmt(total)}` : 'Your cart is empty.';
+      }
     }
 
     // The embedded Stripe form on /checkout/ reads the same cart and posts it to /api/checkout.
     checkout.addEventListener('click', () => {
       if (!cart.valid().length) return;
+      if (!stored) {
+        status.textContent = "Your browser isn't keeping data for this site, so the cart can't reach checkout. Allow site storage here, then add your light again.";
+        return;
+      }
       checkout.disabled = true;
       status.textContent = 'Opening secure checkout…';
       track('begin_checkout', gaCart(cart.valid()));
       window.location.assign(CHECKOUT_PAGE);
     });
 
-    btn.addEventListener('click', () => { render(); status.textContent = ''; dialog.showModal(); });
+    btn.addEventListener('click', () => { render(); status.textContent = ''; if (!dialog.open) dialog.showModal(); });
     document.addEventListener('hyphi:cart', render);
     window.addEventListener('storage', e => { if (e.key === CART_KEY) render(); });
     render();
-    return { open: () => btn.click() };
+    return { open: (text = '') => { btn.click(); status.textContent = text; } };
   }
 
   /* ── Customizer + buy box ── */
@@ -194,6 +247,8 @@
     return out;
   }
 
+  const randomSeed = () => `0x${Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('')}`;
+
   function mountBuyBox(product, drawer) {
     const info = document.querySelector('.product .info');
     const actions = info?.querySelector('.actions');
@@ -203,6 +258,7 @@
     // The link wins, then the design this visitor was working on.
     let state = resolve(product, { ...designs?.current(product.slug)?.settings, ...readHash(product) }).options;
 
+    const seeded = schema?.products?.[product.slug]?.fields?.some(f => f.kind === 'seed');
     const box = el('section', { class: 'buy', 'aria-label': buyable ? 'Configure and buy' : 'Configure' });
     const price = el('p', { class: 'buy-price' });
     const summary = el('p', { class: 'buy-summary' });
@@ -233,13 +289,19 @@
     });
     box.append(...optionRows);
 
-    const qty = el('input', { type: 'number', min: 1, max: product.maxQty ?? 10, value: 1, inputmode: 'numeric', 'aria-label': 'Quantity' });
+    const qty = el('input', { type: 'number', min: 1, max: product.maxQty ?? 10, value: 1, inputmode: 'numeric' });
     const add = el('button', { type: 'button', class: 'btn-primary', 'data-add-to-cart': '' },
       product.status === 'preorder' ? 'Pre-order' : 'Add to cart');
     add.addEventListener('click', () => {
       const n = Math.max(1, Math.min(product.maxQty ?? 10, parseInt(qty.value, 10) || 1));
-      cart.add(product.slug, state, n, { ...designs?.current(product.slug)?.settings, ...state });
-      drawer?.open();
+      const design = { ...designs?.current(product.slug)?.settings, ...state };
+      // A piece that grows from a seed needs one. The cart shows it, and "See it in 3D" opens it.
+      if (seeded && !String(design.seed ?? '').trim()) {
+        design.seed = randomSeed();
+        designs?.merge(product.slug, design);
+      }
+      const { added } = cart.add(product.slug, state, n, design);
+      drawer?.open(added < n ? limitText(product.slug) : '');
     });
 
     if (buyable) {
@@ -265,7 +327,7 @@
       const r = resolve(product, state);
       state = r.options;
       price.textContent = fmt(r.unit);
-      summary.textContent = r.description;
+      summary.textContent = [r.description, ...receiptParts(product.slug, designs?.current(product.slug)?.settings)].filter(Boolean).join(' · ');
       for (const o of product.options ?? []) {
         const c = o.choices.find(x => x.id === state[o.id]);
         box.querySelector(`#opt-${o.id}-${c.id}`).checked = true;
@@ -295,22 +357,31 @@
   }
 
   async function init() {
+    const schemaReady = fetch(SCHEMA_URL, { cache: 'no-cache' }).then(r => r.json()).catch(() => null);
     try {
       const res = await fetch(CATALOG_URL, { cache: 'no-cache' });
       catalog = await res.json();
+      schema = await schemaReady;
     } catch {
       return; // No catalog, no shop UI; the static page still works.
     }
-    // Carts saved before a catalog change: drop gone products and options.
-    const saved = cart.read();
-    const tidied = saved.filter(l => productBySlug(l.slug))
+    // Carts saved before a catalog change: drop gone products and options, and keep to today's limit.
+    // A damaged cart is repaired the same way.
+    const tidied = cart.read().filter(l => productBySlug(l.slug))
       .map(l => ({ ...l, options: resolve(productBySlug(l.slug), l.options).options }));
-    if (JSON.stringify(tidied) !== JSON.stringify(saved)) cart.write(tidied);
+    const left = new Map();
+    for (const l of tidied) {
+      l.qty = Math.min(l.qty, left.get(l.slug) ?? maxOf(l.slug));
+      left.set(l.slug, (left.get(l.slug) ?? maxOf(l.slug)) - l.qty);
+    }
+    const saved = store.get(CART_KEY);
+    const kept = tidied.filter(l => l.qty > 0);
+    if (saved != null && JSON.stringify(kept) !== saved) cart.write(kept);
     const slug = document.querySelector('main.product')?.dataset.product;
     const product = slug && productBySlug(slug);
     let cartUi = null;
     // Mount buy box first so the cart button knows if this page sells something.
-    if (product) mountBuyBox(product, { open: () => cartUi?.open() });
+    if (product) mountBuyBox(product, { open: (text) => cartUi?.open(text) });
     if (catalog.enabled) cartUi = mountCart();
     mountTestBanner();
     if (document.body.dataset.clearCart != null) cart.clear();

@@ -141,6 +141,18 @@ Do this one time on the PC. It needs no printer.
 
 `MATCH` means that time and weight are within 2%, and that layers, printer, nozzle and plate are the same. The program also lists each setting that differs.
 
+### Known differences from the window
+
+Measured on the PC with Bambu Studio 02.09.01.70, Dec 27, 2026, on the smooth plate (sliced, not printed). A saved project and a plain model both gave `MATCH`.
+
+| Difference | Effect |
+| --- | --- |
+| The command line limits acceleration to 6000. The window uses 20000 (travel: 9000) | The print moves are the same. The 19-minute test file differed by 4 seconds. We do not change this |
+| `slice` uses the stock A1 Mini presets | Print settings saved in a `.3mf` are not used |
+| `slice` reads the presets in the program folder | The window can download newer presets. Do the test above again after an update |
+
+The acceleration limit is in Bambu's own file `resources/profiles/BBL/cli_config.json`. The command line applies it when it loads a printer preset for a model that does not name that printer. To remove it, the program must change the sliced file. A lower limit is safe, so the program does not do that. The effect on a long print is not measured.
+
 ## Records for the PhysNFT twin
 
 Each job keeps the design, the sha256 of the design file, and the sha256 of the sliced file. These are the facts for `relic.designFiles` in the manifest of a piece. The queue does not write a manifest.
@@ -151,4 +163,4 @@ Each job keeps the design, the sha256 of the design file, and the sha256 of the 
 - A print from a file that the helper made, also in two colors and with a full plate.
 - Smooth-plate settings on the holographic plate.
 - `check`, `send` and `status` against a real printer. The tests use a stand-in printer. The protocol comes from community notes ([OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI)) and two open-source clients, not from Bambu.
-- `match` with a file from the Bambu Studio window.
+- A comparison with the window on the textured plate.

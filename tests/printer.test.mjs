@@ -68,6 +68,21 @@ test('compare says where the command line differs from the window', () => {
   const r = compareSliced(readSliced(sliced()), readSliced(sliced({ seconds: 1400, layer: '0.16' })));
   assert.equal(r.match, false);
   assert.deepEqual(r.settings, [{ key: 'layer_height', reference: '0.2', ours: '0.16' }]);
+  assert.deepEqual(r.notes, []);
+  const window = readSliced(sliced()), line = readSliced(sliced());
+  window.settings.machine_max_acceleration_x = '20000,20000';
+  line.settings.machine_max_acceleration_x = '6000,6000';
+  const capped = compareSliced(window, line);
+  assert.equal(capped.match, true);
+  assert.match(capped.notes[0], /machine_max_acceleration_x: 20000,20000 .* 6000,6000/);
+});
+
+test('slicing a 3MF says that its saved settings are not used', async () => {
+  const model = join(temp, 'project.3mf'), lines = [];
+  writeFileSync(model, 'x');
+  const slice = async () => ({ data: sliced(), seconds: 60, grams: 1, layers: 2, warnings: [] });
+  assert.equal(await main(['slice', model, '--out', join(temp, 'out')], { say: (l) => lines.push(l), deps: { slice } }), 0);
+  assert.match(lines[0], /saved in the 3MF were not used/);
 });
 
 test('the certificate must carry the serial number and must not change', () => {

@@ -69,6 +69,7 @@ const minutes = (s) => `${Math.floor(s / 3600) ? `${Math.floor(s / 3600)} h ` : 
 function showCompare(r) {
   const lines = [r.match ? 'MATCH: time and weight within 2%, same layers, printer, nozzle and plate.' : 'NO MATCH.'];
   for (const [k, [a, b]] of Object.entries(r.facts)) lines.push(`  ${k}: ${a} | ${b}`);
+  for (const n of r.notes) lines.push(`  Note: ${n}`);
   lines.push(r.settings.length ? `  ${r.settings.length} settings differ (window | command line):` : '  All settings are the same.');
   for (const s of r.settings.slice(0, 40)) lines.push(`    ${s.key}: ${s.reference} | ${s.ours}`);
   return lines.join('\n');
@@ -118,6 +119,8 @@ export async function main(argv, { say = console.log, deps = {} } = {}) {
     mkdirSync(dir, { recursive: true });
     const out = join(dir, printerName(model));
     writeFileSync(out, r.data);
+    // Loading the A1 Mini presets replaces what a project saved, so say it.
+    if (/\.3mf$/i.test(model)) r.warnings = [...r.warnings, 'Print settings saved in the 3MF were not used. This slice has the stock presets.'];
     const { data, box, ...facts } = r;
     emit({ file: out, ...facts }, `${out}\n  ${minutes(r.seconds)}, ${r.grams.toFixed(1)} g, ${r.layers} layers${r.warnings.map(w => `\n  Note: ${w}`).join('')}`);
     return 0;

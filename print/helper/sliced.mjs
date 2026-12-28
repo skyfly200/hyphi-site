@@ -46,5 +46,8 @@ export function compareSliced(a, b) {
   };
   const match = off(a.seconds, b.seconds) <= 0.02 && off(a.grams, b.grams) <= 0.02 && a.layers === b.layers
     && a.machine === b.machine && a.nozzle === b.nozzle && a.bedType === b.bedType;
-  return { match, facts, settings };
+  // Not part of the verdict: the command line lowers these limits on purpose. Say so anyway.
+  const notes = settings.filter(s => s.key.startsWith('machine_max_'))
+    .map(s => `Motion limit ${s.key}: ${s.reference} in the reference, ${s.ours} in the other file.`);
+  return { match, facts, settings, notes };
 }

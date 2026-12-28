@@ -8,14 +8,14 @@
 // with allowed values. The id is a hash of the content, so saving is safe to
 // repeat and a stored row never changes.
 import { createHash } from 'node:crypto';
-import { seedDigest, toHex, DOMAIN_TOP, DOMAIN_SIDE } from '../../../customizer/src/seed.js';
+import { seedDigest, toHex } from '../../../customizer/src/seed.js';
 import { lookSeed } from '../../../customizer/shared/look.js';
+import { MAX_SEED, cleanText as clean, seedProblem } from '../../../customizer/shared/seed-check.js';   // the customizers' own rule
 
-export const MAX_SEED = 200;          // same as the customizers' input
+export { MAX_SEED };
 export const SAVES_PER_HOUR = 500;    // new designs from links and carts; a guard against floods
 
 const B32 = '0123456789abcdefghjkmnpqrstvwxyz';
-const clean = (s) => String(s).replace(/[\u0000-\u001f\u007f]/g, '').trim();
 
 /** JSON with sorted keys, so equal settings always hash the same. */
 export function canonical(v) {
@@ -92,10 +92,25 @@ export function cleanDesign({ schema, catalog }, slug, raw = {}, options = {}) {
 function fingerprint(spec, seed, look = 1) {
   if (!spec.fingerprint || !seed) return null;
   try {
-    return toHex(seedDigest(lookSeed(seed, look), spec.fingerprint === 'side' ? DOMAIN_SIDE : DOMAIN_TOP));
+    return toHex(seedDigest(lookSeed(seed, look), spec.fingerprint));
   } catch {
     return null; // "0x" followed by something that isn't hex
   }
+}
+
+/**
+ * Why a cart line can't be made, in words for the buyer, or null when it is fine. A piece that grows from a seed
+ * needs one we can grow. Checkout asks this for each line before it takes any payment.
+ */
+export function designProblem(ctx, slug, raw = {}, options = {}) {
+  if (!Object.hasOwn(ctx.schema.products, String(slug))) return null;
+  if (!ctx.schema.products[slug].fields.some(f => f.kind === 'seed')) return null;
+  const design = cleanDesign(ctx, slug, raw, options);
+  if (!design) return null;
+  const { seed } = design.settings;
+  if (!seed) return `${design.name} needs a seed. Open it in 3D, pick a seed and add it to your cart again.`;
+  const problem = seedProblem(seed);
+  return problem ? `${design.name}: ${problem} Open it in 3D, change the seed and add it to your cart again.` : null;
 }
 
 /**

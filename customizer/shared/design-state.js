@@ -1,6 +1,8 @@
 // The design a customizer page shows: link, saved design and analytics.
 // Apart from stage.js so tests can run it without a browser or three.js
 // (tests/design-state.test.mjs).
+import { cleanSeed, usableSeed } from "./seed-check.js";
+
 export const MODES = ["home", "customize", "how", "control"];
 const MODE_CODE = { home: "h", customize: "c", how: "w", control: "l" };
 const MODE_OF = Object.fromEntries(Object.entries(MODE_CODE).map(([m, c]) => [c, m]));
@@ -15,7 +17,7 @@ const MODE_OF = Object.fromEntries(Object.entries(MODE_CODE).map(([m, c]) => [c,
 export function encodeCompact(settings, keys, spec = {}) {
   const tok = (k, v) => {
     const f = spec[k] ?? {};
-    if (f.map && f.map[v] != null) return f.map[v];
+    if (f.map && Object.hasOwn(f.map, v)) return f.map[v];
     if (f.scale && v !== "" && Number.isFinite(Number(v))) return String(Math.round(Number(v) * f.scale));
     return encodeURIComponent(v).replace(/\./g, "%2E").replace(/~/g, "%7E");
   };
@@ -60,11 +62,12 @@ export function hashState(state, keys, slug) {
   const designKeys = Object.entries(keys).filter(([k]) => k !== "mode");
   const settings = () => Object.fromEntries(designKeys.map(([k, s]) => [k, String(state[s])])
     // an empty seed box grows from "hyphi" (seedValue in the pages), so that is what gets saved
-    .map(([k, v]) => [k, k === "seed" && !v.trim() ? "hyphi" : v]));
+    .map(([k, v]) => [k, k === "seed" ? cleanSeed(v) || "hyphi" : v]));
   let first = true;       // the first write is the page settling, not a change by the visitor
   let last = null;
   let viewing = false;    // showing a link's design that hasn't been changed yet
   let fullLink = false;
+  let ownLink = false;    // this browser wrote the address itself (Back or a reload), so it is not someone else's link
   let compact = null;     // short-link spec, set by the page with useCompact()
 
   // Changes are counted once the visitor pauses, so one drag of a slider is one event.
@@ -79,6 +82,31 @@ export function hashState(state, keys, slug) {
       pending.clear();
     }, 1200);
   }
+
+  /** Put the design in the address and mark it as this visitor's own, unless it is a link they are only looking at. */
+  function address() {
+    const p = new URLSearchParams();
+    let link;
+    if (compact) {
+      // the tokens are already URL-safe, so they go in as they are
+      link = `d=${encodeCompact(settings(), designKeys.map(([k]) => k), compact)}` + ("mode" in keys ? `&m=${MODE_CODE[state.mode] ?? "h"}` : "");
+    } else {
+      for (const [k, s] of Object.entries(keys)) p.set(k, k === "seed" ? settings().seed : state[s]);
+      link = String(p);
+    }
+    // Straight from the prototype: Google's tag wraps history.replaceState and
+    // would count every change as a page view.
+    History.prototype.replaceState.call(history, viewing && !ownLink ? null : { hyphiMine: true }, "", `#${link}`);
+  }
+
+  // Another design's link opened in this same page (from the cart, or pasted in the address bar) only changes the
+  // hash, so load that design. Our own replaceState doesn't fire this event.
+  window.addEventListener?.("hashchange", () => { if (location.hash.includes("=")) location.reload(); });
+  // Back to a page the browser kept in memory, after the design was changed on another page.
+  window.addEventListener?.("pageshow", (e) => {
+    const mine = store?.current(slug)?.settings;
+    if (e.persisted && !viewing && mine && last && !store.same(mine, last)) location.reload();
+  });
 
   return {
     settings,
@@ -96,10 +124,12 @@ export function hashState(state, keys, slug) {
       const has = (k) => (short ? k in short : p.has(k) || (whole && late(k) != null));
       const get = (k) => (short ? short[k] : p.get(k) ?? late(k));
       fullLink = designKeys.every(([k]) => has(k));
+      ownLink = !!history.state?.hyphiMine;
       const mine = store?.current(slug)?.settings ?? {};
+      const take = (k, s, v) => (state[s] = k === "seed" ? usableSeed(v) : String(v));   // a seed that can't grow is left empty
       for (const [k, s] of designKeys) {
-        if (has(k)) state[s] = get(k);
-        else if (!fullLink && mine[k] != null) state[s] = mine[k];
+        if (has(k)) take(k, s, get(k));
+        else if (!fullLink && mine[k] != null) take(k, s, mine[k]);
       }
       const mode = p.has("m") ? MODE_OF[p.get("m")] : p.get("mode");
       if (mode) state.mode = mode;
@@ -107,30 +137,19 @@ export function hashState(state, keys, slug) {
       if (!MODES.includes(state.mode) || !mode) state.mode = "home";
     },
     write() {
-      const p = new URLSearchParams();
-      let link;
-      if (compact) {
-        // the tokens are already URL-safe, so they go in as they are
-        link = `d=${encodeCompact(settings(), designKeys.map(([k]) => k), compact)}` + ("mode" in keys ? `&m=${MODE_CODE[state.mode] ?? "h"}` : "");
-      } else {
-        for (const [k, s] of Object.entries(keys)) p.set(k, state[s]);
-        link = String(p);
-      }
-      // Straight from the prototype: Google's tag wraps history.replaceState and
-      // would count every change as a page view.
-      History.prototype.replaceState.call(history, null, "", `#${link}`);
-
       const now = settings();
       if (first) {
         first = false;
         last = now;
         const mine = store?.current(slug);
         viewing = fullLink && !(mine && store.same(mine.settings, now));
+        address();
         if (!viewing) store?.save(slug, now, { touched: false });
         const how = viewing ? "link" : mine?.touched ? "saved" : "new";
         track("customizer_open", { start: how });
         if (viewing && mine?.touched) {
-          designNote("You are looking at a shared design. Yours is still saved.", "Open mine", () => reopen());
+          if (ownLink) designNote("This is an earlier version of your design. The latest one is still saved.", "Open the latest", () => reopen());
+          else designNote("You are looking at a shared design. Yours is still saved.", "Open mine", () => reopen());
         } else if (!viewing && mine?.touched) {
           designNote("Your design is still here.", "Start fresh", () => { store.startFresh(slug); track("design_fresh"); reopen(); });
         } else if (!mine && store?.previous(slug)?.touched) {
@@ -139,12 +158,19 @@ export function hashState(state, keys, slug) {
         return;
       }
       const changed = designKeys.filter(([k]) => now[k] !== last[k]);
-      if (!changed.length) return;
+      if (!changed.length) { address(); return; }
       last = now;
       store?.save(slug, now, { keepOld: viewing });
       viewing = false;
+      address();
       designNote(null);
       for (const [k] of changed) count(k, now[k]);
+    },
+    /** The page corrected the design by itself (a choice the shop no longer has). Not a change by the visitor. */
+    settle() {
+      last = settings();
+      if (!viewing) store?.save(slug, last, { touched: false });
+      address();
     },
     /** "Copy link" was pressed: the shop's database keeps the design too. */
     shared() {

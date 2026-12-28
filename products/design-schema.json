@@ -1,10 +1,10 @@
 {
-  "_readme": "What a saved customer design holds, per product. netlify/functions/lib/designs.mjs checks every design against this file before it is stored. Keys match the customizer's link (/customizer/<name>/#key=value). kind 'option' is a priced choice from catalog.json. role 'build' is needed to make the piece; role 'preview' is shown in the customizer but is not part of the order. Change 'engine' when a generator change would draw a different shape from the same settings, and never reuse an old value.",
+  "_readme": "What a saved customer design holds, per product. netlify/functions/lib/designs.mjs checks every design against this file before it is stored. Keys match the customizer's link (/customizer/<name>/#key=value). kind 'option' is a priced choice from catalog.json. role 'build' is needed to make the piece; role 'preview' is shown in the customizer but is not part of the order. Change 'engine' when a generator change would draw a different shape from the same settings, and never reuse an old value. 'fingerprint' is the seed domain of the pattern whose fingerprint the customizer shows; the server computes the same one.",
   "version": 1,
   "products": {
     "smart-sprout": {
       "engine": "smart-sprout-v4.2+seed-v2",
-      "fingerprint": "top",
+      "fingerprint": "smartsprout.top.v2|",
       "fields": [
         { "key": "solid", "kind": "option" },
         { "key": "seed", "kind": "seed", "label": "Seed", "role": "build" },
@@ -17,7 +17,7 @@
     },
     "glow-flora-home": {
       "engine": "glowflora-home-v2s-e4+seed-v2",
-      "fingerprint": "side",
+      "fingerprint": "glowflorahome.side.v1|",
       "fields": [
         { "key": "blooms", "kind": "option" },
         { "key": "pot", "kind": "option" },

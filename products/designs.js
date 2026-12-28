@@ -20,17 +20,18 @@
     const norm = (s) => JSON.stringify(Object.entries(s ?? {}).map(([k, v]) => [k, String(v)]).sort());
     return norm(a) === norm(b);
   };
-  const edit = (slug, fn) => { const all = read(); all[slug] = fn(all[slug] ?? {}); write(all); };
+  const own = (all, slug) => { const d = all[slug]; return d && typeof d === 'object' ? d : {}; };
+  const edit = (slug, fn) => { const all = read(); all[slug] = fn(own(all, slug)); write(all); };
 
   window.HyphiDesigns = {
     same,
     current: (slug) => read()[slug]?.current ?? null,
     previous: (slug) => read()[slug]?.previous ?? null,
 
-    /** Save the design in progress. keepOld moves the current one to `previous` first. */
+    /** Save the design in progress. keepOld moves the current one to `previous` first, if the visitor made it. */
     save(slug, settings, { touched = true, keepOld = false } = {}) {
       edit(slug, (d) => ({
-        previous: keepOld && d.current && !same(d.current.settings, settings) ? d.current : d.previous,
+        previous: keepOld && d.current?.touched && !same(d.current.settings, settings) ? d.current : d.previous,
         current: { settings: { ...settings }, at: new Date().toISOString(), touched: touched || !!d.current?.touched },
       }));
     },

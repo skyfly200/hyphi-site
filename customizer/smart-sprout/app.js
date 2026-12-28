@@ -3,7 +3,7 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, lookStepper, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
 const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
@@ -14,6 +14,8 @@ const SHAPE_FALLBACK = [
 const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
 const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa] };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
+const CASE_PATTERNS = ["auto", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire", "reaction"];
+const WINDOW_PATTERNS = ["auto", "none", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"];
 
 // Assembly placement (case frame, mm). Approximate: worked out from the part bounding boxes and the hand-offs.
 const BOARD = { ox: -25.58, oy: -7, top: 2.43 };          // board OBJ frame -> case frame (rotated 90 deg about z)
@@ -45,9 +47,12 @@ const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", cont
 hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES }, look: { default: "1" } });
 function readHash() {
   hash.read();
-  if (!SHAPES[state.solid]) state.solid = "dodeca";
-  if (!CASE_COLOURS[state.caseColour]) state.caseColour = "sage";
-  if (!STEM_COLOURS[state.stemColour]) state.stemColour = "natural";
+  // a link can hold anything: keep only what this page offers
+  if (!Object.hasOwn(SHAPES, state.solid)) state.solid = "dodeca";
+  if (!CASE_PATTERNS.includes(state.pattern)) state.pattern = "auto";
+  if (!WINDOW_PATTERNS.includes(state.opattern)) state.opattern = "auto";
+  if (!Object.hasOwn(CASE_COLOURS, state.caseColour)) state.caseColour = "sage";
+  if (!Object.hasOwn(STEM_COLOURS, state.stemColour)) state.stemColour = "natural";
 }
 const writeHash = hash.write;
 
@@ -75,7 +80,7 @@ const stage = createStage({
     };
   },
 });
-const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit } = stage;
+const { scene, parts, busy, busyText, showError, clearError, applyExplode, applyXray, applySelection, setMode, refit } = stage;
 const markDirty = stage.markDirty;
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
@@ -118,13 +123,12 @@ async function loadStaticParts() {
 
 // ---------------------------------------------------------------- case (worker)
 let caseInfo = null;
-let caseJob = 0;
-async function growCase() {
-  const job = ++caseJob;
+const growCase = latestOnly(async (fresh) => {
   busy("Growing the case texture");
   try {
     const r = await call("preview", { seed: lookSeed(seedValue(), state.look), pattern: state.pattern }, (m) => busyText(`${STEP_WORDS[m.step] ?? "Growing the case"} ${Math.round(m.fraction * 100)}%`));
-    if (job !== caseJob) return;
+    if (!fresh()) return;
+    clearError(growCase);
     clear(parts.shell.group);
     for (const p of r.parts) {
       const geo = new THREE.BufferGeometry();
@@ -144,43 +148,43 @@ async function growCase() {
     renderSummary();
     markDirty();
   } catch (err) {
-    if (job === caseJob) showError("The case texture did not grow.", err, growCase);
+    if (fresh()) showError("The case texture did not grow.", err, growCase);
   } finally {
     busy("");
   }
-}
+});
 
 // ---------------------------------------------------------------- ornament (worker)
 let ornInfo = null;
 let ornFaces = null;
-let ornJob = 0;
 const ledSprites = [];
 const ornLight = new THREE.PointLight(0xffffff, 0, 90, 1.6);
 const caseLight = new THREE.PointLight(0xffffff, 0, 60, 1.6);
 caseLight.position.set(0, 0, 3);
 scene.add(caseLight);
-async function growOrnament() {
-  const job = ++ornJob;
+const growOrnament = latestOnly(async (fresh) => {
   busy("Growing the bloom");
   try {
     const r = await call("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: SHAPES[state.solid], pattern: state.opattern });
-    if (job !== ornJob) return;
+    if (!fresh()) return;
+    clearError(growOrnament);
     ornInfo = r.info;
     ornFaces = r.faces;
     buildOrnament();
     renderSummary();
   } catch (err) {
-    if (job === ornJob) showError("The bloom did not grow.", err, growOrnament);
+    if (fresh()) showError("The bloom did not grow.", err, growOrnament);
   } finally {
     busy("");
   }
-}
+});
 
 function buildOrnament() {
   const g = parts.ornament.group;
   clear(g);
+  for (const s of ledSprites) s.material.dispose();
   ledSprites.length = 0;
-  for (const m of [...parts.ornament.materials]) if (m !== frameMat) parts.ornament.materials.delete(m);
+  for (const m of [...parts.ornament.materials]) if (m !== frameMat) { parts.ornament.materials.delete(m); m.dispose(); }
   const holder = new THREE.Group();
   const folded = !state.flat;
   ornFaces.forEach((f, i) => {
@@ -278,7 +282,7 @@ const animated = () => state.power && !reduceMotion.matches && ["breathe", "rain
 
 // ---------------------------------------------------------------- UI
 let catalogProduct = null;
-const seedValue = () => state.seed.trim() || "hyphi";
+const seedValue = () => cleanSeed(state.seed) || "hyphi";
 
 function shapeMeta() {
   const o = catalogProduct?.options?.find((x) => x.id === "solid");
@@ -301,20 +305,9 @@ function renderSummary() {
 }
 
 // customize controls
-let seedTimer = 0;
 const regrow = () => { writeHash(); renderSummary(); growCase(); growOrnament(); };
-$("seed").addEventListener("input", () => {
-  state.seed = $("seed").value;
-  looks.reset();
-  clearTimeout(seedTimer);
-  seedTimer = setTimeout(regrow, 600);
-});
-$("seed-random").onclick = () => {
-  state.seed = randomSeed();
-  $("seed").value = state.seed;
-  looks.reset();
-  regrow();
-};
+const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
+$("seed-random").onclick = () => seedBox.set(randomSeed());
 $("solid").onchange = () => { state.solid = $("solid").value; shapeMeta(); writeHash(); renderSummary(); growOrnament(); };
 $("opattern").onchange = () => { state.opattern = $("opattern").value; writeHash(); growOrnament(); };
 $("pattern").onchange = () => { state.pattern = $("pattern").value; writeHash(); growCase(); };
@@ -362,12 +355,17 @@ async function setupCart() {
       reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Sprout is coming soon. Orders are not open yet." : "Hyphi Sprout is not on sale right now.";
       return;
     }
+    if (await soldOut("smart-sprout")) {
+      $("add-cart").textContent = "Sold out";
+      reason.textContent = "This batch is sold out. Get updates on the product page to hear when the next one opens.";
+      return;
+    }
     $("add-cart").disabled = false;
     reason.textContent = "Your whole design goes in the cart: seed, patterns and bloom shape.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      window.HyphiCart.add("smart-sprout", { solid: state.solid }, 1, hash.settings());
-      reason.textContent = "Added to your cart.";
+      const { added, max } = window.HyphiCart.add("smart-sprout", { solid: state.solid }, 1, hash.settings());
+      reason.textContent = added ? "Added to your cart." : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
   } catch {

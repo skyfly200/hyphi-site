@@ -7,10 +7,12 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MODES, hashState } from "./design-state.js";
+import { workerClient, latestOnly } from "./jobs.js";
+import { cleanSeed, seedProblem } from "./seed-check.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-export { MODES, hashState };
+export { MODES, hashState, workerClient, latestOnly, cleanSeed };
 
 // line icons for the hero, rows and quick actions (24 x 24, stroke only)
 const ICONS = {
@@ -28,10 +30,33 @@ const ICONS = {
   chevron: '<path d="M9 6l6 6-6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
+  turnleft: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/>',
+  turnright: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] ?? ""}</svg>`;
 
 // ---------------------------------------------------------------- small helpers
+/** Say something to screen readers only. The element is always there, because text in a new one is often skipped. */
+export function announce(text) {
+  let live = $("cz-said");
+  if (!live) {
+    live = document.createElement("p");
+    live.id = "cz-said";
+    live.className = "sr-only";
+    live.setAttribute("role", "status");
+    document.body.append(live);
+  }
+  live.textContent = text;
+}
+/** A button that can't be used right now but keeps the focus, unlike a disabled one. Its handler must check it. */
+export const setOff = (b, off) => b.setAttribute("aria-disabled", String(!!off));
+export const isOff = (b) => b.getAttribute("aria-disabled") === "true";
+/** True when this product's batch is sold out. When the shop doesn't answer, checkout still checks. */
+export async function soldOut(slug) {
+  try { return !!(await (await fetch("/api/availability")).json()).soldOut?.includes(slug); } catch { return false; }
+}
 export function randomSeed() {
   const b = crypto.getRandomValues(new Uint8Array(8));
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -56,20 +81,48 @@ export const priceOf = (product, picked) => (product.options ?? []).reduce((sum,
 export function lookStepper(state, max, changed) {
   const draw = () => {
     $("look").value = state.look;
-    $("look-prev").disabled = Number(state.look) <= 1;
-    $("look-next").disabled = Number(state.look) >= max;
+    setOff($("look-prev"), Number(state.look) <= 1);
+    setOff($("look-next"), Number(state.look) >= max);
   };
   const go = (n) => { state.look = String(Math.min(max, Math.max(1, Math.round(n) || 1))); draw(); };
-  const step = (by) => () => { go(Number(state.look) + by); changed(); };
+  const step = (by) => (e) => { if (isOff(e.currentTarget ?? $(by < 0 ? "look-prev" : "look-next"))) return; go(Number(state.look) + by); changed(); };
   $("look-prev").onclick = step(-1);
   $("look-next").onclick = step(1);
   $("look").onchange = () => { go(Number($("look").value)); changed(); };
   go(Number(state.look));
   return { reset: () => go(1) };
 }
+/**
+ * The seed box. A seed is used once the visitor pauses or leaves the box. One that can't grow is not used or saved:
+ * the box says why and the design keeps its last seed.
+ */
+export function seedInput(state, grow) {
+  const box = $("seed"), note = document.createElement("p");
+  note.id = "seed-note";
+  note.className = "cz-hint cz-problem";
+  note.setAttribute("role", "status");
+  box.closest(".cz-row").after(note);
+  box.setAttribute("aria-describedby", "seed-note");
+  let timer = 0, typed = false;
+  const say = (text) => { note.textContent = text; box.setAttribute("aria-invalid", String(!!text)); };
+  const use = () => {
+    clearTimeout(timer);
+    if (!typed) return;
+    typed = false;
+    const problem = seedProblem(box.value);
+    say(problem && `${problem} The picture still shows your last seed.`);
+    if (problem || cleanSeed(box.value) === cleanSeed(state.seed)) return;
+    state.seed = box.value;
+    grow();
+  };
+  box.addEventListener("input", () => { typed = true; clearTimeout(timer); timer = setTimeout(use, 600); });
+  box.addEventListener("change", use);
+  return { set(seed) { clearTimeout(timer); typed = false; state.seed = box.value = seed; say(""); grow(); } };
+}
 export function geometryOf(m, matrix) {
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(m.positions instanceof Float32Array ? m.positions : new Float32Array(m.positions), 3));
+  // folding moves the points in place, so it works on a copy: the worker's flat mesh is used again
+  geo.setAttribute("position", new THREE.BufferAttribute(m.positions instanceof Float32Array && !matrix ? m.positions : new Float32Array(m.positions), 3));
   geo.setIndex(new THREE.BufferAttribute(m.indices, 1));
   if (matrix) geo.applyMatrix4(matrix);
   const flat = geo.toNonIndexed();
@@ -110,6 +163,7 @@ export function setupShare(button, hash) {
     } catch {
       button.textContent = "Copy the address bar";
     }
+    announce(button.textContent);
     setTimeout(() => (button.textContent = "Copy link"), 2500);
   };
 }
@@ -183,6 +237,12 @@ export function createStage(o) {
   renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   if (!renderer.missing) scene.environment = studioEnvironment(renderer);
+  // the graphics driver can drop the picture (a sleeping laptop): three.js sets itself up again, the baked light does not
+  canvas.addEventListener("webglcontextrestored", () => {
+    scene.environment?.dispose();
+    scene.environment = studioEnvironment(renderer);
+    resize();
+  });
   scene.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
@@ -289,21 +349,41 @@ export function createStage(o) {
   new ResizeObserver(resize).observe(canvas);
 
   // ---------------------------------------------------------------- busy / error
-  let busyCount = 0;
+  // The banner is for the eye; screen readers hear when work starts and when it is all done, not each percent.
+  let busyCount = 0, readyTimer = 0;
   function busy(text) {
-    if (text) { busyCount++; $("busy-text").textContent = text; $("busy").hidden = false; }
-    else if (--busyCount <= 0) { busyCount = 0; $("busy").hidden = true; startShimmer?.(); }
+    if (text) {
+      if (!busyCount++ && !readyTimer) announce(text);
+      clearTimeout(readyTimer);
+      readyTimer = 0;
+      $("busy-text").textContent = text; $("busy").hidden = false;
+    } else if (--busyCount <= 0) {
+      busyCount = 0; $("busy").hidden = true; startShimmer?.();
+      clearTimeout(readyTimer);
+      readyTimer = setTimeout(() => { readyTimer = 0; if ($("error").hidden) announce("The picture is ready."); }, 400);
+    }
   }
   function busyText(text) { if (busyCount) $("busy-text").textContent = text; }
-  let retry = null;
+  const retries = new Map();         // what "Try again" runs -> what went wrong
   function showError(text, err, again) {
     console.error(err);
+    if (again) retries.set(again, text);
+    $("error").hidden = false;
     $("error-text").textContent = text;
     $("error-retry").hidden = !again;
-    retry = again;
-    $("error").hidden = false;
   }
-  $("error-retry").onclick = () => { $("error").hidden = true; retry?.(); };
+  /** The work behind an error went well after all: take its message away. */
+  function clearError(again) {
+    if (!retries.delete(again)) return;
+    $("error").hidden = !retries.size;
+    if (retries.size) $("error-text").textContent = [...retries.values()].at(-1);
+  }
+  $("error-retry").onclick = () => {
+    const all = [...retries.keys()];
+    retries.clear();
+    $("error").hidden = true;
+    all.forEach((again) => again());
+  };
   if (renderer.missing) showError("This browser can't show 3D pictures. You can still pick options and save your design.", new Error("WebGL is not available"));
 
   // ---------------------------------------------------------------- take apart / see through / selection
@@ -403,8 +483,37 @@ export function createStage(o) {
   $("v-front").onclick = () => { userMoved = true; moveCamera(VIEWS.front); };
   $("v-side").onclick = () => { userMoved = true; moveCamera(VIEWS.side); };
   $("v-top").onclick = () => { userMoved = true; moveCamera(VIEWS.top); };
+  // ---- turn and zoom without a drag, a wheel or a pinch: buttons, and keys while the model has the focus
+  /** az, el: turn round the product and over it, in radians */
+  function turn(az, el = 0) {
+    const d = camera.position.clone().sub(controls.target), r = d.length();
+    const a = Math.atan2(d.y, d.x) + az, b = Math.min(1.5, Math.max(-1.5, Math.asin(d.z / r) + el));
+    camera.position.copy(controls.target).add(new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)).multiplyScalar(r));
+    tween = null;
+    userMoved = fitted = dirty = true;
+  }
+  function zoom(k) {
+    const d = camera.position.clone().sub(controls.target);
+    d.setLength(Math.min(camera.far * 0.6, Math.max(camera.near * 20, d.length() * k)));
+    camera.position.copy(controls.target).add(d);
+    tween = null;
+    userMoved = fitted = dirty = true;
+  }
+  const STEP = Math.PI / 8;
+  const turnBar = document.createElement("div");
+  turnBar.className = "cz-viewtools cz-turn"; turnBar.setAttribute("role", "group"); turnBar.setAttribute("aria-label", "Turn and zoom");
+  for (const [name, icon, run] of [["Turn left", "turnleft", () => turn(STEP)], ["Turn right", "turnright", () => turn(-STEP)],
+    ["Zoom in", "plus", () => zoom(0.8)], ["Zoom out", "minus", () => zoom(1.25)]]) {
+    const b = document.createElement("button");
+    b.type = "button"; b.title = name; b.setAttribute("aria-label", name); b.innerHTML = svg(icon); b.onclick = run;
+    turnBar.append(b);
+  }
+  $("viewtools").after(turnBar);
+  const KEYS = { ArrowLeft: () => turn(STEP), ArrowRight: () => turn(-STEP), ArrowUp: () => turn(0, STEP), ArrowDown: () => turn(0, -STEP),
+    "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), _: () => zoom(1.25) };
   addEventListener("keydown", (e) => {
-    if (e.target.closest?.("input, select, textarea")) return;
+    if (document.activeElement !== canvas) return;       // single keys only work on the model itself
+    if (KEYS[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !/^Numpad\d/.test(e.code ?? "")) { e.preventDefault(); KEYS[e.key](); return; }
     const map = { Numpad1: e.ctrlKey ? "back" : "front", Numpad3: e.ctrlKey ? "left" : "side", Numpad7: e.ctrlKey ? "bottom" : "top" };
     if (map[e.code]) { e.preventDefault(); userMoved = true; moveCamera(VIEWS[map[e.code]]); }
     else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); userMoved = true; fit(); }
@@ -460,7 +569,10 @@ export function createStage(o) {
   // "Click to open the clip" on the model is "Open the clip" on its button
   const keyLabel = (id) => { const t = o.hotspots[id].hint().replace(/^(Click|Tap) to /, ""); return t[0].toUpperCase() + t.slice(1); };
   function runSpot(id) {
+    // put the part's own light back first, so what the click changes isn't undone when the pointer leaves
+    lightUp(id, false);
     o.hotspots[id].run();
+    if (hotPart === id) lightUp(id, true);
     shimmer.used.add(id);
     // relabel once the action has settled (the clip takes a moment to open)
     const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) b.textContent = keyLabel(k); };
@@ -483,7 +595,7 @@ export function createStage(o) {
   // ---------------------------------------------------------------- shimmer: a holographic band passes over what you can click
   // A hint, not a show: it runs once soon after the model loads and then now and then, and never again on a part that
   // has been used. No shimmer with reduced motion.
-  const shimmer = { used: new Set(), patched: new Set(), axis: new THREE.Vector3(0.62, -0.35, 0.7).normalize(), timer: 0 };
+  const shimmer = { used: new Set(), patched: new WeakSet(), axis: new THREE.Vector3(0.62, -0.35, 0.7).normalize(), timer: 0 };
   function patchShimmer(m) {
     if (shimmer.patched.has(m) || !m.isMeshStandardMaterial) return;
     shimmer.patched.add(m);
@@ -536,9 +648,22 @@ export function createStage(o) {
     if (!o.hotspots || shimmer.timer) return;
     shimmer.timer = setTimeout(function again() { shimmerRound(); shimmer.timer = setTimeout(again, 45000); }, 2500);
   }
-  canvas.addEventListener("pointerdown", (e) => (downAt = [e.clientX, e.clientY]));
+  // a click is one pointer, the main button, and no move away in between: not a drag back to its start, not a pinch
+  const down = new Set();
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary) down.clear();
+    down.add(e.pointerId);
+    downAt = down.size === 1 && !e.button ? { x: e.clientX, y: e.clientY, id: e.pointerId } : null;
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (downAt?.id === e.pointerId && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) downAt = null;
+  });
+  canvas.addEventListener("pointercancel", (e) => { down.delete(e.pointerId); downAt = null; });
   canvas.addEventListener("pointerup", (e) => {
-    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    const at = downAt;
+    down.delete(e.pointerId);
+    downAt = null;
+    if (!at || at.id !== e.pointerId || Math.hypot(e.clientX - at.x, e.clientY - at.y) > 6) return;
     if (state.mode !== "how") {
       const id = o.hotspots ? partAt(e.clientX, e.clientY) : null;
       if (id && o.hotspots[id]) {
@@ -604,6 +729,7 @@ export function createStage(o) {
   // "home" shows the section rows; customize, how and control each open as a detail view with a back button.
   const rowTitle = (mode) => document.querySelector(`[data-open="${mode}"] .cz-row-t`)?.textContent ?? mode;
   let openedFrom = null;
+  const modeListeners = [];      // stage.onMode(fn): called with the new section, before the model is put back together
   function setMode(mode, opts = {}) {
     if (!MODES.includes(mode)) mode = "home";
     state.mode = mode;
@@ -614,7 +740,8 @@ export function createStage(o) {
     $("panel").classList.toggle("is-home", home);
     if (!home) $("sheet-title").textContent = rowTitle(mode);
     $("panel-body").scrollTop = 0;
-    if (mode !== "how" && mode !== "home" && state.explode) resetExplode();
+    modeListeners.forEach((fn) => fn(mode));
+    if (mode !== "how" && mode !== "home" && (state.explode || Number($("explode").value))) resetExplode();
     o.onMode?.(mode);
     applySelection();
     o.saveState?.();
@@ -650,7 +777,7 @@ export function createStage(o) {
   // Three states. "view": the model fills the screen and the settings fold away (a rail of 48 px on phones).
   // "edit": the settings beside the model (wide screens) or in a sheet under it (phones). "max" (phones only): a taller
   // sheet, with the model still in view above it. The full screen button toggles view and the last edit state; on
-  // phones the sheet's handle drags between the three and a tap on it toggles view and edit.
+  // phones the sheet's handle drags between the three and a tap on it goes to the next one.
   const stageEl = $("stage"), panelEl = $("panel"), handle = $("sheet-toggle");
   const phone = () => innerWidth <= 720;
   let layout = "edit", lastEdit = "edit";
@@ -674,10 +801,10 @@ export function createStage(o) {
     stageEl.style.removeProperty("--sheet-h");
     const open = st !== "view";
     handle.setAttribute("aria-expanded", String(open));
-    handle.setAttribute("aria-label", open ? "Hide the settings" : "Show the settings");
+    handle.setAttribute("aria-label", st === "view" ? "Show the settings" : st === "edit" ? "Make the settings taller" : "Hide the settings");
     fold.setAttribute("aria-expanded", String(open));
     fold.setAttribute("aria-label", open ? "Hide the settings" : "Show the settings");
-    fullBtn.setAttribute("aria-pressed", String(!open));
+    fullBtn.classList.toggle("is-on", !open);        // its label says what it does, so it is not a pressed state
     fullBtn.lastElementChild.textContent = open ? "Full screen" : "Settings";
     fullBtn.firstElementChild.innerHTML = svg(open ? "full" : "edit");
     reframe();
@@ -697,7 +824,7 @@ export function createStage(o) {
   const toggleFull = () => setLayout(layout === "view" ? lastEdit : "view");
   fullBtn.onclick = toggleFull;
   fold.onclick = toggleFull;
-  // the sheet's handle: drag between the three heights, or tap to fold and unfold
+  // the sheet's handle: drag between the three heights, or tap for the next one
   let drag = null;
   handle.addEventListener("pointerdown", (e) => {
     if (!phone()) return;
@@ -730,7 +857,7 @@ export function createStage(o) {
   handle.addEventListener("pointercancel", endDrag);
   handle.onclick = () => {
     if (handle.dataset.dragged) { delete handle.dataset.dragged; return; }
-    setLayout(layout === "view" ? "edit" : "view");
+    setLayout({ view: "edit", edit: "max", max: "view" }[layout]);     // a tap reaches the same three heights as a drag
   };
   // phones open in edit; a narrow window that grows wide drops "max"
   addEventListener("resize", () => { if (!phone() && layout === "max") setLayout("edit", { animate: false }); });
@@ -814,7 +941,7 @@ export function createStage(o) {
   // ---------------------------------------------------------------- status line and row subtitles
   function refreshInfo() {
     const d = o.describe?.() ?? {};
-    $("status-text").textContent = d.status ?? "";
+    if ($("status-text").textContent !== (d.status ?? "")) $("status-text").textContent = d.status ?? "";   // read out when it changes
     $("status").classList.toggle("on", !!d.on);
     const sub = { how: `${Object.keys(partInfo).length} parts · take it apart`, order: "Copy the link or add to cart", ...d };
     for (const k of MODES.slice(1).concat("order")) { const el = $(`row-${k}-s`); if (el && sub[k] != null) el.textContent = sub[k]; }
@@ -867,35 +994,10 @@ export function createStage(o) {
   const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
-    busy, busyText, showError,
+    busy, busyText, showError, clearError, onMode: (fn) => modeListeners.push(fn),
     applyExplode, applyXray, applySelection, setMode, select, fit, refit, focus, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests
   return api;
-}
-
-// ---------------------------------------------------------------- worker client
-/** Promise wrapper around a module worker that answers {id, type: "progress" | "error" | ...}. */
-export function workerClient(url, onStartError) {
-  const worker = new Worker(url, { type: "module" });
-  let nextId = 1;
-  const pending = new Map();
-  worker.onmessage = (ev) => {
-    const msg = ev.data;
-    const job = pending.get(msg.id);
-    if (!job) return;
-    if (msg.type === "progress") { job.progress?.(msg); return; }
-    pending.delete(msg.id);
-    if (msg.type === "error") job.reject(new Error(msg.message));
-    else job.resolve(msg);
-  };
-  worker.onerror = (e) => onStartError?.(e);
-  return function call(type, payload = {}, progress) {
-    const id = nextId++;
-    return new Promise((resolve, reject) => {
-      pending.set(id, { resolve, reject, progress });
-      worker.postMessage({ id, type, ...payload });
-    });
-  };
 }

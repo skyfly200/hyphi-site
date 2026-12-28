@@ -29,7 +29,7 @@
 </nav>
 
 <main class="cz-stage" id="stage">
-  <canvas id="canvas" aria-label="3D view of your Hyphi Sprout. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
+  <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Sprout. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
   <div id="tags" class="cz-tags" hidden></div>
 
   <header class="cz-hero" id="hero">
@@ -41,24 +41,24 @@
           <li><a href="/customizer/glowflora-clip/">Hyphi Stem</a></li>
       </ul>
     </div>
-    <p class="cz-status" id="status"><span id="status-text"></span></p>
+    <p class="cz-status" id="status" role="status"><span id="status-text"></span></p>
   </header>
 
 
-  <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
+  <div class="cz-viewtools" id="viewtools" role="group" aria-label="View">
     <button type="button" id="v-fit" title="Fit the whole Hyphi Sprout in view (Home)">Fit</button>
     <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
     <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
     <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
   </div>
 
-  <div class="cz-quick" id="quick" role="toolbar" aria-label="Quick actions">
+  <div class="cz-quick" id="quick" role="group" aria-label="Quick actions">
     <button type="button" class="cz-qa" data-quick-click="seed-random"><span class="cz-ico" data-icon="seed"></span><span>New seed</span></button>
     <button type="button" class="cz-qa" data-quick-range="explode"><span class="cz-ico" data-icon="apart"></span><span>Take apart</span></button>
     <button type="button" class="cz-qa" data-quick-fit><span class="cz-ico" data-icon="fit"></span><span>Fit view</span></button>
   </div>
 
-  <div class="cz-busy" id="busy" role="status" aria-live="polite" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+  <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
   <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
 
   <aside class="cz-panel" id="panel" aria-label="Settings">

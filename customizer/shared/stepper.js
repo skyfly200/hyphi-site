@@ -5,7 +5,7 @@
 // labels and text, and at the end the same button plays it back together. Back and Next stay as small controls.
 // With reduced motion the parts jump to each step instead of moving, and the steps still play in turn.
 import * as THREE from "three";
-import { $, reduceMotion } from "./stage.js";
+import { $, isOff, reduceMotion, setOff } from "./stage.js";
 
 /**
  * @param {object} o
@@ -40,11 +40,10 @@ export function createStepper({ stage, state, steps, pad = 30, homeElevation = 2
     $("step-title").textContent = st.title;
     $("step-text").textContent = st.text;
     $("explode-out").textContent = `Step ${k} of ${LAST}`;
-    $("step-back").disabled = k === 0;
-    $("step-next").disabled = k === LAST;
+    setOff($("step-back"), k === 0);      // not disabled: the button keeps the focus at the last step
+    setOff($("step-next"), k === LAST);
     const play = $("step-play");
     play.textContent = playing === 1 ? "Pause" : playing === -1 ? "Pause" : k === 0 ? "Take it apart" : k === LAST ? "Put it back together" : "Play the rest";
-    play.setAttribute("aria-pressed", playing ? "true" : "false");
   }
   function goTo(k) {
     k = Math.max(0, Math.min(LAST, Math.round(k)));
@@ -94,8 +93,8 @@ export function createStepper({ stage, state, steps, pad = 30, homeElevation = 2
     if (playing) return stop();
     play(step() === LAST ? -1 : 1);
   };
-  $("step-next").onclick = () => { stop(); goTo(step() + 1); };
-  $("step-back").onclick = () => { stop(); goTo(step() - 1); };
+  $("step-next").onclick = () => { if (isOff($("step-next"))) return; stop(); goTo(step() + 1); };
+  $("step-back").onclick = () => { if (isOff($("step-back"))) return; stop(); goTo(step() - 1); };
   range.oninput = () => { stop(); goTo(step()); };
   // the Take apart button under the model plays the steps too
   const quick = document.querySelector('[data-quick-range="explode"]');
@@ -108,8 +107,13 @@ export function createStepper({ stage, state, steps, pad = 30, homeElevation = 2
     const k = STEP_OF[id] ?? LAST;
     if (step() !== k) goTo(k);
   });
-  // leaving How it works puts it back together (the stage does that); stop playing and keep the text in line
-  document.addEventListener("click", (e) => { if (e.target.closest("[data-open], #panel-back")) { stop(); queueMicrotask(sync); } });
+  // A change of section stops the play. Customize and Lights show it put together (the stage does that), so a move that
+  // is still running ends there too; on the overview the move finishes and the parts stay apart.
+  stage.onMode((mode) => {
+    if (mode !== "how" && mode !== "home") cancelAnimationFrame(anim);
+    stop();
+    queueMicrotask(sync);
+  });
   sync();
   return { goTo, stop, play, sync, STEP_OF, LAST };
 }

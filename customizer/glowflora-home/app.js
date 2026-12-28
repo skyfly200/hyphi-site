@@ -7,7 +7,7 @@
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
 import { createStepper } from "../shared/stepper.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 
@@ -113,7 +113,7 @@ const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" } });
-const okPattern = (p) => PATTERN_NAMES[p] != null;
+const okPattern = (p) => Object.hasOwn(PATTERN_NAMES, p);
 function readHash() {
   hash.read();
   if (!okPattern(state.sidePattern)) state.sidePattern = "auto";
@@ -121,18 +121,28 @@ function readHash() {
   // size: the side pattern's k in mm. Empty (a new design) takes the chosen pattern's own size.
   const sc = Number(state.scale); state.scale = state.scale !== "" && Number.isFinite(sc) ? String(Math.min(5, Math.max(2, sc))) : "";
   const d = Number(state.depth); state.depth = String(Number.isFinite(d) && state.depth !== "" ? Math.min(1.2, Math.max(0, d)) : DS);
-  if (!["3", "4", "5"].includes(state.blooms)) state.blooms = "3";
-  if (!POT_FALLBACK[state.pot]) state.pot = "black";
-  if (!PAPERS[state.paper]) state.paper = "white";
+  if (!/^[1-9]$/.test(state.blooms)) state.blooms = "3";     // something that can be drawn
+  if (!Object.hasOwn(PAPERS, state.paper)) state.paper = "white";
+}
+/** Blooms and pot against the catalog, once it is here: a link may hold a choice newer than the lists in this file. */
+function checkChoices() {
+  let fixed = false;
+  for (const [id, first] of [["blooms", "3"], ["pot", "black"]]) {
+    const list = optionChoices(id);
+    if (!list || list.some((c) => c.id === state[id] && !c.soon)) continue;
+    state[id] = list.find((c) => c.id === first && !c.soon)?.id ?? list.find((c) => !c.soon)?.id ?? first;
+    fixed = true;
+  }
+  return fixed;
 }
 const writeHash = hash.write;
-const seedValue = () => state.seed.trim() || "hyphi";
+const seedValue = () => cleanSeed(state.seed) || "hyphi";
 const growSeed = () => lookSeed(seedValue(), state.look);
 /** the option a face shows: its own pick, or for "Chosen by the seed" one of the seven, picked by the seed */
 function optionFor(face) {
   const p = face === "side" ? state.sidePattern : state.topPattern;
   if (p === "none") return null;
-  if (OPTIONS[p]) return p;
+  if (Object.hasOwn(OPTIONS, p)) return p;
   return OPTION_IDS[seedDigest(growSeed(), "glowflorahome.top.v1|")[0] % OPTION_IDS.length];
 }
 let sizeFor = null;                // the side option that the size slider was set for
@@ -175,7 +185,7 @@ const stage = createStage({
     order: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each` : undefined,
   }),
 });
-const { scene, parts, busy, busyText, showError, applyExplode, applyXray, applySelection, setMode, refit, markDirty } = stage;
+const { scene, parts, busy, busyText, showError, clearError, applyExplode, applyXray, applySelection, setMode, refit, markDirty } = stage;
 // When a setting changes, zoom in on what it changes: the pattern on the base, or the blooms.
 const ELEVATION = { side: 18, top: 58, both: 32 };
 function featureBase(face = "both") {
@@ -343,7 +353,6 @@ function buildCase() {
   markDirty();
 }
 
-let growJob = 0;
 /** what the worker grows for one face: the option's pattern, size and fixed settings */
 function faceJob(face) {
   const id = optionFor(face);
@@ -357,25 +366,25 @@ function faceJob(face) {
     ? { ...common, rRef: R_REF, z0: S0 - 0.5, z1: RIM_TOP, seamHalf: 3, blurMm: 0.6 }
     : { ...common, rLid: R_HF, rCalyx: R_KEEP, keepout: 1, blurMm: 0.5 };
 }
-async function growPattern() {
-  const job = ++growJob;
+const growPattern = latestOnly(async (fresh) => {
   syncSize();
   busy("Growing the pattern");
   try {
     const r = await call("grow", { seed: growSeed(), side: faceJob("side"), top: faceJob("top") },
       (m) => busyText(m.step === "top" ? "Growing the top pattern" : "Growing the pattern"));
-    if (job !== growJob) return;
+    if (!fresh()) return;
+    clearError(growPattern);
     maps = { side: r.side, top: r.top };
     patternInfo = { side: optionFor("side") ?? "none", top: optionFor("top") ?? "none", digest: r.side?.digest ?? r.top?.digest };
     buildCase();
     writeHash();
     renderSummary();
   } catch (err) {
-    if (job === growJob) showError("The pattern did not grow.", err, growPattern);
+    if (fresh()) showError("The pattern did not grow.", err, growPattern);
   } finally {
     busy("");
   }
-}
+});
 
 // ---------------------------------------------------------------- stems and stand-in blooms
 const bloomLights = [];
@@ -602,9 +611,10 @@ const animated = () => state.power && !reduceMotion.matches && (MOVING.includes(
 let catalogProduct = null;
 const optionChoices = (id) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? null;
 const bloomLabel = () => optionChoices("blooms")?.find((c) => c.id === state.blooms)?.label ?? `${state.blooms} blooms`;
-const potLabel = () => optionChoices("pot")?.find((c) => c.id === state.pot)?.label ?? POT_FALLBACK[state.pot]?.[0] ?? state.pot;
+const potOf = () => (Object.hasOwn(POT_FALLBACK, state.pot) ? POT_FALLBACK[state.pot] : POT_FALLBACK.black);
+const potLabel = () => optionChoices("pot")?.find((c) => c.id === state.pot)?.label ?? potOf()[0];
 function applyPot() {
-  const sw = optionChoices("pot")?.find((c) => c.id === state.pot)?.swatch ?? POT_FALLBACK[state.pot]?.[1] ?? "#1b1b22";
+  const sw = optionChoices("pot")?.find((c) => c.id === state.pot)?.swatch ?? potOf()[1];
   for (const m of Object.values(POT)) { m.color.set(sw); m.roughness = state.pot === "terracotta" ? 0.9 : 0.78; }
   markDirty();
 }
@@ -627,19 +637,12 @@ function renderSummary() {
 }
 function fillOptions() {
   fillSelect($("blooms"), choiceEntries(optionChoices("blooms") ?? BLOOM_FALLBACK.map(([id, label]) => ({ id, label }))), state.blooms);
-  fillSelect($("pot"), (optionChoices("pot") ?? Object.entries(POT_FALLBACK).map(([id, [label]]) => ({ id, label }))).map((c) => [c.id, c.label]), state.pot);
+  fillSelect($("pot"), choiceEntries(optionChoices("pot") ?? Object.entries(POT_FALLBACK).map(([id, [label]]) => ({ id, label }))), state.pot);
 }
 
-let seedTimer = 0;
 const regrow = () => { syncSize(); writeHash(); renderSummary(); growPattern(); };
-$("seed").addEventListener("input", () => {
-  state.seed = $("seed").value;
-  looks.reset();
-  featureBase();
-  clearTimeout(seedTimer);
-  seedTimer = setTimeout(regrow, 600);
-});
-$("seed-random").onclick = () => { state.seed = randomSeed(); $("seed").value = state.seed; looks.reset(); featureBase(); regrow(); };
+const seedBox = seedInput(state, () => { looks.reset(); featureBase(); regrow(); });
+$("seed-random").onclick = () => seedBox.set(randomSeed());
 $("side-pattern").onchange = () => { state.sidePattern = $("side-pattern").value; featureBase("side"); regrow(); };
 $("top-pattern").onchange = () => { state.topPattern = $("top-pattern").value; featureBase("top"); regrow(); };
 let scaleTimer = 0;
@@ -698,20 +701,27 @@ async function setupCart() {
     const res = await fetch("/products/catalog.json", { cache: "no-cache" });
     const catalog = await res.json();
     catalogProduct = catalog.products.find((p) => p.slug === "glow-flora-home") ?? null;
+    const fixed = checkChoices();
     fillOptions();
     applyPot();
+    if (fixed) { buildBlooms(); hash.settle(); }
     renderSummary();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
       reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Planter is coming soon. Orders are not open yet." : "Hyphi Planter is not on sale right now.";
       return;
     }
+    if (await soldOut("glow-flora-home")) {
+      $("add-cart").textContent = "Sold out";
+      reason.textContent = "This batch is sold out. Get updates on the product page to hear when the next one opens.";
+      return;
+    }
     $("add-cart").disabled = false;
     reason.textContent = "Your whole design goes in the cart: seed, patterns, blooms and pot.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      window.HyphiCart.add("glow-flora-home", { blooms: state.blooms, pot: state.pot }, 1, hash.settings());
-      reason.textContent = "Added to your cart.";
+      const { added, max } = window.HyphiCart.add("glow-flora-home", { blooms: state.blooms, pot: state.pot }, 1, hash.settings());
+      reason.textContent = added ? "Added to your cart." : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
   } catch {

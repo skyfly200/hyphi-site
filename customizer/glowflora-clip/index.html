@@ -29,7 +29,7 @@
 </nav>
 
 <main class="cz-stage" id="stage">
-  <canvas id="canvas" aria-label="3D view of your Hyphi Stem. Drag to turn it, pinch or scroll to zoom." tabindex="0"></canvas>
+  <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Stem. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
   <div id="tags" class="cz-tags" hidden></div>
 
   <header class="cz-hero" id="hero">
@@ -41,23 +41,23 @@
           <li><a href="/customizer/glowflora-clip/" aria-current="page">Hyphi Stem</a></li>
       </ul>
     </div>
-    <p class="cz-status" id="status"><span id="status-text"></span></p>
+    <p class="cz-status" id="status" role="status"><span id="status-text"></span></p>
   </header>
 
 
-  <div class="cz-viewtools" id="viewtools" role="toolbar" aria-label="View">
+  <div class="cz-viewtools" id="viewtools" role="group" aria-label="View">
     <button type="button" id="v-fit" title="Fit the whole light in view (Home)">Fit</button>
     <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
     <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
     <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
   </div>
 
-  <div class="cz-quick" id="quick" role="toolbar" aria-label="Quick actions">
+  <div class="cz-quick" id="quick" role="group" aria-label="Quick actions">
     <button type="button" class="cz-qa" data-quick-range="explode"><span class="cz-ico" data-icon="apart"></span><span>Take apart</span></button>
     <button type="button" class="cz-qa" data-quick-fit><span class="cz-ico" data-icon="fit"></span><span>Fit view</span></button>
   </div>
 
-  <div class="cz-busy" id="busy" role="status" aria-live="polite" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+  <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
   <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
 
   <aside class="cz-panel" id="panel" aria-label="Settings">
@@ -82,7 +82,8 @@
         <fieldset class="cz-group">
           <legend>Flower</legend>
           <label for="topper" class="cz-label">Flower top</label>
-          <select id="topper"></select>
+          <select id="topper" aria-describedby="topper-note"></select>
+          <p class="cz-hint" id="topper-note" role="status"></p>
           <label for="color" class="cz-label">Colour</label>
           <select id="color"></select>
           <label for="finish" class="cz-label">Finish</label>
@@ -124,9 +125,9 @@
         <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Take it apart one step at a time, and tap a part to learn what it does. Outside this view, click the clip, the switch or the stem on the model to work them.</p>
         <fieldset class="cz-group">
           <legend>Take it apart</legend>
-          <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <output id="explode-out" for="explode">Step 0 of 8</output></p>
-          <p class="cz-hint" id="step-text"></p>
-          <button type="button" id="step-play" class="cz-primary cz-play" aria-pressed="false">Take it apart</button>
+          <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <span id="explode-out" class="cz-out">Step 0 of 8</span></p>
+          <p class="cz-hint" id="step-text" aria-live="polite"></p>
+          <button type="button" id="step-play" class="cz-primary cz-play">Take it apart</button>
           <div class="cz-row cz-step-row">
             <button type="button" id="step-back" class="cz-small">Back</button>
             <button type="button" id="step-next" class="cz-small">Next</button>

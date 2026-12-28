@@ -1,0 +1,156 @@
+// Links, saved designs and the catalog, through the real customizer pages.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { newDisk, openCustomizer, readJson, tick } from './helpers/page.mjs';
+
+const catalog = readJson('products/catalog.json');
+const PAGES = { 'smart-sprout': 'smart-sprout', 'glowflora-home': 'glow-flora-home', 'glowflora-clip': 'glow-flora-clip' };
+const note = (p) => p.$('design-note')?.children[0].textContent;
+
+test('every choice in the catalog can be picked, saved, found again and shared', async () => {
+  const open = structuredClone(catalog);
+  for (const p of open.products) {
+    p.status = 'available';
+    for (const o of p.options) for (const c of o.choices) delete c.soon;
+  }
+  // and a choice newer than the lists in the pages
+  const options = (slug, id) => open.products.find(p => p.slug === slug).options.find(o => o.id === id).choices;
+  options('glow-flora-clip', 'color').push({ id: 'blue', label: 'Blue', swatch: '#2244cc', delta: 200 });
+  options('glow-flora-clip', 'case').push({ id: 'green', label: 'Green', swatch: '#227744', delta: 0 });
+  options('glow-flora-home', 'pot').push({ id: 'sand', label: 'Sand', swatch: '#d8c8a0', delta: 100 });
+  options('glow-flora-home', 'blooms').push({ id: '6', label: '6 blooms', delta: 6000 });
+
+  for (const [name, slug] of Object.entries(PAGES)) {
+    const product = open.products.find(p => p.slug === slug);
+    const longest = Math.max(...product.options.map(o => o.choices.length));
+    for (let i = 0; i < longest; i++) {
+      const disk = new Map(), want = {};
+      let price = product.price;
+      let p = await openCustomizer(name, { disk, catalog: open });
+      for (const o of product.options) {
+        const c = o.choices[i % o.choices.length];
+        want[o.id] = c.id;
+        price += c.delta ?? 0;
+        p.set(o.id, c.id);
+      }
+      const shows = () => ({ picked: Object.fromEntries(product.options.map(o => [o.id, p.$(o.id).value])), price: p.summary().Price });
+      const expected = { picked: want, price: name === 'smart-sprout' ? undefined : `$${(price / 100).toFixed(2)} each` };
+      assert.deepEqual(shows(), expected, `${name}: picked`);
+      const link = location.hash;
+      p = await openCustomizer(name, { disk, catalog: open });
+      assert.deepEqual(shows(), expected, `${name}: next visit`);
+      p = await openCustomizer(name, { hash: link, catalog: open });
+      assert.deepEqual(shows(), expected, `${name}: shared link ${link}`);
+      p.$('add-cart').click();
+      assert.deepEqual(p.cart()[0].options, want, `${name}: cart`);
+      assert.deepEqual(p.errors, []);
+    }
+  }
+});
+
+test('choices the shop does not sell fall back, without counting as a change by the visitor', async () => {
+  const p = await openCustomizer('glowflora-clip', { disk: newDisk({ 'hyphi-designs-v1': { 'glow-flora-clip': { current: { settings: { color: 'teal', light: 'stamens', topper: 'morel', finish: 'glossy' }, touched: false } } } }) });
+  assert.deepEqual([p.$('color').value, p.$('light').value, p.$('topper').value, p.$('finish').value], ['white', 'double', 'lily', 'glossy']);
+  const { settings, touched } = p.saved('glow-flora-clip').current;
+  assert.deepEqual([settings.color, settings.light, settings.topper, settings.finish, touched], ['white', 'double', 'lily', 'glossy', false]);
+});
+
+test('hostile links open a working page and save nothing broken', async () => {
+  const bad = ['constructor', '__proto__', 'NaN', '', '1e999', '0xzz', '\ud83c', 'x'.repeat(5000), '<img src=x onerror=alert(1)>', '%E0%A4%A'];
+  const keys = {
+    'smart-sprout': ['solid', 'seed', 'pattern', 'opattern', 'case', 'stem', 'look'],
+    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look'],
+    'glowflora-clip': ['color', 'finish', 'light', 'topper', 'case', 'len', 'pose', 'bend'],
+  };
+  const schema = readJson('products/design-schema.json');
+  for (const [name, slug] of Object.entries(PAGES)) {
+    const allowed = (key) => {
+      const f = schema.products[slug].fields.find(x => x.key === key);
+      return f.kind === 'choice' ? Object.keys(f.values) : f.kind === 'option' ? catalog.products.find(p => p.slug === slug).options.find(o => o.id === key).choices.filter(c => !c.soon).map(c => c.id) : null;
+    };
+    for (const value of bad) {
+      const raw = value.startsWith('%') ? value : encodeURIComponent(value.toWellFormed());
+      const disk = new Map();
+      for (const hash of [`#${keys[name].map(k => `${k}=${raw}`).join('&')}&mode=${raw}`, `#d=1.${keys[name].map(() => raw).join('.')}&m=${raw}`, '']) {
+        const p = await openCustomizer(name, { hash, disk });     // the last visit has no link: what was saved must work
+        const what = `${name} ${hash.slice(0, 60)}`;
+        assert.deepEqual(p.errors, [], what);
+        p.set(name === 'glowflora-clip' ? 'color' : name === 'smart-sprout' ? 'solid' : 'blooms', { 'glowflora-clip': 'pink', 'smart-sprout': 'cube', 'glowflora-home': '4' }[name]);
+        const { settings } = p.saved(slug).current;
+        for (const [k, v] of Object.entries(settings)) {
+          if (allowed(k)) assert.ok(allowed(k).includes(v), `${what} saved ${k}=${v.slice(0, 40)}`);
+          else if (k === 'seed') assert.ok(v && v.length <= 200 && !/^0xzz/.test(v), `${what} saved seed ${v.slice(0, 40)}`);
+          else assert.ok(Number.isFinite(Number(v)) && v !== '', `${what} saved ${k}=${v}`);
+        }
+      }
+    }
+  }
+});
+
+test('a typed seed that cannot grow is explained and never saved', async () => {
+  for (const [name, slug, other] of [['glowflora-home', 'glow-flora-home', ['pot', 'terracotta']], ['smart-sprout', 'smart-sprout', ['solid', 'cube']]]) {
+    const p = await openCustomizer(name, { hash: '#seed=moss' });
+    p.set('seed', '0xhello', 'input');
+    await tick(650);
+    assert.match(p.$('seed-note').textContent, /0 to 9 and a to f/);
+    assert.equal(p.$('seed').getAttribute('aria-invalid'), 'true');
+    p.set(...other);
+    assert.equal(p.saved(slug).current.settings.seed, 'moss');
+    assert.equal(p.summary().Seed, 'moss');
+    p.set('seed', '0xbeef', 'input', 'change');       // leaving the box uses it at once
+    assert.equal(p.$('seed-note').textContent, '');
+    assert.equal(p.saved(slug).current.settings.seed, '0xbeef');
+    assert.deepEqual(p.errors, []);
+  }
+});
+
+test('another design opened on the same page is loaded', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  p.set('color', 'red');
+  p.win.dispatchEvent({ type: 'hashchange' });     // what the browser sends after "See it in 3D" in the cart
+  assert.equal(p.reloads, 1);
+  location.hash = '#main';                          // a jump inside the page is not a design
+  p.win.dispatchEvent({ type: 'hashchange' });
+  assert.equal(p.reloads, 1);
+});
+
+test('start fresh, then change a friend\'s design: your own design is still kept', async () => {
+  const disk = new Map(), saved = (p) => p.saved('smart-sprout');
+  let p = await openCustomizer('smart-sprout', { disk, hash: '#seed=my-work' });
+  p.set('solid', 'cube');
+  p = await openCustomizer('smart-sprout', { disk });
+  assert.match(note(p), /still here/);
+  p.$('design-note').children[1].click();             // Start fresh
+  assert.equal(p.reloads, 1);
+  p = await openCustomizer('smart-sprout', { disk });
+  assert.equal(saved(p).previous.settings.seed, 'my-work');
+  p = await openCustomizer('smart-sprout', { disk, hash: '#d=1.icosa.friend.a.a.sage.natural.1&m=c' });
+  assert.notEqual(saved(p).current.settings.seed, 'friend', 'looking does not save');
+  p.set('solid', 'octa');
+  assert.equal(saved(p).current.settings.seed, 'friend');
+  assert.equal(saved(p).previous.settings.seed, 'my-work');
+});
+
+test('Back to an older design of your own is not called a shared one', async () => {
+  const disk = new Map();
+  let p = await openCustomizer('glowflora-clip', { disk });
+  p.set('color', 'red');
+  const kept = { hash: location.hash, historyState: history.state };
+  HyphiDesigns.merge('glow-flora-clip', { color: 'pink' });      // changed on the product page
+  p = await openCustomizer('glowflora-clip', { disk, ...kept });
+  assert.match(note(p), /earlier version of your design/);
+  assert.equal(p.$('color').value, 'red');
+  assert.equal(p.saved('glow-flora-clip').current.settings.color, 'pink');
+  p = await openCustomizer('glowflora-clip', { disk, hash: kept.hash });       // the same address from a friend
+  assert.match(note(p), /shared design/);
+});
+
+test('a sold-out batch cannot be added from any customizer', async () => {
+  const open = structuredClone(catalog);
+  for (const p of open.products) p.status = 'available';
+  for (const [name, slug] of Object.entries(PAGES)) {
+    const p = await openCustomizer(name, { catalog: open, soldOut: [slug] });
+    assert.equal(p.$('add-cart').disabled, true, name);
+    assert.match(p.$('cart-reason').textContent, /sold out/);
+  }
+});

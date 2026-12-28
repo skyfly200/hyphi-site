@@ -5,7 +5,7 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createStepper } from "../shared/stepper.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, clear, glowTexture, loadGlb, setupShare, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -46,8 +46,9 @@ const LIGHTS = [
     what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The colour and pattern drawn here are a guess." },
   { id: "rgb", label: "5 mm colour-cycling LED", color: 0xff3030, kind: "Slowly cycles through colours", animated: true,
     what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colours by itself. No firmware on the light." },
+  { id: "stamens", label: "Three glowing stamens", color: 0xffc98a, kind: "Three warm points, steady",
+    what: "Three small LEDs, each in a droplet at the end of a thin, flexible tail, like the stamens of a lily. They run straight from the coin cell. The shape drawn here is a sketch." },
 ];
-const LIGHT_IDS = LIGHTS.map((l) => l.id);
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
 const CASE_FALLBACK = [
@@ -58,6 +59,7 @@ const CASE_FALLBACK = [
 ];
 const caseOf = () => choices("case", CASE_FALLBACK).find((c) => c.id === state.case) ?? CASE_FALLBACK[0];
 const stemLen = () => Math.min(STEM_MAX, Math.max(STEM_MIN, Math.round(Number(state.len) / STEM_STEP) * STEM_STEP || STEM_DEFAULT));
+const lightLabel = () => label(choices("light", LIGHTS), state.light);
 const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
 
 const PART_INFO = {
@@ -96,15 +98,21 @@ function readHash() {
   if (old.has("pose")) state.pose = old.get("pose");
   if (old.has("bend")) state.bend = old.get("bend");
   if (!POSE_IDS.includes(state.pose)) state.pose = "curve";
-  if (!LIGHT_IDS.includes(state.light)) state.light = "double";
-  state.topper = "lily";   // the only one that is ready and drawn
   const b = Number(state.bend); state.bend = String(Number.isFinite(b) ? Math.min(1, Math.max(0, b)) : 0.35);
 }
+/**
+ * Change what the shop doesn't sell to its first choice. Options are only checked once the catalog is here: a link or a
+ * saved design may hold a choice newer than the lists in this file. Returns true when something changed.
+ */
 function checkChoices() {
-  if (!choices("color", COLOR_FALLBACK).some((c) => c.id === state.color)) state.color = choices("color", COLOR_FALLBACK)[0].id;
-  if (!choices("finish", FINISH_FALLBACK).some((c) => c.id === state.finish)) state.finish = choices("finish", FINISH_FALLBACK)[0].id;
-  if (!choices("case", CASE_FALLBACK).some((c) => c.id === state.case)) state.case = "white";
-  state.len = String(stemLen());
+  let fixed = false;
+  const fix = (key, value) => { if (state[key] !== value) { state[key] = value; fixed = true; } };
+  fix("len", String(stemLen()));
+  for (const o of catalogProduct?.options ?? []) {
+    if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && !c.soon)) continue;
+    fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
+  }
+  return fixed;
 }
 const writeHash = hash.write;
 
@@ -204,8 +212,8 @@ const stage = createStage({
   describe: () => {
     const room = ROOMS.find(([id]) => id === state.room)?.[1] ?? state.room;
     return {
-      status: `CR2032 coin cell · ${lightOf().label} · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
-      customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)} · ${lightOf().label}`,
+      status: `CR2032 coin cell · ${lightLabel()} · ${state.power ? "On" : "Off"} · ${room}`, on: state.power,
+      customize: `${label(choices("color", COLOR_FALLBACK), state.color)} · ${label(choices("finish", FINISH_FALLBACK), state.finish)} · ${lightLabel()}`,
       control: `${state.power ? "On" : "Off"} · ${room}`,
       order: catalogProduct?.price ? priceEach() : undefined,
     };
@@ -671,6 +679,19 @@ function buildLight() {
     lightBody.children.at(-1).material = stemBlackMat;
     lightBody.children.at(-1).userData.joint = lightBody.children.at(-2).userData.joint = true;
     lightBody.add(hotGlue(2.5, 2.2));
+  } else if (L.id === "stamens") {
+    // three droplets on thin tails that lean out from the middle
+    for (let i = 0; i < 3; i++) {
+      const a = Math.PI / 6 + (i * 2 * Math.PI) / 3, at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z);
+      lightBody.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(0.5, 3.6), at(0.9, 8), at(2.2, 13), at(4.2, 17)]), 40, 0.22, 8, false), tabMat));
+      const drop = new THREE.Mesh(new THREE.SphereGeometry(1.05, 20, 14), ledMat);
+      drop.scale.set(1, 1, 1.5); drop.position.copy(at(4.3, 17.6));
+      lightBody.add(drop);
+    }
+    lightBody.add(...legs([-0.6, 0.6], 0, 3, 0.22, stemRedMat));
+    lightBody.children.at(-1).material = stemBlackMat;
+    lightBody.children.at(-1).userData.joint = lightBody.children.at(-2).userData.joint = true;
+    lightBody.add(hotGlue(2.5, 2.2));
   } else {
     // 5 mm through-hole package: flange, body, dome; legs down into the calyx
     const flange = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 1, 28), epoxyMat);
@@ -855,7 +876,7 @@ function renderSummary() {
     ["Colour", label(choices("color", COLOR_FALLBACK), state.color)],
     ["Finish", label(choices("finish", FINISH_FALLBACK), state.finish)],
     ["Flower top", label(choices("topper", TOPPER_FALLBACK), state.topper)],
-    ["Light", lightOf().label],
+    ["Light", lightLabel()],
     ["Case", caseOf().label],
     ["Stem length", `about ${stemLen() / 10} cm`],
   ];
@@ -865,16 +886,20 @@ function renderSummary() {
 }
 const priceEach = () => `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each`;
 function fillOptions() {
-  checkChoices();
   for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
   }
   $("qty").max = catalogProduct?.maxQty ?? 10;
+  syncTopper();
+}
+/** Only the folded lily is drawn, so say so when another top is picked. */
+function syncTopper() {
+  $("topper-note").textContent = state.topper === "lily" ? "" : `The picture shows the folded lily. Your order has: ${label(choices("topper", TOPPER_FALLBACK), state.topper)}.`;
 }
 
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); renderSummary(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); renderSummary(); };
-$("topper").onchange = () => { state.topper = $("topper").value; writeHash(); renderSummary(); };
+$("topper").onchange = () => { state.topper = $("topper").value; syncTopper(); writeHash(); renderSummary(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); renderSummary(); featurePart(["front", "back"]); };
 let lenFrame = 0;
 $("len").oninput = () => {
@@ -909,13 +934,22 @@ async function setupCart() {
     const res = await fetch("/products/catalog.json", { cache: "no-cache" });
     const catalog = await res.json();
     catalogProduct = catalog.products.find((p) => p.slug === "glow-flora-clip") ?? null;
+    const fixed = checkChoices();
     fillOptions();
+    buildLight();
+    applyCase();
     applyFlower();
+    if (fixed) hash.settle();
     renderSummary();
-    writeHash();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
       reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Stem is coming soon. Orders are not open yet." : "Hyphi Stem is not on sale right now.";
+      return;
+    }
+    if (await soldOut("glow-flora-clip")) {
+      $("add-cart").textContent = "Sold out";
+      $("qty").disabled = true;
+      reason.textContent = "This batch is sold out. Get updates on the product page to hear when the next one opens.";
       return;
     }
     $("add-cart").disabled = false;
@@ -926,8 +960,9 @@ async function setupCart() {
       const max = catalogProduct.maxQty ?? 10;
       const n = Math.max(1, Math.min(max, parseInt($("qty").value, 10) || 1));
       $("qty").value = n;
-      window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light }, n, hash.settings());
-      reason.textContent = n === 1 ? "Added 1 Hyphi Stem to your cart." : `Added ${n} Hyphi Stems to your cart.`;
+      const { added } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light }, n, hash.settings());
+      const said = added === 1 ? "Added 1 Hyphi Stem to your cart." : added ? `Added ${added} Hyphi Stems to your cart.` : "";
+      reason.textContent = [said, added < n ? `${max} is the most you can order at once.` : ""].filter(Boolean).join(" ");
       document.querySelector(".cart-btn")?.click();
     };
   } catch {

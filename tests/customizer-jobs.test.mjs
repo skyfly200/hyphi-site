@@ -85,7 +85,7 @@ test('Sprout: one dropped download, then Try again grows it and takes the messag
     await until(() => /texture did not grow/.test(p.$('error-text').textContent) && !p.$('error').hidden, 'the error', 60000);
     assert.equal(p.$('error-retry').hidden, false);
     p.$('error-retry').click();
-    await until(() => !['growing'].includes(p.summary().Case) && p.$('busy').hidden, 'the case', 60000);
+    await until(() => p.$('error').hidden && p.$('busy').hidden, 'the case', 60000);
   } finally { console.error = quiet; }
   assert.equal(p.$('error').hidden, true);
   assert.equal(p.workers.length, 2);
@@ -116,6 +116,6 @@ test('Sprout: ten quick looks grow two pictures, not ten', async () => {
   w.onmessage({ data: { id: m.id, type: 'error', message: 'old' } });
   await tick(5);
   assert.equal(count(), 2);
-  assert.equal(p.summary().Look, '11');
+  assert.equal(p.$('look').value, '11');
   assert.doesNotMatch(p.$('error-text').textContent, /texture did not grow/, 'the old failure is not shown');
 });

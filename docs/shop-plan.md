@@ -191,7 +191,6 @@ Google Analytics property G-E33048QPGB, loaded by `products/analytics.js` on the
 | `customizer_start` | First change in a visit | `product` |
 | `customizer_change` | A setting changed (after a short pause) | `product`, `option`, `choice`, `surface` |
 | `design_share` | "Copy link" | `product` |
-| `design_fresh` | "Start fresh" | `product` |
 | `view_item`, `add_to_cart`, `begin_checkout`, `purchase` | GA's standard shop events | items, value |
 | `newsletter_signup` | The form was accepted | `product` |
 

@@ -176,3 +176,21 @@ To test by hand, on a phone and on a computer:
 2. Tap the case, the flower and the clip.
 3. Look at the calyx in each bend, at 4 cm and at 12 cm.
 4. Look at the light on the edges after a tap. It is new, and no test has seen the picture.
+
+## One bar, and Take apart that turns round (Dec 27, later)
+
+Asked for by Skyler: keep the layout simple, and keep the product large and in the middle. All three customizers have the same page now. This replaces the layout notes above.
+
+- **Page:** the logo, the product name with its menu, Take apart, the product and one bar. The bar is always open and always the same height. It has one tab for each option, the choices of that tab, the price, Details, the link button and Add to cart.
+- **View:** the camera fits what it shows into the free space between the title and the bar. A tab shows the parts that it changes. Whole view goes back, and shows only when it does something.
+- **Take apart:** one part comes off at a time and stays in view. The button changes to Assemble at once. A press turns the move round, also in the middle of a part. The Stem has 11 steps, the Planter 7 and the Sprout 5.
+- **Calyx:** the heat shrink now goes over the last 7.5 mm of the stem's heat shrink, over the 6.5 mm of bare wires and over the base of the flower. It is tight on each of them.
+- **Taken out:** the tray and the side panel, How it works with its part texts, part names on the model, the see-through view, the view and zoom buttons, full screen, the surroundings, the quantity box (use the cart), the order summary and the specs (use Details). The message about a saved design is out too. A saved design just opens. A link from another person shows one small button, "Open my own design".
+- **Planter and Sprout:** one pattern choice sets the sides and the top. The size and the depth of the pattern, the petal paper and the separate light zones have no control now. Old links with these settings still open as they were.
+
+To test by hand, on a phone and on a computer. No test has seen the picture:
+
+1. Look at the heat shrink in each bend, at 4 cm and at 12 cm.
+2. Press Take apart, then press the button again in the middle. Do this a few times.
+3. Open each tab and look at the size and the place of the product.
+4. Turn the phone on its side.

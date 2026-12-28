@@ -1,4 +1,4 @@
-// The shared 3D stage: folding, clicks on the model, take apart, and turning without a drag. The stage runs without
+// The shared 3D stage: clicks on the model, take apart, the bar, what the view shows, and turning without a drag. The stage runs without
 // WebGL here, so this checks positions, colors and controls, not the picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,7 +11,6 @@ const growing = async () => {
   return (w, m) => { line = line.then(async () => { for (const r of await ask(m)) w.onmessage({ data: r }); }); };
 };
 const grown = (p) => until(() => p.stage.parts.ornament.ready && p.$('busy').hidden, 'the bloom', 60000);
-const size = (p) => { p.stage.scene.updateMatrixWorld(true); return new THREE.Box3().setFromObject(p.stage.parts.ornament.group).getSize(new THREE.Vector3()).toArray().map(v => Number(v.toFixed(2))); };
 const pointer = (p, type, o = {}) => p.$('canvas').dispatchEvent({ type, pointerType: 'mouse', pointerId: 1, isPrimary: true, button: 0, buttons: 0, clientX: 0, clientY: 0, pageX: 0, pageY: 0, ...o });
 /** Where on the screen the middle of a part is. */
 function spot(p, id) {
@@ -21,23 +20,8 @@ function spot(p, id) {
   return { clientX: ((c.x + 1) / 2) * 1300, clientY: ((1 - c.y) / 2) * 850 };
 }
 
-test('the bloom keeps its shape through flat and folded', async () => {
-  const worker = await growing();
-  const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker });
-  THREE = p.stage.THREE;
-  await grown(p);
-  const folded = size(p);
-  p.set('flat', true, 'change');
-  const flat = size(p);
-  assert.ok(Math.max(...flat) > 2 * Math.max(...folded), `flat ${flat}, folded ${folded}`);
-  assert.ok(Math.min(...flat) < 10, 'the flat print is thin');
-  p.set('flat', false, 'change');
-  assert.deepEqual(size(p), folded);
-  p.set('flat', true, 'change');
-  assert.deepEqual(size(p), flat);
-});
-
 test('geometryOf leaves the mesh it is given alone', async () => {
+  THREE = (await openCustomizer('smart-sprout')).stage.THREE;
   const { geometryOf } = await import('../customizer/shared/stage.js');
   const m = { positions: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), indices: new Uint32Array([0, 1, 2]) };
   const moved = geometryOf(m, new THREE.Matrix4().makeTranslation(5, 0, 0));
@@ -57,10 +41,10 @@ test('lights switched on the model stay as they were set when the pointer leaves
     pointer(p, 'pointerleave', at); await tick(20);
   };
   await visit();
-  assert.match(p.$('status-text').textContent, /Lights off/);
+  assert.match(p.$('status').textContent, /Lights off/);
   assert.deepEqual([...new Set(glass())], ['000000']);
   await visit();
-  assert.match(p.$('status-text').textContent, /Lights on/);
+  assert.match(p.$('status').textContent, /Lights on/);
   assert.deepEqual(glass(), lit);
 });
 
@@ -68,7 +52,7 @@ test('only a plain click works the model: no right click, drag back to the start
   const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() });
   await grown(p);
   p.stage.controls.enabled = false;
-  const at = spot(p, 'ornament'), on = () => p.$('power').checked;
+  const at = spot(p, 'ornament'), on = () => p.$('status').textContent === 'Lights on';
   pointer(p, 'pointerdown', { ...at, button: 2 }); pointer(p, 'pointerup', { ...at, button: 2 });
   assert.equal(on(), true, 'right click');
   pointer(p, 'pointerdown', at); pointer(p, 'pointermove', { ...at, clientX: at.clientX + 200, buttons: 1 }); pointer(p, 'pointerup', at);
@@ -82,43 +66,131 @@ test('only a plain click works the model: no right click, drag back to the start
   assert.equal(on(), false, 'a tap still works after all that');
 });
 
-test('leaving Take apart puts the model together, and stops the play', async () => {
-  const p = await openCustomizer('glowflora-clip');
-  const apart = () => Object.values(p.stage.parts).some(x => x.group.position.distanceTo(x.home) > 0.01);
-  p.doc.querySelector('[data-quick-range="explode"]').click();
-  await tick(150);
-  assert.ok(apart());
-  p.doc.querySelector('[data-open="customize"]').click();
-  await tick(700);
-  assert.equal(apart(), false);
-  assert.equal(p.$('explode').value, '0');
-  assert.equal(p.$('step-title').textContent, 'Put together');
-  // Escape goes back to the overview: the play stops there too
-  p.$('panel-back').click();
-  p.doc.querySelector('[data-open="how"]').click();
-  p.$('step-play').click();
-  assert.equal(p.$('step-play').textContent, 'Pause');
-  p.win.dispatchEvent({ type: 'keydown', key: 'Escape', target: p.$('step-play') });
-  await tick(5);
-  assert.notEqual(p.$('step-play').textContent, 'Pause');
+const PRODUCTS = ['glowflora-clip', 'glowflora-home', 'smart-sprout'];
+/** The parts that are away from their place, in no order. */
+const away = (p) => Object.entries(p.stage.parts).filter(([, x]) => x.group.position.distanceTo(x.home) > 0.01).map(([id]) => id);
+const word = (p) => p.$('take-apart').children[1].textContent;
+
+test('Take apart takes the parts off one after another, and Assemble puts them back in the opposite order', async () => {
+  for (const name of PRODUCTS) {
+    const p = await openCustomizer(name);
+    // which parts each frame of the move changes; the same ones in a row count once
+    const { applyExplode } = p.stage, spots = () => Object.fromEntries(Object.entries(p.stage.parts).map(([id, x]) => [id, x.group.position.clone()]));
+    let seen = [], still = 0, was = spots();
+    p.stage.applyExplode = () => {
+      applyExplode();
+      const now = spots(), moved = Object.keys(now).filter(id => now[id].distanceTo(was[id]) > 1e-9).sort().join('+');
+      was = now;
+      if (moved) { still = 0; if (moved !== seen.at(-1)) seen.push(moved); }
+    };
+    const record = async () => {
+      seen = []; was = spots();
+      p.$('take-apart').click();
+      for (still = 0; still < 25; still++) await tick(80);
+      return seen;
+    };
+    assert.equal(word(p), 'Take apart');
+    const out = await record();
+    const apart = away(p);
+    assert.equal(word(p), 'Assemble');
+    const back = await record();
+    assert.deepEqual(away(p), [], `${name}: together again`);
+    assert.equal(word(p), 'Take apart');
+    if (name === 'glowflora-clip') {
+      // the flap of the battery holder opens in its place between the front and the battery
+      assert.deepEqual(out, ['calyx', 'flower', 'led', 'stem', 'clip', 'tape', 'back', 'switch', 'front']);
+      assert.equal(apart.length, 9);
+    }
+    if (name === 'glowflora-home') assert.deepEqual(out, ['nut', 'lid', 'shell', 'collar', 'blooms+collar+frame+lid+nut+shell+stems', 'battery+board', 'band']);
+    if (name === 'smart-sprout') assert.deepEqual(out, ['ornament', 'stem', 'usb', 'base', 'board']);
+    assert.deepEqual(back, [...out].reverse(), name);
+  }
 });
 
-test('Back and Next stay focusable at the ends and do nothing there', async () => {
+test('the button turns the move round at once, from wherever it is', async () => {
+  const p = await openCustomizer('glowflora-clip'), state = () => away(p);
+  p.$('take-apart').click();
+  assert.equal(word(p), 'Assemble', 'as soon as it is pressed');
+  await until(() => state().includes('led'), 'the third part');
+  await tick(100);                                       // in the middle of its move
+  const at = p.stage.parts.led.group.position.clone();
+  p.$('take-apart').click();
+  assert.equal(word(p), 'Take apart');
+  assert.ok(p.stage.parts.led.group.position.distanceTo(at) < 2, 'no jump');
+  await until(() => !state().includes('led'), 'the third part back');
+  assert.deepEqual(state().sort(), ['calyx', 'flower'], 'the others are still off');
+  p.$('take-apart').click();
+  await until(() => state().includes('stem'), 'and off again');
+  p.$('take-apart').click();
+  await until(() => !state().length && word(p) === 'Take apart', 'together');
+});
+
+/** What shows of these parts on the 1300 x 850 screen: the free part is from 104 (under the title) to 642 (over the bar). */
+function onScreen(p, ids) {
+  const { scene, camera, parts } = p.stage, v = new THREE.Vector3(), b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
+  scene.updateMatrixWorld(true); camera.updateMatrixWorld();
+  for (const id of ids ?? Object.keys(parts)) if (parts[id].ready) parts[id].group.traverseVisible((m) => {
+    const a = m.isMesh && m.geometry.attributes.position;
+    for (let i = 0; a && i < a.count; i++) {
+      v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(camera);
+      const x = ((v.x + 1) / 2) * 1300, y = ((1 - v.y) / 2) * 850;
+      b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y);
+    }
+  });
+  return b;
+}
+function wellPlaced(p, ids, what) {
+  const b = onScreen(p, ids), box = JSON.stringify(b);
+  assert.ok(b.y0 >= 104 && b.y1 <= 642 && b.x0 >= 0 && b.x1 <= 1300, `${what} is cut off or covered: ${box}`);
+  assert.ok(Math.abs((b.x0 + b.x1) / 2 - 650) < 45 && Math.abs((b.y0 + b.y1) / 2 - 373) < 45, `${what} is off the middle: ${box}`);
+  assert.ok(Math.max((b.y1 - b.y0) / 538, (b.x1 - b.x0) / 1300) > 0.72, `${what} is too small: ${box}`);
+}
+
+test('the product is large and in the middle in every view, clear of the title and the bar', async () => {
+  for (const name of PRODUCTS) {
+    const p = await openCustomizer(name, name === 'glowflora-clip' ? {} : { worker: name === 'smart-sprout' ? await growing() : undefined });
+    THREE = p.stage.THREE;
+    if (name === 'glowflora-clip') await caseReady(p); else if (name === 'smart-sprout') await grown(p); else await tick(500);
+    await tick(800);
+    wellPlaced(p, null, `${name}: whole`);
+    for (const tab of p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden)) {
+      tab.click(); await tick(800);
+      const group = p.$(tab.getAttribute('aria-controls')), ids = group.dataset.view?.split(' ').filter(id => p.stage.parts[id].ready);
+      if (ids && !ids.length) continue;                  // not grown in this test
+      wellPlaced(p, ids, `${name}: ${tab.textContent}`);
+      assert.equal(p.$('whole-view').hidden, !ids, `${name}: ${tab.textContent}`);
+    }
+    p.$('whole-view').click(); await tick(800);
+    assert.equal(p.$('whole-view').hidden, true);
+    p.$('take-apart').click();
+    for (let same = 0, was = ''; same < 3; await tick(300)) { const now = away(p).join(); same = now && now === was ? same + 1 : 0; was = now; }      // one part at a time, each about 0.7 s
+    await tick(900);
+    wellPlaced(p, null, `${name}: apart`);
+  }
+});
+
+test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
   const p = await openCustomizer('glowflora-clip');
-  assert.equal(p.$('step-back').getAttribute('aria-disabled'), 'true');
-  assert.equal(p.$('step-back').disabled, false);
-  p.$('step-back').click();
-  assert.equal(p.$('explode').value, '0');
-  p.$('step-next').click();
-  assert.equal(p.$('explode').value, '1');
-  assert.equal(p.$('step-back').getAttribute('aria-disabled'), 'false');
+  const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
+  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Light', 'Case', 'Length']);      // one flower on sale: no tab
+  const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
+  assert.deepEqual(open(), ['Color']);
+  tabs()[3].click();
+  assert.deepEqual(open(), ['Case']);
+  const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chip');
+  assert.ok(chips.length > 1);
+  chips[1].click();
+  assert.equal(p.$('case').value, chips[1].dataset.value);
+  assert.deepEqual(chips.map(c => c.getAttribute('aria-checked')), chips.map((_, i) => String(i === 1)));
+  assert.equal(p.saved('glow-flora-clip').current.settings.case, chips[1].dataset.value);
+  assert.match(p.$('price').textContent, /^\$\d+\.\d\d$/);
 });
 
 test('buttons and keys turn and zoom the model, and keys only while it has the focus', async () => {
   const p = await openCustomizer('glowflora-clip');
   const { camera, controls } = p.stage;
   const view = () => { const d = camera.position.clone().sub(controls.target); return { far: d.length(), side: Math.atan2(d.y, d.x), up: d.z }; };
-  const press = (label) => p.doc.querySelectorAll('.cz-turn button').find(b => b.getAttribute('aria-label') === label).click();
+  const press = (label) => p.doc.querySelectorAll('.cz-keys button').find(b => b.textContent === label).click();
   const key = (k, o = {}) => p.win.dispatchEvent({ type: 'keydown', key: k, code: '', ...o });
   let was = view();
   press('Turn left');
@@ -129,7 +201,7 @@ test('buttons and keys turn and zoom the model, and keys only while it has the f
   assert.ok(view().far < was.far);
   press('Zoom out');
   assert.ok(Math.abs(view().far - was.far) < 1e-6);
-  document.activeElement = p.$('panel-back');
+  document.activeElement = p.$('take-apart');
   key('ArrowLeft'); key('1', { code: 'Numpad1' });
   assert.ok(Math.abs(view().side - was.side) < 1e-6);
   p.$('canvas').focus();
@@ -142,15 +214,6 @@ test('buttons and keys turn and zoom the model, and keys only while it has the f
   assert.ok(view().far < camera.far);
   for (let i = 0; i < 20; i++) key('ArrowUp');
   assert.ok(Number.isFinite(view().side) && Math.abs(view().up / view().far) < 1);
-});
-
-test('on a phone, taps on the sheet handle reach all three heights', async () => {
-  const p = await openCustomizer('glowflora-clip');
-  globalThis.innerWidth = 390;
-  const has = (c) => p.$('stage').classList.contains(c);
-  const seen = [];
-  for (let i = 0; i < 3; i++) { p.$('sheet-toggle').click(); seen.push(['view', 'edit', 'max'].find(x => has(`layout-${x}`))); }
-  assert.deepEqual(seen, ['max', 'view', 'edit']);
 });
 
 /** Points along the stem on the screen, with the screen direction across it. */
@@ -189,25 +252,37 @@ test('a tap on or near the stem bends it from every pose, all the way round', as
   assert.equal(seen[5], seen[0], 'five taps go once round the bends');
 });
 
-test('the calyx bends with the stem in every pose and length', async () => {
+test('the calyx covers the end of the stem\'s heat shrink, the wires and the base of the flower, in every bend', async () => {
   const p = await openCustomizer('glowflora-clip');
   THREE = p.stage.THREE;
   await caseReady(p);
-  const bend = p.doc.querySelectorAll('.cz-spot-keys button').find(b => /Bend the stem/.test(b.textContent));
+  const bend = p.doc.querySelectorAll('.cz-keys button').find(b => /Bend the stem/.test(b.textContent));
+  const middle = (g, ring, i) => { const c = new THREE.Vector3(), v = new THREE.Vector3(); for (let k = 0; k < ring; k++) c.add(v.fromBufferAttribute(g.attributes.position, i + k)); return c.divideScalar(ring); };
   for (const len of ['120', '40']) {
     p.set('len', len, 'input'); await tick(60);
     for (let i = 0; i < 5; i++) {
       bend.click(); await tick(20);
-      const stem = p.stage.parts.stem.group.children[0].geometry, calyx = p.stage.parts.calyx.group.children[0].geometry.attributes.position;
-      const { path } = stem.parameters, on = path.getSpacedPoints(600), v = new THREE.Vector3(), tip = path.getPoint(1), up = path.getTangent(1);
-      let out = 0, inside = 9;
+      const what = `length ${len}, bend ${i}`;
+      const mesh = p.stage.parts.stem.group.children[0], core = mesh.userData.core, on = core.getSpacedPoints(600), v = new THREE.Vector3();
+      const tip = core.getPoint(1), up = core.getTangent(1), long = core.getLength();
+      const calyx = p.stage.parts.calyx.group.children[0].geometry.attributes.position;
+      const rings = [];                                  // [place along the stem from its tip, distance from its middle]
       for (let k = 0; k < calyx.count; k++) {
         v.fromBufferAttribute(calyx, k);
-        if (v.clone().sub(tip).dot(up) > 0) continue;   // past the tip it is the flower's point
-        const d = Math.min(...on.map(q => q.distanceTo(v)));
-        out = Math.max(out, d); inside = Math.min(inside, d);
+        const past = v.clone().sub(tip).dot(up);
+        if (past > 0) { rings.push([past, v.clone().sub(tip).addScaledVector(up, -past).length()]); continue; }
+        let best = 1e9, at = 0;
+        on.forEach((q, n) => { const d = q.distanceTo(v); if (d < best) { best = d; at = n; } });
+        rings.push([(at / 600 - 1) * long, best]);
       }
-      assert.ok(out < 2.4 && inside > 1.5, `length ${len}, bend ${i}: ${inside.toFixed(2)} to ${out.toFixed(2)} mm from the middle of the stem`);
+      const near = (z, w = 0.4) => rings.filter(([a]) => Math.abs(a - z) < w).map(([, d]) => d);
+      const sleeveEnd = (() => { const g = mesh.geometry, n = g.attributes.position.count; const c = middle(g, 12, n - 13); return -c.distanceTo(tip); })();
+      const from = Math.min(...rings.map(([a]) => a)), to = Math.max(...rings.map(([a]) => a));
+      assert.ok(from < sleeveEnd - 5, `${what}: over at least 5 mm of the stem's heat shrink, ${from.toFixed(1)} under ${sleeveEnd.toFixed(1)}`);
+      assert.ok(to > 3.5, `${what}: up over the flower's base, to ${to.toFixed(1)}`);
+      assert.ok(Math.min(...near(-10)) > 1.5 && Math.max(...near(-10)) < 1.95, `${what}: tight on the stem ${near(-10).slice(0, 3)}`);
+      assert.ok(Math.max(...near(-4.2)) < Math.min(...near(-10)), `${what}: steps in over the wires`);
+      assert.ok(Math.min(...near(3.6)) > Math.max(...near(-4.2)) + 0.4, `${what}: flares out over the flower`);
     }
   }
 });
@@ -217,7 +292,7 @@ test('a tap on the flower, on the case or close to it switches the light; one in
   THREE = p.stage.THREE;
   await caseReady(p);
   p.stage.controls.enabled = false;
-  const light = () => p.$('status-text').textContent;
+  const light = () => p.$('status').textContent;
   assert.equal(light(), 'Light on');
   tap(p, spot(p, 'front')); assert.equal(light(), 'Light off', 'the case');
   tap(p, spot(p, 'flower')); assert.equal(light(), 'Light on', 'the flower');
@@ -231,14 +306,14 @@ test('a tap on the flower, on the case or close to it switches the light; one in
   assert.equal(stemShape(p), shape);
 });
 
-test('the top of each customizer shows the short name, and the specs sit with the order', async () => {
+test('the page stays simple: the short name, one bar, and no tray, panel, part list or How it works', async () => {
   const { readFileSync } = await import('node:fs');
   for (const [dir, name, slug] of [['glowflora-clip', 'Stem', 'glow-flora-clip'], ['glowflora-home', 'Planter', 'glow-flora-home'], ['smart-sprout', 'Sprout', 'smart-sprout']]) {
     const page = readFileSync(new URL(`../customizer/${dir}/index.html`, import.meta.url), 'utf8');
     assert.ok(page.includes(`aria-controls="product-menu"><span class="sr-only">Hyphi </span>${name}<`), dir);
-    const order = page.slice(page.indexOf('id="sum-h"'), page.indexOf('</section>', page.indexOf('id="sum-h"')));
-    assert.match(order, /<summary>Specs<\/summary>/);
-    assert.ok(order.includes(`href="/products/${slug}/"`), 'a way back to the product page');
-    assert.ok(!page.slice(0, page.indexOf('id="panel"')).includes('CR2032'));
+    assert.ok(page.includes(`href="/products/${slug}/"`), 'a way to the product page, where the details are');
+    assert.equal(page.match(/<section/g).length, 1, `${dir}: one bar`);
+    assert.doesNotMatch(page, /how it works|CR2032|cz-sheet|cz-panel|cz-parts|<details/i, dir);
+    assert.ok(page.match(/<fieldset/g).length <= 6, dir);
   }
 });

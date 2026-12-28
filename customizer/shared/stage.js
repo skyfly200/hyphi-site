@@ -1,41 +1,30 @@
-// Shared 3D stage for the full-page product customizers (Hyphi Sprout, GlowFlora Home, ...).
-// It owns the renderer, camera, view tools, part groups, take-apart, see-through, part picking and labels,
-// the studio floor and reflection, the hero title and status, the quick actions, the section rows,
-// the phone sheet and the busy / error banners. Each product page adds its own parts,
-// options and light simulation. Units are mm, z up.
+// Shared 3D stage for the full-page product customizers (Hyphi Stem, Planter and Sprout).
+// It owns the renderer, camera, part groups, take-apart, clicks on the model, the studio floor and reflection, the title
+// with its product menu, and the busy / error banners. The bar with the options is dock.js. Each product page adds its
+// own parts, options and light. Units are mm, z up.
+// Keep it simple: the product, one bar and two buttons. The rest of the screen belongs to the product.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MODES, hashState } from "./design-state.js";
+import { hashState } from "./design-state.js";
+import { fillSelect, setupDock } from "./dock.js";
 import { workerClient, latestOnly } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-export { MODES, hashState, workerClient, latestOnly, cleanSeed };
+export { fillSelect, hashState, workerClient, latestOnly, cleanSeed };
 
-// line icons for the hero, rows and quick actions (24 x 24, stroke only)
+// line icons (24 x 24, stroke only)
 const ICONS = {
-  power: '<path d="M12 3v8"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>',
-  seed: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16v4M16.5 18h4"/>',
   apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
+  together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
-  full: '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6"/>',
-  edit: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
-  clip: '<path d="M3 10.5h11l6-3.5M3 13.5h11l6 3.5"/><circle cx="7" cy="12" r="1.2"/>',
-  customize: '<path d="M12 3a9 9 0 1 0 0 18c1.3 0 2-.9 2-2 0-1-.8-1.4-.8-2.4 0-1 .8-1.6 1.8-1.6h2a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="9.5" cy="7" r="1"/><circle cx="14.5" cy="7" r="1"/>',
-  how: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 16.5l9 5 9-5"/>',
-  control: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
-  order: '<path d="M5 8h14l-1.2 12H6.2z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
-  chevron: '<path d="M9 6l6 6-6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
-  back: '<path d="M15 6l-6 6 6 6"/>',
-  turnleft: '<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/>',
-  turnright: '<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  minus: '<path d="M5 12h14"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
-const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] ?? ""}</svg>`;
+export const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] ?? ""}</svg>`;
 
 // ---------------------------------------------------------------- small helpers
 /** Say something to screen readers only. The element is always there, because text in a new one is often skipped. */
@@ -61,16 +50,9 @@ export function randomSeed() {
   const b = crypto.getRandomValues(new Uint8Array(8));
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
-export function fillSelect(sel, entries, value) {
-  sel.replaceChildren(...entries.map(([v, label, soon]) => {
-    const o = new Option(label, v, false, v === value);
-    o.disabled = !!soon;
-    return o;
-  }));
-}
 const plusPrice = (cents) => `+$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
-/** Catalog choices as entries for fillSelect: what each one adds to the price, and "coming soon" ones that can't be picked. */
-export const choiceEntries = (choices) => choices.map((c) => [c.id, [c.label, c.delta ? `(${plusPrice(c.delta)})` : "", c.soon ? "coming soon" : ""].filter(Boolean).join(" "), c.soon]);
+/** Catalog choices as entries for fillSelect: what each one adds to the price, if it is sold yet, and its color. */
+export const choiceEntries = (choices) => choices.map((c) => [c.id, c.delta ? `${c.label} ${plusPrice(c.delta)}` : c.label, c.soon, c.swatch]);
 /** The price in cents of a product with these options picked. */
 export const priceOf = (product, picked) => (product.options ?? []).reduce((sum, o) => sum + (o.choices.find((c) => c.id === picked[o.id])?.delta ?? 0), product.price);
 
@@ -154,17 +136,16 @@ export function loadGlb(url) {
 }
 /** Copy link button: keeps the design in the URL. */
 export function setupShare(button, hash) {
+  const say = (icon, text) => { button.innerHTML = svg(icon); button.title = text; button.setAttribute("aria-label", text); };
+  say("link", "Copy link");
   button.onclick = async () => {
     hash.write();
     hash.shared();
-    try {
-      await navigator.clipboard.writeText(location.href);
-      button.textContent = "Link copied";
-    } catch {
-      button.textContent = "Copy the address bar";
-    }
-    announce(button.textContent);
-    setTimeout(() => (button.textContent = "Copy link"), 2500);
+    let done = true;
+    try { await navigator.clipboard.writeText(location.href); } catch { done = false; }
+    say(done ? "check" : "link", done ? "Link copied" : "Copy the address bar");
+    announce(button.title);
+    setTimeout(() => say("link", "Copy link"), 2500);
   };
 }
 
@@ -208,23 +189,18 @@ function createRenderer(canvas) {
 // ---------------------------------------------------------------- stage
 /**
  * @param {object} o
- * @param {Record<string, {name, what, explode: number[]}>} o.partInfo   parts in label order
- * @param {object} o.state          page state; the stage reads and writes mode, explode, xray, labels, selected
+ * @param {Record<string, {explode?: number[]}>} o.partInfo   parts
+ * @param {object} o.state          page state; the stage reads explode
  * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
  * @param {number} [o.yaw]          turn of the whole product about z, in radians
  * @param {THREE.Vector3} o.cameraStart
- * @param {() => THREE.Material[]} o.xrayMaterials  materials that turn see-through with "See through the case"
- * @param {(mode) => void} o.onMode  called after the mode changes
  * @param {() => boolean} o.animated true while a light effect moves
  * @param {(t) => void} o.tick       called each frame while animated
- * @param {() => void} o.saveState   writes the URL
- * @param {() => {status, on, customize, control, order, how}} o.describe  text for the status line and the row subtitles
+ * @param {() => {status: string, price?: string}} o.describe  what screen readers hear about the light, and the price
  * @param {(id, t) => ({offset: number[], visible: boolean})} [o.explodeAt]  a page's own take-apart (for example in steps);
  *        without it every part moves along its partInfo explode vector times t
- * @param {(id) => boolean} [o.showTag]  which part labels to show now (default: all)
  * @param {Record<string, {hint: () => string, run: () => void, also?: string[]}>} [o.hotspots]  parts you work on the
- *        model itself: hovering one shows its hint and a click (or a tap) runs it, outside How it works, where a tap picks a
- *        part. A tap close to a part counts too. also: other parts that do the same, for a bigger target
+ *        model itself: hovering one shows its hint and a click (or a tap) runs it. A tap close to a part counts too. also: other parts that do the same, for a bigger target
  */
 export function createStage(o) {
   const { partInfo, state } = o;
@@ -254,11 +230,8 @@ export function createStage(o) {
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   let dirty = true;
-  let fitted = false;
-  let userMoved = false;      // until the person moves the view, keep refitting as parts arrive
   let tween = null;
   controls.addEventListener("change", () => (dirty = true));
-  controls.addEventListener("start", () => (userMoved = true));
 
   scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1420, 0.8));
   const key = new THREE.DirectionalLight(0xffffff, 2.2);
@@ -318,20 +291,15 @@ export function createStage(o) {
     g.name = id;
     g.userData.part = id;
     device.add(g);
-    parts[id] = { group: g, home: new THREE.Vector3(), anchor: new THREE.Vector3(), materials: new Set(), ready: false };
+    parts[id] = { group: g, home: new THREE.Vector3(), materials: new Set(), ready: false };
   }
 
   // ---------------------------------------------------------------- size and the part of the canvas you can see
-  // The drawer (wide screens) or the sheet (phones) covers part of the canvas.
-  // Shift the projection so the middle of the view sits in the part you can see.
-  // The product sits between the title and the quick actions, beside the drawer (wide screens) or above the sheet (phones).
+  // The product has the screen between the title and the bar. Shift the projection so its middle sits in the middle of that.
   function freeRect() {
     const W = canvas.clientWidth, H = canvas.clientHeight;
-    const panel = $("panel").getBoundingClientRect();
-    const y0 = Math.max($("hero").getBoundingClientRect().bottom, 0) + 8;
-    const quick = $("quick").getBoundingClientRect().top - 12;
-    if (innerWidth > 720) return { x0: 0, y0, x1: Math.min(W, panel.left - 8), y1: Math.max(y0 + 120, Math.min(H, quick)), W, H };
-    return { x0: 0, y0, x1: W, y1: Math.max(y0 + 120, Math.min(H, quick, panel.top)), W, H };
+    const y0 = Math.max($("hero").getBoundingClientRect().bottom, 0) + 4;
+    return { x0: 0, y0, x1: W, y1: Math.max(y0 + 120, Math.min(H, $("dock").getBoundingClientRect().top - 8)), W, H };
   }
   function applyViewOffset() {
     const r = freeRect();
@@ -345,9 +313,12 @@ export function createStage(o) {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     applyViewOffset();
+    refit();
     dirty = true;
   }
-  new ResizeObserver(resize).observe(canvas);
+  const watch = new ResizeObserver(resize);
+  watch.observe(canvas);
+  watch.observe($("dock"));
 
   // ---------------------------------------------------------------- busy / error
   // The banner is for the eye; screen readers hear when work starts and when it is all done, not each percent.
@@ -387,7 +358,7 @@ export function createStage(o) {
   };
   if (renderer.missing) showError("This browser can't show 3D pictures. You can still pick options and save your design.", new Error("WebGL is not available"));
 
-  // ---------------------------------------------------------------- take apart / see through / selection
+  // ---------------------------------------------------------------- take apart
   function applyExplode() {
     const t = state.explode;
     for (const [id, p] of Object.entries(parts)) {
@@ -398,129 +369,155 @@ export function createStage(o) {
     }
     dirty = true;
   }
-  const xrayMats = () => new Set(o.xrayMaterials?.() ?? []);
-  function setSeeThrough(m, see, opacity) {
-    if (m.userData.baseOpacity == null) m.userData.baseOpacity = m.opacity;
-    m.transparent = see || m.userData.baseOpacity < 1;
-    m.opacity = see ? opacity : m.userData.baseOpacity;
-    m.depthWrite = !see;
-    m.needsUpdate = true;
-  }
-  function applyXray() {
-    const see = state.xray && state.mode === "how";
-    for (const m of xrayMats()) setSeeThrough(m, see, 0.22);
-    dirty = true;
-  }
-  function applySelection() {
-    const sel = state.mode === "how" ? state.selected : null;
-    const xr = xrayMats();
-    applyXray();
-    for (const [id, p] of Object.entries(parts)) {
-      for (const m of p.materials) {
-        const fade = sel && id !== sel;
-        if (xr.has(m)) { if (fade) setSeeThrough(m, true, 0.15); continue; }
-        setSeeThrough(m, fade, 0.15);
-      }
-    }
-    document.querySelectorAll("[data-part]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.part === sel)));
-    dirty = true;
-  }
-
   // ---------------------------------------------------------------- camera
-  function visibleBox() {
-    const box = new THREE.Box3();
-    for (const p of Object.values(parts)) if (p.ready) box.expandByObject(p.group);
-    return box;
+  // The view always fits what it shows into the free part of the screen, as large as it goes and in the middle: the whole
+  // product, or the parts the open tab is about. It fits again when the product, the screen or the side you look from
+  // changes. Only a zoom or a shift by hand is left alone, until "Whole view", a tab or Take apart.
+  const VIEWS = { iso: new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
+  const OUT = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((d) => d.some(Boolean)).map((d) => { const n = Math.hypot(...d); return d.map((v) => v / n); });
+  let shows = null;            // the parts in view, or null for the whole product
+  let byHand = false;          // the person zoomed or shifted the view
+  let started = false;
+  /** the points of a mesh that stick out furthest, in 26 directions: enough to fit it closely, unlike a box or a ball round it */
+  function outline3d(geometry) {
+    const at = geometry.attributes.position, seen = geometry.userData.outline;
+    if (seen?.version === at.version) return seen.points;
+    const a = at.array, best = OUT.map(() => -Infinity), which = OUT.map(() => 0);
+    for (let i = 0; i < at.count; i++) {
+      const x = a[i * 3], y = a[i * 3 + 1], z = a[i * 3 + 2];
+      for (let k = 0; k < OUT.length; k++) { const d = OUT[k][0] * x + OUT[k][1] * y + OUT[k][2] * z; if (d > best[k]) { best[k] = d; which[k] = i; } }
+    }
+    const points = at.count ? [...new Set(which)].map((i) => new THREE.Vector3().fromBufferAttribute(at, i)) : [];
+    geometry.userData.outline = { version: at.version, points };
+    return points;
   }
-  function moveCamera(dir, instant, box = visibleBox()) {
-    if (box.isEmpty()) return;
-    const sphere = box.getBoundingSphere(new THREE.Sphere());
-    // fit the model in the part of the canvas that the drawer or sheet does not cover
-    const r = freeRect();
-    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const fov = Math.atan(tanV * Math.max(0.2, (r.y1 - r.y0) / (r.H || 1)));
-    const fovH = Math.atan(tanV * camera.aspect * Math.max(0.2, (r.x1 - r.x0) / (r.W || 1)));
-    const dist = (sphere.radius / Math.sin(Math.min(fov, fovH))) * 1.08;
-    const toPos = sphere.center.clone().add(dir.clone().normalize().multiplyScalar(dist));
-    const toTarget = sphere.center.clone();
+  function pointsOf(ids) {
+    const out = [];
+    device.updateMatrixWorld(true);
+    for (const id of ids ?? Object.keys(parts)) if (parts[id]?.ready) parts[id].group.traverseVisible((m) => {
+      if (m.isMesh) for (const v of outline3d(m.geometry)) out.push(v.clone().applyMatrix4(m.matrixWorld));
+    });
+    return out;
+  }
+  /** the closest camera that shows all the points in the free part of the screen, looking from dir */
+  function fitTo(points, dir) {
+    const z = dir.clone().normalize(), x = new THREE.Vector3(0, 0, 1).cross(z).normalize(), y = z.clone().cross(x), r = freeRect();
+    const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.9;            // a tenth stays free round it
+    const tanX = tan * camera.aspect * (r.x1 - r.x0) / (r.W || 1), tanY = tan * (r.y1 - r.y0) / (r.H || 1);
+    const p = points.map((v) => [v.dot(x), v.dot(y), v.dot(z)]);
+    const mid = (k) => { let lo = Infinity, hi = -Infinity; for (const q of p) { lo = Math.min(lo, q[k]); hi = Math.max(hi, q[k]); } return (lo + hi) / 2; };
+    let cx = mid(0), cy = mid(1), far = 0;
+    const cz = mid(2);
+    // near parts look bigger than far ones, so the middle on the screen is not quite the middle in space: a few rounds find it
+    for (let round = 0; round < 6; round++) {
+      far = -Infinity;
+      for (const [a, b, c] of p) far = Math.max(far, c + Math.abs(a - cx) / tanX, c + Math.abs(b - cy) / tanY);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const [a, b, c] of p) { const d = far - c, u = (a - cx) / d, v = (b - cy) / d; x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); }
+      cx += ((x0 + x1) / 2) * (far - cz);
+      cy += ((y0 + y1) / 2) * (far - cz);
+    }
+    for (const [a, b, c] of p) far = Math.max(far, c + Math.abs(a - cx) / tanX, c + Math.abs(b - cy) / tanY);
+    const target = new THREE.Vector3().addScaledVector(x, cx).addScaledVector(y, cy).addScaledVector(z, cz);
+    return { target, position: target.clone().addScaledVector(z, far - cz) };
+  }
+  function moveCamera(points, dir, instant) {
+    if (!points.length) return;
+    const { target, position } = fitTo(points, dir), dist = position.distanceTo(target);
     camera.near = Math.max(0.5, dist / 100);
     camera.far = dist * 20;
     camera.updateProjectionMatrix();
+    started = true;
     if (instant || reduceMotion.matches) {
-      camera.position.copy(toPos);
-      controls.target.copy(toTarget);
+      camera.position.copy(position);
+      controls.target.copy(target);
       tween = null;
     } else {
-      tween = { t0: performance.now(), fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos, toTarget };
+      tween = { t0: performance.now(), fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: position, toTarget: target };
     }
     dirty = true;
   }
-  const VIEWS = { iso: new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
-  function fit(instant) {
-    const dir = fitted ? camera.position.clone().sub(controls.target) : VIEWS.iso.clone();
-    fitted = true;
-    moveCamera(dir, instant);
-  }
-  /**
-   * Zoom in on part of the product, to show what a setting just changed. box: what to show (world space).
-   * elevation: view angle above the horizon in degrees; the camera keeps its current direction round the product.
-   */
-  /** frame a box; azimuth (degrees round z, 0 = from +x) turns the view too, otherwise it keeps the current side */
-  function focus(box, elevation = 30, azimuth) {
-    if (!box || box.isEmpty()) return;
-    const d = camera.position.clone().sub(controls.target);
-    const az = azimuth == null ? Math.atan2(d.y, d.x) : THREE.MathUtils.degToRad(azimuth), el = THREE.MathUtils.degToRad(elevation);
-    userMoved = true;            // keep the close view; Fit view goes back to the whole product
-    fitted = true;
-    moveCamera(new THREE.Vector3(Math.cos(az) * Math.cos(el), Math.sin(az) * Math.cos(el), Math.sin(el)), false, box);
-  }
-  /** Fit again from the start view, unless the person has framed the view themselves. */
+  const sideNow = () => (tween ? tween.toPos.clone().sub(tween.toTarget) : started ? camera.position.clone().sub(controls.target) : VIEWS.iso.clone());
+  const syncWhole = () => { $("whole-view").hidden = !byHand && !shows; };
+  /** fit what is in view again, from the side it is seen from */
   function refit(instant = true) {
-    if (userMoved) return;
-    fitted = false;
-    fit(instant);
+    if (!byHand) moveCamera(pointsOf(shows), sideNow(), instant);
   }
-  $("v-fit").onclick = () => { userMoved = true; fit(); };
-  $("v-front").onclick = () => { userMoved = true; moveCamera(VIEWS.front); };
-  $("v-side").onclick = () => { userMoved = true; moveCamera(VIEWS.side); };
-  $("v-top").onclick = () => { userMoved = true; moveCamera(VIEWS.top); };
-  // ---- turn and zoom without a drag, a wheel or a pinch: buttons, and keys while the model has the focus
+  /** show these parts, or the whole product for null; dir: from which side */
+  function look(ids, dir = sideNow()) {
+    shows = ids;
+    byHand = false;
+    syncWhole();
+    moveCamera(pointsOf(ids), dir, false);
+  }
+  /** follow a move of the take-apart: fit the whole product as it will stand at t */
+  function frameAt(t) {
+    const now = o.state.explode;
+    if (shows || (byHand && !now)) { shows = null; byHand = false; syncWhole(); }
+    if (byHand) return;
+    o.state.explode = t;
+    applyExplode();
+    const points = pointsOf(null);
+    o.state.explode = now;
+    applyExplode();
+    moveCamera(points, sideNow(), false);
+  }
+  $("whole-view").onclick = () => look(null, VIEWS.iso);
+  // a drag that only turns the product keeps it fitted; one that zooms or shifts it is the person's own view
+  let before = null, settling = 0;
+  controls.addEventListener("start", () => {
+    tween = null;
+    clearTimeout(settling);
+    before ??= { far: camera.position.distanceTo(controls.target), target: controls.target.clone() };
+  });
+  controls.addEventListener("end", () => { clearTimeout(settling); settling = setTimeout(settle, 300); });
+  function settle() {
+    const far = camera.position.distanceTo(controls.target);
+    if (before && (Math.abs(far / before.far - 1) > 0.02 || controls.target.distanceTo(before.target) > far * 0.01)) byHand = true;
+    before = null;
+    syncWhole();
+    refit(false);
+  }
+  // ---- turn and zoom without a drag, a wheel or a pinch: keys while the model has the focus, and buttons that show once
+  // one of them takes the focus
   /** az, el: turn round the product and over it, in radians */
   function turn(az, el = 0) {
     const d = camera.position.clone().sub(controls.target), r = d.length();
     const a = Math.atan2(d.y, d.x) + az, b = Math.min(1.5, Math.max(-1.5, Math.asin(d.z / r) + el));
     camera.position.copy(controls.target).add(new THREE.Vector3(Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)).multiplyScalar(r));
     tween = null;
-    userMoved = fitted = dirty = true;
+    dirty = true;
+    clearTimeout(settling);
+    settling = setTimeout(settle, 300);
   }
   function zoom(k) {
     const d = camera.position.clone().sub(controls.target);
     d.setLength(Math.min(camera.far * 0.6, Math.max(camera.near * 20, d.length() * k)));
     camera.position.copy(controls.target).add(d);
     tween = null;
-    userMoved = fitted = dirty = true;
+    byHand = dirty = true;
+    syncWhole();
   }
   const STEP = Math.PI / 8;
   const turnBar = document.createElement("div");
-  turnBar.className = "cz-viewtools cz-turn"; turnBar.setAttribute("role", "group"); turnBar.setAttribute("aria-label", "Turn and zoom");
-  for (const [name, icon, run] of [["Turn left", "turnleft", () => turn(STEP)], ["Turn right", "turnright", () => turn(-STEP)],
-    ["Zoom in", "plus", () => zoom(0.8)], ["Zoom out", "minus", () => zoom(1.25)]]) {
+  turnBar.className = "cz-keys"; turnBar.setAttribute("role", "group"); turnBar.setAttribute("aria-label", "Turn and zoom");
+  for (const [name, run] of [["Turn left", () => turn(STEP)], ["Turn right", () => turn(-STEP)], ["Zoom in", () => zoom(0.8)], ["Zoom out", () => zoom(1.25)]]) {
     const b = document.createElement("button");
-    b.type = "button"; b.title = name; b.setAttribute("aria-label", name); b.innerHTML = svg(icon); b.onclick = run;
+    b.type = "button"; b.textContent = name; b.onclick = run;
     turnBar.append(b);
   }
-  $("viewtools").after(turnBar);
+  canvas.after(turnBar);
   const KEYS = { ArrowLeft: () => turn(STEP), ArrowRight: () => turn(-STEP), ArrowUp: () => turn(0, STEP), ArrowDown: () => turn(0, -STEP),
     "+": () => zoom(0.8), "=": () => zoom(0.8), "-": () => zoom(1.25), _: () => zoom(1.25) };
   addEventListener("keydown", (e) => {
     if (document.activeElement !== canvas) return;       // single keys only work on the model itself
     if (KEYS[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !/^Numpad\d/.test(e.code ?? "")) { e.preventDefault(); KEYS[e.key](); return; }
     const map = { Numpad1: e.ctrlKey ? "back" : "front", Numpad3: e.ctrlKey ? "left" : "side", Numpad7: e.ctrlKey ? "bottom" : "top" };
-    if (map[e.code]) { e.preventDefault(); userMoved = true; moveCamera(VIEWS[map[e.code]]); }
-    else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); userMoved = true; fit(); }
+    if (map[e.code]) { e.preventDefault(); look(shows, VIEWS[map[e.code]]); }
+    else if (e.code === "Home" || e.code === "NumpadDecimal") { e.preventDefault(); look(null); }
   });
 
-  // ---------------------------------------------------------------- tap to pick a part, labels, part list
+  // ---------------------------------------------------------------- work the product itself
   const ray = new THREE.Raycaster();
   let downAt = null;
   /** the part under a point on the canvas, or null */
@@ -584,7 +581,7 @@ export function createStage(o) {
     dirty = true;
   }
   function setHot(id, x, y) {
-    const spot = id && state.mode !== "how" ? o.hotspots?.[id] : null;
+    const spot = id ? o.hotspots?.[id] : null;
     if (!spot) id = null;
     if (id !== hotPart) { if (hotPart) lightUp(hotPart, false); if (id) lightUp(id, true); hotPart = id; }
     canvas.style.cursor = id ? "pointer" : "";
@@ -618,7 +615,7 @@ export function createStage(o) {
   }
   if (o.hotspots) {
     const box = document.createElement("div");
-    box.className = "cz-spot-keys"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Work the model");
+    box.className = "cz-keys"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Work the model");
     for (const id of Object.keys(o.hotspots)) {
       const b = document.createElement("button");
       b.type = "button"; b.textContent = keyLabel(id);
@@ -694,7 +691,7 @@ export function createStage(o) {
     outlineFrame = requestAnimationFrame(step);
   }
   async function shimmerRound() {
-    if (reduceMotion.matches || document.hidden || state.mode === "how") return;
+    if (reduceMotion.matches || document.hidden || state.explode) return;
     for (const id of Object.keys(o.hotspots ?? {})) {
       if (shimmer.used.has(id) || !parts[id]?.ready || !parts[id].group.visible) continue;
       await sweep(id);
@@ -723,288 +720,30 @@ export function createStage(o) {
     down.delete(e.pointerId);
     downAt = null;
     if (!at || at.id !== e.pointerId || Math.hypot(e.clientX - at.x, e.clientY - at.y) > slack(e)) return;
-    if (state.mode !== "how") {
-      const id = o.hotspots ? spotAt(e.clientX, e.clientY, e.pointerType) : null;
-      if (id) {
-        runSpot(id);
-        if (e.pointerType !== "touch") setHot(id, e.clientX, e.clientY);   // the hint now says what a click does next
-      }
-      return;
-    }
-    select(partAt(e.clientX, e.clientY));
+    const id = o.hotspots ? spotAt(e.clientX, e.clientY, e.pointerType) : null;
+    if (!id) return;
+    runSpot(id);
+    if (e.pointerType !== "touch") setHot(id, e.clientX, e.clientY);   // the hint now says what a click does next
   });
-  function select(id) {
-    state.selected = state.selected === id ? null : id;
-    applySelection();
-    if (state.selected) document.querySelector(`.cz-parts [data-part="${state.selected}"]`)?.scrollIntoView({ block: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
-  }
-  const tagEls = {};
-  for (const [id, info] of Object.entries(partInfo)) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "cz-tag";
-    b.dataset.part = id;
-    b.textContent = info.name;
-    b.setAttribute("aria-pressed", "false");
-    b.onclick = () => select(id);
-    $("tags").append(b);
-    tagEls[id] = b;
-  }
-  const v3 = new THREE.Vector3();
-  function placeTags() {
-    const show = state.mode === "how" && state.labels;
-    $("tags").hidden = !show;
-    if (!show) return;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    for (const [id, p] of Object.entries(parts)) {
-      const el = tagEls[id];
-      if (!p.ready || !p.group.visible || (o.showTag && !o.showTag(id))) { el.hidden = true; continue; }
-      v3.copy(p.anchor).sub(p.home).add(p.group.position).applyMatrix4(device.matrixWorld).project(camera);
-      const off = v3.z > 1 || Math.abs(v3.x) > 1.1 || Math.abs(v3.y) > 1.1;
-      el.hidden = off;
-      if (!off) el.style.transform = `translate(${((v3.x + 1) / 2) * w}px, ${((1 - v3.y) / 2) * h}px) translate(-50%, -50%)`;
-    }
-  }
-  $("parts").replaceChildren(...Object.entries(partInfo).map(([id, info]) => {
-    const li = document.createElement("li");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.dataset.part = id;
-    b.setAttribute("aria-pressed", "false");
-    b.innerHTML = `<span class="name"></span><span class="what"></span>`;
-    b.querySelector(".name").textContent = info.name;
-    b.querySelector(".what").textContent = info.what;
-    b.onclick = () => select(id);
-    li.append(b);
-    return li;
-  }));
-  $("explode").oninput = () => { state.explode = $("explode").value / 100; $("explode-out").textContent = `${$("explode").value}%`; applyExplode(); };
-  // when the parts are pulled apart, zoom out to keep them in view, unless the person has framed the view
-  $("explode").addEventListener("change", () => { if (!userMoved) fit(); });
-  $("xray").onchange = () => { state.xray = $("xray").checked; applySelection(); };
-  $("labels").onchange = () => { state.labels = $("labels").checked; dirty = true; };
 
-  // ---------------------------------------------------------------- overview rows, detail views and the phone sheet
-  // "home" shows the section rows; customize, how and control each open as a detail view with a back button.
-  const rowTitle = (mode) => document.querySelector(`[data-open="${mode}"] .cz-row-t`)?.textContent ?? mode;
-  let openedFrom = null;
-  const modeListeners = [];      // stage.onMode(fn): called with the new section, before the model is put back together
-  function setMode(mode, opts = {}) {
-    if (!MODES.includes(mode)) mode = "home";
-    state.mode = mode;
-    const home = mode === "home";
-    $("panel-home").hidden = !home;
-    $("detail-head").hidden = home;
-    for (const m of MODES.slice(1)) $(`panel-${m}`).hidden = m !== mode;
-    $("panel").classList.toggle("is-home", home);
-    if (!home) $("sheet-title").textContent = rowTitle(mode);
-    $("panel-body").scrollTop = 0;
-    modeListeners.forEach((fn) => fn(mode));
-    if (mode !== "how" && mode !== "home" && (state.explode || Number($("explode").value))) resetExplode();
-    o.onMode?.(mode);
-    applySelection();
-    o.saveState?.();
-    refreshInfo();
-    if (opts.focus) {
-      if (home) (openedFrom ?? $("panel-home").querySelector("button"))?.focus();
-      else $("sheet-title").focus();
-    }
-    // the drawer changes height between the rows and a detail view: keep the product framed
-    requestAnimationFrame(() => { applyViewOffset(); if (!userMoved) { fitted = false; fit(true); } dirty = true; });
-    dirty = true;
-  }
-  function resetExplode() { state.explode = 0; $("explode").value = 0; $("explode-out").textContent = "0%"; applyExplode(); }
-  document.querySelectorAll("[data-open]").forEach((b) => {
-    b.onclick = () => {
-      openedFrom = b;
-      setMode(b.dataset.open, { focus: !b.dataset.scrollTo });
-      if (b.dataset.scrollTo) {
-        const el = $(b.dataset.scrollTo);
-        showGroupOf(el);
-        el.scrollIntoView({ block: "start", behavior: "auto" });
-        el.focus({ preventScroll: true });
-      }
-    };
-  });
-  $("panel-back").onclick = () => setMode("home", { focus: true });
-  addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (!$("product-menu").hidden) { openMenu(false); $("product-switch").focus(); return; }
-    if (state.mode !== "home" && e.target.closest?.("#panel")) { e.preventDefault(); setMode("home", { focus: true }); }
-  });
-  // ---------------------------------------------------------------- layout: the model and the settings side by side
-  // Three states. "view": the model fills the screen and the settings fold away (a rail of 48 px on phones).
-  // "edit": the settings beside the model (wide screens) or in a sheet under it (phones). "max" (phones only): a taller
-  // sheet, with the model still in view above it. The full screen button toggles view and the last edit state; on
-  // phones the sheet's handle drags between the three and a tap on it goes to the next one.
-  const stageEl = $("stage"), panelEl = $("panel"), handle = $("sheet-toggle");
-  const phone = () => innerWidth <= 720;
-  let layout = "edit", lastEdit = "edit";
-  const sheetPx = (st) => (st === "view" ? 48 : innerHeight * (st === "max" ? 0.74 : 0.46));
-  const fullBtn = document.createElement("button");
-  fullBtn.type = "button"; fullBtn.className = "cz-qa"; fullBtn.id = "qa-layout";
-  fullBtn.innerHTML = `<span class="cz-ico">${svg("full")}</span><span>Full screen</span>`;
-  $("quick").append(fullBtn);
-  const fold = document.createElement("button");      // wide screens: a tab on the drawer's edge folds it away
-  fold.type = "button"; fold.className = "cz-fold"; fold.id = "panel-fold";
-  fold.innerHTML = svg("chevron");
-  stageEl.append(fold);
-  function setLayout(st, { animate = true } = {}) {
-    if (!phone() && st === "max") st = "edit";
-    layout = st;
-    if (st !== "view") lastEdit = st;
-    for (const x of ["view", "edit", "max"]) stageEl.classList.toggle(`layout-${x}`, st === x);
-    panelEl.classList.toggle("collapsed", st === "view");
-    stageEl.classList.toggle("sheet-collapsed", st === "view");
-    stageEl.classList.toggle("no-anim", !animate);
-    stageEl.style.removeProperty("--sheet-h");
-    const open = st !== "view";
-    handle.setAttribute("aria-expanded", String(open));
-    handle.setAttribute("aria-label", st === "view" ? "Show the settings" : st === "edit" ? "Make the settings taller" : "Hide the settings");
-    fold.setAttribute("aria-expanded", String(open));
-    fold.setAttribute("aria-label", open ? "Hide the settings" : "Show the settings");
-    fullBtn.classList.toggle("is-on", !open);        // its label says what it does, so it is not a pressed state
-    fullBtn.lastElementChild.textContent = open ? "Full screen" : "Settings";
-    fullBtn.firstElementChild.innerHTML = svg(open ? "full" : "edit");
-    reframe();
-  }
-  // keep the model framed in the part of the screen you can see, while the drawer or sheet moves and after
-  let reframeUntil = 0;
-  function reframe() {
-    reframeUntil = performance.now() + 320;
-    const step = () => {
-      applyViewOffset();
-      if (!userMoved) { fitted = false; fit(true); }
-      dirty = true;
-      if (performance.now() < reframeUntil) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
-  const toggleFull = () => setLayout(layout === "view" ? lastEdit : "view");
-  fullBtn.onclick = toggleFull;
-  fold.onclick = toggleFull;
-  // the sheet's handle: drag between the three heights, or tap for the next one
-  let drag = null;
-  handle.addEventListener("pointerdown", (e) => {
-    if (!phone()) return;
-    drag = { y: e.clientY, h: sheetPx(layout), moved: false, id: e.pointerId };
-    handle.setPointerCapture(e.pointerId);
-    stageEl.classList.add("no-anim");
-  });
-  handle.addEventListener("pointermove", (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const dy = drag.y - e.clientY;
-    if (Math.abs(dy) > 6) drag.moved = true;
-    if (!drag.moved) return;
-    const h = Math.min(innerHeight * 0.8, Math.max(48, drag.h + dy));
-    stageEl.style.setProperty("--sheet-h", `${h}px`);
-    panelEl.classList.toggle("collapsed", h < 80);
-    applyViewOffset();
-    dirty = true;
-  });
-  const endDrag = (e) => {
-    if (!drag || e.pointerId !== drag.id) return;
-    const d = drag;
-    drag = null;
-    if (!d.moved) return;
-    const h = parseFloat(stageEl.style.getPropertyValue("--sheet-h")) || sheetPx(layout);
-    const near = ["view", "edit", "max"].map((st) => [st, Math.abs(sheetPx(st) - h)]).sort((a, b) => a[1] - b[1])[0][0];
-    handle.dataset.dragged = "1";
-    setLayout(near);
-  };
-  handle.addEventListener("pointerup", endDrag);
-  handle.addEventListener("pointercancel", endDrag);
-  handle.onclick = () => {
-    if (handle.dataset.dragged) { delete handle.dataset.dragged; return; }
-    setLayout({ view: "edit", edit: "max", max: "view" }[layout]);     // a tap reaches the same three heights as a drag
-  };
-  // phones open in edit; a narrow window that grows wide drops "max"
-  addEventListener("resize", () => { if (!phone() && layout === "max") setLayout("edit", { animate: false }); });
-  setLayout("edit", { animate: false });
-
-  // ---------------------------------------------------------------- one group of settings at a time
-  // A section with two or more groups gets a row of tabs, one for each group, and shows one group at a time.
-  function showGroupOf(el) {
-    const g = el?.closest?.(".cz-group");
-    const tab = g && document.querySelector(`[role="tab"][aria-controls="${g.id}"]`);
-    if (tab) tab.click();
-  }
-  let groupN = 0;
-  for (const m of MODES.slice(1)) {
-    const sec = $(`panel-${m}`);
-    const groups = sec ? [...sec.children].filter((c) => c.classList.contains("cz-group")) : [];
-    if (groups.length < 2) continue;
-    const bar = document.createElement("div");
-    bar.className = "cz-tabs"; bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", `${rowTitle(m)} groups`);
-    const tabs = groups.map((g) => {
-      g.id ||= `cz-group-${++groupN}`;
-      const name = (g.querySelector(":scope > legend, :scope > h2")?.textContent ?? "More").replace(/\s*\(.*\)$/, "");
-      const t = document.createElement("button");
-      t.type = "button"; t.setAttribute("role", "tab"); t.setAttribute("aria-controls", g.id); t.textContent = name;
-      t.onclick = () => {
-        for (const [x, y] of tabs.map((b, i) => [b, groups[i]])) { const on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; y.hidden = !on; }
-        $("panel-body").scrollTop = 0;
-      };
-      bar.append(t);
-      return t;
-    });
-    bar.addEventListener("keydown", (e) => {
-      const i = tabs.indexOf(document.activeElement);
-      if (i < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-      e.preventDefault();
-      const j = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
-      tabs[j].focus(); tabs[j].click();
-    });
-    groups[0].before(bar);
-    tabs[0].click();
-  }
-
+  // ---------------------------------------------------------------- the bar with the options
+  const syncDock = setupDock($("dock"), (ids) => look(ids));
   // ---------------------------------------------------------------- product switcher in the title
   function openMenu(open) {
     $("product-menu").hidden = !open;
     $("product-switch").setAttribute("aria-expanded", String(open));
     if (open) $("product-menu").querySelector("a")?.focus();
   }
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("product-menu").hidden) { openMenu(false); $("product-switch").focus(); } });
   $("product-switch").onclick = () => openMenu($("product-menu").hidden);
   document.addEventListener("click", (e) => { if (!$("product-menu").hidden && !e.target.closest(".cz-switch")) openMenu(false); });
 
-  // ---------------------------------------------------------------- quick actions under the product
-  // data-quick-toggle="id": flips a checkbox; data-quick-range="id": slides a range between 0 and its max;
-  // data-quick-click="id": presses a button; data-quick-fit: frames the whole product.
-  const fire = (el, ...types) => types.forEach((t) => el.dispatchEvent(new Event(t, { bubbles: true })));
-  function syncQuick() {
-    document.querySelectorAll("[data-quick-toggle]").forEach((b) => {
-      const t = $(b.dataset.quickToggle);
-      b.setAttribute("aria-pressed", String(!!t?.checked));
-      b.disabled = !t || t.disabled;
-    });
-    document.querySelectorAll("[data-quick-range]").forEach((b) => {
-      const t = $(b.dataset.quickRange);
-      b.setAttribute("aria-pressed", String(Number(t?.value) > 0));
-      b.disabled = !t || t.disabled;
-    });
-  }
-  document.querySelectorAll("[data-quick-toggle]").forEach((b) => (b.onclick = () => {
-    const t = $(b.dataset.quickToggle);
-    t.checked = !t.checked;
-    fire(t, "input", "change");
-  }));
-  document.querySelectorAll("[data-quick-range]").forEach((b) => (b.onclick = () => {
-    const t = $(b.dataset.quickRange);
-    t.value = Number(t.value) > 0 ? t.min || 0 : t.max;
-    fire(t, "input", "change");
-  }));
-  document.querySelectorAll("[data-quick-click]").forEach((b) => (b.onclick = () => $(b.dataset.quickClick).click()));
-  document.querySelectorAll("[data-quick-fit]").forEach((b) => (b.onclick = () => { userMoved = false; fitted = false; fit(); }));
-
-  // ---------------------------------------------------------------- status line and row subtitles
+  // ---------------------------------------------------------------- the light, the price and the picked choices
   function refreshInfo() {
     const d = o.describe?.() ?? {};
-    if ($("status-text").textContent !== (d.status ?? "")) $("status-text").textContent = d.status ?? "";   // read out when it changes
-    $("status").classList.toggle("on", !!d.on);
-    const sub = { how: `${Object.keys(partInfo).length} parts · take it apart`, order: "Copy the link or add to cart", ...d };
-    for (const k of MODES.slice(1).concat("order")) { const el = $(`row-${k}-s`); if (el && sub[k] != null) el.textContent = sub[k]; }
-    syncQuick();
+    if ($("status").textContent !== (d.status ?? "")) $("status").textContent = d.status ?? "";   // read out when it changes
+    $("price").textContent = d.price ?? "";
+    syncDock();
   }
   document.addEventListener("input", refreshInfo);
   document.addEventListener("change", refreshInfo);
@@ -1047,14 +786,13 @@ export function createStage(o) {
     if (!dirty) return;
     dirty = false;
     render();
-    placeTags();
   }
 
   const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
-    busy, busyText, showError, clearError, onMode: (fn) => modeListeners.push(fn),
-    applyExplode, applyXray, applySelection, setMode, select, fit, refit, focus, resize, refreshInfo,
+    busy, busyText, showError, clearError,
+    applyExplode, refit, look, frameAt, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests

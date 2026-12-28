@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Customize Hyphi Stem in 3D · Hyphi</title>
-  <meta name="description" content="Pick the flower color and finish of your Hyphi Stem, bend the stem, see how it works and switch it on, all in 3D.">
+  <meta name="description" content="Pick the flower color and finish of your Hyphi Stem, bend the stem and switch it on, all in 3D.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -28,8 +28,7 @@
 </nav>
 
 <main class="cz-stage" id="stage">
-  <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Stem. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
-  <div id="tags" class="cz-tags" hidden></div>
+  <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Stem. Tap the stem to bend it, the flower or the case for the light, and the clip to open it. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
 
   <header class="cz-hero" id="hero">
     <div class="cz-switch">
@@ -40,131 +39,51 @@
           <li><a href="/customizer/glowflora-clip/" aria-current="page"><span class="sr-only">Hyphi </span>Stem</a></li>
       </ul>
     </div>
-    <p class="cz-status" id="status" role="status"><span id="status-text"></span></p>
+    <div class="cz-acts">
+      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
+      <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
+    </div>
+    <p class="sr-only" id="status" role="status"></p>
   </header>
 
-
-  <div class="cz-viewtools" id="viewtools" role="group" aria-label="View">
-    <button type="button" id="v-fit" title="Fit the whole light in view (Home)">Fit</button>
-    <button type="button" id="v-front" title="Front view (numpad 1)">Front</button>
-    <button type="button" id="v-side" title="Side view (numpad 3)">Side</button>
-    <button type="button" id="v-top" title="Top view (numpad 7)">Top</button>
-  </div>
-
-  <div class="cz-quick" id="quick" role="group" aria-label="Quick actions">
-    <button type="button" class="cz-qa" data-quick-range="explode"><span class="cz-ico" data-icon="apart"></span><span>Take apart</span></button>
-    <button type="button" class="cz-qa" data-quick-fit><span class="cz-ico" data-icon="fit"></span><span>Fit view</span></button>
-  </div>
-
-  <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
-  <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
-
-  <aside class="cz-panel" id="panel" aria-label="Settings">
-    <button type="button" class="cz-sheet-handle" id="sheet-toggle" aria-expanded="true" aria-controls="panel-body" aria-label="Hide the settings"></button>
-    <div class="cz-detail-head" id="detail-head" hidden>
-      <button type="button" id="panel-back" aria-label="Back to all sections"><span data-icon="back"></span></button>
-      <h2 id="sheet-title" tabindex="-1">Customize</h2>
-    </div>
-    <div class="cz-panel-body" id="panel-body">
-
-      <div class="cz-rows" id="panel-home" role="group" aria-label="Hyphi Stem sections">
-        <button type="button" class="cz-rowbtn" data-open="customize"><span class="cz-ico" data-icon="customize"></span><span><span class="cz-row-t">Customize</span><span class="cz-row-s" id="row-customize-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
-        <button type="button" class="cz-rowbtn" data-open="how"><span class="cz-ico" data-icon="how"></span><span><span class="cz-row-t">How it works</span><span class="cz-row-s" id="row-how-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
-        <button type="button" class="cz-rowbtn" data-open="control"><span class="cz-ico" data-icon="control"></span><span><span class="cz-row-t">Light</span><span class="cz-row-s" id="row-control-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
-        <button type="button" class="cz-rowbtn" data-open="customize" data-scroll-to="sum-h"><span class="cz-ico" data-icon="order"></span><span><span class="cz-row-t">Order</span><span class="cz-row-s" id="row-order-s"></span></span><span class="cz-chev" data-icon="chevron"></span></button>
+  <section class="cz-dock" id="dock" aria-label="Your Hyphi Stem">
+    <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+    <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+    <fieldset class="cz-group" data-view="flower">
+      <legend>Flower</legend>
+      <select id="topper" aria-label="Flower"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="flower">
+      <legend>Color</legend>
+      <select id="color" aria-label="Color"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="flower">
+      <legend>Finish</legend>
+      <select id="finish" aria-label="Finish"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="flower">
+      <legend>Light</legend>
+      <select id="light" aria-label="Light"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="front back switch">
+      <legend>Case</legend>
+      <select id="case" aria-label="Case"></select>
+    </fieldset>
+    <fieldset class="cz-group">
+      <legend>Length</legend>
+      <div class="cz-row cz-length">
+        <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
+        <output id="len-out" for="len">12 cm</output>
       </div>
-
-      <!-- Customize -->
-      <section role="region" id="panel-customize" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">A folded, printed lily lit from inside, on a stem you can bend. Clip it onto whatever you bring into the night. Tap the stem to bend it, the flower or the case to switch the light, and the clip to open it.</p>
-
-        <fieldset class="cz-group">
-          <legend>Flower</legend>
-          <label for="topper" class="cz-label">Flower top</label>
-          <select id="topper" aria-describedby="topper-note"></select>
-          <p class="cz-hint" id="topper-note" role="status"></p>
-          <label for="color" class="cz-label">Color</label>
-          <select id="color"></select>
-          <label for="finish" class="cz-label">Finish</label>
-          <select id="finish"></select>
-          <p class="cz-hint">The flower is drawn from the classic folded lily. A 3D scan of the real folded flower is not in yet, so petals can differ a little.</p>
-        </fieldset>
-
-        <fieldset class="cz-group">
-          <legend>Light</legend>
-          <label for="light" class="cz-label">Light type</label>
-          <select id="light"></select>
-          <p class="cz-hint">Flexible LED filaments have solder tabs at one or both ends. The animated and color-cycling LEDs are 5 mm through-hole parts.</p>
-        </fieldset>
-
-        <fieldset class="cz-group">
-          <legend>Case and stem</legend>
-          <label for="case" class="cz-label">Case color</label>
-          <select id="case"></select>
-          <label for="len" class="cz-label">Stem length <output id="len-out" for="len">about 12 cm</output></label>
-          <input type="range" id="len" min="40" max="120" step="10" value="120">
-          <p class="cz-hint">Lengths are approximate: they vary a little with where the flower sits on the stem and how far up the wires are twisted.</p>
-        </fieldset>
-
-        <div class="cz-group cz-summary" aria-labelledby="sum-h">
-          <h2 id="sum-h" class="cz-h2" tabindex="-1">Your Hyphi Stem</h2>
-          <dl id="summary"></dl>
-          <label for="qty" class="cz-label">Quantity</label>
-          <input type="number" id="qty" min="1" max="10" value="1" inputmode="numeric">
-          <div class="cz-row cz-actions">
-            <button type="button" id="share">Copy link</button>
-            <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
-          </div>
-          <p class="cz-hint" id="cart-reason" role="status">Checking if orders are open.</p>
-          <details class="cz-specs">
-            <summary>Specs</summary>
-            <dl><dt>Power</dt><dd>One CR2032 coin cell</dd><dt>Light</dt><dd>LED filament or 5 mm LED</dd><dt>Controls</dt><dd>On/off switch, no app</dd><dt>Runtime</dt><dd>Still being measured</dd></dl>
-            <a href="/products/glow-flora-clip/" id="back-link">See the full product page</a>
-          </details>
-        </div>
-      </section>
-
-      <!-- How it works -->
-      <section role="region" id="panel-how" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">No app and no firmware: a coin cell, a switch and a light top. Take it apart one step at a time, and tap a part to learn what it does. Outside this view, tap the flower, the stem or the clip on the model to work them.</p>
-        <fieldset class="cz-group">
-          <legend>Take it apart</legend>
-          <p class="cz-label" aria-live="polite"><strong id="step-title">Put together</strong> <span id="explode-out" class="cz-out">Step 0 of 8</span></p>
-          <p class="cz-hint" id="step-text" aria-live="polite"></p>
-          <button type="button" id="step-play" class="cz-primary cz-play">Take it apart</button>
-          <div class="cz-row cz-step-row">
-            <button type="button" id="step-back" class="cz-small">Back</button>
-            <button type="button" id="step-next" class="cz-small">Next</button>
-          </div>
-          <label for="explode" class="cz-label">Go to a step</label>
-          <input type="range" id="explode" min="0" max="8" step="1" value="0">
-          <label class="cz-check"><input type="checkbox" id="xray"> See through the case and stem</label>
-          <label class="cz-check"><input type="checkbox" id="labels" checked> Show part labels</label>
-        </fieldset>
-        <ul class="cz-parts" id="parts"></ul>
-        <p class="cz-hint">The case is the Cover V2 file (June 2026). The flower, stem, wires, light tops, battery holder, coin cell and clip are drawn from the build steps, photos and notes.</p>
-      </section>
-
-      <!-- Control -->
-      <section role="region" id="panel-control" aria-labelledby="sheet-title" hidden>
-        <p class="cz-lede">Tap the flower or the case and the light goes on or off. Try it in different light.</p>
-        <fieldset class="cz-group">
-          <legend>Surroundings</legend>
-          <label for="room" class="cz-label">Light around the Stem</label>
-          <select id="room"></select>
-        </fieldset>
-        <fieldset class="cz-group">
-          <legend>Glow</legend>
-          <label for="glow-colour" class="cz-label">Color</label>
-          <input type="color" id="glow-colour" value="#ffb35c" disabled aria-describedby="glow-reason">
-          <label for="glow-bright" class="cz-label">Brightness</label>
-          <input type="range" id="glow-bright" min="0" max="100" value="100" disabled aria-describedby="glow-reason">
-          <p class="cz-hint" id="glow-reason">Hyphi Stem has no firmware, so the light you fit decides the glow. A Hyphi Stem with color control is in design.</p>
-        </fieldset>
-        <p class="cz-hint">Runtime on one coin cell is still being measured.</p>
-      </section>
+    </fieldset>
+    <div class="cz-buy">
+      <span class="cz-price" id="price"></span>
+      <a href="/products/glow-flora-clip/" id="back-link">Details</a>
+      <button type="button" id="share"></button>
+      <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>
-  </aside>
+    <p class="cz-hint" id="cart-reason" role="status"></p>
+  </section>
 </main>
 
 <script src="/products/designs.js"></script>

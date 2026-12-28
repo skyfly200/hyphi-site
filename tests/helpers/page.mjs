@@ -124,7 +124,7 @@ class Element extends Target {
   scrollIntoView() {} setPointerCapture() {} releasePointerCapture() {} getRootNode() { return document; }
   showModal() { this.open = true; } close() { this.open = false; }
   getBoundingClientRect() {
-    return { left: this.id === 'panel' ? 900 : 0, top: this.id === 'quick' ? 750 : 0, right: 1300, bottom: this.id === 'hero' ? 100 : 850, width: 1300, height: 850 };
+    return { left: 0, top: this.id === 'dock' ? 650 : 0, right: 1300, bottom: this.id === 'hero' ? 100 : 850, width: 1300, height: 850 };
   }
   getContext(kind) {
     return kind !== '2d' ? null : { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) };
@@ -251,10 +251,6 @@ export async function openPage(path, { hash = '', disk = new Map(), blocked = fa
       const el = doc.getElementById(id);
       if (typeof value === 'boolean') el.checked = value; else el.value = value;
       for (const type of types.length ? types : ['input', 'change']) el.dispatchEvent(new Event(type, { bubbles: true }));
-    },
-    summary: () => {
-      const kids = doc.getElementById('summary').children;
-      return Object.fromEntries(kids.flatMap((k, i) => (i % 2 ? [] : [[k.textContent, kids[i + 1].textContent]])));
     },
   };
   vm.runInThisContext(text('products/designs.js'));

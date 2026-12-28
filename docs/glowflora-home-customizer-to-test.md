@@ -64,3 +64,7 @@ Skyler: How it works should be a stepper that takes the planter apart one stage 
 - Order: the v2r assembly order (`hardware/glowflora-home/v2-rebuild/README.md`, steps 9 to 2) run backwards: nut, lid, shell, collar, frame with the stem, board with the battery, glow band off the base.
 - Inferred, not in the files: the lid comes off before the shell on the 14 mm base (the v2r notes say "lift the shell and lid off" together); the battery comes out with the board (the notes do not say where it sits); the collar slides up the stem (it is one part in the view, so it does not open into two halves).
 - Stage hooks added for this (`explodeAt`, `showTag` in `shared/stage.js`); Smart Sprout and the Clip do not use them, so their Take apart slider is unchanged.
+
+## One bar, and Take apart that turns round (Dec 27)
+
+The page is much simpler now. The notes above on panels, view buttons and How it works are history. The new page is described at the end of `docs/glowflora-clip-customizer-to-test.md`.

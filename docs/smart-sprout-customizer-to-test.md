@@ -21,3 +21,7 @@ Page: `/customizer/smart-sprout/`. Engine files are unchanged from the bundle (b
 - [ ] LED glow looks like the real unit (colour, brightness).
 - [ ] Reduced motion setting: effects show a still frame, camera moves are instant.
 - [ ] Screen reader: mode tabs, sliders with their values, part buttons.
+
+## One bar, and Take apart that turns round (Dec 27)
+
+The page is much simpler now. The notes above on panels, view buttons and How it works are history. The new page is described at the end of `docs/glowflora-clip-customizer-to-test.md`.

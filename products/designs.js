@@ -1,7 +1,7 @@
 /* A visitor's own designs, kept in their browser.
  *
  * Each product keeps the design being worked on (`current`) and the one before
- * it (`previous`), so opening someone else's link or starting over never loses
+ * it (`previous`), so changing someone else's link never loses your own
  * work. It is a small settings file per product: the seed, patterns, colors
  * and options, by the same keys as the customizer's link.
  *
@@ -39,11 +39,6 @@
     merge(slug, options) {
       edit(slug, (d) => ({ ...d, current: { settings: { ...d.current?.settings, ...options }, at: new Date().toISOString(), touched: true } }));
     },
-    /** Put the current design aside, so the next visit starts new. */
-    startFresh(slug) { edit(slug, (d) => ({ previous: d.current ?? d.previous })); },
-    /** Swap back to the design that was put aside. */
-    restore(slug) { edit(slug, (d) => ({ current: d.previous ?? d.current, previous: d.current })); },
-
     /** Tell the shop's database about a design. Never waits, never shows an error. */
     send(slug, settings, source) {
       try {

@@ -3,12 +3,8 @@
 // (tests/design-state.test.mjs).
 import { cleanSeed, usableSeed } from "./seed-check.js";
 
-export const MODES = ["home", "customize", "how", "control"];
-const MODE_CODE = { home: "h", customize: "c", how: "w", control: "l" };
-const MODE_OF = Object.fromEntries(Object.entries(MODE_CODE).map(([m, c]) => [c, m]));
-
 /**
- * Short links: "#d=1.<one token per design key, in key order>&m=<mode letter>".
+ * Short links: "#d=1.<one token per design key, in key order>". Links from before Dec 27 also end in "&m=<letter>", which is skipped.
  * spec[key] can give { map: { value: code } } (short codes for fixed choices) and/or { scale: n }
  * (a number stored as a whole number of 1/n steps, so "4.5" with scale 10 is "45"). Any other value goes in as
  * itself, URL-encoded, with "." and "~" encoded too, since "." splits the tokens. Version "1" leads the list.
@@ -50,16 +46,16 @@ export function decodeCompact(d, keys, spec = {}) {
  * The hash is what "Copy link" shares. The saved design (products/designs.js) is
  * what a visitor finds again on their next visit. A full link always wins, and
  * looking at someone else's link never overwrites your own design: yours is kept
- * and offered back, and the link's design is saved only once you change it.
+ * and one button opens it, and the link's design is saved only once you change it.
  *
  * @param {object} state           page state
- * @param {Record<string,string>} keys  hash key -> state key ("mode" is a view, not part of the design)
+ * @param {Record<string,string>} keys  hash key -> state key
  * @param {string} slug            product in products/catalog.json
  */
 export function hashState(state, keys, slug) {
   const store = window.HyphiDesigns;
   const track = (name, params) => window.HyphiTrack?.(name, { product: slug, surface: "customizer", ...params });
-  const designKeys = Object.entries(keys).filter(([k]) => k !== "mode");
+  const designKeys = Object.entries(keys);
   const settings = () => Object.fromEntries(designKeys.map(([k, s]) => [k, String(state[s])])
     // an empty seed box grows from "hyphi" (seedValue in the pages), so that is what gets saved
     .map(([k, v]) => [k, k === "seed" ? cleanSeed(v) || "hyphi" : v]));
@@ -89,9 +85,9 @@ export function hashState(state, keys, slug) {
     let link;
     if (compact) {
       // the tokens are already URL-safe, so they go in as they are
-      link = `d=${encodeCompact(settings(), designKeys.map(([k]) => k), compact)}` + ("mode" in keys ? `&m=${MODE_CODE[state.mode] ?? "h"}` : "");
+      link = `d=${encodeCompact(settings(), designKeys.map(([k]) => k), compact)}`;
     } else {
-      for (const [k, s] of Object.entries(keys)) p.set(k, k === "seed" ? settings().seed : state[s]);
+      for (const [k, v] of Object.entries(settings())) p.set(k, v);
       link = String(p);
     }
     // Straight from the prototype: Google's tag wraps history.replaceState and
@@ -131,10 +127,6 @@ export function hashState(state, keys, slug) {
         if (has(k)) take(k, s, get(k));
         else if (!fullLink && mine[k] != null) take(k, s, mine[k]);
       }
-      const mode = p.has("m") ? MODE_OF[p.get("m")] : p.get("mode");
-      if (mode) state.mode = mode;
-      // no mode in the link: open on the overview rows
-      if (!MODES.includes(state.mode) || !mode) state.mode = "home";
     },
     write() {
       const now = settings();
@@ -147,14 +139,7 @@ export function hashState(state, keys, slug) {
         if (!viewing) store?.save(slug, now, { touched: false });
         const how = viewing ? "link" : mine?.touched ? "saved" : "new";
         track("customizer_open", { start: how });
-        if (viewing && mine?.touched) {
-          if (ownLink) designNote("This is an earlier version of your design. The latest one is still saved.", "Open the latest", () => reopen());
-          else designNote("You are looking at a shared design. Yours is still saved.", "Open mine", () => reopen());
-        } else if (!viewing && mine?.touched) {
-          designNote("Your design is still here.", "Start fresh", () => { store.startFresh(slug); track("design_fresh"); reopen(); });
-        } else if (!mine && store?.previous(slug)?.touched) {
-          designNote("This is a new design.", "Bring back my last one", () => { store.restore(slug); reopen(); });
-        }
+        if (viewing && mine?.touched) ownDesign(ownLink ? "Open my latest design" : "Open my own design");
         return;
       }
       const changed = designKeys.filter(([k]) => now[k] !== last[k]);
@@ -163,7 +148,7 @@ export function hashState(state, keys, slug) {
       store?.save(slug, now, { keepOld: viewing });
       viewing = false;
       address();
-      designNote(null);
+      ownDesign(null);
       for (const [k] of changed) count(k, now[k]);
     },
     /** The page corrected the design by itself (a choice the shop no longer has). Not a change by the visitor. */
@@ -184,26 +169,15 @@ function reopen() {
   History.prototype.replaceState.call(history, null, "", location.pathname);
   location.reload();
 }
-/** One quiet line over the stage with a single action, or null to remove it. */
-function designNote(text, action, run) {
-  document.getElementById("design-note")?.remove();
+/** A link with someone else's design, or an older one of your own, gets one small button under the title. null takes it away. */
+function ownDesign(text) {
+  document.getElementById("own-design")?.remove();
   if (!text) return;
-  const n = document.createElement("div");
-  n.id = "design-note";
-  n.className = "cz-note";
-  n.setAttribute("role", "status");
-  const label = document.createElement("span");
-  label.textContent = text;
-  const go = document.createElement("button");
-  go.type = "button";
-  go.textContent = action;
-  go.onclick = run;
-  const close = document.createElement("button");
-  close.type = "button";
-  close.className = "cz-note-x";
-  close.setAttribute("aria-label", "Hide this message");
-  close.textContent = "×";
-  close.onclick = () => n.remove();
-  n.append(label, go, close);
-  document.getElementById("stage").append(n);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.id = "own-design";
+  b.className = "cz-own";
+  b.textContent = text;
+  b.onclick = reopen;
+  document.getElementById("hero").append(b);
 }

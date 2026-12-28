@@ -6,7 +6,7 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
-import { createStepper } from "../shared/stepper.js";
+import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
@@ -55,61 +55,38 @@ const OPTIONS = {
   "moire": { label: "Moire ripples", pattern: "ripples", k: 4.0, prmSide: { wrap: true, pair: 0, spacing: 16 }, prmTop: { wrap: false, pair: 0, spacing: 16 } },
 };
 const OPTION_IDS = Object.keys(OPTIONS);
-const PATTERNS = [["auto", "Chosen by the seed"], ...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "Smooth"]];
+const PATTERNS = [["auto", "Surprise"], ...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "Smooth"]];
 const PATTERN_NAMES = Object.fromEntries(PATTERNS);
 const BLOOM_FALLBACK = [["3", "3 blooms"], ["4", "4 blooms"], ["5", "5 blooms"]];
 const POT_FALLBACK = { black: ["Matte black", "#1b1b22"], terracotta: ["Terracotta", "#c4693f"] };
 const PAPERS = { white: ["Iridescent white", 0xf4f1ff], pink: ["Iridescent pink", 0xffc4e6], violet: ["Iridescent violet", 0xc9b6ff], gold: ["Iridescent gold", 0xffe2a8] };
-const EFFECTS = [["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"], ["music", "Music (simulated beat)"]];
+const EFFECTS = [["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"], ["music", "Music"]];
 
-const PART_INFO = {
-  blooms: { name: "Blooms", what: "Origami flowers folded from iridescent paper. LEDs at the base of each bloom light it from inside. This is the blooms light zone.", explode: [0, 0, 150] },
-  stems: { name: "Stems", what: "6 mm stems with a 14 AWG solid copper core. The core carries power up to the blooms and holds any pose you bend it into. Three thin wires run round it under heat shrink.", explode: [0, 0, 112] },
-  nut: { name: "Strain-relief nut", what: "Threads onto the collar and clamps the lid. Its twisted column narrows toward the stem so the stem cannot bend sharply where it leaves the case.", explode: [0, 0, 96] },
-  lid: { name: "Lid", what: "Sits 2 mm down inside the shell rim. Your seed grows the pattern across it, out from a six-sepal calyx that hides the nut.", explode: [0, 0, 76] },
-  collar: { name: "Collar", what: "Two rigid halves clamp the stem and snap into the top frame plate. The M12 thread on top takes the nut.", explode: [0, 0, 56] },
-  shell: { name: "Shell", what: "The case wall, wider at the top like a pot, with a lip round the rim. Your seed grows the pattern all the way round. It fades flat just round the USB-C port, the thumb wheel and the IR window, which are all in the shell wall.", explode: [0, 0, 36] },
-  frame: { name: "Frame plates", what: "Three flat plates on three spacers. The bottom plate screws to the board and catches the stem core. The top plate holds the collar high up, for leverage.", explode: [0, 0, 14] },
-  board: { name: "Main board", what: "100 mm round board with an ESP32-C3 running WLED, the navigation switch, the IR receiver and the charger. 12 LEDs on its underside shine down into the base.", explode: [0, 0, -16] },
-  battery: { name: "Battery", what: "18650 lithium cell that lets the lamp run without the cable.", explode: [0, 0, -16] },
-  band: { name: "Glow band", what: "Translucent ring round the foot, below the shell edge. The 12 LEDs under the board shine down at an angle and light it from inside. This is the base ring light zone.", explode: [0, 0, -44] },
-  base: { name: "Base", what: "The foot, 110 mm across. It holds the board, and its ridges take the hit in a drop so the LEDs do not. Its floor reflects the LED light out through the glow band.", explode: [0, 0, -72] },
-};
+const PARTS = ["blooms", "stems", "nut", "lid", "collar", "shell", "frame", "board", "battery", "band", "base"];
 
 // ---------------------------------------------------------------- take apart, one step at a time
 // The order is the v2r assembly order (hardware/glowflora-home/v2-rebuild/README.md, steps 9 to 2) run backwards, with
-// the v2s shell and lid in place of the v2r ones and no port bezel. Each step lifts the parts it takes off and shows
-// only their labels; the parts from the step before are set aside, so the view never gets busy.
-const STEPS = [
-  { title: "Put together", text: "The planter as it stands on a table. Press Take it apart to watch it come apart, one part at a time, in the order it is put together, backwards.", parts: [], tags: ["blooms", "shell"] },
-  { title: "Unscrew the strain-relief nut", text: "It threads off the collar and slides up the stem. It is the one part that holds the top on.", parts: ["nut"], lift: 40, elevation: 38 },
-  { title: "Lift off the lid", text: "The lid sits 2 mm down inside the shell rim, on the three spacer tabs.", parts: ["lid"], lift: 45, elevation: 40 },
-  { title: "Lift off the shell", text: "The shell lifts straight up off the glow band. Its channels slide up past the USB-C port and the thumb wheel.", parts: ["shell"], lift: 95, elevation: 24 },
-  { title: "Open the collar", text: "The two collar halves clamp the stem and snap into the top frame plate. Unsnap them and slide them up the stem.", parts: ["collar"], lift: 28, elevation: 34 },
-  { title: "Lift out the frame and the stem", text: "Undo the three M3 screws through the bottom plate. The plates, spacers and stem come out together: the bent end of the stem's copper core is caught in the bottom plate.", parts: ["frame", "stems", "blooms"], tags: ["frame", "stems"], focus: ["frame"], lift: 70, elevation: 28 },
-  { title: "Lift out the board", text: "The 100 mm board, with the 12 LEDs on its underside, and the 18650 battery.", parts: ["board", "battery"], lift: 40, elevation: 46 },
-  { title: "Lift the glow band off the base", text: "The translucent band snaps onto the base. The base holds the board, and its floor reflects the LED light out through the band.", parts: ["band"], tags: ["band", "base"], focus: ["band", "base"], lift: 28, elevation: 30 },
-];
-const LAST = STEPS.length - 1;
-const STEP_OF = {};
-STEPS.forEach((st, k) => st.parts.forEach((id) => (STEP_OF[id] = k)));
-/** where a part is at take-apart position t (the range's step number / 100): lifted at its own step, set aside after */
+// the v2s shell and lid in place of the v2r ones and no port bezel. The nut, the lid, the shell and the collar go up along
+// the stems and stay under the blooms. The frame, stems and blooms are one piece by then, as are the board and its battery:
+// when that piece lifts off, what hangs on its stems goes up with it. LIFT: how far each step lifts its parts, in mm.
+const STEPS = [[], ["nut"], ["lid"], ["shell"], ["collar"], ["frame", "stems", "blooms"], ["board", "battery"], ["band"]];
+const LIFT = [0, 74, 68, 58, 30, 65, 40, 22];
+const STEP_OF = stepsOf(STEPS);
+/** where a part is at take-apart position t (the step number / 100) */
 function explodeAt(id, t) {
-  const k = STEP_OF[id], pos = t * 100;
-  if (k == null) return { offset: [0, 0, 0], visible: true };    // the base stays put
-  const up = Math.min(1, Math.max(0, pos - (k - 1))), aside = Math.min(1, Math.max(0, pos - k));
-  return { offset: [0, 0, STEPS[k].lift * up + 80 * aside], visible: aside < 0.5 };
+  const k = STEP_OF[id], done = (step) => Math.min(1, Math.max(0, t * 100 - (step - 1)));
+  if (k == null) return { offset: [0, 0, 0] };                   // the base stays put
+  return { offset: [0, 0, LIFT[k] * done(k) + (k < STEP_OF.frame ? LIFT[STEP_OF.frame] * done(STEP_OF.frame) : 0)] };
 }
-const showTag = (id) => { const st = STEPS[Math.round(state.explode * 100)] ?? STEPS[0]; return (st.tags ?? st.parts).includes(id); };
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", mode: "customize",
+  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white",
   power: true, speed: 0.5,
-  zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "rainbow", colour: "#7b5cfa", bright: 0.7 } },
-  explode: 0, xray: false, labels: true, selected: null,
+  zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
+  explode: 0,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", mode: "mode" }, "glow-flora-home");
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" } });
@@ -150,8 +127,6 @@ function syncSize() {
   const id = optionFor("side") ?? optionFor("top");
   if (state.scale === "" || (sizeFor && id !== sizeFor)) state.scale = String(id ? OPTIONS[id].k : 4);
   sizeFor = id;
-  $("scale").value = Math.round(Number(state.scale) * 10);
-  $("scale-out").textContent = `${Number(state.scale).toFixed(1)}x`;
 }
 
 // ---------------------------------------------------------------- stage
@@ -166,36 +141,18 @@ const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.5
 const petalMat = new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, side: THREE.DoubleSide, emissive: 0x000000 });
 
 const stage = createStage({
-  // click the blooms on the model to switch the lights on and off (the Light panel has the same switch)
-  hotspots: { blooms: { hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { $("power").checked = !state.power; $("power").dispatchEvent(new Event("change", { bubbles: true })); stage.refreshInfo(); } } },
-  partInfo: PART_INFO,
+  // click the blooms on the model to switch the lights on and off
+  hotspots: { blooms: { also: ["stems"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
+  partInfo: Object.fromEntries(PARTS.map((id) => [id, {}])),      // explodeAt says where they go
   state,
   floor: [260, 260, -0.2],
   yaw: Math.PI,                    // port and pattern seam to the back
-  xrayMaterials: () => [POT.shell, POT.lid],
   explodeAt,
-  showTag,
   animated: () => animated(),
   tick: (t) => updateLights(t),
-  saveState: () => writeHash(),
-  describe: () => ({
-    status: `Lights ${state.power ? "on" : "off"}`, on: state.power,
-    customize: `${potLabel()} pot · ${patternInfo ? PATTERN_NAMES[patternInfo.side] ?? patternInfo.side : "pattern growing"}`,
-    control: state.power ? `Blooms ${$("f-effect").selectedOptions[0]?.text ?? ""} · Ring ${$("r-effect").selectedOptions[0]?.text ?? ""}` : "Off",
-    order: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each` : undefined,
-  }),
+  describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
-const { scene, parts, busy, busyText, showError, clearError, applyExplode, applyXray, applySelection, setMode, refit, markDirty } = stage;
-// When a setting changes, zoom in on what it changes: the pattern on the base, or the blooms.
-const ELEVATION = { side: 18, top: 58, both: 32 };
-function featureBase(face = "both") {
-  const box = new THREE.Box3().expandByObject(parts.shell.group).expandByObject(parts.lid.group);
-  if (face === "side") box.max.z -= 18;     // the wall, without most of the lid
-  stage.focus(box, ELEVATION[face]);
-}
-function featureBlooms() {
-  stage.focus(new THREE.Box3().expandByObject(parts.blooms.group), 20);
-}
+const { parts, busy, busyText, showError, clearError, applyExplode, refit, markDirty } = stage;
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
 for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band", bandMat], ["board", boardMat], ["stems", stemMat], ["blooms", petalMat]]) parts[id].materials.add(m);
 
@@ -211,7 +168,6 @@ const SPECIAL = {
   ref_wires: new THREE.MeshStandardMaterial({ color: 0xb8412d, roughness: 0.5 }),
 };
 for (const [k, m] of Object.entries(SPECIAL)) parts[k === "ref_battery_18650" ? "battery" : "board"].materials.add(m);
-const ANCHORS = { base: [-55, 0, 3], band: [56, 0, 9], frame: [30, 30, 52], collar: [9, 0, 74], nut: [10, 0, 100], battery: [36, 16, 34], board: [-36, -24, 17], stems: [0, 0, 104] };
 let bandGeo = null;
 
 async function loadStaticParts() {
@@ -232,14 +188,13 @@ async function loadStaticParts() {
   disk.position.z = 17 + 0.85;
   parts.board.group.add(disk);
   buildRingGlow();
-  for (const [part, a] of Object.entries(ANCHORS)) { parts[part].anchor.set(...a); parts[part].ready = true; }
+  for (const part of Object.keys(PART_FILES)) parts[part].ready = true;
   updateLights(performance.now());
   markDirty();
 }
 
 // ---------------------------------------------------------------- shell and lid, with the pattern pressed in
 let maps = null;               // { side, top } height maps from the worker
-let patternInfo = null;
 function sample(m, x, y) {
   if (!m) return 1;
   const fx = (x - m.x0) / m.step, fy = (y - m.y0) / m.step;
@@ -345,11 +300,7 @@ function buildCase() {
   clear(parts.lid.group);
   parts.shell.group.add(new THREE.Mesh(side, POT.shell), new THREE.Mesh(lathe(inner), POT.shell));
   parts.lid.group.add(new THREE.Mesh(top, POT.lid), new THREE.Mesh(well, POT.lid), new THREE.Mesh(lathe(lidRest), POT.lid));
-  parts.shell.anchor.set(0, -Rz(50) - 2, 50);
-  parts.lid.anchor.set(-32, 0, TOP + 2);
   parts.shell.ready = parts.lid.ready = true;
-  applyXray();
-  applySelection();
   markDirty();
 }
 
@@ -375,10 +326,9 @@ const growPattern = latestOnly(async (fresh) => {
     if (!fresh()) return;
     clearError(growPattern);
     maps = { side: r.side, top: r.top };
-    patternInfo = { side: optionFor("side") ?? "none", top: optionFor("top") ?? "none", digest: r.side?.digest ?? r.top?.digest };
     buildCase();
     writeHash();
-    renderSummary();
+    stage.refreshInfo();
   } catch (err) {
     if (fresh()) showError("The pattern did not grow.", err, growPattern);
   } finally {
@@ -495,10 +445,8 @@ function buildBlooms() {
     if (tip.z > top.z) top = tip;
   }
   parts.stems.group.add(branches);
-  parts.blooms.anchor.copy(top).add(new THREE.Vector3(30, 0, 18));
   parts.blooms.ready = true;
   updateLights(performance.now());
-  applySelection();
   markDirty();
 }
 
@@ -610,89 +558,31 @@ const animated = () => state.power && !reduceMotion.matches && (MOVING.includes(
 // ---------------------------------------------------------------- UI
 let catalogProduct = null;
 const optionChoices = (id) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? null;
-const bloomLabel = () => optionChoices("blooms")?.find((c) => c.id === state.blooms)?.label ?? `${state.blooms} blooms`;
 const potOf = () => (Object.hasOwn(POT_FALLBACK, state.pot) ? POT_FALLBACK[state.pot] : POT_FALLBACK.black);
-const potLabel = () => optionChoices("pot")?.find((c) => c.id === state.pot)?.label ?? potOf()[0];
 function applyPot() {
   const sw = optionChoices("pot")?.find((c) => c.id === state.pot)?.swatch ?? potOf()[1];
   for (const m of Object.values(POT)) { m.color.set(sw); m.roughness = state.pot === "terracotta" ? 0.9 : 0.78; }
   markDirty();
-}
-function renderSummary() {
-  const name = (p) => PATTERN_NAMES[p] ?? p;
-  const rows = [
-    ["Seed", seedValue()],
-    ["Look", state.look],
-    ["Sides", patternInfo ? name(patternInfo.side) : "growing"],
-    ["Top", patternInfo ? name(patternInfo.top) : "growing"],
-    ["Pattern size", `${Number(state.scale).toFixed(1)}x`],
-    ["Blooms", bloomLabel()],
-    ["Pot", potLabel()],
-  ];
-  if (catalogProduct?.price) rows.push(["Price", `$${(priceOf(catalogProduct, state) / 100).toFixed(2)} each`]);
-  if (patternInfo?.digest) rows.push(["Fingerprint", patternInfo.digest.slice(0, 16)]);
-  $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
-  stage.refreshInfo();
-  $("back-link").href = `/products/glow-flora-home/`;
 }
 function fillOptions() {
   fillSelect($("blooms"), choiceEntries(optionChoices("blooms") ?? BLOOM_FALLBACK.map(([id, label]) => ({ id, label }))), state.blooms);
   fillSelect($("pot"), choiceEntries(optionChoices("pot") ?? Object.entries(POT_FALLBACK).map(([id, [label]]) => ({ id, label }))), state.pot);
 }
 
-const regrow = () => { syncSize(); writeHash(); renderSummary(); growPattern(); };
-const seedBox = seedInput(state, () => { looks.reset(); featureBase(); regrow(); });
+const regrow = () => { syncSize(); writeHash(); stage.refreshInfo(); growPattern(); };
+const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
-$("side-pattern").onchange = () => { state.sidePattern = $("side-pattern").value; featureBase("side"); regrow(); };
-$("top-pattern").onchange = () => { state.topPattern = $("top-pattern").value; featureBase("top"); regrow(); };
-let scaleTimer = 0;
-$("scale").addEventListener("change", () => featureBase());
-$("depth").addEventListener("change", () => featureBase("side"));
-$("scale").oninput = () => {
-  state.scale = String($("scale").value / 10);
-  $("scale-out").textContent = `${Number(state.scale).toFixed(1)}x`;
-  clearTimeout(scaleTimer);
-  scaleTimer = setTimeout(regrow, 350);
-};
-let depthFrame = 0;
-$("depth").oninput = () => {
-  state.depth = String($("depth").value / 10);
-  $("depth-out").textContent = `${Number(state.depth).toFixed(1)} mm`;
-  cancelAnimationFrame(depthFrame);
-  depthFrame = requestAnimationFrame(() => { buildCase(); writeHash(); });
-};
-$("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); renderSummary(); buildBlooms(); featureBlooms(); };
-$("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); renderSummary(); featureBase(); };
-$("paper").onchange = () => { state.paper = $("paper").value; petalMat.color.setHex(PAPERS[state.paper][1]); writeHash(); markDirty(); featureBlooms(); };
+// one pattern for the sides and the top; a link or a saved design can still hold two, and a size and depth of its own
+$("pattern").onchange = () => { state.sidePattern = state.topPattern = $("pattern").value; regrow(); };
+$("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
+$("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
 
-// take apart, in steps
-const stepper = createStepper({ stage, state, steps: STEPS, pad: 45, homeElevation: 28 });
+createStepper({ stage, state, steps: STEPS });
 
-// control
-for (const sel of document.querySelectorAll("[data-effects]")) fillSelect(sel, EFFECTS, "solid");
-function syncZone(z) {
-  const zs = state.zones[z];
-  const off = zs.effect === "rainbow";
-  $(`${z}-colour`).disabled = off;
-  $(`${z}-colour-reason`).hidden = !off;
-  $(`${z}-colour-reason`).textContent = off ? "Rainbow uses every color. Pick another effect to choose one." : "";
-}
-for (const z of ["f", "r"]) {
-  const zs = state.zones[z];
-  $(`${z}-effect`).value = zs.effect;
-  $(`${z}-colour`).value = zs.colour;
-  $(`${z}-bright`).value = Math.round(zs.bright * 100);
-  $(`${z}-bright-out`).textContent = `${Math.round(zs.bright * 100)}%`;
-  $(`${z}-effect`).onchange = () => { zs.effect = $(`${z}-effect`).value; syncZone(z); updateLights(performance.now()); };
-  $(`${z}-colour`).oninput = () => { zs.colour = $(`${z}-colour`).value; updateLights(performance.now()); };
-  $(`${z}-bright`).oninput = () => { zs.bright = $(`${z}-bright`).value / 100; $(`${z}-bright-out`).textContent = `${$(`${z}-bright`).value}%`; updateLights(performance.now()); };
-  syncZone(z);
-}
-$("power").onchange = () => { state.power = $("power").checked; updateLights(performance.now()); };
-$("speed").oninput = () => { state.speed = $("speed").value / 100; $("speed-out").textContent = `${$("speed").value}%`; updateLights(performance.now()); };
-const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
-reduceMotion.addEventListener("change", syncMotion);
+// the glow: one effect for the blooms and the ring, each in its own color
+$("effect").onchange = () => { for (const zone of Object.values(state.zones)) zone.effect = $("effect").value; updateLights(performance.now()); };
+reduceMotion.addEventListener("change", () => updateLights(performance.now()));
 
 // cart: only when the shop sells Hyphi Planter. The whole design goes with it; blooms and pot set the price.
 async function setupCart() {
@@ -705,23 +595,23 @@ async function setupCart() {
     fillOptions();
     applyPot();
     if (fixed) { buildBlooms(); hash.settle(); }
-    renderSummary();
+    stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
-      reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Planter is coming soon. Orders are not open yet." : "Hyphi Planter is not on sale right now.";
+      reason.textContent = catalogProduct?.status === "coming-soon" ? "" : "Not on sale right now.";
+      if (catalogProduct?.status === "coming-soon") $("add-cart").textContent = "Coming soon";
       return;
     }
     if (await soldOut("glow-flora-home")) {
       $("add-cart").textContent = "Sold out";
-      reason.textContent = "This batch is sold out. Get updates on the product page to hear when the next one opens.";
+      reason.textContent = "This batch is sold out.";
       return;
     }
     $("add-cart").disabled = false;
-    reason.textContent = "Your whole design goes in the cart: seed, patterns, blooms and pot.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
       const { added, max } = window.HyphiCart.add("glow-flora-home", { blooms: state.blooms, pot: state.pot }, 1, hash.settings());
-      reason.textContent = added ? "Added to your cart." : `Your cart already holds ${max}, the most you can order at once.`;
+      reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
   } catch {
@@ -732,22 +622,16 @@ async function setupCart() {
 // ---------------------------------------------------------------- start
 readHash();
 if (!state.seed) state.seed = randomSeed();
-const looks = lookStepper(state, MAX_LOOK, () => { featureBase(); regrow(); });
+const looks = lookStepper(state, MAX_LOOK, regrow);
 syncSize();
 writeHash();
-fillSelect($("side-pattern"), PATTERNS, state.sidePattern);
-fillSelect($("top-pattern"), PATTERNS, state.topPattern);
-fillSelect($("paper"), Object.entries(PAPERS).map(([k, [l]]) => [k, l]), state.paper);
+fillSelect($("pattern"), PATTERNS, state.sidePattern);
+fillSelect($("effect"), EFFECTS, state.zones.f.effect);
 fillOptions();
 petalMat.color.setHex(PAPERS[state.paper][1]);
 applyPot();
 $("seed").value = state.seed;
-$("depth").value = Math.round(Number(state.depth) * 10);
-$("depth-out").textContent = `${Number(state.depth).toFixed(1)} mm`;
-renderSummary();
-syncMotion();
-stepper.sync();
-setMode(state.mode);
+stage.refreshInfo();
 setupCart();
 stage.start();
 
@@ -755,7 +639,7 @@ buildCase();          // smooth until the pattern grows
 buildBlooms();
 busy("Loading the parts");
 loadStaticParts()
-  .then(() => { applyExplode(); applySelection(); refit(); })
+  .then(() => { applyExplode(); refit(); })
   .catch((err) => showError("Some parts did not load.", err, () => location.reload()))
   .finally(() => busy(""));
 growPattern();

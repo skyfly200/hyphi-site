@@ -5,7 +5,7 @@ import { newDisk, openCustomizer, readJson, tick } from './helpers/page.mjs';
 
 const catalog = readJson('products/catalog.json');
 const PAGES = { 'smart-sprout': 'smart-sprout', 'glowflora-home': 'glow-flora-home', 'glowflora-clip': 'glow-flora-clip' };
-const note = (p) => p.$('design-note')?.children[0].textContent;
+const own = (p) => p.$('own-design')?.textContent;
 
 test('every choice in the catalog can be picked, saved, found again and shared', async () => {
   const open = structuredClone(catalog);
@@ -33,8 +33,8 @@ test('every choice in the catalog can be picked, saved, found again and shared',
         price += c.delta ?? 0;
         p.set(o.id, c.id);
       }
-      const shows = () => ({ picked: Object.fromEntries(product.options.map(o => [o.id, p.$(o.id).value])), price: p.summary().Price });
-      const expected = { picked: want, price: name === 'smart-sprout' ? undefined : `$${(price / 100).toFixed(2)} each` };
+      const shows = () => ({ picked: Object.fromEntries(product.options.map(o => [o.id, p.$(o.id).value])), price: p.$('price').textContent });
+      const expected = { picked: want, price: `$${(price / 100).toFixed(2)}` };
       assert.deepEqual(shows(), expected, `${name}: picked`);
       const link = location.hash;
       p = await openCustomizer(name, { disk, catalog: open });
@@ -96,7 +96,6 @@ test('a typed seed that cannot grow is explained and never saved', async () => {
     assert.equal(p.$('seed').getAttribute('aria-invalid'), 'true');
     p.set(...other);
     assert.equal(p.saved(slug).current.settings.seed, 'moss');
-    assert.equal(p.summary().Seed, 'moss');
     p.set('seed', '0xbeef', 'input', 'change');       // leaving the box uses it at once
     assert.equal(p.$('seed-note').textContent, '');
     assert.equal(p.saved(slug).current.settings.seed, '0xbeef');
@@ -114,19 +113,23 @@ test('another design opened on the same page is loaded', async () => {
   assert.equal(p.reloads, 1);
 });
 
-test('start fresh, then change a friend\'s design: your own design is still kept', async () => {
+test('your own design opens without a word; a friend\'s link gets one small button back to it', async () => {
   const disk = new Map(), saved = (p) => p.saved('smart-sprout');
   let p = await openCustomizer('smart-sprout', { disk, hash: '#seed=my-work' });
   p.set('solid', 'cube');
   p = await openCustomizer('smart-sprout', { disk });
-  assert.match(note(p), /still here/);
-  p.$('design-note').children[1].click();             // Start fresh
-  assert.equal(p.reloads, 1);
-  p = await openCustomizer('smart-sprout', { disk });
-  assert.equal(saved(p).previous.settings.seed, 'my-work');
+  assert.equal(p.$('seed').value, 'my-work');
+  assert.equal(own(p), undefined);
+  assert.doesNotMatch(p.doc.body.textContent, /still here|start fresh/i);
   p = await openCustomizer('smart-sprout', { disk, hash: '#d=1.icosa.friend.a.a.sage.natural.1&m=c' });
   assert.notEqual(saved(p).current.settings.seed, 'friend', 'looking does not save');
+  assert.equal(own(p), 'Open my own design');
+  p.$('own-design').click();
+  assert.equal(p.reloads, 1);
+  assert.equal(location.hash, '');
+  p = await openCustomizer('smart-sprout', { disk, hash: '#d=1.icosa.friend.a.a.sage.natural.1' });
   p.set('solid', 'octa');
+  assert.equal(own(p), undefined, 'gone once the link\'s design is yours');
   assert.equal(saved(p).current.settings.seed, 'friend');
   assert.equal(saved(p).previous.settings.seed, 'my-work');
 });
@@ -138,11 +141,11 @@ test('Back to an older design of your own is not called a shared one', async () 
   const kept = { hash: location.hash, historyState: history.state };
   HyphiDesigns.merge('glow-flora-clip', { color: 'pink' });      // changed on the product page
   p = await openCustomizer('glowflora-clip', { disk, ...kept });
-  assert.match(note(p), /earlier version of your design/);
+  assert.equal(own(p), 'Open my latest design');
   assert.equal(p.$('color').value, 'red');
   assert.equal(p.saved('glow-flora-clip').current.settings.color, 'pink');
   p = await openCustomizer('glowflora-clip', { disk, hash: kept.hash });       // the same address from a friend
-  assert.match(note(p), /shared design/);
+  assert.equal(own(p), 'Open my own design');
 });
 
 test('a sold-out batch cannot be added from any customizer', async () => {

@@ -3,7 +3,8 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
+import { createStepper, outInOrder } from "../shared/stepper.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
 const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
@@ -14,6 +15,7 @@ const SHAPE_FALLBACK = [
 const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
 const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa] };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
+const EFFECTS = [["seed", "Seed colors"], ["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"]];
 const CASE_PATTERNS = ["auto", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire", "reaction"];
 const WINDOW_PATTERNS = ["auto", "none", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"];
 
@@ -27,21 +29,24 @@ const STEM_LEN = 50;
 const PLAIN_END = 2;                                        // stem plain end that seats in the ornament
 
 const PART_INFO = {
-  ornament: { name: "Bloom ornament", what: "Folds from one flat print into the bloom shape. Each face is a window with its own rib pattern from your seed, and one LED lights each face.", explode: [0, 0, 26] },
-  stem: { name: "Stem", what: "50 mm of flexible NinjaFlex TPU with three aluminium posing wires inside, so you can bend it and it stays put. The LED flex runs up through its bore.", explode: [0, 0, 14] },
-  shell: { name: "Case", what: "The textured shell. Your seed grows the pattern on the top and all the way round the sides.", explode: [0, 0, 0] },
-  board: { name: "Main board", what: "14 x 50 mm board with the nRF54L15 radio chip, the battery charger and 14 LEDs that light the case from inside.", explode: [0, 0, -12] },
-  base: { name: "Slide base", what: "Closes the case from below and holds the board in place.", explode: [0, 0, -22] },
-  usb: { name: "USB cover", what: "Soft TPU cover over the USB-C charging port.", explode: [16, 0, 0] },
+  ornament: { explode: [0, 0, 40] },
+  stem: { explode: [0, 0, 16] },
+  shell: { explode: [0, 0, 0] },
+  board: { explode: [0, 0, -16] },
+  base: { explode: [0, 0, -34] },
+  usb: { explode: [16, 0, 0] },
 };
+
+// ---------------------------------------------------------------- take apart, one step at a time
+const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["base"], ["board"]];
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", mode: "customize",
+  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
-  explode: 0, xray: false, flat: false, labels: true, selected: null,
+  explode: 0,
 };
-const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look", mode: "mode" }, "smart-sprout");
+const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look" }, "smart-sprout");
 // short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES }, look: { default: "1" } });
@@ -60,27 +65,17 @@ const writeHash = hash.write;
 const caseMat = new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 });
 const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 });
 const stage = createStage({
-  // click the bloom on the model to switch the lights on and off (the Light panel has the same switch)
-  hotspots: { ornament: { hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { $("power").checked = !state.power; $("power").dispatchEvent(new Event("change", { bubbles: true })); stage.refreshInfo(); } } },
+  // click the bloom on the model to switch the lights on and off
+  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
   partInfo: PART_INFO,
+  explodeAt: outInOrder(STEPS, PART_INFO),
   state,
   floor: [130, 70, -4.8],
-  xrayMaterials: () => [caseMat],
-  onMode: (mode) => { if (mode !== "how" && state.flat) { state.flat = false; $("flat").checked = false; if (ornFaces) buildOrnament(); } },
   animated: () => animated(),
   tick: (t) => updateLights(t),
-  saveState: () => writeHash(),
-  describe: () => {
-    const shape = $("solid").selectedOptions[0]?.text ?? SHAPES[state.solid];
-    return {
-      status: `Lights ${state.power ? "on" : "off"}`, on: state.power,
-      customize: `${shape} · ${CASE_COLOURS[state.caseColour]?.[0] ?? state.caseColour} case`,
-      control: state.power ? $("effect").selectedOptions[0]?.text ?? "On" : "Off",
-      order: catalogProduct?.price ? `$${(catalogProduct.price / 100).toFixed(2)} each` : undefined,
-    };
-  },
+  describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
-const { scene, parts, busy, busyText, showError, clearError, applyExplode, applyXray, applySelection, setMode, refit } = stage;
+const { scene, parts, busy, busyText, showError, clearError, applyExplode, refit } = stage;
 const markDirty = stage.markDirty;
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
@@ -113,16 +108,11 @@ async function loadStaticParts() {
   tint(stem, "stem", (m) => { if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.color.setHex(STEM_COLOURS[state.stemColour][1]); m.roughness = 0.5; } });
   tint(base, "base", (m) => { m.color.setHex(0x2c2c34); m.roughness = 0.7; });
   tint(usb, "usb", (m) => { m.color.setHex(0x1d1d22); m.roughness = 0.8; });
-  parts.board.anchor.set(-8, 0, BOARD.top + 1);
-  parts.stem.anchor.set(STEM_X, STEM_Y, LID_TOP + STEM_LEN * 0.55);
-  parts.base.anchor.set(-14, 0, -4.2);
-  parts.usb.anchor.set(30, 0, 4);
   for (const id of ["board", "stem", "base", "usb"]) parts[id].ready = true;
   markDirty();
 }
 
 // ---------------------------------------------------------------- case (worker)
-let caseInfo = null;
 const growCase = latestOnly(async (fresh) => {
   busy("Growing the case texture");
   try {
@@ -141,11 +131,9 @@ const growCase = latestOnly(async (fresh) => {
       mesh.renderOrder = 2;
       parts.shell.group.add(mesh);
     }
-    parts.shell.anchor.set(14, 9.2, 5);
     parts.shell.ready = true;
-    caseInfo = r.info;
-    applyXray();
-    renderSummary();
+    refit();
+    stage.refreshInfo();
     markDirty();
   } catch (err) {
     if (fresh()) showError("The case texture did not grow.", err, growCase);
@@ -155,7 +143,6 @@ const growCase = latestOnly(async (fresh) => {
 });
 
 // ---------------------------------------------------------------- ornament (worker)
-let ornInfo = null;
 let ornFaces = null;
 const ledSprites = [];
 const ornLight = new THREE.PointLight(0xffffff, 0, 90, 1.6);
@@ -168,10 +155,9 @@ const growOrnament = latestOnly(async (fresh) => {
     const r = await call("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: SHAPES[state.solid], pattern: state.opattern });
     if (!fresh()) return;
     clearError(growOrnament);
-    ornInfo = r.info;
     ornFaces = r.faces;
     buildOrnament();
-    renderSummary();
+    stage.refreshInfo();
   } catch (err) {
     if (fresh()) showError("The bloom did not grow.", err, growOrnament);
   } finally {
@@ -186,16 +172,15 @@ function buildOrnament() {
   ledSprites.length = 0;
   for (const m of [...parts.ornament.materials]) if (m !== frameMat) { parts.ornament.materials.delete(m); m.dispose(); }
   const holder = new THREE.Group();
-  const folded = !state.flat;
   ornFaces.forEach((f, i) => {
-    const M = folded ? new THREE.Matrix4().set(...f.fold.flat()) : null;
+    const M = new THREE.Matrix4().set(...f.fold.flat());
     holder.add(new THREE.Mesh(geometryOf(f.panel, M), frameMat));
     if (f.rib) holder.add(new THREE.Mesh(geometryOf(f.rib, M), frameMat));
     const glass = new THREE.MeshStandardMaterial({ color: 0xe9ecef, emissive: 0x000000, roughness: 0.35, transparent: true, opacity: 0.9 });
     glass.userData.face = i;
     parts.ornament.materials.add(glass);
     holder.add(new THREE.Mesh(geometryOf(f.glass, M), glass));
-    if (folded && f.led) {
+    if (f.led) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
       s.position.fromArray(f.led.position);
       s.scale.setScalar(9);
@@ -208,18 +193,14 @@ function buildOrnament() {
   const box = new THREE.Box3().setFromObject(holder);
   const c = box.getCenter(new THREE.Vector3());
   holder.position.set(-c.x, -c.y, -box.min.z);
-  if (!folded) holder.position.z += 4;
   g.add(holder);
   g.position.copy(parts.ornament.home);
   holder.add(ornLight);
   ornLight.position.set(c.x, c.y, c.z);
   const top = LID_TOP + STEM_LEN - PLAIN_END;
   parts.ornament.home.set(STEM_X, STEM_Y, top);
-  parts.ornament.anchor.set(STEM_X + (box.max.x - box.min.x) / 2 + 2, STEM_Y, top + (box.max.z - box.min.z) / 2);
   parts.ornament.ready = true;
   applyExplode();
-  applyXray();
-  applySelection();
   updateLights(performance.now());
   refit();
   markDirty();
@@ -284,60 +265,19 @@ const animated = () => state.power && !reduceMotion.matches && ["breathe", "rain
 let catalogProduct = null;
 const seedValue = () => cleanSeed(state.seed) || "hyphi";
 
-function shapeMeta() {
-  const o = catalogProduct?.options?.find((x) => x.id === "solid");
-  const c = o?.choices.find((x) => x.id === state.solid);
-  $("solid-meta").textContent = c?.meta ?? SHAPE_FALLBACK.find((s) => s[0] === state.solid)[2];
-}
-function renderSummary() {
-  const shape = catalogProduct?.options?.find((x) => x.id === "solid")?.choices.find((x) => x.id === state.solid)?.label ?? SHAPES[state.solid];
-  const rows = [
-    ["Bloom", shape],
-    ["Seed", seedValue()],
-    ["Look", state.look],
-    ["Case", caseInfo ? PATTERN_NAMES[caseInfo.pattern] ?? caseInfo.pattern : "growing"],
-    ["Windows", ornInfo ? PATTERN_NAMES[ornInfo.pattern] ?? ornInfo.pattern : "growing"],
-  ];
-  if (caseInfo?.topDigest) rows.push(["Fingerprint", caseInfo.topDigest.slice(0, 16)]);
-  $("summary").replaceChildren(...rows.flatMap(([k, v]) => { const dt = document.createElement("dt"); dt.textContent = k; const dd = document.createElement("dd"); dd.textContent = v; return [dt, dd]; }));
-  stage.refreshInfo();
-  $("back-link").href = `/products/smart-sprout/#solid=${state.solid}`;
-}
-
-// customize controls
-const regrow = () => { writeHash(); renderSummary(); growCase(); growOrnament(); };
+const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
-$("solid").onchange = () => { state.solid = $("solid").value; shapeMeta(); writeHash(); renderSummary(); growOrnament(); };
-$("opattern").onchange = () => { state.opattern = $("opattern").value; writeHash(); growOrnament(); };
-$("pattern").onchange = () => { state.pattern = $("pattern").value; writeHash(); growCase(); };
+$("solid").onchange = () => { state.solid = $("solid").value; writeHash(); stage.refreshInfo(); growOrnament(); };
+// one pattern for the case and the windows; a link or a saved design can still hold two
+$("pattern").onchange = () => { state.pattern = state.opattern = $("pattern").value; writeHash(); growCase(); growOrnament(); };
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
-$("stem-colour").onchange = () => {
-  state.stemColour = $("stem-colour").value;
-  for (const m of parts.stem.materials) if (m.userData.stemBody) m.color.setHex(STEM_COLOURS[state.stemColour][1]);
-  writeHash(); markDirty();
-};
 setupShare($("share"), hash);
 
+createStepper({ stage, state, steps: STEPS });
 
-// how-it-works: the flat view of the bloom (explode, see-through, labels and the part list are in the stage)
-$("flat").onchange = () => { state.flat = $("flat").checked; if (ornFaces) buildOrnament(); };
-
-// control controls
-function syncColourInput() {
-  const off = state.effect === "seed" || state.effect === "rainbow";
-  $("colour").disabled = off;
-  $("colour-reason").hidden = !off;
-  $("colour-reason").textContent = state.effect === "seed" ? "Seed colors come from your seed. Pick another effect to choose a color." : "Rainbow uses every color. Pick another effect to choose one.";
-}
-$("power").onchange = () => { state.power = $("power").checked; updateLights(performance.now()); };
-$("effect").onchange = () => { state.effect = $("effect").value; syncColourInput(); updateLights(performance.now()); };
-$("colour").oninput = () => { state.colour = $("colour").value; updateLights(performance.now()); };
-$("brightness").oninput = () => { state.brightness = $("brightness").value / 100; $("brightness-out").textContent = `${$("brightness").value}%`; updateLights(performance.now()); };
-$("speed").oninput = () => { state.speed = $("speed").value / 100; $("speed-out").textContent = `${$("speed").value}%`; updateLights(performance.now()); };
-$("case-glow").onchange = () => { state.caseGlow = $("case-glow").checked; updateLights(performance.now()); };
-const syncMotion = () => { $("motion-note").hidden = !reduceMotion.matches; updateLights(performance.now()); };
-reduceMotion.addEventListener("change", syncMotion);
+$("effect").onchange = () => { state.effect = $("effect").value; updateLights(performance.now()); };
+reduceMotion.addEventListener("change", () => updateLights(performance.now()));
 
 // cart: only when the shop sells Hyphi Sprout. The whole design goes with it; the bloom shape sets the price.
 async function setupCart() {
@@ -348,24 +288,24 @@ async function setupCart() {
     catalogProduct = catalog.products.find((p) => p.slug === "smart-sprout") ?? null;
     const o = catalogProduct?.options?.find((x) => x.id === "solid");
     if (o) fillSelect($("solid"), o.choices.map((c) => [c.id, c.label]), state.solid);
-    shapeMeta();
-    renderSummary();
+   
+    stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
-      reason.textContent = catalogProduct?.status === "coming-soon" ? "Hyphi Sprout is coming soon. Orders are not open yet." : "Hyphi Sprout is not on sale right now.";
+      reason.textContent = catalogProduct?.status === "coming-soon" ? "" : "Not on sale right now.";
+      if (catalogProduct?.status === "coming-soon") $("add-cart").textContent = "Coming soon";
       return;
     }
     if (await soldOut("smart-sprout")) {
       $("add-cart").textContent = "Sold out";
-      reason.textContent = "This batch is sold out. Get updates on the product page to hear when the next one opens.";
+      reason.textContent = "This batch is sold out.";
       return;
     }
     $("add-cart").disabled = false;
-    reason.textContent = "Your whole design goes in the cart: seed, patterns and bloom shape.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
       const { added, max } = window.HyphiCart.add("smart-sprout", { solid: state.solid }, 1, hash.settings());
-      reason.textContent = added ? "Added to your cart." : `Your cart already holds ${max}, the most you can order at once.`;
+      reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
   } catch {
@@ -379,17 +319,12 @@ if (!state.seed) state.seed = randomSeed();
 const looks = lookStepper(state, MAX_LOOK, regrow);
 writeHash();
 fillSelect($("solid"), SHAPE_FALLBACK.map(([v, l]) => [v, l]), state.solid);
-fillSelect($("case-colour"), Object.entries(CASE_COLOURS).map(([k, [l]]) => [k, l]), state.caseColour);
-fillSelect($("stem-colour"), Object.entries(STEM_COLOURS).map(([k, [l]]) => [k, l]), state.stemColour);
+fillSelect($("case-colour"), Object.entries(CASE_COLOURS).map(([k, [l, c]]) => [k, l, false, `#${c.toString(16).padStart(6, "0")}`]), state.caseColour);
+fillSelect($("pattern"), [["auto", "Surprise"], ...["voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"].map((p) => [p, PATTERN_NAMES[p]])], state.pattern);
+fillSelect($("effect"), EFFECTS, state.effect);
 caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]);
 $("seed").value = state.seed;
-$("pattern").value = state.pattern;
-$("opattern").value = state.opattern;
-shapeMeta();
-renderSummary();
-syncColourInput();
-syncMotion();
-setMode(state.mode);
+stage.refreshInfo();
 setupCart();
 stage.start();
 

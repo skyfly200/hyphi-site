@@ -31,8 +31,9 @@ body.cz { overscroll-behavior: none; }
 .cz-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .cz-stage:not(.is-loading) > .cz-load { visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
 .cz-load img { width: 96px; height: 96px; }
-.cz-load p { position: absolute; top: calc(50% + 80px); padding: 0 1rem; color: var(--muted); font-size: .9rem; text-align: center; opacity: 0; animation: cz-late 0s 12s forwards; }
-@keyframes cz-late { to { opacity: 1; } }
+.cz-load p { position: absolute; top: calc(50% + 80px); padding: 0 1rem; color: var(--muted); font-size: .9rem; text-align: center; visibility: hidden; animation: cz-late 0s 12s forwards; }
+@keyframes cz-late { to { visibility: visible; } }
+.cz-stage:not(.is-loading) .cz-load p { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cz-stage > *, .cz-stage:not(.is-loading) > .cz-load { transition: none; } }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
 #canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }

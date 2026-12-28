@@ -949,7 +949,7 @@ function syncBuy(now = sale) {
   sale = now;
   const soon = (catalogProduct?.options ?? []).some((o) => o.choices.find((c) => c.id === state[o.id])?.soon);
   $("add-cart").disabled = !sale.on || soon;
-  $("add-cart").textContent = soon && sale.on ? "Coming soon" : sale.text;
+  $("add-cart").textContent = soon && sale.text !== "Sold out" ? "Coming soon" : sale.text;
 }
 
 // cart: Hyphi Stem is on sale, so this adds the options from catalog.json, which set the price

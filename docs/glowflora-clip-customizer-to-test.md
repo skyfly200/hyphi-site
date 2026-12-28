@@ -198,4 +198,19 @@ To test by hand, on a phone and on a computer. No test has seen the picture:
 - **White case:** the logo and the name are black now. Before, they were white on white. Every case has a logo in another color, and a test checks it. An old link or design with the white case opens with the black logo.
 - **Cost:** a white case now prints in two colors. That is 27 minutes in place of 20, and it needs a black roll. Black is not confirmed in the Filament Inventory sheet.
 - **Animated LED:** taken out. An old link, design or cart with it goes to the double-ended filament. The 5 mm color-cycling LED is a different part, and it stays.
-- **Next:** the fairy light stamens in its place, and a new model of the single-ended filament.
+
+## Stamens, filaments and Details on the Stem (Dec 28)
+
+Asked for by Skyler. The color-cycling LED stays.
+
+- **Fairy light stamens:** three fairy lights of different lengths. Each has one LED in a clear drop, on a thin flexible tail. The tails come together at the base, where their wires meet the two leads. The price is +$10. The part is not on sale yet: the model shows it, a link and a saved design keep it, and Add to cart says "Coming soon".
+- **Filaments:** both are the same flexible strip, 2.1 mm wide and covered in yellow rubber. The double-ended one is about 40 mm long, has one tab at each end and makes a loop. The single-ended one is about 25 mm long, has both tabs side by side at one end, and its other end is free and rounded in rubber. These lengths and the width are estimates. Measure the real parts.
+- **Fit:** each light now stays between the inner petals. Before, the lights went through them. The 5 mm LED sits 14 mm above the base of the flower, on its long legs.
+- **Joints:** each lead now goes from its real end in the stem to its own tab, in each bend and at each length. Taken apart, the light has no lead, solder or glue on it.
+- **Details:** the button shows five tags on the model, and one line about the open tag in the bar, with Back and Next. The model turns to the feature. A tag opens its own line. Close, or Escape, goes back to the same view. The text has only facts from the product page. Run time, size and weight are not there, because they are not settled. The Planter and the Sprout still link to the product page.
+
+To test by hand, on a phone and on a computer. No test has seen the picture:
+
+1. Look at each light, on and off, assembled and taken apart. Compare the filaments with the real parts.
+2. Look at the wires and the heat shrink below each light, in each bend.
+3. Open Details and step through the five tags. Look at the place of each tag and its line.

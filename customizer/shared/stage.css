@@ -110,14 +110,31 @@ body.cz { overscroll-behavior: none; }
 .cz-seed input::-webkit-inner-spin-button, .cz-seed input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .cz-buy { display: flex; align-items: center; gap: .6rem; padding-top: .6rem; border-top: 1px solid var(--hair); }
 .cz-price { font-size: 1.15rem; font-weight: 500; }
-.cz-buy a { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; padding: 0 .4rem; font-size: .9rem; color: var(--muted); }
-.cz-buy a:hover { color: var(--text); }
+.cz-buy a, #details { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; padding: 0 .4rem; border: 0; background: none; font-size: .9rem; color: var(--muted); text-decoration: underline; }
+.cz-buy a:hover, #details:hover { color: var(--text); }
 #share { display: grid; place-items: center; width: 44px; padding: 0; border-radius: 50%; border-color: transparent; background: none; }
 #share svg { display: block; width: 20px; height: 20px; }
 /* says something only when there is something to say, and takes no room until then */
 .cz-hint { font-size: .8rem; color: #b4b4cc; line-height: 1.45; text-align: center; }
 .cz-hint:not(:empty) { padding-top: .4rem; }
 .cz-problem { color: var(--focus); }
+
+/* Details: the tabs and choices make room for one line about the open tag; the bar keeps its height */
+.cz-dock.is-details .cz-tabs, .cz-dock.is-details .cz-group { display: none; }
+.cz-details { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 102px; }
+.cz-details[hidden], .cz-tags[hidden] { display: none; }
+.cz-details p { flex: 0 1 24rem; text-align: center; font-size: .95rem; line-height: 1.45; }
+.cz-details strong { display: block; font-weight: 500; color: var(--mint); }
+.cz-details button { flex: none; display: grid; place-items: center; width: 44px; padding: 0; border-color: transparent; border-radius: 50%; background: none; }
+.cz-details button[aria-disabled="true"] { opacity: .35; }
+.cz-details svg { display: block; }
+.cz-tags { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.cz-tags svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cz-tags line { stroke: rgba(255, 255, 255, .35); }
+.cz-tags circle { fill: #fff; }
+.cz-tag { position: absolute; left: 0; top: 0; pointer-events: auto; display: grid; place-items: center; height: 46px; padding: 0; border: 0; background: none; }
+.cz-tag span { padding: .3rem .7rem; border-radius: 999px; background: #1c1d23; border: 1px solid rgba(255, 255, 255, .25); font-size: .82rem; white-space: nowrap; }
+.cz-tag[aria-pressed="true"] span { border-color: var(--mint); color: var(--mint); }
 
 /* busy and error: on the edge of the bar, clear of the product */
 .cz-busy, .cz-error {

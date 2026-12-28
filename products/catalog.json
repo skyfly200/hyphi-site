@@ -1,5 +1,5 @@
 {
-  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be picked or bought.",
+  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be bought; with \"preview\": true too, the 3D customizer can show it.",
   "currency": "usd",
   "testMode": true,
   "enabled": true,
@@ -108,7 +108,7 @@
             { "id": "double",  "label": "Double-ended filament",    "delta": 0 },
             { "id": "single",  "label": "Single-ended filament",    "delta": 0 },
             { "id": "rgb",     "label": "5 mm color-cycling LED",   "delta": 0 },
-            { "id": "stamens", "label": "Three glowing stamens",    "delta": 1000, "soon": true }
+            { "id": "stamens", "label": "Fairy light stamens",      "delta": 1000, "soon": true, "preview": true }
           ]
         }
       ]

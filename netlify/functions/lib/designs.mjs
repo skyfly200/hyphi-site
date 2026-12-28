@@ -42,7 +42,8 @@ function fieldValue(field, raw, product) {
   if (raw == null || raw === '') return null;
   if (field.kind === 'option') {
     const o = product?.options?.find(x => x.id === field.key);
-    const c = o?.choices.find(x => x.id === String(raw) && !x.soon);
+    // a choice that can only be looked at so far is still part of the design; pricing.mjs is what refuses to sell it
+    const c = o?.choices.find(x => x.id === String(raw) && (!x.soon || x.preview));
     return c ? { value: c.id, label: o.label, text: c.label } : null;
   }
   if (field.kind === 'choice') {

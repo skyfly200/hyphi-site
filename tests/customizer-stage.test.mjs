@@ -311,7 +311,8 @@ test('the page stays simple: the short name, one bar, and no tray, panel, part l
   for (const [dir, name, slug] of [['glowflora-clip', 'Stem', 'glow-flora-clip'], ['glowflora-home', 'Planter', 'glow-flora-home'], ['smart-sprout', 'Sprout', 'smart-sprout']]) {
     const page = readFileSync(new URL(`../customizer/${dir}/index.html`, import.meta.url), 'utf8');
     assert.ok(page.includes(`aria-controls="product-menu"><span class="sr-only">Hyphi </span>${name}<`), dir);
-    assert.ok(page.includes(`href="/products/${slug}/"`), 'a way to the product page, where the details are');
+    // the Stem shows its details in place; the two others still link to the product page
+    assert.equal(page.includes(`href="/products/${slug}/"`), dir !== 'glowflora-clip');
     assert.equal(page.match(/<section/g).length, 1, `${dir}: one bar`);
     assert.doesNotMatch(page, /how it works|CR2032|cz-sheet|cz-panel|cz-parts|<details/i, dir);
     assert.ok(page.match(/<fieldset/g).length <= 6, dir);

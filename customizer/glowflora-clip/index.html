@@ -76,9 +76,14 @@
         <output id="len-out" for="len">12 cm</output>
       </div>
     </fieldset>
+    <div class="cz-details" id="details-bar" role="group" aria-label="Details" hidden>
+      <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>
+      <p id="detail-text" role="status"></p>
+      <button type="button" id="detail-next" aria-label="Next"><span data-icon="next"></span></button>
+    </div>
     <div class="cz-buy">
       <span class="cz-price" id="price"></span>
-      <a href="/products/glow-flora-clip/" id="back-link">Details</a>
+      <button type="button" id="details" aria-expanded="false" aria-controls="details-bar">Details</button>
       <button type="button" id="share"></button>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>

@@ -114,3 +114,10 @@ test('a Stem keeps its case color and length, on the order and on the receipt', 
   assert.equal(text(cart({ design: { len: 200 } }), 'len'), '12 cm');
   assert.equal(cleanDesign(ctx, 'glow-flora-clip', { len: 40 }).details.at(-1).text, '4 cm');
 });
+
+test('a light that is not on sale yet stays in a saved design, but can never be bought', () => {
+  const { settings } = cleanDesign({ schema, catalog }, 'glow-flora-clip', { light: 'stamens', topper: 'morel' });
+  assert.equal(settings.light, 'stamens');
+  assert.equal(settings.topper, undefined, 'the model has no morel to show');
+  assert.throws(() => priceCart(catalog, [{ slug: 'glow-flora-clip', qty: 1, options: { light: 'stamens' } }]), /isn't ready yet/);
+});

@@ -49,7 +49,7 @@ test('every choice in the catalog can be picked, saved, found again and shared',
 });
 
 test('choices the shop does not sell fall back, without counting as a change by the visitor', async () => {
-  const p = await openCustomizer('glowflora-clip', { disk: newDisk({ 'hyphi-designs-v1': { 'glow-flora-clip': { current: { settings: { color: 'teal', light: 'stamens', topper: 'morel', finish: 'glossy' }, touched: false } } } }) });
+  const p = await openCustomizer('glowflora-clip', { disk: newDisk({ 'hyphi-designs-v1': { 'glow-flora-clip': { current: { settings: { color: 'teal', light: 'gone', topper: 'morel', finish: 'glossy' }, touched: false } } } }) });
   assert.deepEqual([p.$('color').value, p.$('light').value, p.$('topper').value, p.$('finish').value], ['white', 'double', 'lily', 'glossy']);
   const { settings, touched } = p.saved('glow-flora-clip').current;
   assert.deepEqual([settings.color, settings.light, settings.topper, settings.finish, touched], ['white', 'double', 'lily', 'glossy', false]);

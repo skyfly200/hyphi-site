@@ -21,6 +21,8 @@ const ICONS = {
   together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  next: '<path d="M9 6l6 6-6 6"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
@@ -51,8 +53,9 @@ export function randomSeed() {
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
 const plusPrice = (cents) => `+$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
-/** Catalog choices as entries for fillSelect: what each one adds to the price, if it is sold yet, and its color. */
-export const choiceEntries = (choices) => choices.map((c) => [c.id, c.delta ? `${c.label} ${plusPrice(c.delta)}` : c.label, c.soon, c.swatch]);
+/** Catalog choices as entries for fillSelect: what each one adds to the price, if it can be picked here, and its color.
+ * A choice with "preview" is not sold yet, but the model can show it. */
+export const choiceEntries = (choices) => choices.map((c) => [c.id, `${c.label}${c.delta ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
 /** The price in cents of a product with these options picked. */
 export const priceOf = (product, picked) => (product.options ?? []).reduce((sum, o) => sum + (o.choices.find((c) => c.id === picked[o.id])?.delta ?? 0), product.price);
 
@@ -449,7 +452,7 @@ export function createStage(o) {
     shows = ids;
     byHand = false;
     syncWhole();
-    moveCamera(pointsOf(ids), dir, false);
+    moveCamera(pointsOf(ids), Array.isArray(dir) ? new THREE.Vector3(...dir) : dir, false);
   }
   /** follow a move of the take-apart: fit the whole product as it will stand at t */
   function frameAt(t) {
@@ -462,6 +465,28 @@ export function createStage(o) {
     o.state.explode = now;
     applyExplode();
     moveCamera(points, sideNow(), false);
+  }
+  /** the view as it is, and back to one from before: for something that borrows the camera */
+  const view = () => ({ shows, byHand, position: (tween?.toPos ?? camera.position).clone(), target: (tween?.toTarget ?? controls.target).clone() });
+  function setView(v) {
+    ({ shows, byHand } = v);
+    syncWhole();
+    if (!byHand) { moveCamera(pointsOf(shows), v.position.clone().sub(v.target), false); return; }
+    tween = { t0: reduceMotion.matches ? -1e9 : performance.now(), fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: v.position, toTarget: v.target };
+    dirty = true;
+  }
+  /** the box round these parts on the screen, in CSS pixels; null shows the whole product */
+  function screenBox(ids) {
+    const points = pointsOf(ids);
+    if (!points.length) return null;
+    camera.updateMatrixWorld();
+    const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };
+    for (const p of points) {
+      p.project(camera);
+      const x = ((p.x + 1) / 2) * canvas.clientWidth, y = ((1 - p.y) / 2) * canvas.clientHeight;
+      b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y);
+    }
+    return b;
   }
   $("whole-view").onclick = () => look(null, VIEWS.iso);
   // a drag that only turns the product keeps it fitted; one that zooms or shifts it is the person's own view
@@ -771,6 +796,7 @@ export function createStage(o) {
     }
     renderer.render(scene, camera);
   }
+  const drawn = [];          // run after each new picture
   function frame(t) {
     requestAnimationFrame(frame);
     if (document.hidden) return;
@@ -787,13 +813,14 @@ export function createStage(o) {
     if (!dirty) return;
     dirty = false;
     render();
+    drawn.forEach((fn) => fn());
   }
 
   const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
     busy, busyText, showError, clearError,
-    applyExplode, refit, look, frameAt, resize, refreshInfo,
+    applyExplode, refit, look, frameAt, view, setView, screenBox, freeRect, onDraw: (fn) => drawn.push(fn), resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests

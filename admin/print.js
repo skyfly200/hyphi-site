@@ -153,7 +153,7 @@ export default function printTab({ h, api, action, show, when, ref, plural, empt
           label: 'Rolls', rows: q.filaments, title: (r) => r.name, detail: (r) => [form(r)],
           columns: [
             { label: 'Roll', cell: (r) => h('span', {}, h('i', { className: `dot c-${r.color}` }), r.name) },
-            { label: 'Left', num: true, cell: (r) => h('span', { className: needs(r) > r.grams_left ? 'note' : '' }, grams(r.grams_left)) },
+            { label: 'Left', num: true, cell: (r) => h('span', { className: needs(r) > r.grams_left ? 'note' : '' }, grams(r.grams_left), needs(r) > r.grams_left ? ' (not enough)' : '') },
             { label: 'Queue needs', num: true, wide: true, cell: (r) => (needs(r) ? grams(needs(r)) : '') },
             { label: 'AMS Lite', cell: (r) => (r.slot ? `Slot ${r.slot}` : h('span', { className: 'when' }, 'Not loaded')) },
           ],

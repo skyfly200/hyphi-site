@@ -88,7 +88,9 @@ export default function workTab({ h, api, action, show, ref, plural, empty, list
     async function openRow(id) {
       history.replaceState(null, '', `#work/${encodeURIComponent(id)}`);
       await show();
-      document.querySelector('#view .detail:not([hidden])')?.scrollIntoView({ block: 'start' });
+      const open = document.querySelector('#view .detail:not([hidden])');
+      open?.scrollIntoView({ block: 'start' });
+      open?.querySelector('.shut')?.focus({ preventScroll: true });
     }
     const { print, hand, ship, next } = plan;
     if (!print.length && !hand.length && !ship.length) return [empty('No work waiting', 'Paid orders turn into prints, hand work and packing here.')];

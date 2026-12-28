@@ -44,7 +44,7 @@ const LIGHTS = [
     what: "A 25 mm flexible LED filament with both solder tabs at one end, so it can coil up from the stem with nothing to wire at its tip. It runs straight from the coin cell." },
   { id: "chase", label: "5 mm animated LED", color: 0xffc27a, kind: "Its LEDs light one after another", animated: true,
     what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The color and pattern drawn here are a guess." },
-  { id: "rgb", label: "5 mm colour-cycling LED", color: 0xff3030, kind: "Slowly cycles through colours", animated: true,
+  { id: "rgb", label: "5 mm color-cycling LED", color: 0xff3030, kind: "Slowly cycles through colors", animated: true,
     what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colors by itself. No firmware on the light." },
   { id: "stamens", label: "Three glowing stamens", color: 0xffc98a, kind: "Three warm points, steady",
     what: "Three small LEDs, each in a droplet at the end of a thin, flexible tail, like the stamens of a lily. They run straight from the coin cell. The shape drawn here is a sketch." },
@@ -908,7 +908,7 @@ function applyGlow() {
 const label = (list, id) => list.find((c) => c.id === id)?.label ?? id;
 function renderSummary() {
   const rows = [
-    ["Colour", label(choices("color", COLOR_FALLBACK), state.color)],
+    ["Color", label(choices("color", COLOR_FALLBACK), state.color)],
     ["Finish", label(choices("finish", FINISH_FALLBACK), state.finish)],
     ["Flower top", label(choices("topper", TOPPER_FALLBACK), state.topper)],
     ["Light", lightLabel()],

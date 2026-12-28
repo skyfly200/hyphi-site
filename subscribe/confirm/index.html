@@ -13,6 +13,8 @@
 </head>
 <body>
 
+<a class="skip-link" href="#main">Skip to content</a>
+
 <nav>
   <a class="nav-logo" href="/">
     <img src="/products/hyphi-mark.svg" alt="">
@@ -25,9 +27,9 @@
   </ul>
 </nav>
 
-<main class="checkout-page">
-  <h1 data-title>Confirm your <strong>email</strong></h1>
-  <p data-copy>One click and you're on the list. We only write when there is something really cool to share.</p>
+<main id="main" tabindex="-1" class="checkout-page">
+  <h1 data-title aria-describedby="copy">Confirm your <strong>email</strong></h1>
+  <p data-copy id="copy">One click and you're on the list. We only write when there is something really cool to share.</p>
   <div class="actions">
     <button type="button" class="btn-primary" data-confirm>Yes, sign me up</button>
     <a class="btn-ghost" href="/#products">Back to products</a>
@@ -47,7 +49,12 @@
     const title = document.querySelector('[data-title]');
     const copy = document.querySelector('[data-copy]');
     const button = document.querySelector('[data-confirm]');
-    const show = (t, c, keepButton = false) => { title.innerHTML = t; copy.textContent = c; button.hidden = !keepButton; };
+    // The new heading takes the focus, so a screen reader reads the result.
+    const show = (t, c, keepButton = false) => {
+      title.innerHTML = t; copy.textContent = c; button.hidden = !keepButton;
+      document.title = `${title.textContent} - Hyphi`;
+      title.tabIndex = -1; title.focus();
+    };
     const DONE = {
       confirmed: ["You're <strong>in</strong>", 'Thanks for confirming. You will hear from us when there is something really cool to share.'],
       already: ["You're already <strong>in</strong>", 'This email is already confirmed. Nothing else to do.'],

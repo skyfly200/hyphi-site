@@ -2,7 +2,7 @@
 .brand { --quiet: #b0b0c8; --hi: #e080ff; font-family: 'DM Sans', sans-serif; font-weight: 400; line-height: 1.7; color: var(--text); }
 .brand section > div { max-width: 1060px; margin: 0 auto; padding: 5rem 2rem; }
 .brand section:nth-of-type(even) { background: var(--surface); }
-.brand section { scroll-margin-top: 4rem; }
+.brand section { scroll-margin-top: -2rem; }  /* the page's scroll-padding is 6rem, and a section has 5rem of its own */
 .brand h1 { font: 400 clamp(3.6rem, 9vw, 7rem)/.92 'Bebas Neue', sans-serif; letter-spacing: .04em; }
 .brand h2 { font: 400 clamp(2.4rem, 5vw, 3.5rem)/1 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1.4rem; }
 .brand h3 { font: 500 .8rem/1.4 'DM Mono', monospace; letter-spacing: .16em; text-transform: uppercase; color: var(--accent); margin: 2.4rem 0 .6rem; }
@@ -74,6 +74,7 @@
 .brand .mm { table-layout: fixed; } .brand .mm th:first-child { width: 26%; }
 .brand .mm td, .brand .mm thead th:not(:first-child) { text-align: center; }
 .brand .sc { overflow-x: auto; }
+.brand .sc:focus-visible { outline: 2px solid var(--hi); outline-offset: 3px; }
 
 .brand .chips { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-top: 1rem; }
 .brand .chips div { border-radius: var(--r); padding: 1.3rem .6rem .8rem; text-align: center; }
@@ -149,7 +150,7 @@
 
 @media (max-width: 720px) {
   .brand section > div { padding: 3.4rem 1.1rem; }
-  .brand .hero { grid-template-columns: 1fr; gap: 1rem; padding: 6rem 1.1rem 2.4rem; }
+  .brand .hero { grid-template-columns: 1fr; gap: 1rem; padding: 7.5rem 1.1rem 2.4rem; }
   .brand .hero img { max-width: 300px; margin: 0 auto; }
   .brand .toc { padding: 0 1.1rem 2.4rem; }
   .brand .two, .brand .mk, .brand .kit, .brand .gr { grid-template-columns: 1fr; gap: 0 1rem; }

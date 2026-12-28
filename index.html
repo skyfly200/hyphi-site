@@ -6,6 +6,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hyphi - Living Light</title>
+  <meta name="description" content="Luminescent art for live events, flow arts, and living spaces that deserve something special." />
+  <link rel="canonical" href="https://hyphi.art/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hyphi">
+  <meta property="og:title" content="Hyphi - Living Light">
+  <meta property="og:description" content="Luminescent art for live events, flow arts, and living spaces that deserve something special.">
+  <meta property="og:url" content="https://hyphi.art/">
+  <meta property="og:image" content="https://hyphi.art/products/glow-flora-clip/images/01.jpg">
+  <meta property="og:image:alt" content="Purple paper lily lit from inside, held in a hand">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
@@ -25,9 +35,11 @@
       --border:    #2a2a3a;
       --muted:     #3a3a50;
       --text:      #e8e8f0;
-      --sub:       #7a7a9a;
+      --sub:       #8a8aaa;
       --accent:    #ff6b35;
-      --accent2:   #7b5cfa;
+      --accent2:   #7b5cfa;  /* large text and lines only */
+      --accent2-text: #8f75fb;  /* the same violet for small text */
+      --field:     #707090;  /* outline of a form field */
       --glow:      rgba(255,107,53,0.18);
       --glow2:     rgba(123,92,250,0.15);
       --connected: #3dffc0;
@@ -40,7 +52,15 @@
       --rose:  #ff6b35;
     }
 
-    html { scroll-behavior: smooth; overflow-x: hidden; }
+    /* The padding keeps a focused or linked item clear of the fixed bar. Sections have room of their own at the top. */
+    html { overflow-x: hidden; scroll-padding-top: 6rem; }
+    section[id] { scroll-margin-top: -6rem; }
+    @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+    main:focus { outline: none; }
+
+    /* First stop for the keyboard. Out of sight until it has focus. */
+    .skip-link { position: fixed; left: 1rem; top: -6rem; z-index: 200; padding: .8rem 1.2rem; border-radius: 2px; background: var(--accent); color: var(--bg); font-size: .95rem; font-weight: 500; }
+    .skip-link:focus { top: 1rem; }
 
     body {
       background: var(--bg);
@@ -113,8 +133,7 @@
     .hero {
       position: relative;
       z-index: 1;
-      height: 100vh;
-      max-height: 100vh;
+      min-height: 100vh;
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -179,7 +198,7 @@
       font-size: .65rem;
       letter-spacing: .35em;
       text-transform: uppercase;
-      color: var(--accent2);
+      color: var(--accent2-text);
       margin-bottom: 1.5rem;
       opacity: 0;
       animation: fadeUp .8s ease forwards .5s;
@@ -475,7 +494,6 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--r);
-      scroll-margin-top: 6rem;
     }
     .build-guide h3 {
       font-family: 'Bebas Neue', sans-serif;
@@ -541,7 +559,7 @@
       font-size: .75rem;
       letter-spacing: .3em;
       text-transform: uppercase;
-      color: var(--accent2);
+      color: var(--accent2-text);
       margin-bottom: 1.2rem;
       display: block;
     }
@@ -577,7 +595,7 @@
 
     .signup-field-group {
       display: flex;
-      border: 1px solid var(--border);
+      border: 1px solid var(--field);
       border-radius: var(--r);
       overflow: hidden;
       box-shadow: 0 0 32px var(--glow2);
@@ -602,6 +620,7 @@
     }
 
     #signup-email::placeholder { color: var(--sub); }
+    .signup-label { display: block; margin-bottom: .5rem; text-align: left; font-size: .9rem; color: var(--sub); }
 
     .button {
       padding: 1rem 2rem;
@@ -619,6 +638,7 @@
     }
 
     .button:hover { opacity: .85; }
+    .button:focus-visible { outline: 2px solid var(--bg); outline-offset: -5px; }
 
     .signup-status {
       min-height: 1.4em;
@@ -626,6 +646,7 @@
       font-size: .9rem;
       color: var(--green, #3dffc0);
     }
+    .signup-status.is-error { color: var(--text); }
 
     .signup-note {
       margin-top: 1.1rem;
@@ -633,7 +654,6 @@
       font-size: .6rem;
       letter-spacing: .12em;
       color: var(--sub);
-      opacity: .5;
     }
     .signup-note a { color: inherit; }
 
@@ -680,13 +700,18 @@
     }
 
     .footer-links a:hover { color: var(--accent); }
+    .motion-toggle {
+      min-height: 24px; padding: 0; background: none; border: 0; cursor: pointer;
+      font-family: 'DM Mono', monospace; font-size: .6rem; letter-spacing: .15em; text-transform: uppercase; color: var(--sub);
+    }
+    .motion-toggle:hover { color: var(--accent); }
+    .motion-toggle[hidden] { display: none; }
 
     .footer-copy {
       font-family: 'DM Mono', monospace;
       font-size: .58rem;
       letter-spacing: .1em;
       color: var(--sub);
-      opacity: .4;
     }
 
     /* ── KEYFRAMES ── */
@@ -716,10 +741,18 @@
       transform: translateY(0);
     }
 
+    @media (prefers-reduced-motion: reduce) {
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .hero-orb, .hero-meet, .hero-wordmark, .hero-eyebrow, .hero-title, .hero-sub, .hero-cta { opacity: 1; animation: none; }
+    }
+
     /* ── RESPONSIVE ── */
     @media (max-width: 820px) {
-      nav { padding: 1.1rem 1.5rem; }
-      .nav-links { display: none; }
+      /* The links go on a row of their own under the logo. The ones the footer repeats stay out. */
+      nav { flex-wrap: wrap; gap: .3rem 1rem; padding: .7rem 1.5rem .5rem; background: linear-gradient(to bottom, rgba(10,10,15,.96) 75%, rgba(10,10,15,.7)); }
+      .nav-links { width: 100%; flex-wrap: wrap; gap: 0 1rem; }
+      .nav-links a { display: inline-block; padding: .35rem 0; letter-spacing: .1em; }
+      .nav-links .in-footer { display: none; }
       .about-inner { grid-template-columns: 1fr; gap: 3rem; }
       .products-grid, .products-grid.three { grid-template-columns: 1fr; }
       .open-source-inner { grid-template-columns: 1fr; gap: 3rem; }
@@ -734,6 +767,12 @@
       .signup-field-group { flex-direction: column; }
       .button { border-left: none; border-top: 1px solid var(--accent); }
     }
+    /* A short window (a phone on its side, a zoomed page): the bar scrolls away with the page. */
+    @media (max-height: 480px) {
+      nav { position: absolute; }
+      html { scroll-padding-top: 1rem; }
+      section[id] { scroll-margin-top: 0; }
+    }
     /* ── PRODUCT VIDEO SLOT (see products/video-slot.js, media/README.md) ── */
     .home-video { margin-top: 3rem; aspect-ratio: 16 / 9; border-radius: var(--r); overflow: hidden; background: var(--surface); border: 1px solid var(--border); }
     .home-video video { width: 100%; height: 100%; display: block; background: #000; }
@@ -743,17 +782,19 @@
       letter-spacing: .15em; text-transform: uppercase; text-align: center; padding: 1rem;
     }
     .home-video.is-empty::before { content: '\25B6'; font-size: 1.6rem; color: var(--muted); }
-    .home-video.is-empty code { font-size: .6rem; text-transform: none; opacity: .7; }
+    .home-video.is-empty code { font-size: .6rem; text-transform: none; }
   </style>
 </head>
 <body>
 
-<canvas id="bg"></canvas>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<canvas id="bg" aria-hidden="true"></canvas>
 
 <!-- NAV -->
 <nav>
   <a class="nav-logo" href="#">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164" style="width:44px;height:44px;flex-shrink:0">
+    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164" style="width:44px;height:44px;flex-shrink:0">
       <defs>
         <radialGradient id="sG" cx="38%" cy="35%" r="60%">
           <stop offset="0%" stop-color="#e080ff"/>
@@ -810,20 +851,21 @@
     <li><a href="#builders">Builders</a></li>
     <li><a href="#open-source">Ethos</a></li>
     <li><a href="#signup">Updates</a></li>
-    <li><a href="https://wiki.hyphi.art" target="_blank">Wiki</a></li>
-    <li><a href="https://hub.hyphi.art" target="_blank">Hub</a></li>
-    <li><a href="https://instagram.com/hyphi.creations" target="_blank" aria-label="Instagram" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg></a></li>
-    <li><a href="mailto:inquiry@hyphi.art" aria-label="Email" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg></a></li>
+    <li class="in-footer"><a href="https://wiki.hyphi.art" target="_blank">Wiki</a></li>
+    <li class="in-footer"><a href="https://hub.hyphi.art" target="_blank">Hub</a></li>
+    <li class="in-footer"><a href="https://instagram.com/hyphi.creations" target="_blank" aria-label="Instagram" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg></a></li>
+    <li class="in-footer"><a href="mailto:inquiry@hyphi.art" aria-label="Email" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg></a></li>
   </ul>
 </nav>
 
+<main id="main" tabindex="-1">
 <!-- HERO -->
 <section class="hero">
   <p class="hero-meet">meet</p>
   <p class="hero-wordmark">Hyphi</p>
   <p class="hero-eyebrow">LED art handcrafted in Boulder, CO</p>
   <div class="hero-title-wrap">
-    <svg class="hero-orb" xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164">
+    <svg class="hero-orb" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164">
       <defs>
         <radialGradient id="sGh" cx="38%" cy="35%" r="60%">
           <stop offset="0%" stop-color="#e080ff"/>
@@ -909,7 +951,7 @@
     </div>
     <div class="products-grid three reveal">
       <div class="pillar-row">
-        <span class="pillar-icon">🌸</span>
+        <span class="pillar-icon" aria-hidden="true">🌸</span>
         <div class="pillar-text">
           <h3>GlowFlora <span class="badge-soon">Coming Soon</span></h3>
           <p>Our origami flower designs, lit from within: organic LED blooms from tabletop accents to room-filling installations. Battery-powered and endlessly programmable.</p>
@@ -920,7 +962,7 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon">🌱</span>
+        <span class="pillar-icon" aria-hidden="true">🌱</span>
         <div class="pillar-text">
           <h3>Hyphi Sprout <span class="badge-soon">In Development</span></h3>
           <p>Interactive sculptures that respond to touch, sound, and presence. Living light, rooted in the wild.</p>
@@ -930,7 +972,7 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon">🌀</span>
+        <span class="pillar-icon" aria-hidden="true">🌀</span>
         <div class="pillar-text">
           <h3>Flow Toys <span class="badge-soon">In Development</span></h3>
           <p>Luminous props built for the art of movement: poi, staffs, and beyond. Weighted for flow, lit for the dark.</p>
@@ -953,7 +995,7 @@
     </div>
     <div class="products-grid reveal">
       <div class="pillar-row">
-        <span class="pillar-icon">🦉</span>
+        <span class="pillar-icon" aria-hidden="true">🦉</span>
         <div class="pillar-text">
           <h3>OWLS Protocol <span class="badge-soon">In Development</span></h3>
           <p>An open standard for wireless lighting sync across any hardware. Community-driven and fully documented.</p>
@@ -963,7 +1005,7 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon">⚡</span>
+        <span class="pillar-icon" aria-hidden="true">⚡</span>
         <div class="pillar-text">
           <h3>Bare PCBs <span class="badge-soon">In Development</span></h3>
           <p>Raw boards for artists who want to roll their own. Designed in the open, manufactured affordably.</p>
@@ -980,7 +1022,7 @@
   <div class="open-source-inner">
     <div class="pillars-mini reveal">
       <div class="pillar-row">
-        <span class="pillar-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172.238 127" style="width:2rem;height:auto" fill="#0099B0"><path d="M152.336,57.604l-16.439-3.057c-0.4-0.075-0.838-0.451-0.973-0.837l-5.039-11.756c-0.188-0.363-0.152-0.933,0.08-1.271l9.578-13.96c0.229-0.336,0.184-0.847-0.105-1.136l-11.963-11.963c-0.289-0.289-0.799-0.336-1.135-0.105l-14.205,9.748c-0.336,0.231-0.912,0.272-1.277,0.092l-11.396-4.665c-0.387-0.128-0.764-0.561-0.84-0.962L95.457,0.729C95.383,0.328,94.988,0,94.58,0H77.66c-0.407,0-0.802,0.328-0.876,0.729L73.62,17.732c-0.076,0.401-0.452,0.834-0.84,0.962l-11.397,4.665c-0.366,0.18-0.942,0.139-1.277-0.092l-14.204-9.748c-0.337-0.231-0.848-0.184-1.136,0.105L32.802,25.587c-0.288,0.289-0.336,0.8-0.105,1.136l9.579,13.96c0.23,0.338,0.266,0.908,0.079,1.271l-5.04,11.756c-0.134,0.386-0.571,0.762-0.973,0.837l-16.438,3.057c-0.402,0.076-0.729,0.47-0.729,0.878l0.001,16.919c0,0.408,0.328,0.805,0.729,0.878l16.035,2.984c0.401,0.073,0.83,0.454,0.952,0.843l5.006,12.505c0.179,0.367,0.137,0.941-0.095,1.277l-9.108,13.273c-0.23,0.336-0.183,0.848,0.105,1.137l11.965,11.963c0.288,0.287,0.799,0.334,1.136,0.105l13.038-8.949c0.336-0.23,0.899-0.248,1.25-0.043l5.75,3.07c0.364,0.186,0.789,0.029,0.945-0.348L78.74,85.449c0.157-0.377,0-0.858-0.348-1.071l-1.439-0.881c-0.266-0.162-0.627-0.441-0.91-0.697c-5.191-3.324-8.635-9.139-8.635-15.761c0-10.334,8.378-18.711,18.711-18.711c10.333,0,18.71,8.377,18.71,18.711c0,6.622-3.443,12.437-8.635,15.761c-0.281,0.256-0.643,0.535-0.908,0.697l-1.439,0.881c-0.346,0.213-0.504,0.694-0.348,1.071l11.855,28.648c0.156,0.377,0.58,0.533,0.945,0.348l5.75-3.07c0.352-0.205,0.914-0.188,1.25,0.043l13.039,8.949c0.336,0.229,0.848,0.182,1.135-0.105l11.965-11.963c0.289-0.289,0.336-0.801,0.105-1.137l-9.109-13.273c-0.23-0.336-0.273-0.91-0.094-1.277l5.006-12.505c0.123-0.389,0.549-0.77,0.951-0.843l16.035-2.984c0.4-0.073,0.729-0.47,0.729-0.878l0.002-16.919C153.064,58.074,152.736,57.68,152.336,57.604"/></svg></span>
+        <span class="pillar-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172.238 127" style="width:2rem;height:auto" fill="#0099B0"><path d="M152.336,57.604l-16.439-3.057c-0.4-0.075-0.838-0.451-0.973-0.837l-5.039-11.756c-0.188-0.363-0.152-0.933,0.08-1.271l9.578-13.96c0.229-0.336,0.184-0.847-0.105-1.136l-11.963-11.963c-0.289-0.289-0.799-0.336-1.135-0.105l-14.205,9.748c-0.336,0.231-0.912,0.272-1.277,0.092l-11.396-4.665c-0.387-0.128-0.764-0.561-0.84-0.962L95.457,0.729C95.383,0.328,94.988,0,94.58,0H77.66c-0.407,0-0.802,0.328-0.876,0.729L73.62,17.732c-0.076,0.401-0.452,0.834-0.84,0.962l-11.397,4.665c-0.366,0.18-0.942,0.139-1.277-0.092l-14.204-9.748c-0.337-0.231-0.848-0.184-1.136,0.105L32.802,25.587c-0.288,0.289-0.336,0.8-0.105,1.136l9.579,13.96c0.23,0.338,0.266,0.908,0.079,1.271l-5.04,11.756c-0.134,0.386-0.571,0.762-0.973,0.837l-16.438,3.057c-0.402,0.076-0.729,0.47-0.729,0.878l0.001,16.919c0,0.408,0.328,0.805,0.729,0.878l16.035,2.984c0.401,0.073,0.83,0.454,0.952,0.843l5.006,12.505c0.179,0.367,0.137,0.941-0.095,1.277l-9.108,13.273c-0.23,0.336-0.183,0.848,0.105,1.137l11.965,11.963c0.288,0.287,0.799,0.334,1.136,0.105l13.038-8.949c0.336-0.23,0.899-0.248,1.25-0.043l5.75,3.07c0.364,0.186,0.789,0.029,0.945-0.348L78.74,85.449c0.157-0.377,0-0.858-0.348-1.071l-1.439-0.881c-0.266-0.162-0.627-0.441-0.91-0.697c-5.191-3.324-8.635-9.139-8.635-15.761c0-10.334,8.378-18.711,18.711-18.711c10.333,0,18.71,8.377,18.71,18.711c0,6.622-3.443,12.437-8.635,15.761c-0.281,0.256-0.643,0.535-0.908,0.697l-1.439,0.881c-0.346,0.213-0.504,0.694-0.348,1.071l11.855,28.648c0.156,0.377,0.58,0.533,0.945,0.348l5.75-3.07c0.352-0.205,0.914-0.188,1.25,0.043l13.039,8.949c0.336,0.229,0.848,0.182,1.135-0.105l11.965-11.963c0.289-0.289,0.336-0.801,0.105-1.137l-9.109-13.273c-0.23-0.336-0.273-0.91-0.094-1.277l5.006-12.505c0.123-0.389,0.549-0.77,0.951-0.843l16.035-2.984c0.4-0.073,0.729-0.47,0.729-0.878l0.002-16.919C153.064,58.074,152.736,57.68,152.336,57.604"/></svg></span>
         <div class="pillar-text">
           <h3>Open Source Hardware</h3>
           <p>Boards, cases, mounts and stems are published under CERN-OHL-S 2.0, each product&rsquo;s files by the time it ships. Charm designs, build guides and photos are CC BY-SA 4.0, and the scripts that generate designs are MIT. Build it yourself, mod it, or give back to the community.</p>
@@ -990,7 +1032,7 @@
             <li><a href="https://oshwlab.com/skyfly200" target="_blank" rel="noopener">All Hyphi designs on OSHWLab</a></li>
           </ul>
           <figure class="pillar-talk" id="oshw-talk">
-            <button type="button" class="talk-frame" data-video="Rfu_MKgu2Ik" aria-label="Play Nathan Seidle's TEDxBoulder 2012 talk">
+            <button type="button" class="talk-frame" data-video="Rfu_MKgu2Ik" aria-label="Play the talk (loads YouTube): Nathan Seidle, TEDxBoulder 2012">
               <span class="talk-play" aria-hidden="true"></span>
               <span class="talk-hint">Play the talk (loads YouTube)</span>
             </button>
@@ -999,7 +1041,7 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="width:1.6rem;height:auto"><path fill="#4caf50" d="M24,5C13.5,5,5,13.6,5,24.1c0,8.2,5.1,15.1,12.3,17.9l4.2-11.5C18.8,29.5,17,27,17,24 c0-3.9,3.1-7,7-7s7,3.1,7,7c0,3-1.8,5.5-4.5,6.5L30.7,42C37.9,39.2,43,32.3,43,24.1C43,13.6,34.5,5,24,5z"/><path fill="#2e7d32" d="M17.9,43.3l-0.9-0.4C9.2,40,4,32.4,4,24.1C4,13,13,4,24,4c11,0,20,9,20,20.1 c0,8.3-5.2,15.9-12.9,18.8l-0.9,0.4l-4.8-13.3l0.9-0.4c2.3-0.9,3.8-3.1,3.8-5.6c0-3.3-2.7-6-6-6s-6,2.7-6,6c0,2.5,1.5,4.7,3.8,5.6 l0.9,0.4L17.9,43.3z M24,6C14.1,6,6,14.1,6,24.1c0,7.1,4.3,13.7,10.7,16.5l3.5-9.6C17.6,29.7,16,27,16,24c0-4.4,3.6-8,8-8 s8,3.6,8,8c0,3-1.6,5.7-4.2,7l3.5,9.6C37.7,37.8,42,31.3,42,24.1C42,14.1,33.9,6,24,6z"/></svg></span>
+        <span class="pillar-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="width:1.6rem;height:auto"><path fill="#4caf50" d="M24,5C13.5,5,5,13.6,5,24.1c0,8.2,5.1,15.1,12.3,17.9l4.2-11.5C18.8,29.5,17,27,17,24 c0-3.9,3.1-7,7-7s7,3.1,7,7c0,3-1.8,5.5-4.5,6.5L30.7,42C37.9,39.2,43,32.3,43,24.1C43,13.6,34.5,5,24,5z"/><path fill="#2e7d32" d="M17.9,43.3l-0.9-0.4C9.2,40,4,32.4,4,24.1C4,13,13,4,24,4c11,0,20,9,20,20.1 c0,8.3-5.2,15.9-12.9,18.8l-0.9,0.4l-4.8-13.3l0.9-0.4c2.3-0.9,3.8-3.1,3.8-5.6c0-3.3-2.7-6-6-6s-6,2.7-6,6c0,2.5,1.5,4.7,3.8,5.6 l0.9,0.4L17.9,43.3z M24,6C14.1,6,6,14.1,6,24.1c0,7.1,4.3,13.7,10.7,16.5l3.5-9.6C17.6,29.7,16,27,16,24c0-4.4,3.6-8,8-8 s8,3.6,8,8c0,3-1.6,5.7-4.2,7l3.5,9.6C37.7,37.8,42,31.3,42,24.1C42,14.1,33.9,6,24,6z"/></svg></span>
         <div class="pillar-text">
           <h3>Open Source Firmware</h3>
           <p>All code lives on GitHub under a permissive license. Audit it, fork it, or contribute to the community.</p>
@@ -1017,7 +1059,7 @@
         </div>
       </div>
       <div class="pillar-row">
-        <span class="pillar-icon">🦉</span>
+        <span class="pillar-icon" aria-hidden="true">🦉</span>
         <div class="pillar-text">
           <h3>Open Standards</h3>
           <p>Built on open protocols anyone can implement: <a href="https://kno.wled.ge" target="_blank" rel="noopener">WLED</a> for LED control and <a href="https://github.com/skyfly200/OWLS" target="_blank" rel="noopener">OWLS</a> for wireless sync. Hardware-agnostic, across any device or brand.</p>
@@ -1097,13 +1139,14 @@
       <input type="hidden" name="source" value="site" />
       <!-- Set from /?interest=<product>#signup, the "Get updates" link on product pages. -->
       <input type="hidden" name="interest" value="" />
+      <label class="signup-label" for="signup-email">Email</label>
       <div class="signup-field-group">
         <input type="email"
                name="email"
                id="signup-email"
                placeholder="your@email.com"
                autocomplete="email"
-               aria-label="Email"
+               aria-describedby="signup-status"
                required />
         <!-- real people should not fill this in - anti-bot honeypot -->
         <div style="position:absolute;left:-5000px" aria-hidden="true">
@@ -1118,11 +1161,12 @@
   </div>
   <p class="signup-note">Rare emails, not a feed. <a href="/unsubscribe/">Unsubscribe</a> any time, in one step.</p>
 </section>
+</main>
 
 <!-- FOOTER -->
 <footer>
   <div class="footer-brand">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164" style="width:28px;height:28px;flex-shrink:0;opacity:.7">
+    <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164" style="width:28px;height:28px;flex-shrink:0;opacity:.7">
       <defs>
         <radialGradient id="sGf" cx="38%" cy="35%" r="60%">
           <stop offset="0%" stop-color="#e080ff"/>
@@ -1180,15 +1224,16 @@
     <li><a href="https://instagram.com/hyphi.creations" target="_blank" aria-label="Instagram" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><circle cx="12" cy="12" r="5"/><circle cx="17.5" cy="6.5" r="1.5" fill="currentColor" stroke="none"/></svg></a></li>
     <li><a href="mailto:inquiry@hyphi.art" aria-label="Email" style="display:flex;align-items:center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="2,4 12,13 22,4"/></svg></a></li>
   </ul>
-  <span class="footer-copy">© 2025 Hyphi</span>
+  <span class="footer-copy">© 2026 Hyphi</span>
 </footer>
 
+<script src="products/motion.js"></script>
 <script src="products/badges.js"></script>
 <script>
   /* ── PARTICLE BG ── */
   const canvas = document.getElementById('bg');
   const ctx = canvas.getContext('2d');
-  let W, H, particles = [];
+  let W, H, frame, particles = [];
 
   const COLORS = ['#C060FF','#9040D0','#E080FF','#7B2FBE','#ff50c0'];
 
@@ -1248,16 +1293,21 @@
       if (p.life >= p.max) particles[i] = mkP();
     });
 
-    requestAnimationFrame(draw);
+    if (!HyphiMotion.off()) frame = requestAnimationFrame(draw);
   }
 
-  window.addEventListener('resize', resize);
-  init(); draw();
+  function restart() { cancelAnimationFrame(frame); draw(); }
+  window.addEventListener('resize', () => { resize(); restart(); });
+  document.addEventListener('hyphi:motion', restart);   // "Pause motion" in the footer
+  init();
+  // Someone who gets no motion sees one still frame, so start with the particles lit.
+  if (HyphiMotion.off()) particles.forEach(p => { p.life = 80; });
+  draw();
 
   /* ── SCROLL REVEAL ── */
   const observer = new IntersectionObserver(entries => {
     entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
-  }, { threshold: .12 });
+  }, { threshold: 0, rootMargin: '0px 0px -10% 0px' });   // a share of a tall block could never be on a small screen
 
   document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
 </script>
@@ -1269,14 +1319,19 @@
     const form = document.getElementById('signup-form');
     const out = document.getElementById('signup-status');
     if (!form) return;
+    const say = (text, bad = false) => {
+      out.textContent = text;
+      out.classList.toggle('is-error', bad);
+      if (bad) form.elements.email.setAttribute('aria-invalid', 'true'); else form.elements.email.removeAttribute('aria-invalid');
+    };
     form.elements.interest.value = new URLSearchParams(location.search).get('interest') || '';
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const email = form.elements.email;
-      if (!email.checkValidity()) { email.reportValidity(); return; }
+      if (!email.checkValidity()) { say('Please enter a valid email address.', true); email.focus(); return; }
       const button = form.querySelector('button');
       button.disabled = true;
-      out.textContent = '';
+      say('');
       try {
         const res = await fetch('/api/subscribe', {
           method: 'POST', headers: { 'content-type': 'application/json' },
@@ -1286,9 +1341,9 @@
         if (!res.ok) throw new Error(data.error);
         form.reset();
         window.HyphiTrack?.('newsletter_signup', { product: form.elements.interest.value || 'none' });
-        out.textContent = 'Almost there: check your inbox for a link to confirm.';
+        say('Almost there: check your inbox for a link to confirm.');
       } catch (err) {
-        out.textContent = err.message || 'Something went wrong. Please try again in a minute.';
+        say((!(err instanceof TypeError) && err.message) || 'Something went wrong. Please try again in a minute.', true);
       } finally {
         button.disabled = false;
       }
@@ -1301,11 +1356,12 @@
     btn.addEventListener('click', function () {
       var f = document.createElement('iframe');
       f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(btn.dataset.video) + '?autoplay=1';
-      f.title = btn.getAttribute('aria-label');
+      f.title = 'Nathan Seidle at TEDxBoulder 2012';
       f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
       f.allowFullscreen = true;
       f.loading = 'lazy';
       btn.replaceWith(f);
+      f.focus();
     });
   });
 </script>

@@ -101,7 +101,7 @@ export async function send(printer, data, file, name, { slots, anyColor, mqtt = 
   let timer;
   try {
     const taken = new Promise((done, fail) => {
-      timer = setTimeout(() => fail(new Error('The printer did not confirm the start. Look at its screen before you send again.')), wait);
+      timer = setTimeout(() => fail(Object.assign(new Error('The printer did not confirm the start. Look at its screen before you send again.'), { unsure: true })), wait);
       on((p) => {
         if (p.command === 'project_file' && /fail/i.test(p.result ?? '')) fail(new Error(`The printer refused to start: ${p.reason || p.result}.`));
         else if (BUSY.includes(p.gcode_state)) done(p.gcode_state);

@@ -61,7 +61,7 @@ export function packets(onPacket) {
 }
 
 /** MQTT 3.1.1, QoS 0 only. Resolves once subscribed to the printer's reports. */
-export async function mqtt(printer, onReport, { open = secure } = {}) {
+export async function mqtt(printer, onReport, { open = secure, onClose = () => {} } = {}) {
   const socket = await open(printer, { port: 8883, channel: 'mqtt' });
   let ready, broken, ping;
   const waiting = new Promise((done, fail) => { ready = done; broken = fail; });
@@ -80,7 +80,7 @@ export async function mqtt(printer, onReport, { open = secure } = {}) {
   });
   socket.on('data', (d) => { try { feed(d); } catch (e) { broken(e); socket.destroy(); } });
   socket.on('error', (e) => broken(e));
-  socket.on('close', () => { clearInterval(ping); broken(new Error('The printer closed the connection.')); });
+  socket.on('close', () => { clearInterval(ping); broken(new Error('The printer closed the connection.')); onClose(); });
   socket.write(packet(0x10, Buffer.concat([str('MQTT'), Buffer.from([4, 0xc2, 0, 60]), str(`hyphi-${process.pid}-${Date.now() % 1e6}`), str('bblp'), str(printer.code)])));
   try { await waiting; } catch (e) { clearTimeout(timer); socket.destroy(); throw e; }
   ping = setInterval(() => socket.write(packet(0xc0)), 30_000);

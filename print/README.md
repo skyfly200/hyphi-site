@@ -108,6 +108,33 @@ It works around these faults of the command line:
 
 Add `--json` for output that a program can read. For two colors, give `--slot` two times.
 
+### Plate queue
+
+The queue is on this PC. It does not use the shop queue or its database. The queue never starts a print. Each plate needs its own yes.
+
+| Command | Function |
+| --- | --- |
+| `hyphi-print queue add file.gcode.3mf --slot 1` | Adds a plate. Keeps a copy of the file. Add `--priority` to print it first |
+| `hyphi-print queue` | Shows the plates and their states |
+| `hyphi-print queue next` | Dry run of the next plate. Sends nothing |
+| `hyphi-print queue send --plate-clear` | Starts the next plate. The same rules as `send` apply |
+| `hyphi-print queue done 3` | Marks a plate as printed. `retry` puts it in the queue again. `remove` deletes it |
+
+The order is: priority plates, then plates for the plate surface of the last print, then the oldest. An agent gets a different code for each plate in the queue. One yes cannot start a second copy.
+
+A plate has one of these states: `waiting`, `printing`, `done`, `failed` or `unknown`. `unknown` means that the program cannot tell what occurred. Look at the printer, then use `done` or `retry`.
+
+### Notices
+
+Run `hyphi-print watch` and leave the window open. It gives a notice when a print finishes, fails, stops or pauses, and records the result in the queue. It connects again if the connection drops. `--once` stops it after one print.
+
+- On Windows, the notice is a Windows notification.
+- For a notice on your phone, give an `https` address in `setup`. The program posts one line to that address. [ntfy](https://ntfy.sh) is free. Anyone who knows the topic name can read it, so use a long random name. The line contains the plate name and the result.
+- Without an address, nothing goes to the internet.
+- Run `hyphi-print test-notice` to try the notices without a printer.
+
+LAN Only Mode stops the notices of the Bambu Handy app. `watch` replaces them only while the PC is on.
+
 ### Who can start a print
 
 - A person at the PC types `PRINT`.
@@ -164,3 +191,5 @@ Each job keeps the design, the sha256 of the design file, and the sha256 of the 
 - Smooth-plate settings on the holographic plate.
 - `check`, `send` and `status` against a real printer. The tests use a stand-in printer. The protocol comes from community notes ([OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI)) and two open-source clients, not from Bambu.
 - A comparison with the window on the textured plate.
+- `watch` and the queue against a real printer. In particular: that the printer reports the job name. If it does not, plates show as `unknown`.
+- The Windows notification and the phone notice.

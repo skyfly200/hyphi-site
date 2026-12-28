@@ -71,7 +71,7 @@ export function preflight(state, file, { slots, anyColor = false }) {
   return { problems, warnings };
 }
 
-export const printerName = (path) => `${path.replace(/^.*[\\/]/, '').replace(/\.gcode\.3mf$|\.3mf$/i, '').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'job'}.gcode.3mf`;
+export const printerName = (path) => `${path.replace(/^.*[\\/]/, '').replace(/\.gcode\.3mf$|\.3mf$|\.stl$/i, '').replace(/[^\w.-]+/g, '_').slice(0, 80) || 'job'}.gcode.3mf`;
 
 export function startCommand(name, file, slots) {
   const ams = !slots.includes('external');

@@ -56,6 +56,7 @@ test('slots, names and the start command', () => {
   assert.equal(parseSlot('external'), 'external');
   assert.throws(() => parseSlot('5'), /not a slot/);
   assert.equal(printerName('C:\\x\\Stem case, white.gcode.3mf'), 'Stem_case_white.gcode.3mf');
+  assert.equal(printerName('/a/part.stl'), 'part.gcode.3mf');
   const file = readSliced(sliced());
   const { print } = startCommand('a.gcode.3mf', file, [2]);
   assert.deepEqual([print.url, print.param, print.use_ams, print.ams_mapping], ['ftp:///a.gcode.3mf', 'Metadata/plate_1.gcode', true, [2]]);

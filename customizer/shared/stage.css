@@ -14,7 +14,7 @@ html, body.cz { height: 100%; overflow: hidden; }
 body.cz { overscroll-behavior: none; }
 
 /* nav floats over the stage */
-.cz nav { padding: 1rem 1.25rem; background: none; pointer-events: none; }
+.cz nav { padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
 .cz nav > * { pointer-events: auto; }
 .cz nav .cart-btn { margin-left: auto; min-height: 44px; }
 
@@ -45,7 +45,7 @@ body.cz { overscroll-behavior: none; }
 
 /* over the product: its name with the other products behind it, and the one or two things to do with the model */
 .cz-hero {
-  position: absolute; z-index: 22; top: 4.2rem; left: 1.25rem; right: 1.25rem; pointer-events: none;
+  position: absolute; z-index: 22; top: 4.6rem; left: 1.25rem; right: 1.25rem; pointer-events: none;
   display: flex; align-items: center; justify-content: space-between; gap: .5rem;
 }
 .cz-hero > * { pointer-events: auto; }
@@ -141,7 +141,7 @@ body.cz { overscroll-behavior: none; }
 /* phone: the bar runs along the bottom edge */
 @media (max-width: 720px) {
   .cz nav { padding: .6rem .75rem; }
-  .cz-hero { top: 3.5rem; left: 1rem; right: .75rem; }
+  .cz-hero { top: 3.8rem; left: 1rem; right: .75rem; }
   .cz-title button { font-size: 1.7rem; }
   #whole-view { width: 44px; padding: 0 !important; justify-content: center; }
   #whole-view span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -151,6 +151,11 @@ body.cz { overscroll-behavior: none; }
   }
   .cz-tabs button { padding: 0 .65rem; }
   .cz-tabs button[aria-selected="true"]::after { left: .65rem; right: .65rem; }
+}
+/* a phone on its side: one row on top, and the bar beside the product */
+@media (max-height: 520px) and (min-width: 600px) {
+  .cz-hero { top: .6rem; left: 9.5rem; right: 9rem; }
+  .cz-dock { left: auto; right: .5rem; bottom: .5rem; transform: none; width: 340px; border-width: 1px; border-radius: 18px; padding: .2rem .75rem .6rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cz-title svg { transition: none; }

@@ -299,7 +299,8 @@ export function createStage(o) {
   function freeRect() {
     const W = canvas.clientWidth, H = canvas.clientHeight;
     const y0 = Math.max($("hero").getBoundingClientRect().bottom, 0) + 4;
-    return { x0: 0, y0, x1: W, y1: Math.max(y0 + 120, Math.min(H, $("dock").getBoundingClientRect().top - 8)), W, H };
+    const bar = $("dock").getBoundingClientRect(), beside = bar.left > W * 0.4;     // on a phone on its side the bar is beside the product
+    return { x0: 0, y0, x1: beside ? bar.left : W, y1: beside ? H : Math.max(y0 + 120, Math.min(H, bar.top - 8)), W, H };
   }
   function applyViewOffset() {
     const r = freeRect();

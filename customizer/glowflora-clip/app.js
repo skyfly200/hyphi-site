@@ -43,9 +43,9 @@ const LIGHTS = [
   { id: "single", label: "Single-ended filament", color: 0xff9a3c, kind: "2200 K warm, steady",
     what: "A 25 mm flexible LED filament with both solder tabs at one end, so it can coil up from the stem with nothing to wire at its tip. It runs straight from the coin cell." },
   { id: "chase", label: "5 mm animated LED", color: 0xffc27a, kind: "Its LEDs light one after another", animated: true,
-    what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The colour and pattern drawn here are a guess." },
+    what: "A 5 mm through-hole LED with several small LEDs inside, wired in series, that light one after another by themselves. The color and pattern drawn here are a guess." },
   { id: "rgb", label: "5 mm colour-cycling LED", color: 0xff3030, kind: "Slowly cycles through colours", animated: true,
-    what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colours by itself. No firmware on the light." },
+    what: "A 5 mm through-hole RGB LED with a tiny chip inside that slowly fades through the colors by itself. No firmware on the light." },
   { id: "stamens", label: "Three glowing stamens", color: 0xffc98a, kind: "Three warm points, steady",
     what: "Three small LEDs, each in a droplet at the end of a thin, flexible tail, like the stamens of a lily. They run straight from the coin cell. The shape drawn here is a sketch." },
 ];
@@ -63,7 +63,7 @@ const lightLabel = () => label(choices("light", LIGHTS), state.light);
 const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
 
 const PART_INFO = {
-  flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each colour passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 70] },
+  flower: { name: "Flower", what: "A classic folded lily, 3D printed thin enough to fold and to glow. Each color passes a hinge crack test before it is sold. The petals are heat formed by hand.", explode: [0, 0, 70] },
   led: { name: "Light", what: LIGHTS[0].what, explode: [0, 0, 30] },
   calyx: { name: "Calyx", what: "For now, a second short piece of heat shrink that joins the stem to the base of the flower. Under it, hot glue covers the solder joints where the stem leads meet the light. A custom 3D printed calyx will replace it.", explode: [0, 0, 10] },
   stem: { name: "Stem heat shrink", what: "Black heat shrink over the stem core, from the case to the flower. Bend the stem to any pose and it stays there. It is bent about 90 degrees to ship, and you bend it back.", explode: [16, 0, 0] },
@@ -865,7 +865,7 @@ function applyGlow() {
   for (const [l, i] of baseLights) l.intensity = i * room;
   const L = lightOf();
   $("glow-colour").value = `#${new THREE.Color(L.color).getHexString()}`;
-  $("glow-reason").textContent = `Hyphi Stem has no firmware, so the light you fit sets the glow. ${L.label}: ${L.kind.charAt(0).toLowerCase() + L.kind.slice(1)}. A Hyphi Stem with colour control is in design.`;
+  $("glow-reason").textContent = `Hyphi Stem has no firmware, so the light you fit sets the glow. ${L.label}: ${L.kind.charAt(0).toLowerCase() + L.kind.slice(1)}. A Hyphi Stem with color control is in design.`;
   paintGlow();
 }
 
@@ -954,7 +954,7 @@ async function setupCart() {
     }
     $("add-cart").disabled = false;
     $("add-cart").textContent = catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart";
-    reason.textContent = "Your colour, finish, flower top and light go in the cart. You bend the stem yourself when it arrives.";
+    reason.textContent = "Your color, finish, flower top and light go in the cart. You bend the stem yourself when it arrives.";
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
       const max = catalogProduct.maxQty ?? 10;

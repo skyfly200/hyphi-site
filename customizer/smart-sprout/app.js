@@ -328,7 +328,7 @@ function syncColourInput() {
   const off = state.effect === "seed" || state.effect === "rainbow";
   $("colour").disabled = off;
   $("colour-reason").hidden = !off;
-  $("colour-reason").textContent = state.effect === "seed" ? "Seed colours come from your seed. Pick another effect to choose a colour." : "Rainbow uses every colour. Pick another effect to choose one.";
+  $("colour-reason").textContent = state.effect === "seed" ? "Seed colors come from your seed. Pick another effect to choose a color." : "Rainbow uses every color. Pick another effect to choose one.";
 }
 $("power").onchange = () => { state.power = $("power").checked; updateLights(performance.now()); };
 $("effect").onchange = () => { state.effect = $("effect").value; syncColourInput(); updateLights(performance.now()); };

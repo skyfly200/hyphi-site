@@ -143,14 +143,14 @@ body.cz { overscroll-behavior: none; }
 .cz-rows { display: flex; flex-direction: column; gap: 2px; }
 .cz-rows[hidden] { display: none; }
 .cz-rowbtn {
-  display: grid !important; grid-template-columns: 44px 1fr 20px; align-items: center; gap: .9rem; width: 100%;
+  display: grid !important; grid-template-columns: 44px minmax(0, 1fr) 20px; align-items: center; gap: .9rem; width: 100%;
   min-height: 72px !important; padding: .6rem .8rem !important; text-align: left; border: 0 !important;
   border-radius: 12px !important; background: transparent !important;
 }
 .cz-rowbtn:hover { background: var(--row-hover) !important; }
 .cz-rowbtn .cz-ico { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--row); color: var(--text); }
 .cz-rowbtn .cz-row-t { display: block; font-size: 1rem; font-weight: 500; color: var(--text); }
-.cz-rowbtn .cz-row-s { display: block; font-size: .82rem; color: var(--muted); margin-top: .1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cz-rowbtn .cz-row-s { display: block; font-size: .82rem; color: var(--muted); margin-top: .1rem; }
 .cz-rowbtn .cz-chev { color: #6c6e7a; }
 .cz-rowbtn .cz-chev svg { width: 20px; height: 20px; }
 

@@ -60,7 +60,7 @@ const PATTERN_NAMES = Object.fromEntries(PATTERNS);
 const BLOOM_FALLBACK = [["3", "3 blooms"], ["4", "4 blooms"], ["5", "5 blooms"]];
 const POT_FALLBACK = { black: ["Matte black", "#1b1b22"], terracotta: ["Terracotta", "#c4693f"] };
 const PAPERS = { white: ["Iridescent white", 0xf4f1ff], pink: ["Iridescent pink", 0xffc4e6], violet: ["Iridescent violet", 0xc9b6ff], gold: ["Iridescent gold", 0xffe2a8] };
-const EFFECTS = [["solid", "One colour"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"], ["music", "Music (simulated beat)"]];
+const EFFECTS = [["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"], ["music", "Music (simulated beat)"]];
 
 const PART_INFO = {
   blooms: { name: "Blooms", what: "Origami flowers folded from iridescent paper. LEDs at the base of each bloom light it from inside. This is the blooms light zone.", explode: [0, 0, 150] },
@@ -676,7 +676,7 @@ function syncZone(z) {
   const off = zs.effect === "rainbow";
   $(`${z}-colour`).disabled = off;
   $(`${z}-colour-reason`).hidden = !off;
-  $(`${z}-colour-reason`).textContent = off ? "Rainbow uses every colour. Pick another effect to choose one." : "";
+  $(`${z}-colour-reason`).textContent = off ? "Rainbow uses every color. Pick another effect to choose one." : "";
 }
 for (const z of ["f", "r"]) {
   const zs = state.zones[z];

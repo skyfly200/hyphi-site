@@ -118,3 +118,10 @@ test('a seeded piece added on the product page gets a seed the buyer can see', a
   assert.equal(p.saved('smart-sprout').current.settings.seed, line.design.seed);
   assert.ok(lines(p)[0].includes(`Seed: ${line.design.seed}`));
 });
+
+test('a choice that is not announced yet shows nowhere on the product page', async () => {
+  const p = await openPage(`products/${STEM}`);
+  await runShop();
+  assert.doesNotMatch(p.doc.querySelector('.buy').textContent, /morel/i);
+  assert.match(p.doc.querySelector('.buy').textContent, /Fairy light stamens/);
+});

@@ -20,12 +20,12 @@ test('both filaments are the same rubber strip: one tab on each end, or both tab
     p.set('light', id);
     const { body } = light(p), rubber = body.filter(m => m.material === strip), tabs = body.filter(m => m.material === metal);
     assert.deepEqual([rubber.length, tabs.length, body.length], [1, 2, 3], id);
-    const at = rubber[0].geometry.attributes.position, normal = rubber[0].geometry.attributes.normal, ring = 14, rows = at.count / ring, mid = [], v = new T.Vector3(), n = new T.Vector3();
+    const at = rubber[0].geometry.attributes.position, normal = rubber[0].geometry.attributes.normal, ring = 15, rows = at.count / ring, mid = [], v = new T.Vector3(), n = new T.Vector3();
     let wide = 0, long = 0, inward = 0;
     for (let i = 0; i < rows; i++) {
       const c = new T.Vector3();
-      for (let k = 0; k < ring; k++) c.add(v.fromBufferAttribute(at, i * ring + k));
-      mid.push(c.divideScalar(ring));
+      for (let k = 0; k < ring - 1; k++) c.add(v.fromBufferAttribute(at, i * ring + k));
+      mid.push(c.divideScalar(ring - 1));
       if (i) long += mid[i].distanceTo(mid[i - 1]);
       for (let k = 0; k < ring; k++) { v.fromBufferAttribute(at, i * ring + k).sub(c); wide = Math.max(wide, v.length()); if (i > 5 && i < rows - 6 && n.fromBufferAttribute(normal, i * ring + k).dot(v) <= 0) inward++; }
     }
@@ -103,7 +103,7 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   // taken apart, the light has no solder, glue or lead on it
   p.$('take-apart').click();
   await until(() => p.stage.parts.led.group.position.distanceTo(p.stage.parts.led.home) > 20, 'the light off', 15000);
-  p.stage.scene.onBeforeRender();
+  p.stage.scene.onBeforeRender(null, p.stage.scene, p.stage.camera);
   assert.equal(light(p).joints.visible, false);
 });
 
@@ -144,19 +144,44 @@ test('Details: five tags on the model, one line in the bar, and back to the same
   assert.equal(location.hash, link, 'the same design');
 });
 
-test('the light glows and is not a white patch: no lit part is near full white, and it is all off with the switch', async () => {
-  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
+test('the light shines up and out of the flower, its petals block it, and the glare depends on where you look from', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { scene } = p.stage;
+  await ready(p);
+  const petals = [], flower = p.stage.parts.flower.group;
+  flower.traverse(m => { if (m.isMesh) petals.push(m); });
+  assert.ok(petals.length > 8 && petals.every(m => m.castShadow && m.receiveShadow));
+  const power = p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the light/.test(b.textContent));
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
-    const { group } = light(p), lamp = group.children.find(o => o.isPointLight), halos = [];
-    group.traverse(o => { if (o.isSprite) halos.push(o.material.color.r); });
-    // what the lamp puts on something 3 mm away, the closest anything gets: under the key light of the room
-    assert.ok(lamp.intensity / 3 ** lamp.decay < 2.2, `${id}: the lamp`);
-    assert.ok(Math.max(...halos) <= 0.12, `${id}: the glow in the air`);
-    assert.ok(p.stage.parts.flower.group.children[0].children[0].material.emissive.r < 0.15, `${id}: the petals`);
+    const { group } = light(p), lamps = [], at = new T.Vector3(), to = new T.Vector3(), up = new T.Vector3();
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => { if (o.isPointLight || o.isSpotLight) lamps.push(o); });
+    assert.equal(lamps.length, 1, 'one light, and none that shines all round through the walls');
+    const [lamp] = lamps;
+    assert.ok(lamp.isSpotLight && lamp.castShadow && lamp.intensity > 0);
+    lamp.target.getWorldPosition(to).sub(lamp.getWorldPosition(at)).normalize();
+    up.set(0, 0, 1).transformDirection(group.matrixWorld);
+    assert.ok(to.dot(up) > 0.999 && lamp.angle < Math.PI / 2, `${id}: up along the light, nothing behind it`);
+    // the glare, from the side and straight down
+    const glare = (dir) => {
+      const cam = new T.PerspectiveCamera(30, 1, 1, 4000), out = [];
+      cam.position.copy(at).addScaledVector(dir, 150); cam.lookAt(at); cam.updateMatrixWorld(true);
+      scene.onBeforeRender(null, scene, cam);
+      group.traverse(o => { if (o.isSprite) out.push(o); });
+      const on = out.filter(o => o.material.color.r + o.material.color.g + o.material.color.b > 0);
+      return { size: Math.max(...on.map(o => o.scale.x)), sum: on[0].material.color.r + on[0].material.color.g + on[0].material.color.b };
+    };
+    const side = glare(new T.Vector3(1, 0, 0).cross(up).normalize()), down = glare(up);
+    assert.ok(side.size <= 9.01, `${id}: from the side it stays inside the petals`);
+    assert.ok(down.size > 1.5 * side.size && down.sum > 1.1 * side.sum, `${id}: it only dazzles from straight above`);
   }
-  p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the light off/.test(b.textContent)).click();
+  // the petals let a little of it through, near the light
+  const through = petals[0].material.userData.through;
+  assert.ok(through.uLedColor.value.r > 0 && through.uReach.value < 15);
+  power.click();
   const { group } = light(p);
-  assert.equal(group.children.find(o => o.isPointLight).intensity, 0);
+  assert.equal(group.children.find(o => o.isSpotLight).intensity, 0);
+  assert.equal(through.uLedColor.value.getHex(), 0);
+  scene.onBeforeRender(null, scene, p.stage.camera);
   group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
 });

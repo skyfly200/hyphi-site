@@ -55,7 +55,7 @@ export function randomSeed() {
 const plusPrice = (cents) => `+$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
 /** Catalog choices as entries for fillSelect: what each one adds to the price, if it can be picked here, and its color.
  * A choice with "preview" is not sold yet, but the model can show it. */
-export const choiceEntries = (choices) => choices.map((c) => [c.id, `${c.label}${c.delta ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
+export const choiceEntries = (choices) => choices.filter((c) => !c.hidden).map((c) => [c.id, `${c.label}${c.delta ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
 /** The price in cents of a product with these options picked. */
 export const priceOf = (product, picked) => (product.options ?? []).reduce((sum, o) => sum + (o.choices.find((c) => c.id === picked[o.id])?.delta ?? 0), product.price);
 
@@ -185,7 +185,7 @@ function createRenderer(canvas) {
     return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
     const none = () => {};
-    return { missing: true, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
+    return { missing: true, shadowMap: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
   }
 }
 
@@ -194,6 +194,7 @@ function createRenderer(canvas) {
  * @param {object} o
  * @param {Record<string, {explode?: number[]}>} o.partInfo   parts
  * @param {object} o.state          page state; the stage reads explode
+ * @param {boolean} [o.shadows]   the page has a light whose shadows matter
  * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
  * @param {number} [o.yaw]          turn of the whole product about z, in radians
  * @param {THREE.Vector3} o.cameraStart
@@ -215,6 +216,7 @@ export function createStage(o) {
   renderer.autoClear = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
+  if (o.shadows) renderer.shadowMap.enabled = true;       // only a light with castShadow makes them
   const scene = new THREE.Scene();
   if (!renderer.missing) scene.environment = studioEnvironment(renderer);
   // the graphics driver can drop the picture (a sleeping laptop): three.js sets itself up again, the baked light does not

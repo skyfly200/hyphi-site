@@ -11,7 +11,7 @@ test('every choice in the catalog can be picked, saved, found again and shared',
   const open = structuredClone(catalog);
   for (const p of open.products) {
     p.status = 'available';
-    for (const o of p.options) for (const c of o.choices) delete c.soon;
+    for (const o of p.options) for (const c of o.choices) { delete c.soon; delete c.hidden; }
   }
   // and a choice newer than the lists in the pages
   const options = (slug, id) => open.products.find(p => p.slug === slug).options.find(o => o.id === id).choices;

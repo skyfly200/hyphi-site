@@ -224,3 +224,19 @@ Asked for by Skyler after a look at the preview.
 - **Loader:** all three customizers show the Hyphi loader from the brand page until the first picture is ready, or for 8 seconds at most. The options stay hidden until then. With reduced motion the mark is still.
 
 To test by hand: open each customizer on a phone. Look at the first second, then at each light in the flower and taken apart.
+
+## Light that behaves like an LED (Dec 28, 12:10 AM)
+
+Asked for by Skyler. This replaces the light part of the section above. The shape of the single-ended filament is approved: do not change it.
+
+- **Direction:** one light shines up and out of the flower, strongest along its axis. It lights nothing below or behind it. Before, a light in all directions went through the petals and lit the stem and the case.
+- **Blocked:** the petals cast shadows. A quarter of the light goes through a petal, because the petals are thin.
+- **Glow in the petals:** the plastic near the light glows a little in the color of the light and the flower. It fades toward the tips.
+- **Bright point:** the LED itself is small and very bright. The glare round it is small from the side and stays inside the flower. It is large only when you look straight down into the light. The filaments and the fairy lights have less glare than the 5 mm LED.
+- **Room:** the light in the room is a little lower, so the glow shows.
+- **How it was checked:** in a software picture with the same light, shadow and tone settings, from the side, from above, straight down and taken apart. It is not the real picture.
+- **Printed morel:** it has `"hidden": true` in the catalog, so no page shows it. Skyler does not want to promote it yet.
+
+The numbers are in `LAMP`, `aimGlow` and `paintGlow` in `customizer/glowflora-clip/app.js`.
+
+To test by hand on a phone: look at each light from the side, from above and straight down. Bend the stem, take it apart, and see if the movement stays smooth. The shadows are new work for the phone.

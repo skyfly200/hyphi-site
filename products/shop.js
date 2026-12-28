@@ -264,7 +264,8 @@
     const summary = el('p', { class: 'buy-summary' });
     let preview;
 
-    const optionRows = (product.options ?? []).map(o => {
+    // a hidden choice is not announced yet, and an option with one choice left has nothing to pick
+    const optionRows = (product.options ?? []).map(o => ({ ...o, choices: o.choices.filter(c => !c.hidden) })).filter(o => o.choices.length > 1).map(o => {
       const legend = el('legend', {}, o.label, ' ', el('span', { class: 'buy-chosen' }));
       const row = el('div', { class: `choices choices-${o.type || 'choice'}` });
       o.choices.forEach(c => {
@@ -330,8 +331,10 @@
       summary.textContent = [r.description, ...receiptParts(product.slug, designs?.current(product.slug)?.settings)].filter(Boolean).join(' · ');
       for (const o of product.options ?? []) {
         const c = o.choices.find(x => x.id === state[o.id]);
-        box.querySelector(`#opt-${o.id}-${c.id}`).checked = true;
-        box.querySelector(`input[name="${o.id}"]`).closest('fieldset').querySelector('.buy-chosen')
+        const input = box.querySelector(`#opt-${o.id}-${c.id}`);
+        if (!input) continue;                              // an option that is not shown
+        input.checked = true;
+        input.closest('fieldset').querySelector('.buy-chosen')
           .textContent = c.meta ? `${c.label} · ${c.meta}` : c.label;
       }
       if (preview) {

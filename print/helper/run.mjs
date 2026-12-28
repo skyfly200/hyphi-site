@@ -23,7 +23,7 @@ const IDLE_MINUTES = 15;
 const WIN = process.platform === 'win32';
 export const configPath = () => process.env.HYPHI_PRINT_CONFIG
   ?? join(WIN ? process.env.APPDATA ?? homedir() : join(homedir(), '.config'), 'Hyphi', 'print-helper.json');
-const STUDIO = WIN ? 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe'
+export const STUDIO = WIN ? 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe'
   : process.platform === 'darwin' ? '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio' : 'bambu-studio';
 
 /** What the shop knows about a job -> a file name that says which plate and roll it needs. */

@@ -47,7 +47,7 @@ export function findFile(root, { name, sha256: want }) {
 }
 
 /** Runs the slicer. Resolves with what result.json says. */
-function run(studio, args, cwd, { timeout, settle }) {
+export function run(studio, args, cwd, { timeout, settle }) {
   return new Promise((done, fail) => {
     const child = spawn(studio, args, { cwd, stdio: 'ignore', windowsHide: true });
     const result = join(cwd, 'result.json');

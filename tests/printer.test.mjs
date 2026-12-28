@@ -1,0 +1,173 @@
+// The printer side: the checks before a start, the two local channels against a
+// stand-in printer, and the one command. Nothing here talks to a real printer.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import net from 'node:net';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { makeEntry, writeZip } from '../print/helper/zip.mjs';
+import { compareSliced, readSliced } from '../print/helper/sliced.mjs';
+import { parseSlot, preflight, printerName, send, startCommand } from '../print/helper/printer.mjs';
+import { checkCert, mqtt, packet, packets, upload } from '../print/helper/lan.mjs';
+import { confirmCode, main, sliceSpec } from '../print/helper/hyphi-print.mjs';
+
+const temp = mkdtempSync(join(tmpdir(), 'hyphi-printer-'));
+const servers = [];
+after(() => { rmSync(temp, { recursive: true, force: true }); servers.forEach(s => s.close()); });
+const listen = (onSocket) => new Promise((done) => { const s = net.createServer(onSocket); servers.push(s); s.listen(0, '127.0.0.1', () => done(s.address().port)); });
+
+function sliced({ seconds = 937, grams = 2.47, layer = '0.2', colors = ['#F4EFE6'], model = 'N1' } = {}) {
+  const gcode = `; BambuStudio 02.09.02.62\n; total layer number: 41\n; CONFIG_BLOCK_START\n; printer_settings_id = Bambu Lab A1 mini 0.4 nozzle\n; nozzle_diameter = 0.4\n; curr_bed_type = Textured PEI Plate\n; layer_height = ${layer}\n; CONFIG_BLOCK_END\nG1 X10 Y10 E1\n`;
+  const info = `<config><plate><metadata key="printer_model_id" value="${model}"/><metadata key="prediction" value="${seconds}"/><metadata key="weight" value="${grams}"/><metadata key="outside" value="false"/>${colors.map((c, i) => `<filament id="${i + 1}" type="PLA" color="${c}" used_g="${grams}"/>`).join('')}</plate></config>`;
+  return writeZip(new Map([
+    ['Metadata/slice_info.config', makeEntry('Metadata/slice_info.config', info)],
+    ['Metadata/plate_1.gcode', makeEntry('Metadata/plate_1.gcode', gcode)],
+    ['Metadata/plate_1.gcode.md5', makeEntry('Metadata/plate_1.gcode.md5', createHash('md5').update(gcode).digest('hex'))],
+  ]));
+}
+const idle = (more = {}) => ({ command: 'push_status', gcode_state: 'IDLE', print_error: 0, nozzle_diameter: '0.4', sdcard: true, hms: [],
+  ams: { ams: [{ id: '0', tray: [{ id: '0', tray_type: 'PLA', tray_color: 'FFFFFFFF', remain: 80, tray_weight: '1000' }, { id: '1' }] }] }, ...more });
+const printer = { ip: '127.0.0.1', serial: '030SERIAL', code: '12345678', pins: {} };
+const open = async (p, { port, socket }) => socket ?? new Promise((done, fail) => { const s = net.connect(servers.ports[port] ?? port, p.ip, () => done(s)); s.once('error', fail); });
+servers.ports = {};
+
+test('a good job passes the checks, and each thing that would spoil it stops it', () => {
+  const file = readSliced(sliced());
+  assert.equal(file.seconds, 937);
+  assert.deepEqual(preflight(idle(), file, { slots: [0] }).problems, []);
+  const says = (state, re, options = { slots: [0] }, f = file) => assert.match(preflight(state, f, options).problems.join(' '), re);
+  says(idle({ gcode_state: 'RUNNING' }), /busy/);
+  says(idle({ gcode_state: 'ODD' }), /does not know/);
+  says(idle({ print_error: 5 }), /error/);
+  says(idle({ nozzle_diameter: '0.2' }), /nozzle/);
+  says(idle({ sdcard: false }), /SD card/);
+  says(idle(), /no filament in AMS slot 2/, { slots: [1] });
+  says(idle(), /one --slot for each/i, { slots: [0, 1] });
+  says(idle(), /sliced for #1B1B22/, { slots: [0] }, readSliced(sliced({ colors: ['#1B1B22'] })));
+  assert.deepEqual(preflight(idle(), readSliced(sliced({ colors: ['#1B1B22'] })), { slots: [0], anyColor: true }).problems, []);
+  says(idle(), /not the A1 Mini/, { slots: [0] }, readSliced(sliced({ model: 'C11' })));
+  says(idle(), /g left/, { slots: [0] }, readSliced(sliced({ grams: 900 })));
+});
+
+test('slots, names and the start command', () => {
+  assert.equal(parseSlot('1'), 0);
+  assert.equal(parseSlot('external'), 'external');
+  assert.throws(() => parseSlot('5'), /not a slot/);
+  assert.equal(printerName('C:\\x\\Stem case, white.gcode.3mf'), 'Stem_case_white.gcode.3mf');
+  const file = readSliced(sliced());
+  const { print } = startCommand('a.gcode.3mf', file, [2]);
+  assert.deepEqual([print.url, print.param, print.use_ams, print.ams_mapping], ['ftp:///a.gcode.3mf', 'Metadata/plate_1.gcode', true, [2]]);
+  assert.equal(startCommand('a.gcode.3mf', file, ['external']).print.use_ams, false);
+});
+
+test('compare says where the command line differs from the window', () => {
+  assert.equal(compareSliced(readSliced(sliced()), readSliced(sliced({ seconds: 945 }))).match, true);
+  const r = compareSliced(readSliced(sliced()), readSliced(sliced({ seconds: 1400, layer: '0.16' })));
+  assert.equal(r.match, false);
+  assert.deepEqual(r.settings, [{ key: 'layer_height', reference: '0.2', ours: '0.16' }]);
+});
+
+test('the certificate must carry the serial number and must not change', () => {
+  const pins = {}, cert = (CN, fingerprint256) => ({ subject: { CN }, fingerprint256 });
+  checkCert(cert('030SERIAL', 'AA'), { serial: '030SERIAL', pins, channel: 'mqtt' });
+  assert.throws(() => checkCert(cert('OTHER', 'AA'), { serial: '030SERIAL', pins, channel: 'mqtt' }), /not your printer/);
+  assert.throws(() => checkCert(cert('030SERIAL', 'BB'), { serial: '030SERIAL', pins, channel: 'mqtt' }), /changed/);
+});
+
+test('long MQTT messages survive being cut into pieces', () => {
+  const got = [], feed = packets((type, body) => got.push([type, body.length]));
+  const bytes = Buffer.concat([packet(0x30, Buffer.alloc(20000)), packet(0xd0)]);
+  for (let i = 0; i < bytes.length; i += 7) feed(bytes.subarray(i, i + 7));
+  assert.deepEqual(got, [[0x30, 20000], [0xd0, 0]]);
+});
+
+/** A stand-in printer: MQTT and FTP on this computer, without TLS. */
+async function standIn({ state = idle(), code = printer.code, refuse } = {}) {
+  const log = { files: {}, commands: [] };
+  const topic = Buffer.from(`device/${printer.serial}/report`);
+  const report = (s, print) => s.write(packet(0x30, Buffer.concat([Buffer.from([0, topic.length]), topic, Buffer.from(JSON.stringify({ print }))])));
+  servers.ports[8883] = await listen((s) => s.on('data', packets((type, body) => {
+    if (type >> 4 === 1) s.write(packet(0x20, Buffer.from([0, body.includes(code) ? 0 : 5])));
+    else if (type >> 4 === 8) s.write(packet(0x90, Buffer.from([0, 1, 0])));
+    else if (type >> 4 === 3) {
+      const m = JSON.parse(body.subarray(2 + body.readUInt16BE(0)).toString());
+      if (m.pushing) return report(s, state);
+      log.commands.push(m.print);
+      if (refuse) report(s, { command: 'project_file', result: 'fail', reason: refuse });
+      else report(s, { command: 'push_status', gcode_state: 'PREPARE' });
+    }
+  })));
+  let waiting;
+  const data = await listen((s) => { const parts = []; s.on('data', d => parts.push(d)); s.on('end', () => waiting(Buffer.concat(parts))); });
+  servers.ports[990] = await listen((s) => {
+    const say = (line) => s.write(`${line}\r\n`);
+    say('220 ready');
+    s.on('data', (d) => {
+      for (const line of d.toString().split('\r\n').filter(Boolean)) {
+        const [verb, arg] = line.split(' ');
+        if (verb === 'USER') say('331 code?');
+        else if (verb === 'PASS') say(arg === code ? '230 in' : '530 no');
+        else if (verb === 'PASV') say(`227 Entering Passive Mode (10,9,9,9,${data >> 8},${data & 255})`);
+        else if (verb === 'STOR') { waiting = (buf) => { log.files[arg] = buf; say('226 done'); }; say('150 go'); }
+        else if (verb === 'SIZE') say(`213 ${log.files[arg].length}`);
+        else say('200 ok');
+      }
+    });
+  });
+  return log;
+}
+const lan = { mqtt: (p, on) => mqtt(p, on, { open }), upload: (p, n, d) => upload(p, n, d, { open }) };
+
+test('a send uploads the whole file, then starts that file', async () => {
+  const log = await standIn(), data = sliced(), file = readSliced(data);
+  assert.equal(await send(printer, data, file, 'job.gcode.3mf', { slots: [0], ...lan }), 'PREPARE');
+  assert.deepEqual(log.files['job.gcode.3mf'], data);
+  assert.equal(log.commands.length, 1);
+  assert.equal(log.commands[0].url, 'ftp:///job.gcode.3mf');
+});
+
+test('a busy printer gets no file, and a wrong code or a refusal is said', async () => {
+  const data = sliced(), file = readSliced(data);
+  const busy = await standIn({ state: idle({ gcode_state: 'RUNNING' }) });
+  await assert.rejects(send(printer, data, file, 'job.gcode.3mf', { slots: [0], ...lan }), /busy/);
+  assert.deepEqual([busy.files, busy.commands], [{}, []]);
+  await standIn({ code: 'different' });
+  await assert.rejects(send(printer, data, file, 'job.gcode.3mf', { slots: [0], ...lan }), /access code/);
+  await standIn({ refuse: 'bad plate' });
+  await assert.rejects(send(printer, data, file, 'job.gcode.3mf', { slots: [0], ...lan }), /refused to start: bad plate/);
+});
+
+test('the command sends nothing without a clear plate and a yes', async () => {
+  const config = join(temp, 'printer.json'), path = join(temp, 'job.gcode.3mf'), data = sliced();
+  process.env.HYPHI_PRINTER_CONFIG = config;
+  writeFileSync(path, data);
+  writeFileSync(config, JSON.stringify(printer));
+  let sends = 0, lines = [];
+  const run = (args, deps = {}) => main(args, { say: (l) => lines.push(l), deps: { send: async () => { sends++; return 'PREPARE'; }, tty: false, ...deps } });
+  const argv = ['send', path, '--slot', '1'];
+  await assert.rejects(run(argv), /plate/i);
+  await assert.rejects(run([...argv, '--plate-clear']), /person must start/);
+  await assert.rejects(run([...argv, '--plate-clear', '--confirm', confirmCode(data, [0])]), /person must start/);
+  await assert.rejects(run([...argv, '--plate-clear'], { tty: true, ask: async () => 'yes' }), /Not sent/);
+  assert.equal(sends, 0);
+  assert.equal(await run([...argv, '--plate-clear'], { tty: true, ask: async () => 'PRINT' }), 0);
+  writeFileSync(config, JSON.stringify({ ...printer, agentSend: true }));
+  await assert.rejects(run([...argv, '--plate-clear', '--confirm', confirmCode(data, [1])]), /confirm/);
+  assert.equal(await run([...argv, '--plate-clear', '--confirm', confirmCode(data, [0])]), 0);
+  assert.equal(sends, 2);
+  lines = [];
+  assert.equal(await run(['check', path, '--slot', '1', '--offline', '--json']), 0);
+  assert.equal(JSON.parse(lines[0]).sent, false);
+  delete process.env.HYPHI_PRINTER_CONFIG;
+});
+
+test('a slice request uses the A1 Mini presets and refuses what it does not know', () => {
+  const stl = join(temp, 'part.stl');
+  writeFileSync(stl, 'x');
+  const spec = sliceSpec(stl, { color: 'black', plate: 'smooth' });
+  assert.deepEqual([spec.machine, spec.bedType, spec.hex, spec.arrange], ['Bambu Lab A1 mini 0.4 nozzle', 'High Temp Plate', '#1B1B22', true]);
+  assert.throws(() => sliceSpec(stl, { color: 'beige' }), /no color/);
+  assert.throws(() => sliceSpec(stl, { plate: 'glass' }), /no plate/);
+});

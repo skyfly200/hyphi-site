@@ -7,7 +7,8 @@ A paid order becomes print jobs. A small helper on the PC slices them for the A1
 | `recipes.mjs` | Printers, plates, colors, and what each product needs printed |
 | `plan.mjs` | The rules: which jobs an order makes, why a job waits, what each button does |
 | `batch.mjs` | The rules for work across orders: what to print, make and pack together, and in which order |
-| `helper/` | The program for the PC. No packages to install |
+| `helper/` | The programs for the PC. No packages to install |
+| `helper/hyphi-print.mjs` | One command to slice, check and send any model. See **Print without clicks** |
 | `../admin/print.js`, `../admin/work.js` | The Print tab and the Work tab in `/admin/` |
 | `../netlify/functions/lib/print.mjs` | The queue in Neon (tables: `db/migrations/010_print_queue.sql`, `011_print_plates_work.sql`) |
 | `../netlify/functions/lib/work.mjs` | The facts for the Work tab, finished steps and times |
@@ -92,6 +93,54 @@ It works around these faults of the command line:
 - It ignores parent presets. The helper gives it complete presets.
 - On Windows it sometimes does not stop after it writes the result ([BambuStudio issue 12692](https://github.com/bambulab/BambuStudio/issues/12692)). The helper goes on when the result is complete.
 
+## Print without clicks
+
+`helper/hyphi-print.cmd` is one command for every agent. It does not use the shop or its database.
+
+| Command | Function |
+| --- | --- |
+| `hyphi-print setup` | Saves the printer address and access code on this PC |
+| `hyphi-print slice model.stl --color black --plate textured` | Makes a checked `.gcode.3mf`. Shows time and weight |
+| `hyphi-print check file.gcode.3mf --slot 1` | Dry run. Reads the printer and shows what stops the print. Sends nothing |
+| `hyphi-print send file.gcode.3mf --slot 1 --plate-clear` | Checks, uploads, checks again and starts |
+| `hyphi-print status` | Shows the printer state and the loaded filament |
+| `hyphi-print match project.3mf window.gcode.3mf` | Compares the command line with the Bambu Studio window |
+
+Add `--json` for output that a program can read. For two colors, give `--slot` two times.
+
+### Who can start a print
+
+- A person at the PC types `PRINT`.
+- An agent can start a print only if you permit it in `setup`. It then needs the code that `check` shows. The code is correct for one file and one set of slots.
+- The code prevents an accident. It does not prevent an agent that ignores its instructions, because the agent can read the code.
+- The printer cannot report the plate type, or tell if the plate is clear. A person must look. Then add `--plate-clear`.
+
+### Set up the printer
+
+`check`, `send` and `status` need **LAN Only Mode** and **Developer Mode** on the printer.
+
+These modes disconnect the printer from Bambu's cloud. The Bambu Handy app and remote printing stop. Other agents can no longer send through the cloud. Bambu does not give support for Developer Mode. Protect your home network ([Bambu Lab](https://blog.bambulab.com/updates-and-third-party-integration-with-bambu-connect/)).
+
+1. Update the printer firmware first, while the printer is on the cloud.
+2. On the printer: **Settings**. Turn on **LAN Only Mode**, then **Developer Mode**.
+3. In your router, reserve the IP address of the printer.
+4. Put an SD card in the printer.
+5. On the PC, run `hyphi-print setup`. Do not put the access code in a chat or in Drive.
+
+The settings are in `%APPDATA%\Hyphi\printer.json`. The program keeps the fingerprint of the printer's certificate. If the certificate changes, the program stops before it sends the access code.
+
+To go back, turn off LAN Only Mode and sign the printer in to your account again.
+
+### Make sure that the command line matches the window
+
+Do this one time on the PC. It needs no printer.
+
+1. In Bambu Studio, open a project (`.3mf`) and slice it.
+2. Use **Export plate sliced file**.
+3. Run `hyphi-print match "project.3mf" "exported.gcode.3mf"`.
+
+`MATCH` means that time and weight are within 2%, and that layers, printer, nozzle and plate are the same. The program also lists each setting that differs.
+
 ## Records for the PhysNFT twin
 
 Each job keeps the design, the sha256 of the design file, and the sha256 of the sliced file. These are the facts for `relic.designFiles` in the manifest of a piece. The queue does not write a manifest.
@@ -101,3 +150,5 @@ Each job keeps the design, the sha256 of the design file, and the sha256 of the 
 - The helper on Windows.
 - A print from a file that the helper made, also in two colors and with a full plate.
 - Smooth-plate settings on the holographic plate.
+- `check`, `send` and `status` against a real printer. The tests use a stand-in printer. The protocol comes from community notes ([OpenBambuAPI](https://github.com/Doridian/OpenBambuAPI)) and two open-source clients, not from Bambu.
+- `match` with a file from the Bambu Studio window.

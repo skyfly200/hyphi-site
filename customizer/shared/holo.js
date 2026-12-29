@@ -44,7 +44,7 @@ vec4 holoPiece(vec2 mm, vec2 cell, float tilt, float salt) {
   } else {                                                 // a star: four long points and four short; the small ones are dots and six-point stars
     float size = min(cell.x, cell.y) * (0.27 + 0.2 * r.z * r.z), a = atan(p.y, p.x) + r.w * 6.283, d = length(p);
     float points = cell.x > 4.0 ? 4.0 : 6.0, k = abs(fract(a * points / 6.28319) - 0.5) * 2.0, m = abs(fract(a * points / 6.28319 + 0.5) - 0.5) * 2.0;
-    float long1 = 0.34 / (0.34 + 2.4 * (1.0 - k)), short1 = 0.62 * 0.4 / (0.4 + 2.0 * (1.0 - m));
+    float long1 = 0.5 / (0.5 + 1.7 * (1.0 - k)), short1 = 0.66 * 0.5 / (0.5 + 1.5 * (1.0 - m));
     float reach = cell.x > 4.0 ? max(long1, short1) : q.y < 0.5 ? 0.62 : 0.5 + 0.5 * k;
     in1 = smoothstep(edge, -edge, d - size * reach);
     groove = floor(q.x * 3.0) * 1.05 + (q.w - 0.5) * 0.5;
@@ -102,7 +102,7 @@ vec4 holoSheen(vec3 n, vec3 toEye, vec3 along, vec3 across, vec2 mm) {
     float facing = smoothstep(0.0, 0.3, dot(n, l));
     if (uHoloDesign > 1) {
       vec2 miss = vec2(dot(h, along), dot(h, across)) / max(dot(h, n), 0.2) - slope;
-      float m = length(miss), line = uHoloDesign == 2 ? exp(-pow((m - 0.09) / 0.016, 2.0)) + 0.1 * smoothstep(0.11, 0.04, m)
+      float m = length(miss), line = uHoloDesign == 2 ? 0.7 * exp(-pow((m - 0.09) / 0.016, 2.0)) + 0.06 * smoothstep(0.11, 0.04, m)
         : 0.36 * exp(-pow(miss.x / 0.06, 2.0) - pow(miss.y / 0.45, 2.0));
       sum += vec4(0.93, 0.96, 1.0, 0.5) * line * facing;
     } else {

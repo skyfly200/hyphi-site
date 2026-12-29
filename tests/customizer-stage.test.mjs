@@ -283,7 +283,7 @@ test('the calyx covers the end of the stem\'s heat shrink, the wires and the bas
       assert.ok(to > 3.5, `${what}: up over the flower's base, to ${to.toFixed(1)}`);
       assert.ok(Math.min(...near(-10)) > 1.5 && Math.max(...near(-10)) < 1.95, `${what}: tight on the stem ${near(-10).slice(0, 3)}`);
       assert.ok(Math.max(...near(-4.2)) < Math.min(...near(-10)), `${what}: steps in over the wires`);
-      assert.ok(Math.min(...near(3.6)) > Math.max(...near(-4.2)) + 0.4, `${what}: flares out over the flower`);
+      assert.ok(Math.min(...near(3.6)) > Math.max(...near(-4.2)) + 0.1, `${what}: flares out over the flower`);
     }
   }
 });

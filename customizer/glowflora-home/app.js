@@ -6,6 +6,7 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
+import { lilyGeometry } from "../shared/lily.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
@@ -339,55 +340,16 @@ const growPattern = latestOnly(async (fresh) => {
 // ---------------------------------------------------------------- stems and stand-in blooms
 const bloomLights = [];
 const bloomSprites = [];
-function petalGeometry(len, width, lift, curl, fold) {
-  // a tepal: rises from the centre, curves out and back at the tip, with a centre crease like folded paper
-  const U = 22, V = 9;
-  const pos = [];
-  let x = 0, z = 0;
-  const path = [];
-  for (let i = 0; i <= U; i++) {
-    const u = i / U;
-    const ang = lift + curl * u * u;            // angle from straight up
-    path.push([x, z, ang]);
-    x += (len / U) * Math.sin(ang);
-    z += (len / U) * Math.cos(ang);
-  }
-  for (let i = 0; i <= U; i++) {
-    const u = i / U;
-    const [px, pz, ang] = path[i];
-    const w = width * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.08)), 0.75) * (1 - 0.35 * u) + 0.4;
-    const nx = Math.cos(ang), nz = -Math.sin(ang);   // normal of the centre line in the x-z plane
-    for (let j = 0; j <= V; j++) {
-      const v = (j / V) * 2 - 1;
-      const crease = fold * Math.abs(v) * w;         // folded up along the centre line
-      pos.push(px + nx * crease, v * w, pz + nz * crease);
-    }
-  }
-  const idx = [];
-  for (let i = 0; i < U; i++) for (let j = 0; j < V; j++) {
-    const a = i * (V + 1) + j, b = a + 1, c = a + V + 1, d = c + 1;
-    idx.push(a, b, d, a, d, c);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-const OUTER = petalGeometry(46, 9, 0.35, 1.5, 0.28);
-const INNER = petalGeometry(42, 7.5, 0.25, 1.35, 0.32);
+// the same folded lily as on the Stem, on the same 100 mm sheet
+const BLOOM = lilyGeometry();
+const POINT = -6;                                        // its closed point takes the end of the stem, this far below the tip
 function bloomMesh() {
-  const g = new THREE.Group();
-  for (let k = 0; k < 6; k++) {
-    const m = new THREE.Mesh(k % 2 ? INNER : OUTER, petalMat);
-    m.rotation.z = (Math.PI / 3) * k;
-    m.position.z = k % 2 ? 1.5 : 0;
-    g.add(m);
-  }
-  const cup = new THREE.Mesh(new THREE.ConeGeometry(4, 8, 18, 1, true), stemMat);
+  const g = new THREE.Group(), lily = new THREE.Mesh(BLOOM, petalMat);
+  lily.position.z = POINT;
+  const cup = new THREE.Mesh(new THREE.ConeGeometry(3.6, 8, 18, 1, true), stemMat);
   cup.rotation.x = -Math.PI / 2;
-  cup.position.z = -3;
-  g.add(cup);
+  cup.position.z = 1;
+  g.add(lily, cup);
   return g;
 }
 function buildBlooms() {
@@ -433,13 +395,15 @@ function buildBlooms() {
     // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     parts.blooms.group.add(b);
-    const light = new THREE.PointLight(0xffffff, 0, 120, 1.6);
-    light.position.copy(tip).addScaledVector(dir, 10);
-    parts.blooms.group.add(light);
+    // the light sits in the cone and shines up and out of the flower, not back through it
+    const light = new THREE.SpotLight(0xffffff, 0, 90, 1.4, 1, 1);
+    light.position.copy(tip).addScaledVector(dir, POINT + 28);
+    light.target.position.copy(tip).addScaledVector(dir, 100);
+    parts.blooms.group.add(light, light.target);
     bloomLights.push(light);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    sp.position.copy(tip).addScaledVector(dir, 6);
-    sp.scale.setScalar(34);
+    sp.position.copy(tip).addScaledVector(dir, POINT + 40);
+    sp.scale.setScalar(18);
     parts.blooms.group.add(sp);
     bloomSprites.push(sp);
     if (tip.z > top.z) top = tip;
@@ -517,8 +481,8 @@ function updateLights(t) {
   bloomLights.forEach((l, i) => {
     effectColour("f", i, bloomLights.length, t, tmp);
     l.color.copy(tmp);
-    l.intensity = 2600 * kf;
-    bloomSprites[i].material.color.copy(tmp).multiplyScalar(0.9 * kf);
+    l.intensity = 40 * kf;
+    bloomSprites[i].material.color.copy(tmp).multiplyScalar(0.6 * kf);
     bloomSprites[i].visible = kf > 0;
     avgF.add(tmp);
   });

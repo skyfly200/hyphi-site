@@ -5,6 +5,7 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
+import { lilyGeometry, lilyRadius } from "../shared/lily.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage } from "../shared/stage.js";
 
@@ -150,7 +151,7 @@ function glowThrough(m) {
       vec3 fromLed = -vViewPosition - (viewMatrix * vec4(uLed, 1.0)).xyz;
       float ledFar = length(fromLed);
       fromLed /= max(ledFar, 0.001);
-      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * smoothstep(-0.5, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
+      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
         * (0.35 + 0.65 * abs(dot(normal, fromLed))) / (1.0 + ledFar * ledFar / (uReach * uReach));`);
   };
   m.customProgramCacheKey = () => "through";
@@ -543,69 +544,16 @@ function toggleClip() {
 }
 
 // ---------------------------------------------------------------- folded lily
-// A petal is a kite folded along its centre line: it rises from the base, flares and curls back at the tip.
-function petalGeometry(len, width, lift, curl, ridge, peak = 0.55) {
-  const U = 28;
-  const path = [];
-  let x = 0, z = 0;
-  for (let i = 0; i <= U; i++) {
-    const u = i / U;
-    const ang = lift + curl * Math.pow(u, 2.4);   // angle away from the flower's axis
-    path.push([x, z, ang]);
-    x += (len / U) * Math.sin(ang);
-    z += (len / U) * Math.cos(ang);
-  }
-  const pos = [];
-  for (let i = 0; i <= U; i++) {
-    const u = i / U;
-    const [px, pz, ang] = path[i];
-    const k = u < peak ? u / peak : (1 - u) / (1 - peak);
-    const w = width * Math.pow(Math.max(k, 0), 0.92) + 0.25;
-    const nx = Math.cos(ang), nz = -Math.sin(ang);     // outward normal of the centre line
-    const r = ridge * w;                                 // the centre crease stands out, like a mountain fold
-    pos.push(px, -w, pz, px + nx * r, 0, pz + nz * r, px, w, pz);
-  }
-  const idx = [];
-  for (let i = 0; i < U; i++) for (let j = 0; j < 2; j++) {
-    const a = i * 3 + j, b = a + 1, c = a + 3, d = c + 1;
-    idx.push(a, b, d, a, d, c);
-  }
-  let g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g = g.toNonIndexed();                                  // flat facets: it is folded, not moulded
-  g.computeVertexNormals();
-  // UVs for the grain map: along and across the petal
-  const p = g.attributes.position, uv = new Float32Array(p.count * 2);
-  for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getY(i) / 8; uv[i * 2 + 1] = (p.getX(i) + p.getZ(i)) / 8; }
-  g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  return g;
-}
-const OUTER = petalGeometry(44, 11.5, 0.24, 2.1, 0.22);
-const INNER = petalGeometry(29, 6.5, 0.1, 0.55, 0.3, 0.5);
-// the folded layers taper into a narrow point where the stem goes in: its radius at height z, from the point at -4
-const FLOWER_UP = 1;                                     // the flower and the light sit this far above the tip of the stem
-const baseRadius = (z) => 1.6 + 5.2 * Math.pow(Math.max(0, (z + 4) / 14), 1.4);
-const BODY = (() => {
-  const pts = [];
-  for (let i = 0; i <= 12; i++) { const z = (i / 12) * 14 - 4; pts.push(new THREE.Vector2(baseRadius(z), z)); }
-  const g = new THREE.LatheGeometry(pts, 32);
-  g.rotateX(Math.PI / 2);
-  return g;
-})();
+// The finished origami lily, on the 100 mm sheet that the shop prints. Its closed point takes the end of the stem. Its wires run on up
+// inside the cone, so the light sits in the mouth of the flower, where you can see it.
+const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
+const POINT = -4;                                        // and the closed point of the lily this far up the group
+const LIGHT_UP = 18;                                     // the light sits this far above the flower group: 22 mm up the lily
 const flowerGroup = new THREE.Group();
 {
-  for (let k = 0; k < 4; k++) {
-    const o = new THREE.Mesh(OUTER, petalMat);
-    o.rotation.z = (Math.PI / 2) * k;
-    flowerGroup.add(o);
-    const n = new THREE.Mesh(INNER, petalMat);
-    n.rotation.z = (Math.PI / 2) * k + Math.PI / 4;
-    n.position.z = 1.2;
-    flowerGroup.add(n);
-  }
-  const body = new THREE.Mesh(BODY, petalMat);
-  flowerGroup.add(body);
+  const lily = new THREE.Mesh(lilyGeometry(), petalMat);
+  lily.position.z = POINT;
+  flowerGroup.add(lily);
   parts.flower.group.add(flowerGroup);
 }
 // The light top in the heart of the flower. It is rebuilt when the light type changes.
@@ -726,7 +674,7 @@ function buildLight() {
     // Three fairy lights, each one LED on its own pair of thin wires, and each a different length. LED and wires are dipped in clear rubber: a drop
     // on the LED, a thin flexible tail below it. They come together at the base, where the six wires meet the two leads.
     ends = [V(-0.9, 0, 1), V(0.9, 0, 1)];
-    [[19.5, 2.4, 0.5], [23, 2.9, 2.6], [17, 2, 4.7]].forEach(([top, out, a]) => {
+    [[19.5, 2.4, 0.5], [23, 2.7, 2.6], [17, 2, 4.7]].forEach(([top, out, a]) => {
       const at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z), line = [at(0.6, 2.6), at(0.65, 6.5), at(0.65 + (out - 0.65) * 0.45, 6.5 + (top - 6.5) * 0.55), at(out, top)];
       const tail = new THREE.CatmullRomCurve3(line), dir = tail.getTangent(1), turn = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir);
       lightBody.add(thin(line, 0.5, dropMat));
@@ -797,7 +745,7 @@ function aimGlow(camera) {
   ledAt.setFromMatrixPosition(ledGroup.matrixWorld);
   toEye.setFromMatrixPosition(camera.matrixWorld).sub(ledAt).normalize();
   const into = Math.max(0, toEye.dot(ledAxis)) ** 8;       // 1 straight down into the light, under a third from 30 degrees off
-  const off = Math.min(1, flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25);      // the flower is taken off
+  const off = clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - LIGHT_UP / 25);      // the flower is taken off
   const mix = (k) => { const a = side[k] + (bare[k] - side[k]) * off; return a + (down[k] - a) * into; };
   const size = mix(0), power = mix(1), halos = lightBody.children.filter((o) => o.isSprite);
   // glare is in the eye and not on the petals: looking in, it lies over them; from the side, it stays inside and they cover it
@@ -819,15 +767,24 @@ function aimGlow(camera) {
 const STEM_ENDS = 6.5;                                   // mm below the tip where the stem's heat shrink stops and the wires show
 const CALYX = { from: -14, to: 4.2, wall: 0.2 };         // along the stem, 0 at its tip
 const calyxMesh = (() => {
-  const wires = LEAD_COIL + LEAD_R, point = FLOWER_UP - 4;
-  const under = (z) => Math.max(z < -STEM_ENDS ? STEM_R : wires, z >= point ? baseRadius(z - FLOWER_UP) : 0);
-  // the sleeve can't follow a sharp step: it spans it over about a millimetre, and never cuts into what is inside
-  const over = (z) => { let sum = 0, n = 0; for (let d = -1; d <= 1.001; d += 0.125) { sum += under(z + d); n++; } return Math.max(sum / n, under(z) + 0.04) + CALYX.wall; };
-  const prof = [[under(CALYX.from) + 0.04, CALYX.from]];
-  for (let z = CALYX.from + 0.05; z < CALYX.to; z += 0.25) prof.push([over(z), z]);
-  prof.push([over(CALYX.to), CALYX.to], [under(CALYX.to + 0.05) - 0.05, CALYX.to + 0.05]);      // the cut edge, down onto the flower
-  const g = new THREE.LatheGeometry(prof.map(([r, z]) => new THREE.Vector2(r, z)), 32);
-  g.rotateX(Math.PI / 2);
+  const wires = LEAD_COIL + LEAD_R, point = FLOWER_UP + POINT, turns = 32, pos = [], idx = [];
+  const zs = [CALYX.from];
+  for (let z = CALYX.from + 0.05; z < CALYX.to; z += 0.25) zs.push(z);
+  zs.push(CALYX.to);
+  const ring = zs.length + 2;
+  for (let k = 0; k <= turns; k++) {
+    // over the lily it is square like the lily, so it lies on the flat sides too
+    const a = (k / turns) * Math.PI * 2, under = (z) => Math.max(z < -STEM_ENDS ? STEM_R : wires, lilyRadius(z - point, a));
+    // the sleeve can't follow a sharp step: it spans it over about a millimetre, and never cuts into what is inside
+    const over = (z) => { let sum = 0, n = 0; for (let d = -1; d <= 1.001; d += 0.125) { sum += under(z + d); n++; } return Math.max(sum / n, under(z) + 0.04) + CALYX.wall; };
+    const prof = [[under(CALYX.from) + 0.04, CALYX.from], ...zs.map((z) => [over(z), z]), [under(CALYX.to + 0.05) - 0.05, CALYX.to + 0.05]];      // the cut edges, down onto what is inside
+    for (const [r, z] of prof) pos.push(r * Math.cos(a), r * Math.sin(a), z);
+    if (k < turns) for (let i = 0; i < ring - 1; i++) { const p = k * ring + i, q = p + ring; idx.push(p, q, p + 1, q, q + 1, p + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return new THREE.Mesh(g, calyxMat);
 })();
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
@@ -916,12 +873,12 @@ function buildStem() {
     g.quaternion.copy(q);
   }
   flowerGroup.position.addScaledVector(dir, FLOWER_UP);
-  ledGroup.position.addScaledVector(dir, FLOWER_UP);
+  ledGroup.position.addScaledVector(dir, FLOWER_UP + LIGHT_UP);
   joinLight();
   // take apart along the stem's end, not straight up
   // the light and the flower come well apart, so the light shows clear of the petals
-  PART_INFO.flower.explode = dir.clone().multiplyScalar(62).toArray();
-  PART_INFO.led.explode = dir.clone().multiplyScalar(26).toArray();
+  PART_INFO.flower.explode = dir.clone().multiplyScalar(68).toArray();
+  PART_INFO.led.explode = dir.clone().multiplyScalar(8).toArray();
   // the heat shrink slides off sideways, square to the stem, so the bare core shows beside it; the calyx goes the other way
   const side = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir);
   if (side.lengthSq() < 0.01) side.set(1, 0, 0);

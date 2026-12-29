@@ -240,3 +240,17 @@ Asked for by Skyler. This replaces the light part of the section above. The shap
 The numbers are in `LAMP`, `aimGlow` and `paintGlow` in `customizer/glowflora-clip/app.js`.
 
 To test by hand on a phone: look at each light from the side, from above and straight down. Bend the stem, take it apart, and see if the movement stays smooth. The shadows are new work for the phone.
+
+## The finished origami lily (Dec 28, evening)
+
+Asked for by Skyler: the finished paper lily goes in the customizer, in place of the drawn flower.
+
+- **Model:** the last pose of the fold-by-fold paper lily. `scripts/make-lily.mjs` makes `customizer/shared/lily-data.js` from it. It has 388 triangles and is 16 KB. Hidden layers are left out. It agrees with the exported 3D model (`lily_folded`) to 0.01 mm.
+- **Size:** a 100 mm sheet, the same as the print file. The flower is 54.6 mm high and 56.2 mm across.
+- **Stem:** the closed point of the lily sits 3 mm below the tip of the stem. The calyx is square there, like the lily, and holds the last 7 mm of the point. The two leads go on inside the flower. The light starts 22 mm up, so the lights end at the mouth of the flower. The shape of the single-ended filament did not change.
+- **Planter:** the blooms are the same lily, on the same 100 mm sheet. Before, each bloom had six drawn petals and was larger. The light of each bloom shines out of the flower and not back through it. The size of the sheet for the Planter is not confirmed.
+- **Sprout:** it has no lily.
+
+The model is ideal paper with no thickness. Before you print a calyx for it, measure a real printed and folded lily.
+
+To test by hand on a phone: look into the flower with each light, bend the stem, take it apart, and look at the Planter with 3, 4 and 5 blooms.

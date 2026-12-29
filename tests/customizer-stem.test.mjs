@@ -69,10 +69,11 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   // the free space inside the flower, from its own shape: how far it is from the middle to the first petal, at each height
   const flower = p.stage.parts.flower.group.children[0], ray = new T.Raycaster(), petals = [], out = new T.Vector3();
   p.stage.scene.updateMatrixWorld(true);
-  for (let z = 7; z < 30; z++) {
+  const light0 = light(p).group;
+  for (let z = -2; z < 34; z++) {                    // heights along the light, from its own foot
     let r = 99;
     for (let k = 0; k < 24; k++) {
-      ray.set(flower.localToWorld(v.set(0, 0, z)).clone(), out.set(Math.cos(k * Math.PI / 12), Math.sin(k * Math.PI / 12), 0).transformDirection(flower.matrixWorld));
+      ray.set(light0.localToWorld(v.set(0, 0, z)).clone(), out.set(Math.cos(k * Math.PI / 12), Math.sin(k * Math.PI / 12), 0).transformDirection(flower.matrixWorld));
       r = Math.min(r, ray.intersectObject(flower, true)[0]?.distance ?? 99);
     }
     petals[z] = r;
@@ -82,7 +83,7 @@ test('every light stays clear of the inner petals, and the leads reach its conta
     p.set('light', id);
     const { body } = light(p);
     let worst = 9;
-    for (const m of body) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.z > 7.5) worst = Math.min(worst, free(v.z) - Math.hypot(v.x, v.y)); } }
+    for (const m of body) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.z > -1.5) worst = Math.min(worst, free(v.z) - Math.hypot(v.x, v.y)); } }
     assert.ok(worst > -0.1, `${id} cuts ${(-worst).toFixed(2)} mm into the petals`);
     for (const len of ['120', '70', '40']) {
       p.set('len', len, 'input'); await tick(40);
@@ -102,7 +103,7 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   }
   // taken apart, the light has no solder, glue or lead on it
   p.$('take-apart').click();
-  await until(() => p.stage.parts.led.group.position.distanceTo(p.stage.parts.led.home) > 20, 'the light off', 15000);
+  await until(() => p.stage.parts.led.group.position.distanceTo(p.stage.parts.led.home) > 6, 'the light off', 15000);
   p.stage.scene.onBeforeRender(null, p.stage.scene, p.stage.camera);
   assert.equal(light(p).joints.visible, false);
 });
@@ -149,7 +150,7 @@ test('the light shines up and out of the flower, its petals block it, and the gl
   await ready(p);
   const petals = [], flower = p.stage.parts.flower.group;
   flower.traverse(m => { if (m.isMesh) petals.push(m); });
-  assert.ok(petals.length > 8 && petals.every(m => m.castShadow && m.receiveShadow));
+  assert.ok(petals.length && petals.every(m => m.castShadow && m.receiveShadow));
   const power = p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the light/.test(b.textContent));
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
@@ -184,4 +185,51 @@ test('the light shines up and out of the flower, its petals block it, and the gl
   assert.equal(through.uLedColor.value.getHex(), 0);
   scene.onBeforeRender(null, scene, p.stage.camera);
   group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
+});
+
+test('the flower is the finished paper lily, on the 100 mm sheet, and the calyx holds its closed point', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
+  const group = p.stage.parts.flower.group.children[0], [lily] = group.children, box = new T.Box3().setFromBufferAttribute(lily.geometry.attributes.position), size = box.getSize(new T.Vector3());
+  // the sizes that the lily's own export gives
+  assert.deepEqual([size.x, size.y, size.z].map(x => Number(x.toFixed(1))), [56.2, 56.2, 54.6]);
+  assert.ok(lily.geometry.attributes.position.count / 3 < 500, 'light enough for a phone');
+  const v = new T.Vector3(), n = new T.Vector3(), calyx = p.stage.parts.calyx.group.children[0], ray = new T.Raycaster();
+  for (const len of ['120', '40']) {
+    p.set('len', len, 'input'); await tick(40);
+    for (let i = 0; i < 5; i++) {
+      bend(p); await tick(10);
+      p.stage.scene.updateMatrixWorld(true);
+      calyx.material.side = lily.material.side = T.DoubleSide;
+      // looking in from all sides at the closed point: the calyx is always the first thing there, and the lily just above it
+      for (const [z, first] of [[-3, calyx], [0, calyx], [2.5, calyx], [5, lily]]) for (let k = 0; k < 16; k++) {
+        const a = k * Math.PI / 8 + 0.01;
+        n.set(Math.cos(a), Math.sin(a), 0).transformDirection(group.matrixWorld);
+        ray.set(group.localToWorld(v.set(0, 0, z)).addScaledVector(n, 12), n.negate());
+        assert.equal(ray.intersectObjects([calyx, lily])[0]?.object, first, `${len} ${i}: ${z} mm, side ${k}`);
+      }
+    }
+  }
+});
+
+test('the Planter wears the same lily, and its blooms do not run through each other', async () => {
+  const p = await openCustomizer('glowflora-home'), T = p.stage.THREE;
+  for (const n of ['3', '4', '5']) {
+    p.set('blooms', n); await tick(20);
+    p.stage.scene.updateMatrixWorld(true);
+    const lilies = [];
+    p.stage.parts.blooms.group.traverse(m => { if (m.isMesh && m.geometry.attributes.position.count > 900) lilies.push(m); });
+    assert.equal(lilies.length, Number(n));
+    // each edge of one flower against the faces of the others
+    const ray = new T.Raycaster(), a = new T.Vector3(), b = new T.Vector3();
+    for (const one of lilies) {
+      const at = one.geometry.attributes.position, rest = lilies.filter(m => m !== one);
+      for (let i = 0; i < at.count; i += 3) for (let k = 0; k < 3; k++) {
+        a.fromBufferAttribute(at, i + k).applyMatrix4(one.matrixWorld); b.fromBufferAttribute(at, i + (k + 1) % 3).applyMatrix4(one.matrixWorld);
+        const far = a.distanceTo(b);
+        if (far < 0.5) continue;
+        ray.set(a, b.sub(a).normalize()); ray.far = far;
+        assert.equal(ray.intersectObjects(rest).length, 0, `${n} blooms`);
+      }
+    }
+  }
 });

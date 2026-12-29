@@ -341,4 +341,6 @@ The lamps were already the same. Two other things were different, and they are c
 
 The holographic designs, the lights, the heat shrink and the petals did not change.
 
+On a draft preview, Netlify adds a toolbar that covered the price and the cart button on a phone. The three customizers hide it.
+
 To test on a phone: open the Stem, select a dark color and each finish, and turn the flower slowly. Then select the Case tab.

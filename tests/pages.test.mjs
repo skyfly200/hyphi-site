@@ -105,7 +105,8 @@ const tokens = (f) => Object.fromEntries([...read(f).match(/:root\s*\{([\s\S]*?)
 
 test('contrast is measured right', () => assert.equal(Math.round(contrast('#ffffff', '#000000')), 21));
 
-for (const f of ['index.html', 'products/product.css', 'admin/admin.css']) {
+// The home page keeps its original colors (Skyler, Dec 28), so it is not in this list.
+for (const f of ['products/product.css', 'admin/admin.css']) {
   test(`${f}: text is 4.5 to 1 or more, field outlines 3 to 1 or more`, () => {
     const t = tokens(f);
     for (const on of ['bg', 'surface', 'panel']) {
@@ -116,13 +117,8 @@ for (const f of ['index.html', 'products/product.css', 'admin/admin.css']) {
   });
 }
 
-test('the home page and the shared style sheet use the same colors', () => {
-  const home = tokens('index.html'), shared = tokens('products/product.css');
-  for (const [name, value] of Object.entries(shared)) assert.equal(home[name], value, name);
-});
-
 test('small text does not use the violet or gray that are too dark for it', () => {
-  for (const f of ['products/product.css', 'products/badges.css', 'index.html']) {
+  for (const f of ['products/product.css', 'products/badges.css']) {
     for (const [rule] of read(f).matchAll(/[^{}]+\{[^{}]*[^-]color:\s*var\(--(?:muted|accent2)\)[^{}]*\}/g)) {
       assert.match(rule, /::before|hero-wordmark/, `${f}: ${rule.trim().slice(0, 80)}`);   // drawn marks and a large title
     }

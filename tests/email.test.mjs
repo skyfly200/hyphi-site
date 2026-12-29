@@ -130,6 +130,8 @@ test('the setup report only reads, names what is missing, and never holds the ke
   assert.deepEqual(f.calls.map(c => c.method), ['GET', 'GET']);
   const no = await setupReport(cfg, fakeFetch(401, { code: 'unauthorized', message: 'Key not found' }));
   assert.equal(no.contacts, 'refused: 401 unauthorized Key not found'); assert.ok(!JSON.stringify(no).includes('xkeysib'));
+  const from = async (email, active) => (await setupReport({ ...cfg, sender: { email: 'hello@hyphi.art' } }, fakeFetch(200, { senders: [{ email, active }] }))).sender;
+  assert.equal(await from('Hello@hyphi.art', true), 'ok'); assert.equal(await from('hello@hyphi.art', false), 'not verified'); assert.equal(await from('a@b.co', true), 'not in Brevo');
   const none = fakeFetch(200, {});
   assert.deepEqual((await setupReport(brevoConfig({}), none)).missing[0], 'BREVO_API_KEY'); assert.equal(none.calls.length, 0);
 });

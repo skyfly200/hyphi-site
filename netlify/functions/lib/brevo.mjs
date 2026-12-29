@@ -87,16 +87,26 @@ export async function blockContact(cfg, email, doFetch) {
 
 /**
  * What the shop's email setup looks like, for deploy previews: no email goes out, no contact changes.
- * Says which settings are missing and if Brevo takes the key for contacts and for emails. The key itself is never in it.
+ * Says which settings are missing, if Brevo takes the key for contacts and for emails, and if Brevo has verified the sender.
+ * The key and the sender's address are never in it. A restricted key may not read the senders: that shows as "refused".
  */
 export async function setupReport(cfg, doFetch) {
-  const ask = async (path) => {
-    try { await brevo(cfg, 'GET', path, null, doFetch); return 'ok'; }
+  const ask = async (path, read = () => 'ok') => {
+    try { return read(await brevo(cfg, 'GET', path, null, doFetch)); }
     catch (err) { return `refused: ${err.status ?? err.name} ${err.code ?? ''} ${String(err.message ?? '').replace(/[0-9a-f]*[.:][0-9a-f.:]{4,}/gi, '(address)')}`.trim(); }
   };
   const missing = [!cfg.key && 'BREVO_API_KEY', !cfg.sender.email && 'BREVO_SENDER_EMAIL', !cfg.listId && 'BREVO_LIST_ID', !cfg.welcomeListId && 'BREVO_WELCOME_LIST_ID'].filter(Boolean);
-  if (!cfg.key) return { missing };
-  return { missing, contacts: await ask('/contacts/lists?limit=1'), emails: await ask('/smtp/statistics/aggregatedReport?days=1') };
+  const from = cfg.sender.email && { senderIsPlanned: cfg.sender.email.trim().toLowerCase() === 'hello@hyphi.art' };
+  if (!cfg.key) return { missing, ...from };
+  const verified = ({ senders = [] }) => {
+    const s = senders.find((x) => x.email?.toLowerCase() === cfg.sender.email.trim().toLowerCase());
+    return !s ? 'not in Brevo' : s.active ? 'ok' : 'not verified';
+  };
+  return {
+    missing, ...from,
+    contacts: await ask('/contacts/lists?limit=1'), emails: await ask('/smtp/statistics/aggregatedReport?days=1'),
+    ...(cfg.sender.email && { sender: await ask('/senders', verified) }),
+  };
 }
 
 /** Remove a contact from Brevo (erasure requests). A contact Brevo doesn't have counts as removed. */

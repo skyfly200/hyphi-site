@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { openPage, until, tick } from './helpers/page.mjs';
 import { INSIDE, RANGE, SHAPES, columnMesh, middle, oldSecond, printFile, radiusAt, room, shapeOf, startOf, steepest, width } from '../customizer/spire/column.js';
+import { FLOOR, FOOT, MOST, foldFor } from '../customizer/spire/lights.js';
 
 const START = Object.fromEntries(Object.entries(RANGE).map(([k, r]) => [k, r[3]]));
 const some = [...Object.keys(SHAPES).map((id) => ({ ...START, ...startOf(id) })),
@@ -11,6 +12,17 @@ const some = [...Object.keys(SHAPES).map((id) => ({ ...START, ...startOf(id) }))
   { points: 20, depth: 12, twist: 360, points2: 20, depth2: 12, twist2: -360, height: 100, extra: 20 },
   { points: 5, depth: 9, twist: -135, points2: 14, depth2: 2.5, twist2: 200, height: 160, extra: 6.5 },
   { points: 19, depth: 3, twist: 45, points2: 20, depth2: 7, twist2: 300, height: 185, extra: 0 }];
+
+test('the folded string lights every column from its foot to its top, and fits in it', () => {
+  for (let height = RANGE.height[0]; height <= RANGE.height[1]; height += RANGE.height[2]) {
+    const { stalk, leds, string } = foldFor(height), z = leds.map((p) => p[2] - FOOT).sort((a, b) => a - b), what = `${height} mm`;
+    assert.ok(FLOOR + stalk <= FOOT + height - 2, `${what}: the stalks touch the top`);
+    assert.ok(z.at(-1) > height - 16 && z.filter((v) => v > height * 0.75).length >= 2, `${what}: the top is dark`);
+    assert.ok(z[0] < 25 && Math.max(...z.slice(1).map((v, i) => v - z[i])) <= 18, `${what}: a dark band`);
+    assert.ok(leds.every(([x, y]) => Math.hypot(x, y) + 0.5 < INSIDE), `${what}: outside the free room`);
+    assert.ok(leds.length <= MOST && Math.abs(leds.length - string / 100) <= 1, `${what}: a light every 100 mm of string`);
+  }
+});
 
 /** The formula of the script, as it is in the sketchbook (commit 65a7053). */
 function script(angle, v, p) {

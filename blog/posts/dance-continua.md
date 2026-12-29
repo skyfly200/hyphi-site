@@ -37,7 +37,7 @@ After the performance there was an afterparty in the theatre, with live music.
 
 ## Since then
 
-A lot has changed since that table. I've redesigned the Planter's base, printed a new case for the Stem, given the lights [new names](/names/), and finished a 3D model of the lily, fold by fold. I'll write about those here next.
+A lot has changed since that table. I've redesigned the Planter's base, printed a new case for the Stem, given the lights [new names](/names/), and worked out how to fold the lily in 3D. I'll write about those here next.
 
 Thank you to everyone at Dance Continua for having me. It was a pleasure being part of it and sharing my latest prototypes.
 

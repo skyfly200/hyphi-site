@@ -19,7 +19,7 @@ export function fillSelect(sel, entries, value) {
 
 function makeChips(sel, name) {
   const row = document.createElement("div");
-  row.className = "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", name);
+  row.className = "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", sel.getAttribute("aria-label") || name);
   sel.hidden = true;
   sel.after(row);
   let buttons = [];

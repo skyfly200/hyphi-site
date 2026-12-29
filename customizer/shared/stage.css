@@ -109,6 +109,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* the tab says it */
 .cz-chips[hidden] { display: none; }
 .cz-chips { display: flex; justify-content: safe center; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
+.cz-chips ~ .cz-chips { margin-top: .4rem; }
 .cz-chip {
   flex: none; display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; white-space: nowrap;
   background: var(--row); border-color: transparent;

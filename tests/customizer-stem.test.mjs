@@ -267,7 +267,7 @@ test('both shapes of the lily are the finished fold on the 100 mm sheet, and the
 test('the Planter wears the same lily, and its blooms do not run through each other', async () => {
   const p = await openCustomizer('glowflora-home'), T = p.stage.THREE;
   // a sheet of 150 mm on the usual plant; the smaller flower and the two other stem shapes are there to pick
-  assert.deepEqual([p.$('flower').value, p.$('plant').value], ['150', 'standard']);
+  assert.deepEqual([p.$('blooms').value, p.$('flower').value, p.$('plant').value], ['4', '150', 'standard']);
   assert.deepEqual(['flower', 'plant'].map(id => [...p.$(id).options].map(o => o.textContent)), [['Large flowers', 'Medium flowers'], ['Standard', 'Open', 'Upright']]);
   const wide = { 150: 88.3, 120: 70.6 }, size = new T.Vector3();
   for (const [n, plant, sheet] of ['3', '4', '5'].flatMap(n => [...['standard', 'open', 'upright'].map(plant => [n, plant, '150']), [n, 'standard', '120']])) {
@@ -292,6 +292,11 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
     });
     cells.forEach((one, i) => cells.slice(i + 1).forEach((two, k) => assert.equal([...one].filter(c => two.has(c)).length, 0, `${n} blooms, ${plant}, ${sheet}: ${i} and ${i + 1 + k}`)));
   }
+  // the glow band goes down to the table, and its light too: all the way round, brightest just outside it, and gone when the light is off
+  const band = new T.Box3().setFromObject(p.stage.parts.band.group), pool = p.stage.scene.children.find(m => m.isMesh && m.geometry.attributes.color), glow = pool.geometry.attributes.color, last = glow.count - 1;
+  assert.ok(Math.abs(band.min.z) < 0.01 && band.max.z > 14, `the band is from ${band.min.z} to ${band.max.z}`);
+  p.set('effect', 'solid'); await tick(20);
+  assert.ok(glow.getZ(0) > 0.1); assert.ok(glow.getZ(last) < 1e-6);
   // the rounded shape goes on every bloom, and comes back from the saved design
   const shapes = (page) => { const all = []; page.stage.parts.blooms.group.traverse(m => { if (m.isMesh && !m.geometry.index) all.push(m.geometry.attributes.position.count); }); return all; }, before = shapes(p)[0];
   p.set('flower', '120'); p.set('plant', 'open');

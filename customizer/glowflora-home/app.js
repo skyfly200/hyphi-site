@@ -1,6 +1,7 @@
 // Hyphi Planter full-page 3D customizer.
-// The base is the 14 mm design (hardware/glowflora-home/v2s-shell-redesign, variant E4, Dec 22): a pot taper from
-// 110 mm at the foot to 118 mm at the rim, the shell edge at z 14 above the glow band, an inset lid with a calyx,
+// The base is the 14 mm design (hardware/glowflora-home/v2s-shell-redesign, variant E6d, Dec 29, Skyler's pick): a pot taper from
+// 110 mm at the foot to 118 mm at the rim, the shell edge at z 14, a glow band under it that goes down to the table with no
+// ribs, an inset lid with a calyx,
 // and the USB port, thumb wheel and IR window in the shell wall. The base and glow band are the print files, baked to
 // GLB in ./models (v2s_*). The board, frame, collar and nut are the v2r parts. The shell and the lid are drawn here
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
@@ -14,7 +15,7 @@ import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
 
-// ---------------------------------------------------------------- case geometry (v2s E4, gfh_v2s_model.py)
+// ---------------------------------------------------------------- case geometry (v2s E6d, gfh_v2s_model.py; the shell and lid are the same as in E4)
 const R0 = 55, R1 = 59;                         // pot taper: foot and top radius
 const NUT_SEAT = 84, LID_Z0 = 81.6;             // v2r: the collar, nut and lid underside do not change
 const DS = 1.0, DT = 0.8;                       // the design depths (side, top) that set the shell and lid
@@ -84,7 +85,7 @@ function explodeAt(id, t) {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", tips: "pointed", flower: "150", plant: "standard",
+  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", tips: "pointed", flower: "150", plant: "standard",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0,
@@ -102,7 +103,7 @@ function readHash() {
   // size: the side pattern's k in mm. Empty (a new design) takes the chosen pattern's own size.
   const sc = Number(state.scale); state.scale = state.scale !== "" && Number.isFinite(sc) ? String(Math.min(5, Math.max(2, sc))) : "";
   const d = Number(state.depth); state.depth = String(Number.isFinite(d) && state.depth !== "" ? Math.min(1.2, Math.max(0, d)) : DS);
-  if (!/^[1-9]$/.test(state.blooms)) state.blooms = "3";     // something that can be drawn
+  if (!/^[1-9]$/.test(state.blooms)) state.blooms = "4";     // something that can be drawn
   if (!Object.hasOwn(PAPERS, state.paper)) state.paper = "white";
   if (!TIPS.includes(state.tips)) state.tips = "pointed";
   if (!Object.hasOwn(PLANTER.flowers, state.flower)) state.flower = "150";
@@ -111,7 +112,7 @@ function readHash() {
 /** Blooms and pot against the catalog, once it is here: a link may hold a choice newer than the lists in this file. */
 function checkChoices() {
   let fixed = false;
-  for (const [id, first] of [["blooms", "3"], ["pot", "black"]]) {
+  for (const [id, first] of [["blooms", "4"], ["pot", "black"]]) {
     const list = optionChoices(id);
     if (!list || list.some((c) => c.id === state[id] && !c.soon)) continue;
     state[id] = list.find((c) => c.id === first && !c.soon)?.id ?? list.find((c) => !c.soon)?.id ?? first;
@@ -179,7 +180,6 @@ const SPECIAL = {
   ref_wires: new THREE.MeshStandardMaterial({ color: 0xb8412d, roughness: 0.5 }),
 };
 for (const [k, m] of Object.entries(SPECIAL)) parts[k === "ref_battery_18650" ? "battery" : "board"].materials.add(m);
-let bandGeo = null;
 
 async function loadStaticParts() {
   const jobs = Object.entries(PART_FILES).flatMap(([part, files]) => files.map((f) => [part, f]));
@@ -189,7 +189,6 @@ async function loadStaticParts() {
     root.traverse((o) => {
       if (!o.isMesh) return;
       o.material = SPECIAL[f] ?? PART_MATS[part];
-      if (f === "v2s_glow_band") bandGeo = o.geometry;
     });
     parts[part].group.add(root);
   });
@@ -198,7 +197,6 @@ async function loadStaticParts() {
   disk.rotation.x = Math.PI / 2;
   disk.position.z = 17 + 0.85;
   parts.board.group.add(disk);
-  buildRingGlow();
   for (const part of Object.keys(PART_FILES)) parts[part].ready = true;
   updateLights(performance.now());
   markDirty();
@@ -399,7 +397,7 @@ function buildBlooms() {
   branches.userData.branches = true;
   // One stem rises from the nut and leans a little: its bloom is the highest. The others branch off lower down.
   // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out. The sizes are in ../shared/sizes.js.
-  const { main, from, sideR } = PLANTER, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
+  const { from, sideR } = PLANTER, main = { ...PLANTER.main, long: PLANTER.main.long[n] ?? PLANTER.main.long[5] }, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
   petalMat.userData.holo.uHoloMm.value = Number(state.flower);
   const arc = (start, az, tilt0, tilt1, len) => {
     // a curve whose lean from vertical goes evenly from tilt0 to tilt1 along its length
@@ -442,21 +440,26 @@ function buildBlooms() {
   markDirty();
 }
 
-// ---------------------------------------------------------------- the base ring light: 12 LEDs glow through the band
-let ringGlow = null;
-let ringAz = null;
-function buildRingGlow() {
-  if (!bandGeo) return;
-  const g = bandGeo.clone();
-  const p = g.attributes.position;
-  ringAz = new Float32Array(p.count);
-  for (let i = 0; i < p.count; i++) ringAz[i] = Math.atan2(p.getY(i), p.getX(i));
-  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(p.count * 3), 3));
-  ringGlow = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
-  ringGlow.scale.setScalar(1.003);
-  ringGlow.renderOrder = 3;
-  parts.band.group.add(ringGlow);
-}
+// ---------------------------------------------------------------- the base ring light: 12 LEDs glow through the band and light the table
+// A skin just over the band holds the light. It is brightest at the height of the LEDs, softer to the edges, and has only a weak spot at each LED:
+// the wall of the band is 1.6 mm, with nothing behind it between the LEDs (the light simulation of E6d).
+const RING_ROWS = 15, RING_COLS = 193, FOOT = 1.2;
+const ringAz = (i) => (2 * Math.PI * i) / (RING_COLS - 1);
+const ringUp = Array.from({ length: RING_ROWS }, (_, j) => { const z = (S0 * j) / (RING_ROWS - 1); return 0.4 + 0.6 * Math.exp(-(((z - 7.5) / 3.6) ** 2)); });
+const ringGlow = new THREE.Mesh(gridSurface(RING_ROWS, RING_COLS, (i, j) => {
+  const z = (S0 * j) / (RING_ROWS - 1), r = Rz(z) - Math.max(0, FOOT - z) + 0.15;
+  return [r * Math.cos(ringAz(i)), r * Math.sin(ringAz(i)), z];
+}), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+ringGlow.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(RING_ROWS * RING_COLS * 3), 3));
+ringGlow.renderOrder = 3;
+parts.band.group.add(ringGlow);
+// the light on the table, from the foot of the band outward. It lies on the floor of the scene, so it does not count for the view.
+const POOL = [54, 57, 61, 66, 73, 82, 94, 110];
+const pool = new THREE.Mesh(gridSurface(POOL.length, RING_COLS, (i, j) => [POOL[j] * Math.cos(ringAz(i)), POOL[j] * Math.sin(ringAz(i)), -0.1]), new THREE.MeshBasicMaterial({ vertexColors: true, ...GLOW, side: THREE.DoubleSide }));
+pool.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(POOL.length * RING_COLS * 3), 3));
+let poolLit = false;
+Object.defineProperty(pool, "visible", { get: () => poolLit && stage.device.visible });      // it comes and goes with the product
+stage.scene.add(pool);
 const ringLights = [0, 1, 2].map((k) => {
   // just outside the glow band, so they light the table and the shell edge, not the case wall from inside
   const l = new THREE.PointLight(0xffffff, 0, 70, 2);
@@ -528,20 +531,17 @@ function updateLights(t) {
     l.intensity = 1500 * kr;
   });
   bandMat.emissive.copy(avgR).multiplyScalar(0.18 * kr);
-  if (ringGlow) {
-    const c = ringGlow.geometry.attributes.color;
-    const step = (2 * Math.PI) / LED_N, a0 = THREE.MathUtils.degToRad(LED_AZ0);
-    for (let v = 0; v < ringAz.length; v++) {
-      // each vertex takes light from its two nearest LEDs
-      let f = (ringAz[v] - a0) / step;
-      f = ((f % LED_N) + LED_N) % LED_N;
-      const i0 = Math.floor(f) % LED_N, i1 = (i0 + 1) % LED_N, w = f - Math.floor(f);
-      const s = 0.55 + 0.45 * Math.cos(w * Math.PI * 2);       // brighter right over each LED
-      const a = ledCol[i0], b = ledCol[i1];
-      c.setXYZ(v, (a.r * (1 - w) + b.r * w) * s * kr * 0.9, (a.g * (1 - w) + b.g * w) * s * kr * 0.9, (a.b * (1 - w) + b.b * w) * s * kr * 0.9);
-    }
-    c.needsUpdate = true;
+  const light = ringGlow.geometry.attributes.color, table = pool.geometry.attributes.color, a0 = deg(LED_AZ0), step = (2 * Math.PI) / LED_N;
+  for (let i = 0; i < RING_COLS; i++) {
+    // each place takes light from its two nearest LEDs
+    const f = (((ringAz(i) - a0) / step) % LED_N + LED_N) % LED_N, w = f - Math.floor(f), a = ledCol[Math.floor(f)], b = ledCol[(Math.floor(f) + 1) % LED_N];
+    const s = (0.88 + 0.12 * Math.cos(w * Math.PI * 2)) * kr;
+    tmp.setRGB((a.r * (1 - w) + b.r * w) * s, (a.g * (1 - w) + b.g * w) * s, (a.b * (1 - w) + b.b * w) * s);
+    for (let j = 0; j < RING_ROWS; j++) light.setXYZ(j * RING_COLS + i, tmp.r * ringUp[j], tmp.g * ringUp[j], tmp.b * ringUp[j]);
+    for (let j = 0; j < POOL.length; j++) { const e = 0.34 * ((POOL.at(-1) - POOL[j]) / (POOL.at(-1) - POOL[0])) ** 2.4; table.setXYZ(j * RING_COLS + i, tmp.r * e, tmp.g * e, tmp.b * e); }
   }
+  light.needsUpdate = table.needsUpdate = true;
+  poolLit = kr > 0;
   markDirty();
 }
 const MOVING = ["breathe", "rainbow", "chase", "sparkle", "music"];

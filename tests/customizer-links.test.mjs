@@ -98,7 +98,7 @@ test('hostile links open a working page and save nothing broken', async () => {
         const p = await openCustomizer(name, { hash, disk });     // the last visit has no link: what was saved must work
         const what = `${name} ${hash.slice(0, 60)}`;
         assert.deepEqual(p.errors, [], what);
-        p.set(name === 'glowflora-clip' ? 'color' : name === 'smart-sprout' ? 'solid' : 'blooms', { 'glowflora-clip': 'pink', 'smart-sprout': 'cube', 'glowflora-home': '4' }[name]);
+        p.set(name === 'glowflora-clip' ? 'color' : name === 'smart-sprout' ? 'solid' : 'blooms', { 'glowflora-clip': 'pink', 'smart-sprout': 'cube', 'glowflora-home': '5' }[name]);
         const { settings } = p.saved(slug).current;
         for (const [k, v] of Object.entries(settings)) {
           if (allowed(k)) assert.ok(allowed(k).includes(v), `${what} saved ${k}=${v.slice(0, 40)}`);

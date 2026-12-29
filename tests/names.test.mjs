@@ -42,14 +42,20 @@ for (const [slug, { old, new: next }] of Object.entries(names.products)) {
     }
   });
   // Some pages we link to still have the old name. The link then says "(it still says ...)".
+  // A blog post can say what a product was called at the time.
   if (next) test(`${old}: no page still uses the old name`, () => {
     const words = new RegExp(old.replace('GlowFlora', 'Glow ?Flora'), 'gi');
-    for (const file of pages()) {
+    for (const file of pages().filter(f => !f.startsWith('blog/'))) {
       const left = read(file).replace(/\(it still says [^)]*\)/g, '').match(words);
       assert.equal(left, null, file);
     }
   });
 }
+
+test('set-name also changes the names in blog posts', () => {
+  assert.ok(pages().includes('blog/posts/dance-continua.md'));
+  assert.ok(pages().includes('blog/dance-continua/index.html'));
+});
 
 test('set-name also changes a name that a title splits', () => {
   assert.equal(swap('<h1>GlowFlora <strong>Home</strong></h1> GlowFlora Home', 'GlowFlora Home', 'Hyphi Example'),

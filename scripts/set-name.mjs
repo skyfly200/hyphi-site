@@ -12,14 +12,14 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const FILES = ['index.html', 'admin/sample.js', 'products/catalog.json'];
-const FOLDERS = ['brand', 'checkout', 'customizer/glowflora-clip', 'customizer/glowflora-home', 'customizer/smart-sprout',
+const FOLDERS = ['blog', 'brand', 'checkout', 'customizer/glowflora-clip', 'customizer/glowflora-home', 'customizer/smart-sprout',
   'email', 'products', 'subscribe', 'unsubscribe'];
 
-/** Every file that can show a product name to a visitor. */
+/** Every file that can show a product name to a visitor. The blog's pages are built from its Markdown posts, so both change. */
 export const pages = () => [...new Set([
   ...FILES,
   ...FOLDERS.flatMap(dir => readdirSync(root + dir, { recursive: true })
-    .filter(f => /\.(html|js)$/.test(f)).map(f => `${dir}/${f.replaceAll('\\', '/')}`)),
+    .filter(f => (dir === 'blog' ? /\.(html|js|md|xml)$/ : /\.(html|js)$/).test(f)).map(f => `${dir}/${f.replaceAll('\\', '/')}`)),
 ])];
 
 /** Swap a name in text, also where a title splits it: Hyphi <strong>Stem</strong>, or shows only its last part. */

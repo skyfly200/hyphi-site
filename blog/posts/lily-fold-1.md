@@ -8,7 +8,7 @@ alt: Two pictures side by side. On the left, a photo of a white printed sheet fo
 credit: Left: a real printed sheet, halfway through the fold. Right: the 3D model at the same point.
 ---
 
-Every Hyphi lily starts as a flat square, 100 mm on each side. It's 3D printed, with thin lines where the plastic bends. Fold it the right way and you get a flower.
+Every Hyphi lily starts as a flat square sheet. It's 3D printed, with thin lines where the plastic bends. Fold it the right way and you get a flower.
 
 I can do that with my hands. What I didn't have, for a long time, was a 3D model of the folded flower. I wanted one for the website, for videos, and as a base for new designs. So in December we set out to make one that folds the way the real sheet does.
 
@@ -18,7 +18,7 @@ That was the first try: give a physics simulator the sheet and let it fold. The 
 
 Next we tried it backwards, starting from the folded flower and opening it up. In the folded flower many layers lie almost flat against each other, and tiny errors put them in the wrong order.
 
-Then we let a solver find its own way from the flat sheet. It stopped with parts of the flower 12 to 34 mm away from where they should be. On a 100 mm sheet, that's not a lily.
+Then we let a solver find its own way from the flat sheet. It stopped with parts of the flower 12 to 34 mm away from where they should be. The sheet is only 100 mm wide, so that's not a lily.
 
 ## Too many ways to start
 

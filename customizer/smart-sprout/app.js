@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
+import { SPROUT } from "../shared/sizes.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
 const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
@@ -25,8 +26,6 @@ const STEM_BOARD_XY = [7.0, 23.1];                          // stem axis in boar
 const STEM_X = STEM_BOARD_XY[1] + BOARD.ox;                 // board (x, y) -> case (y + ox, x + oy)
 const STEM_Y = STEM_BOARD_XY[0] + BOARD.oy;
 const LID_TOP = 7.4;                                        // manifest top.P.TOP_Z
-const STEM_LEN = 50;
-const PLAIN_END = 2;                                        // stem plain end that seats in the ornament
 
 const PART_INFO = {
   ornament: { explode: [0, 0, 40] },
@@ -189,16 +188,20 @@ function buildOrnament() {
       ledSprites.push(s);
     }
   });
-  // stand the bloom on the stem tip: bottom of its box on the stem top, centred on the stem axis
-  const box = new THREE.Box3().setFromObject(holder);
-  const c = box.getCenter(new THREE.Vector3());
-  holder.position.set(-c.x, -c.y, -box.min.z);
+  // The bloom is drawn round its middle, with one corner straight down: the corner with the opening for the stem, except on the one with 12 sides.
+  // That corner stands in the cup, and the bloom is as big as it is printed.
+  const v = new THREE.Vector3();
+  let far = 0;
+  holder.updateMatrixWorld(true);
+  holder.traverse((m) => { const at = m.isMesh && m.material === frameMat ? m.geometry.attributes.position : null; for (let i = 0; at && i < at.count; i++) far = Math.max(far, v.fromBufferAttribute(at, i).length()); });
+  const wide = state.solid === "tetra" ? far * Math.sqrt(8 / 3) : far * 2, k = SPROUT.ornament[state.solid] / wide;
+  holder.scale.setScalar(k);
+  holder.position.set(0, 0, far * k);
   g.add(holder);
   g.position.copy(parts.ornament.home);
   holder.add(ornLight);
-  ornLight.position.set(c.x, c.y, c.z);
-  const top = LID_TOP + STEM_LEN - PLAIN_END;
-  parts.ornament.home.set(STEM_X, STEM_Y, top);
+  ornLight.position.set(0, 0, 0);
+  parts.ornament.home.set(STEM_X, STEM_Y, LID_TOP + SPROUT.corner);
   parts.ornament.ready = true;
   applyExplode();
   updateLights(performance.now());

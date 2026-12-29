@@ -374,3 +374,15 @@ To test on a phone: turn the flower until you see its side and its underside, wi
 
 Skyler sent a video of the 5 mm color LED in a white flower. The page has the same order now: red, green, blue, yellow, sky blue, purple, white, and red again. It holds each color for 3 s and fades to the next one in 2.8 s, with no dark gap. One round takes about 41 s. It starts on red each time that you switch it on. The color also reaches more of the petals, as in the video. The colors are by eye, because a camera changes them. If the phone is set to reduce motion, the LED stays red.
 
+
+## Sizes of the Planter and the Sprout (Dec 28, night)
+
+Skyler: the first branch of the Planter is too tall, and its flowers must be bigger, from a 150 mm sheet. The Sprout has a 30 mm stem and a 32 mm ornament. All these numbers are in `customizer/shared/sizes.js`.
+
+- **Planter flowers:** Large (150 mm sheet) is the usual one. Medium (120 mm sheet) is a choice in the Flower tab. Medium is our pick for the smaller size.
+- **Planter stem:** one standard shape, with the proportions of the product pictures. The Blooms tab also has Open and Upright, which are slight changes of it. The names are our pick.
+- **Sprout:** the stem comes from the real 30 mm print parts, so the color of the stem now shows on the sleeve and the cup. One corner of the ornament stands in the cup.
+- **Sprout ornament:** 32 mm from corner to corner. The one with 4 sides is 36 mm, because it looks smaller. That size is our pick.
+- **Not changed:** the price, the pre-order state and the pattern of the pot. A design that was saved before opens with the Large flower and the Standard stem.
+
+To test on a phone: on the Planter, select 3, 4 and 5 blooms with each stem shape and flower size. On the Sprout, select each solid and each stem color.

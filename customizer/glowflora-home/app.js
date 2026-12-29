@@ -12,6 +12,7 @@ import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
+import { PLANTER } from "../shared/sizes.js";
 
 // ---------------------------------------------------------------- case geometry (v2s E4, gfh_v2s_model.py)
 const R0 = 55, R1 = 59;                         // pot taper: foot and top radius
@@ -83,16 +84,16 @@ function explodeAt(id, t) {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", tips: "pointed",
+  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", tips: "pointed", flower: "150", plant: "standard",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: "tips" }, "glow-flora-home");
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: "tips", flower: "flower", plant: "plant" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" },
-  tips: { default: "pointed", map: { pointed: "p", rounded: "h" } } });
+  tips: { default: "pointed", map: { pointed: "p", rounded: "h" } }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } } });
 const okPattern = (p) => Object.hasOwn(PATTERN_NAMES, p);
 function readHash() {
   hash.read();
@@ -104,6 +105,8 @@ function readHash() {
   if (!/^[1-9]$/.test(state.blooms)) state.blooms = "3";     // something that can be drawn
   if (!Object.hasOwn(PAPERS, state.paper)) state.paper = "white";
   if (!TIPS.includes(state.tips)) state.tips = "pointed";
+  if (!Object.hasOwn(PLANTER.flowers, state.flower)) state.flower = "150";
+  if (!Object.hasOwn(PLANTER.stems, state.plant)) state.plant = "standard";
 }
 /** Blooms and pot against the catalog, once it is here: a link may hold a choice newer than the lists in this file. */
 function checkChoices() {
@@ -347,14 +350,27 @@ const growPattern = latestOnly(async (fresh) => {
 // ---------------------------------------------------------------- stems and stand-in blooms
 const bloomLights = [];
 const bloomSprites = [];
-// the same folded lily as on the Stem, on the same 100 mm sheet
+// the same folded lily as on the Stem, on a bigger sheet
 let bloom = POINTED;
-const STEM_R = 3, POINT = -12;                           // its closed base comes down over the end of the stem, this far below the tip
-function bloomMesh(sleeve) {
-  const g = new THREE.Group(), lily = new THREE.Mesh(bloom.geometry, petalMat);
-  lily.position.z = POINT;
+/** a lily over the end of a stem with radius r. It is drawn on a 100 mm sheet and made k times as big: its closed base comes down over the stem, as on the Stem. */
+const pointOf = (r, k) => (-4 * r) / k;
+function bloomMesh(r, k) {
+  const g = new THREE.Group(), lily = new THREE.Mesh(bloom.geometry, petalMat), point = pointOf(r, k);
+  lily.position.z = point;
+  const sleeve = sleeveGeometry(bloom, { r: r / k, point, from: point / 1.5, to: 3.5 / k, wall: 0.3 / k });      // over the seam
   g.add(lily, new THREE.Mesh(sleeve, stemMat));
+  g.scale.setScalar(k);
   return g;
+}
+/** a stem along a curve, r[0] thick at its foot and r[1] at its end */
+function stemMesh(curve, r) {
+  const N = 48, ring = 11, g = new THREE.TubeGeometry(curve, N, r[0], ring - 1, false), p = g.attributes.position, at = new THREE.Vector3(), v = new THREE.Vector3();
+  for (let i = 0; i <= N; i++) {
+    curve.getPointAt(i / N, at);
+    const k = 1 + ((r[1] / r[0] - 1) * i) / N;
+    for (let j = i * ring; j < (i + 1) * ring; j++) { v.fromBufferAttribute(p, j).sub(at).multiplyScalar(k).add(at); p.setXYZ(j, v.x, v.y, v.z); }
+  }
+  return new THREE.Mesh(g, stemMat);
 }
 /** the picked corners of the sheet; the rounded ones load the first time */
 async function applyTips() {
@@ -381,10 +397,10 @@ function buildBlooms() {
   const n = Number(state.blooms);
   const branches = new THREE.Group();
   branches.userData.branches = true;
-  // One stem rises from the nut. The top bloom ends the stem, leaning a little; the others branch off lower down.
-  // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out.
-  const BASE_Z = 134, TOP_Z = 228 + 8 * (n - 3);
-  let top = new THREE.Vector3();
+  // One stem rises from the nut and leans a little: its bloom is the highest. The others branch off lower down.
+  // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out. The sizes are in ../shared/sizes.js.
+  const { main, from, sideR } = PLANTER, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
+  petalMat.userData.holo.uHoloMm.value = Number(state.flower);
   const arc = (start, az, tilt0, tilt1, len) => {
     // a curve whose lean from vertical goes evenly from tilt0 to tilt1 along its length
     const pts = [start.clone()], dir = new THREE.Vector3(Math.cos(az), Math.sin(az), 0);
@@ -396,39 +412,29 @@ function buildBlooms() {
     }
     return new THREE.CatmullRomCurve3(pts);
   };
-  const stems = [];
-  const lead = 0.35;   // azimuth of the top bloom's lean
-  stems.push(arc(new THREE.Vector3(0, 0, BASE_Z), lead, 0, deg(18), TOP_Z - BASE_Z + 4));
-  for (let k = 0; k < n - 1; k++) {
-    // spread round the main stem: with 3 blooms, the two branches lean left and right of the top bloom
-    // (4 blooms: turned so that no branch hides straight behind the main stem from the starting view)
-    const a = n === 3 ? lead + Math.PI * (k ? 1.88 : 1.12) : n === 4 ? lead + Math.PI / 2 + (2 * Math.PI * k) / 3 : lead + (2 * Math.PI * (k + 0.5)) / (n - 1);
-    const u = (k + 1) / n;                                       // up the main stem
-    const start = stems[0].getPointAt(Math.min(0.85, 0.28 + 0.6 * u));
-    const len = 40 + 12 * (1 - u);                               // lower branches reach further
-    stems.push(arc(start, a, deg(20), deg(58 + 10 * (1 - u)), len));
+  const stems = [{ curve: arc(new THREE.Vector3(0, 0, from), deg(main.turn), deg(main.lean[0]), deg(main.lean[1]), main.long), r: main.r }];
+  for (const [up, turn, lean0, lean1, long] of PLANTER.sides[n] ?? PLANTER.sides[5]) {
+    stems.push({ curve: arc(stems[0].curve.getPointAt(up), deg(main.turn + turn), deg(lean0), deg(lean1 + plant.lean), long + plant.reach), r: sideR });
   }
-  const sleeve = sleeveGeometry(bloom, { r: STEM_R, point: POINT, from: -8, to: 3.5, wall: 0.3 });      // over the seam, like the Stem's
-  for (const curve of stems) {
-    branches.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, STEM_R, 10, false), stemMat));
-    const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize();
-    const b = bloomMesh(sleeve);
+  for (const { curve, r } of stems) {
+    branches.add(stemMesh(curve, r));
+    const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize(), point = pointOf(r[1], k);
+    const b = bloomMesh(r[1], k);
     b.position.copy(tip);
     // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
     parts.blooms.group.add(b);
     // the light sits in the cone and shines up and out of the flower, not back through it
-    const light = new THREE.SpotLight(0xffffff, 0, 90, 1.4, 1, 1);
-    light.position.copy(tip).addScaledVector(dir, POINT + 28);
-    light.target.position.copy(tip).addScaledVector(dir, 100);
+    const light = new THREE.SpotLight(0xffffff, 0, 90 * k, 1.4, 1, 1);
+    light.position.copy(tip).addScaledVector(dir, (point + 28) * k);
+    light.target.position.copy(tip).addScaledVector(dir, 100 * k);
     parts.blooms.group.add(light, light.target);
     bloomLights.push(light);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ...GLOW }));
-    sp.position.copy(tip).addScaledVector(dir, POINT + 40);
-    sp.scale.setScalar(18);
+    sp.position.copy(tip).addScaledVector(dir, (point + 40) * k);
+    sp.scale.setScalar(18 * k);
     parts.blooms.group.add(sp);
     bloomSprites.push(sp);
-    if (tip.z > top.z) top = tip;
   }
   parts.stems.group.add(branches);
   parts.blooms.ready = true;
@@ -561,6 +567,7 @@ $("seed-random").onclick = () => seedBox.set(randomSeed());
 // one pattern for the sides and the top; a link or a saved design can still hold two, and a size and depth of its own
 $("pattern").onchange = () => { state.sidePattern = state.topPattern = $("pattern").value; regrow(); };
 $("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
+for (const id of ["flower", "plant"]) $(id).onchange = () => { state[id] = $(id).value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
 $("tips").onchange = () => { state.tips = $("tips").value; applyTips(); writeHash(); stage.refreshInfo(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
@@ -615,6 +622,8 @@ writeHash();
 fillSelect($("pattern"), PATTERNS, state.sidePattern);
 fillSelect($("effect"), EFFECTS, state.zones.f.effect);
 fillSelect($("tips"), [["pointed", "Pointed"], ["rounded", "Flat tips"]], state.tips);
+fillSelect($("flower"), Object.entries(PLANTER.flowers).sort(([a], [b]) => b - a), state.flower);
+fillSelect($("plant"), Object.entries(PLANTER.stems).map(([id, { label }]) => [id, label]), state.plant);
 fillOptions();
 petalMat.color.setHex(PAPERS[state.paper][1]);
 applyPot();

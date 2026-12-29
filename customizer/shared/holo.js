@@ -20,6 +20,7 @@ uniform float uHolo;
 uniform int uHoloDesign;
 uniform vec3 uHoloLight;
 uniform sampler2D uHoloSheet;
+uniform float uHoloMm;
 uniform mat3 normalMatrix;
 vec4 holoRandom(vec2 cell) {
   vec4 p = fract(vec4(cell.xyx, cell.y) * vec4(0.1031, 0.1030, 0.0973, 0.1099));
@@ -88,7 +89,7 @@ vec4 holoSheen(vec3 n, vec3 toEye, vec3 along, vec3 across, vec2 mm) {
     if (piece.w < 0.02) piece = holoPiece(mm, uHoloDesign == 0 ? vec2(4.4, 3.2) : vec2(3.1), 0.6, 41.0);
     if (piece.w < 0.02) return sum;
     // the whole piece has one color: it goes by the surface at its middle, unless a fold lies between
-    vec2 at = clamp(piece.xy, 0.4, 99.6) / 100.0;
+    vec2 at = clamp(piece.xy / uHoloMm, 0.004, 0.996);
     vec4 mid = texture2D(uHoloSheet, vec2(at.x, at.y * 0.5));
     vec3 nMid = normalize(normalMatrix * mid.xyz + 1e-9);
     if (mid.w > 0.5 && dot(nMid, n) > 0.7) {
@@ -138,9 +139,9 @@ export function sheetMap(geometry) {
   return tex;
 }
 
-/** Gives a material the finish. Its uv must be the place on the flat sheet (vMapUv). geometry: the flower that wears it. Keeps what the material already adds to its shader. */
+/** Gives a material the finish. Its uv must be the place on the flat sheet (vMapUv). geometry: the flower that wears it. uHoloMm: the side of its sheet. Keeps what the material already adds to its shader. */
 export function holographic(m, geometry) {
-  const u = m.userData.holo = { uHolo: { value: 0 }, uHoloDesign: { value: 0 }, uHoloLight: { value: LIGHT }, uHoloSheet: { value: sheetMap(geometry) } }, before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  const u = m.userData.holo = { uHolo: { value: 0 }, uHoloDesign: { value: 0 }, uHoloLight: { value: LIGHT }, uHoloSheet: { value: sheetMap(geometry) }, uHoloMm: { value: 100 } }, before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
   m.onBeforeCompile = (sh, renderer) => {
     before.call(m, sh, renderer);
     Object.assign(sh.uniforms, u);
@@ -150,14 +151,14 @@ export function holographic(m, geometry) {
       if (uHolo > 0.0 && uHoloDesign > 1) {
         vec3 along, across;
         if (holoSides(-vViewPosition, vMapUv, nonPerturbedNormal, along, across)) {
-          vec2 tilt = holoRelief(vMapUv * 100.0) * 0.45;
+          vec2 tilt = holoRelief(vMapUv * uHoloMm) * 0.45;
           normal = normalize(normal + tilt.x * along + tilt.y * across);
         }
       }`)
       .replace("#include <opaque_fragment>", `if (uHolo > 0.0) {
         vec3 along, across;
         bool plate = holoSides(-vViewPosition, vMapUv, nonPerturbedNormal, along, across);
-        vec4 sheen = holoSheen(nonPerturbedNormal, normalize(vViewPosition), along, across, vMapUv * 100.0) * (plate ? uHolo : 0.0);
+        vec4 sheen = holoSheen(nonPerturbedNormal, normalize(vViewPosition), along, across, vMapUv * uHoloMm) * (plate ? uHolo : 0.0);
         outgoingLight = outgoingLight * (1.0 - 0.85 * min(1.0, sheen.a)) + sheen.rgb;
       }
       #include <opaque_fragment>`);

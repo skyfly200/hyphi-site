@@ -16,7 +16,7 @@ Full-page 3D product customizers. First product: Smart Sprout, at `/customizer/s
 | File | Source | Notes |
 |---|---|---|
 | `pcb.glb` | `SmartSprout_Main_PCB_obj.zip` (Drive, models_all_2026-12-10) | Decimated from 70k to 26k faces. EasyEDA OBJ frame: x 0..14, y -50.9..0, board top at z 0. |
-| `stem.glb` | `SmartSprout_Stem_with_wires_mm_render_lite.glb` (stem hand-off 2026-12-12) | Decimated from 237k to 36k faces, smooth shading. Axis +z, base at z 0. |
+| `stem.glb` | The 30 mm print parts of the stem (2026-12-28), with `scripts/make-sprout-stem.mjs` | Axis +z, base at z 0. |
 | `slide_base.glb` | `SmartSprout_Case_V4.1_14mm_Slide_Base.stl` | As is. |
 | `usb_cover.glb` | `SmartSprout_USB_Cover_V4.2_TPU.stl` | Decimated to 6k faces. |
 

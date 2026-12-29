@@ -266,12 +266,17 @@ test('both shapes of the lily are the finished fold on the 100 mm sheet, and the
 
 test('the Planter wears the same lily, and its blooms do not run through each other', async () => {
   const p = await openCustomizer('glowflora-home'), T = p.stage.THREE;
-  for (const n of ['3', '4', '5']) {
-    p.set('blooms', n); await tick(20);
+  // a sheet of 150 mm on the usual plant; the smaller flower and the two other stem shapes are there to pick
+  assert.deepEqual([p.$('flower').value, p.$('plant').value], ['150', 'standard']);
+  assert.deepEqual(['flower', 'plant'].map(id => [...p.$(id).options].map(o => o.textContent)), [['Large flowers', 'Medium flowers'], ['Standard', 'Open', 'Upright']]);
+  const wide = { 150: 88.3, 120: 70.6 }, size = new T.Vector3();
+  for (const [n, plant, sheet] of ['3', '4', '5'].flatMap(n => [...['standard', 'open', 'upright'].map(plant => [n, plant, '150']), [n, 'standard', '120']])) {
+    p.set('blooms', n); p.set('plant', plant); p.set('flower', sheet); await tick(20);
     p.stage.scene.updateMatrixWorld(true);
     const lilies = [];
     p.stage.parts.blooms.group.traverse(m => { if (m.isMesh && !m.geometry.index) lilies.push(m); });
     assert.equal(lilies.length, Number(n));
+    for (const m of lilies) { new T.Box3().setFromBufferAttribute(m.geometry.attributes.position).getSize(size); assert.ok(Math.abs(size.x * m.parent.scale.x - wide[sheet]) < 0.4, `${sheet}: ${size.x * m.parent.scale.x} mm wide`); }
     // the 1.5 mm cells of space that each flower goes through: none of them is shared
     const cells = lilies.map(m => {
       const at = m.geometry.attributes.position, own = new Set(), v = [0, 1, 2].map(() => new T.Vector3()), q = new T.Vector3();
@@ -285,16 +290,18 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
       }
       return own;
     });
-    cells.forEach((one, i) => cells.slice(i + 1).forEach((two, k) => assert.equal([...one].filter(c => two.has(c)).length, 0, `${n} blooms: ${i} and ${i + 1 + k}`)));
+    cells.forEach((one, i) => cells.slice(i + 1).forEach((two, k) => assert.equal([...one].filter(c => two.has(c)).length, 0, `${n} blooms, ${plant}, ${sheet}: ${i} and ${i + 1 + k}`)));
   }
   // the rounded shape goes on every bloom, and comes back from the saved design
   const shapes = (page) => { const all = []; page.stage.parts.blooms.group.traverse(m => { if (m.isMesh && !m.geometry.index) all.push(m.geometry.attributes.position.count); }); return all; }, before = shapes(p)[0];
+  p.set('flower', '120'); p.set('plant', 'open');
   p.set('tips', 'rounded'); await until(() => shapes(p)[0] !== before, 'the rounded flower');
   assert.equal(new Set(shapes(p)).size, 1); assert.equal(shapes(p).length, 5);
-  assert.equal(p.saved('glow-flora-home').current.settings.tips, 'rounded');
+  const { tips, flower, plant } = p.saved('glow-flora-home').current.settings;
+  assert.deepEqual([tips, flower, plant], ['rounded', '120', 'open']);
   const again = await openCustomizer('glowflora-home', { disk: p.disk });
   await until(() => shapes(again)[0] === shapes(p)[0], 'the saved flower');
-  assert.equal(again.$('tips').value, 'rounded'); assert.deepEqual(shapes(again), shapes(p));
+  assert.deepEqual(['tips', 'flower', 'plant'].map(id => again.$(id).value), ['rounded', '120', 'open']); assert.deepEqual(shapes(again), shapes(p));
 });
 
 test('one button makes the flower see-through, then hides it, then brings it back', async () => {

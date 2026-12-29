@@ -68,6 +68,25 @@ test('only a plain click works the model: no right click, drag back to the start
   assert.equal(on(), false, 'a tap still works after all that');
 });
 
+test('the Sprout has its 30 mm stem, and an ornament of 32 mm that stands with one corner in the cup', async () => {
+  const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() }), T = p.stage.THREE, v = new T.Vector3();
+  await grown(p); await until(() => p.stage.parts.stem.ready, 'the stem', 20000);
+  const { ornament, stem } = p.stage.parts;
+  for (const [solid, across] of [['dodeca', 32], ['tetra', 36]]) {
+    if (p.$('solid').value !== solid) { ornament.ready = false; p.set('solid', solid); await until(() => ornament.ready && p.$('busy').hidden, solid, 60000); }
+    p.stage.scene.updateMatrixWorld(true);
+    // the ornament fits in a ball round its middle; for the one with 4 sides, the ball is wider than its longest edge
+    const all = []; ornament.group.traverse(m => { const at = m.isMesh && m.geometry.attributes.position; for (let i = 0; at && i < at.count; i++) all.push(v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).clone()); });
+    const box = new T.Box3().setFromPoints(all), cup = new T.Box3().setFromObject(stem.group), ball = solid === 'tetra' ? across / Math.sqrt(8 / 3) : across / 2;
+    const middle = ornament.group.children[0].getWorldPosition(new T.Vector3()), far = all.reduce((most, q) => Math.max(most, q.distanceTo(middle)), 0);
+    assert.ok(Math.abs(far - ball) < 0.3, `${solid}: ${(2 * far).toFixed(1)} mm`);
+    const into = cup.max.z - box.min.z;
+    assert.ok(into > 0 && into < 8, `${solid}: ${into.toFixed(1)} mm into the cup`);
+    assert.ok(cup.max.z - cup.min.z > 35 && cup.max.z - cup.min.z < 55, `the stem is ${(cup.max.z - cup.min.z).toFixed(1)} mm with its collar and cup`);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
 const PRODUCTS = ['glowflora-clip', 'glowflora-home', 'smart-sprout'];
 /** The parts that are away from their place, in no order. */
 const away = (p) => Object.entries(p.stage.parts).filter(([, x]) => x.group.position.distanceTo(x.home) > 0.01).map(([id]) => id);

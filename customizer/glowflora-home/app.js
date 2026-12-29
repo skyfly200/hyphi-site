@@ -7,7 +7,7 @@
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
 import { POINTED, TIPS, sleeveGeometry, hingeMap, loadLily } from "../shared/lily.js";
-import { holographic, holoLight } from "../shared/holo.js";
+import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
@@ -143,7 +143,8 @@ const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.4
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
 const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: hingeMap() }));
-petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent
+petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
+petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
 
 let holo = null;                                    // the light that shows the iridescent petals
 const stage = createStage({

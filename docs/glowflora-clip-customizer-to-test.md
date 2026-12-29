@@ -280,7 +280,7 @@ To test by hand on a phone: change the petals on each page, look into the flower
 
 - **Joint:** the closed point of the lily is 10 mm below the tip of the stem. The heat shrink of the stem goes up to the tip, so the base of the flower overlaps it. The second heat shrink goes from 12 mm below the tip to 1 mm above it. It is never thinner than the stem. This replaces the joint with 6.5 mm of bare wires. The light stays 22 mm up the lily.
 - **Planter:** the same joint, with a 3 mm stem radius. The code is `sleeveGeometry` in `customizer/shared/lily.js`.
-- **Finish:** `customizer/shared/holo.js` adds the rainbow of a fine grating to the petals. The color changes with the light, the view and the angle of the surface. The groove distance (1500 nm) and the strength are estimates. Compare them with a real print.
+- **Finish (replaced later on Dec 28, see the last section):** `customizer/shared/holo.js` adds the rainbow of a fine grating to the petals. The color changes with the light, the view and the angle of the surface. The groove distance (1500 nm) and the strength are estimates. Compare them with a real print.
 - **Light:** one light goes around the flower in 14 s. The camera does not move. The light stops while you touch or turn the model, and for 2.5 s after. It stays still with reduced motion. It runs only with the holographic finish on the Stem, and always on the Planter.
 - **Speed:** the light moves at most about 33 times each second.
 
@@ -291,3 +291,17 @@ To test on a phone:
 3. Select the holographic finish. Look for slow bands of color.
 4. Turn the model. The light stops, and the colors change with the view.
 5. Make sure that the model stays smooth and that the phone does not become hot.
+
+## Four holographic designs that show only at the right angle (Dec 28, late)
+
+Skyler: the finish was too intense. It must look like a plain gloss until you catch the right angle, and then the design of the plate shows.
+
+- **Finishes:** Textured, Glossy, Holo carbon, Holo stars, Holo swirl, Holo waves. All are in the same Finish tab and have the same price. An old link with `holographic` opens Holo waves.
+- **Look:** a holographic finish is the same material as Glossy. The design shows only in a band near the reflection of the light. In the check drawings, it shows on 0 to 13 percent of the petals at a time.
+- **Side:** the design is on the outside of the sheet, which is the side on the print plate. The inside of the sheet does not show on the folded flower.
+- **Light:** one light goes around in 14 s. It is high at the back and low in front.
+- **Planter:** the iridescent papers show the waves design in the same way.
+- **Print queue:** each design has its own plate name in `print/recipes.mjs`. The bed settings are a guess until a test print.
+- **Estimates:** the size of each design, its colors and its strength are by eye. Compare them with prints from the real plates.
+
+To test on a phone: select each design, wait for one turn of the light, and turn the model slowly.

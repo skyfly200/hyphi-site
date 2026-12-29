@@ -283,19 +283,25 @@ test('one button makes the flower see-through, then hides it, then brings it bac
   }
 });
 
-test('the holographic finish: a light goes slowly round it, and waits while the model is touched', async () => {
+test('the holographic finishes: plain gloss with one of four designs, a light goes slowly round it, and waits while the model is touched', async () => {
   const { reduceMotion } = await import('../customizer/shared/stage.js');
   const p = await openCustomizer('glowflora-clip');
   await ready(p); await until(() => p.$('busy').hidden, 'the lily');
-  const petals = p.stage.parts.flower.group.children[0].children[0].material, { uHolo, uHoloLights } = petals.userData.holo;
-  const canvas = p.$('canvas'), at = () => uHoloLights.value[2].toArray().join(), touch = (type) => { const e = new Event(type, { bubbles: true }); Object.assign(e, { clientX: 5, clientY: 5, pointerId: 1, button: 0 }); return e; };
+  const petals = p.stage.parts.flower.group.children[0].children[0].material, { uHolo, uHoloDesign, uHoloLight } = petals.userData.holo;
+  const canvas = p.$('canvas'), at = () => uHoloLight.value.toArray().join(), touch = (type) => { const e = new Event(type, { bubbles: true }); Object.assign(e, { clientX: 5, clientY: 5, pointerId: 1, button: 0 }); return e; };
   const moves = async (ms = 250) => { const was = at(); await tick(ms); return at() !== was; };
   p.set('light', 'double');
   for (const finish of ['textured', 'glossy']) { p.set('finish', finish); await tick(20); assert.deepEqual([uHolo.value, await moves()], [0, false], finish); }
-  p.set('finish', 'holographic'); await tick(20);
+  // apart from the design, each one is the glossy finish
+  const gloss = () => [petals.roughness, petals.clearcoat, petals.iridescence, petals.metalness, petals.bumpMap], plain = gloss();
+  for (const [i, finish] of ['holo-carbon', 'holo-stars', 'holo-swirl', 'holo-waves'].entries()) {
+    p.set('finish', finish); await tick(5);
+    assert.deepEqual([uHoloDesign.value, uHolo.value > 0, gloss()], [i, true, plain], finish);
+  }
+  assert.deepEqual([...p.$('finish').options].map(o => o.textContent), ['Textured', 'Glossy', 'Holo carbon', 'Holo stars', 'Holo swirl', 'Holo waves']);
   assert.ok(uHolo.value > 0 && await moves(), 'it moves by itself');
   // one turn takes about 14 seconds
-  const angle = () => Math.atan2(uHoloLights.value[2].y, uHoloLights.value[2].x), a = angle(), t = performance.now(); await tick(400);
+  const angle = () => Math.atan2(uHoloLight.value.y, uHoloLight.value.x), a = angle(), t = performance.now(); await tick(400);
   const speed = ((angle() - a + 9 * Math.PI) % (2 * Math.PI) - Math.PI) / ((performance.now() - t) / 1000);
   assert.ok(speed > 0.1 && speed < 0.6, `slow: ${speed.toFixed(2)} rad/s`);
   p.stage.controls.dispatchEvent({ type: 'start' }); await tick(20);
@@ -306,5 +312,8 @@ test('the holographic finish: a light goes slowly round it, and waits while the 
   assert.equal(await moves(), true, 'then it goes on');
   reduceMotion.matches = true;
   try { await tick(20); assert.equal(await moves(), false, 'reduced motion'); assert.ok(uHolo.value > 0, 'the colors stay'); } finally { reduceMotion.matches = false; }
+  // a link from before the designs had names still opens a holographic flower
+  const old = await openCustomizer('glowflora-clip', { hash: '#color=pink&finish=holographic' });
+  assert.deepEqual([old.$('finish').value, old.$('color').value], ['holo-waves', 'pink']);
   assert.deepEqual(p.errors, []);
 });

@@ -93,7 +93,7 @@
 
     const surface = svgEl('g', { 'clip-path': `url(#${id}-clip)` });
     if (finish === 'textured') surface.append(svgEl('rect', { x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-lines)` }));
-    if (finish === 'holographic') {
+    if (finish.startsWith('holo')) {
       // A rainbow sheen only along the shine band, so the filament color stays true elsewhere.
       defs.append(svgEl('linearGradient', { id: `${id}-band`, x1: '0', y1: '0', x2: '1', y2: '1' },
         svgEl('stop', { offset: '30%', 'stop-color': '#fff', 'stop-opacity': '0' }),
@@ -104,7 +104,7 @@
       surface.append(svgEl('g', { mask: `url(#${id}-bandmask)`, opacity: '.5' },
         svgEl('rect', { class: 'holo', x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-holo)` })));
     }
-    if (finish === 'glossy' || finish === 'holographic') {
+    if (finish === 'glossy' || finish.startsWith('holo')) {
       surface.append(svgEl('rect', { class: 'gloss', x: -100, y: -100, width: 200, height: 200, fill: `url(#${id}-gloss)` }));
     }
 

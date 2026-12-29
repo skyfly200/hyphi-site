@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { HINGE_TONE, POINTED, TIPS, hingeMap, loadLily, sleeveGeometry } from "../shared/lily.js";
-import { holographic, holoLight } from "../shared/holo.js";
+import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage, svg } from "../shared/stage.js";
 
@@ -30,14 +30,14 @@ const BACK_Y = 8.2;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
 const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
-const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holographic", label: "Glossy holographic" }];
+const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holo-carbon", label: "Holo carbon" }, { id: "holo-stars", label: "Holo stars" }, { id: "holo-swirl", label: "Holo swirl" }, { id: "holo-waves", label: "Holo waves" }];
 const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
 const POSE_IDS = POSES.map(([id]) => id);
 // how far each pose bends when you click the stem through them, and the order the clicks go in
 const POSE_BEND = { straight: 0, curve: 0.5, s: 0.55, droop: 0.6, ship: 1 };
 const POSE_CYCLE = ["curve", "s", "droop", "straight", "ship"];
 const nextPose = () => POSE_CYCLE[(POSE_CYCLE.indexOf(state.pose) + 1) % POSE_CYCLE.length];
-const HOLO = 0.75;                // how strong the rainbow of the holographic finish is
+const SHEEN = 0.75;               // how strong the rainbow of a holographic finish is, where it shows
 const ROOM = 0.45;                // how bright it is around the Stem: dusk, so the glow and the case both show
 // Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the color-cycling LED is a 5 mm through-hole part.
 const LIGHTS = [
@@ -106,6 +106,7 @@ function checkChoices() {
   const fix = (key, value) => { if (state[key] !== value) { state[key] = value; fixed = true; } };
   fix("len", String(stemLen()));
   if (!TIPS.includes(state.tips)) fix("tips", "pointed");
+  if (state.finish === "holographic") fix("finish", "holo-waves");      // from before each design had a name
   for (const o of catalogProduct?.options ?? []) {
     if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview))) continue;
     fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
@@ -256,7 +257,7 @@ const stage = createStage({
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
-holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => state.finish === "holographic" && flowerGroup.visible);
+holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => holoDesign() >= 0 && flowerGroup.visible);
 const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
@@ -933,18 +934,18 @@ function buildStem() {
 
 // ---------------------------------------------------------------- finish, colour, glow
 const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state.color)?.swatch ?? "#f4efe6";
+/** which holographic design the finish has, or -1 */
+const holoDesign = () => HOLO.indexOf(state.finish.replace(/^holo-/, ""));
 function applyFlower() {
   petalMat.color.set(swatch());
   const f = state.finish;
-  petalMat.roughness = f === "textured" ? 0.88 : f === "glossy" ? 0.3 : 0.22;
-  petalMat.clearcoat = f === "textured" ? 0 : f === "glossy" ? 0.8 : 1;
+  // a holographic plate prints plain gloss; its design only shows where the light catches it
+  petalMat.roughness = f === "textured" ? 0.88 : 0.3;
+  petalMat.clearcoat = f === "textured" ? 0 : 0.8;
   petalMat.clearcoatRoughness = 0.12;
-  petalMat.iridescence = f === "holographic" ? 1 : 0;
-  petalMat.userData.holo.uHolo.value = f === "holographic" ? HOLO : 0;
-  petalMat.iridescenceIOR = 1.6;
-  petalMat.iridescenceThicknessMinimum = 250;
-  petalMat.iridescenceThicknessMaximum = 800;
-  petalMat.metalness = f === "holographic" ? 0.12 : 0;
+  const { uHolo, uHoloDesign } = petalMat.userData.holo, design = holoDesign();
+  uHolo.value = design >= 0 ? SHEEN : 0;
+  uHoloDesign.value = Math.max(0, design);
   petalMat.bumpMap = f === "textured" ? grainTex : null;
   petalMat.bumpScale = 1.2;
   petalMat.needsUpdate = true;

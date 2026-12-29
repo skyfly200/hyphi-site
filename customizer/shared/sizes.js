@@ -19,8 +19,8 @@ export const PLANTER = {
 };
 
 export const SPROUT = {
-  // the stem is 30 mm: that is the name of the length, and models/stem.glb holds it (scripts/make-sprout-stem.mjs)
-  corner: 43.56,                                           // how far the lowest corner of the ornament stands above the case
+  // 33 mm of the stem shows between its base and its holder; models/stem.glb holds it (scripts/make-sprout-stem.mjs)
+  corner: 40.41,                                           // how far the lowest corner of the ornament stands above the case
   /** corner to opposite corner; the one with four sides looks smaller, so it is a little bigger */
   ornament: { tetra: 36, cube: 32, octa: 32, dodeca: 32, icosa: 32 },
 };

@@ -15,21 +15,21 @@ Full-page 3D product customizers. First product: Smart Sprout, at `/customizer/s
 
 | File | Source | Notes |
 |---|---|---|
-| `pcb.glb` | `SmartSprout_Main_PCB_obj.zip` (Drive, models_all_2026-12-10) | Decimated from 70k to 26k faces. EasyEDA OBJ frame: x 0..14, y -50.9..0, board top at z 0. |
-| `stem.glb` | The 30 mm print parts of the stem (2026-12-28), with `scripts/make-sprout-stem.mjs` | Axis +z, base at z 0. |
-| `flex.glb` | The LED board of the Sprout, folded for the 32 mm ornament with 12 sides (2026-12-28) | As is, z up. Only for the cutaway view (`inside.js`). The sizes are targets: the board is not drawn at this size yet. |
+| `pcb.glb` | `SmartSprout_Main_PCB_obj.zip` (Drive, models_all_2026-12-10) | `scripts/make-sprout-board.mjs`: all parts whole, the bare board as a plain plate of 0.8 mm. EasyEDA OBJ frame: x 0..14, y -50.9..0, board top at z 0. |
+| `stem.glb` | The print parts of the stem, version 7 (2026-12-29), with `scripts/make-sprout-stem.mjs` | Axis +z, 0 is the outside of the lid. |
+| `inside.glb` | The LED board, folded for the 32 mm ornament with 12 sides, and the two wires. Same script and file | As the stem. Only for the cutaway view (`inside.js`). The sizes are targets: the board is not drawn at this size yet. |
+| `case-cut.bin` | The openings and the inside of the case, version 3 (2026-12-28), with `scripts/make-sprout-case.mjs` | Frame of the case. `smart-sprout/worker.js` cuts the patterned skin with it. |
+| `button.glb` | The power button with the lit logo, from the model of the product pictures, with `scripts/make-sprout-cover.mjs` | Frame of the case. |
 | `slide_base.glb` | `SmartSprout_Case_V4.1_14mm_Slide_Base.stl` | As is. |
-| `usb_cover.glb` | `SmartSprout_USB_Cover_V4.2_TPU.stl` | Decimated to 6k faces. |
+| `usb_cover.glb` | `SmartSprout_USB_Cover_V4.2_TPU.stl`, 6k faces, with `scripts/make-sprout-cover.mjs` | Frame of the case. |
 
-Converted with Blender 5.3 (bpy): import, Decimate (collapse), export glTF binary with `export_yup=False` so the mm, z-up numbers stay as they are.
+`slide_base.glb` was converted with Blender 5.3 (bpy): import, Decimate (collapse), export glTF binary with `export_yup=False` so the mm, z-up numbers stay as they are.
 
-## Assembly (approximate)
+## Assembly
 
-The case and the ornament come live from the worker. The fixed parts are placed in `app.js` from their bounding boxes and the hand-offs, not from a measured assembly:
+The case and the ornament come live from the worker. The fixed parts are placed in `app.js` with the numbers of the fit check of version 3 of the case (2026-12-28, frame of the case, mm):
 
-- Board: rotated 90 degrees about z, USB end at +x, centred in the case, board top at z 2.43 (resting on the slide base rails).
-- Stem: axis at board (7.0, 23.1) from the stem hand-off, base on the lid top (z 7.4).
-- Ornament: the bottom of the folded ornament sits 2 mm down over the stem top (the stem's plain end).
-- Slide base at the case bottom (z -4.7). USB cover over the port end, raised 1 mm.
-
-Check these against the V4.1 Blender file before using the view for anything that needs real fits.
+- Board: rotated 90 degrees about z, USB end at +x, at (-25.09, -7), board top at z 2.73.
+- Stem: axis at (-1.1, 0), 0 of the stem on the lid top (z 7.4). The corner of the ornament stands 40.4 mm above the lid.
+- Slide base at z -4.5. The USB cover and the power button are in the frame of the case already.
+- Drawn in `app.js` and `inside.js`, with no file: the battery, and the last bend of the flat tail to its connector.

@@ -1,22 +1,19 @@
-// The cutaway: one press cuts the ornament and the stem in half and shows what is inside, with a tag on each thing. It uses the tags and the
-// line in the bar that the Stem has for its details, so there is no panel. It changes only the view, not the design.
+// The cutaway: one press cuts the ornament, the stem and the case in half and shows what is inside, with a tag on each thing. It uses the tags and
+// the line in the bar that the Stem has for its details, so there is no panel. It changes only the view, not the design.
 //
-// Inside is the custom LED board: a flexible PCB, folded into 12 panels, with a flat tail that goes down the stem between two aluminum wires.
-// models/flex.glb is that board, folded, for the 32 mm ornament with 12 sides and the 30 mm stem (Dec 28). The places of the
-// wires are those of the same set of parts. There is no such board for the other shapes, so the button is only there for the one with 12 sides.
+// Where each thing comes from:
+//   the case and its bottom piece   the real print files, version 3 of the case (scripts/make-sprout-case.mjs)
+//   the main board                  the real board file from Dec 10 (scripts/make-sprout-board.mjs)
+//   the LED board and the wires     models/inside.glb, from the model of the stem with short ends (scripts/make-sprout-stem.mjs). The LED board is at the
+//                                   size it needs for the 32 mm ornament with 12 sides; it is not drawn as a board yet. No other shape has one, so the
+//                                   button is only there for the one with 12 sides
+//   the battery, and the last bend of the tail to its connector     drawn here: there is no model of them. The space under the main board is real
 import * as THREE from "three";
 import { $, reduceMotion, svg, loadGlb } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 
 const TIME = 450;                                            // ms for the cut
-const WIRE_R = 0.51;
-// from the hook in the case to the end in the ornament; z is the height above the case
-const WIRES = [
-  [[4.5, 0, -1.91], [2.43, 0, -1.91], [1.73, 0, -1.74], [1.2, 0, -1.26], [0.94, 0, -0.59], [0.93, 0, 0.6], [0.93, 0, 22], [0.93, 0, 45], [0.98, 0.03, 46.22], [1.23, 0.18, 46.72], [1.65, 0.42, 47.05], [3.19, 1.31, 47.73]],
-  [[-0.93, 4.5, -1.91], [-0.93, 1.5, -1.91], [-0.93, 0.8, -1.74], [-0.93, 0.27, -1.26], [-0.93, 0.01, -0.59], [-0.93, 0, 0.6], [-0.93, 0, 22], [-0.93, 0, 43.1]],
-];
-const LOOK = { board: { color: 0xd98a1f, roughness: 0.45 }, stiffeners: { color: 0xb5651d, roughness: 0.5 }, caps: { color: 0x6b5a45, roughness: 0.6 }, pads: { color: 0xe8c46a, roughness: 0.35, metalness: 0.6 } };
-const FRONT = [0.3, -1, 0.16], SHOW = ["ornament", "stem"];     // the side to look from: at the cut; and what to fit in the view
+const FRONT = [0.3, -1, 0.16];                              // the side to look from: at the cut
 
 /** Lets a material show a cut: where you see the back of a face through the cut, it is one even color, like the solid inside of the part.
  *  walls: for the frame of the one with 12 sides. The model still has its first hinges, thick rods inside along each edge, where the board sits
@@ -43,6 +40,15 @@ export function cuttable(m, walls) {
   return m;
 }
 
+/** the end of the flat tail: out of the stem, round a bend and into the connector on the main board. Frame of the stem. */
+function tailEnd() {
+  const path = [[0, -2.1]], R = 1.7, Z = -3.97, T = 0.15;
+  for (let i = 0; i <= 10; i++) { const a = (i / 10) * (Math.PI / 2); path.push([-R + R * Math.cos(a), Z + R - R * Math.sin(a)]); }
+  path.push([-5.9, Z]);
+  const side = (k) => path.map(([x, z], i) => { const [a, b] = [path[Math.max(0, i - 1)], path[Math.min(path.length - 1, i + 1)]], d = Math.hypot(b[0] - a[0], b[1] - a[1]); return new THREE.Vector2(x - ((b[1] - a[1]) / d) * k, z + ((b[0] - a[0]) / d) * k); });
+  return new THREE.ExtrudeGeometry(new THREE.Shape([...side(T), ...side(-T).reverse()]), { depth: 2.5, bevelEnabled: false }).rotateX(Math.PI / 2).translate(0, 1.25, 0);
+}
+
 /**
  * @param {object} o.stage
  * @param {THREE.Vector3} o.at          where the stem leaves the case
@@ -50,23 +56,31 @@ export function cuttable(m, walls) {
  * @param {() => {center: THREE.Vector3, color: THREE.Color}[]} o.faces   the windows of the ornament: where they are in the world, and their light now
  * @param {(v: number) => void} o.opened   how far it is cut now, 0 to 1
  * @param {() => boolean} o.fits        true while the ornament is the one the board is made for
+ * @param {() => Promise} o.need        loads the main board, if it is not there yet
+ * @param {() => THREE.Vector3[]} o.battery   where the battery is in the world, for its tag
  */
-export function createInside({ stage, at, materials, faces, opened, fits }) {
+export function createInside({ stage, at, materials, faces, opened, fits, need, battery }) {
   const button = $("look-inside"), [icon, word] = button.children, group = new THREE.Group(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const leds = [], spots = { board: [], led: [], tail: [], wires: [] };
+  const leds = [], spots = { board: [], tail: [], wires: [] };
   let open = false, run = 0, loaded = null;
   group.visible = false;
   group.position.copy(at);
   stage.parts.stem.group.add(group);
 
-  const flat = (g) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
+  /** the triangles of a mesh, each on its own, in the frame of the file */
+  function flat(m) {
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, p = g.attributes.position, at = new Float32Array(p.count * 3), v = new THREE.Vector3(), out = new THREE.BufferGeometry();
+    m.updateWorldMatrix(true, false);
+    for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).toArray(at, i * 3);
+    out.setAttribute("position", new THREE.BufferAttribute(at, 3)); out.computeVertexNormals();
+    return out;
+  }
   async function load() {
-    const model = await loadGlb(new URL("./models/flex.glb", import.meta.url).href);
-    const meshes = [];
+    const model = await loadGlb(new URL("./models/inside.glb", import.meta.url).href), meshes = [];
     model.traverse((m) => { if (m.isMesh) meshes.push(m); });
     for (const m of meshes) {
-      const name = /^(board|leds|caps|pads|stiffeners)/.exec(m.name || m.parent?.name)?.[1], g = flat(m.geometry);
-      if (name !== "leds") { group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial(LOOK[name] ?? LOOK.board))); if (name === "board") spots.board.push(...points(g, 40, (p) => p.z > 50)); continue; }
+      const g = flat(m), name = m.name || m.parent?.name;
+      if (name !== "leds") { group.add(new THREE.Mesh(g, m.material)); if (name === "board") spots.board.push(...points(g, 40, (p) => p.z > 44)); continue; }
       // each LED is a box of 12 faces: they go apart, so each one can have the color of its own window
       const p = g.attributes.position, boxes = [], c = new THREE.Vector3();
       for (let i = 0; i < p.count; i += 3) {
@@ -82,12 +96,8 @@ export function createInside({ stage, at, materials, faces, opened, fits }) {
         leds.push(led); group.add(led);
       }
     }
-    // the tag of the LEDs points to the one nearest to you
-    const near = leds.map((l) => l.geometry.boundingBox.getCenter(new THREE.Vector3())).sort((a, b) => a.y - b.y)[0];
-    if (near) spots.led.push(near);
-    spots.tail.push(new THREE.Vector3(0, 0, 14)); spots.wires.push(new THREE.Vector3(WIRES[0][6][0], 0, 27));
-    const metal = new THREE.MeshStandardMaterial({ color: 0xb9bfc6, roughness: 0.35, metalness: 0.75 });
-    for (const w of WIRES) group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(w.map((v) => new THREE.Vector3(...v)), false, "catmullrom", 0.2), 90, WIRE_R, 10), metal));
+    group.add(new THREE.Mesh(tailEnd(), new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.5, side: THREE.DoubleSide })));
+    spots.tail.push(new THREE.Vector3(0, 0, 12)); spots.wires.push(new THREE.Vector3(0.93, 0, 24));
   }
   function points(g, step, keep) { const out = [], p = g.attributes.position; for (let i = 0; i < p.count; i += step) { const v = new THREE.Vector3().fromBufferAttribute(p, i); if (keep(v)) out.push(v); } return out; }
   const world = (key) => () => { group.updateWorldMatrix(true, false); return spots[key].map((v) => v.clone().applyMatrix4(group.matrixWorld)); };
@@ -131,10 +141,11 @@ export function createInside({ stage, at, materials, faces, opened, fits }) {
   const details = createDetails({
     stage, button,
     items: [
-      { name: "Flex PCB", text: "One custom board, folded into 12 panels.", at: world("board"), from: FRONT, show: SHOW },
-      { name: "LEDs", text: "One on each panel, so each window has its own color.", at: world("led"), from: FRONT, show: SHOW },
-      { name: "Flex tail", text: "The flat end of the board runs down the stem to the case.", at: world("tail"), from: [0.55, -1, 0.1], show: SHOW },
-      { name: "Wires", text: "Two aluminum wires hold the stem the way you bend it.", at: world("wires"), from: FRONT, show: SHOW },
+      { name: "Flex PCB", text: "One custom board, folded into 12 panels with an LED on each.", at: world("board"), from: FRONT },
+      { name: "Wires", text: "Two aluminum wires hold the stem the way you bend it.", at: world("wires"), from: FRONT },
+      { name: "Flex tail", text: "The flat end of the board runs down the stem and plugs in here.", at: world("tail"), from: [0.55, -1, 0.1] },
+      { name: "Main board", text: "Runs the lights, listens to the music and charges by USB-C.", at: ["board"], from: [0.25, -1, 0.5] },
+      { name: "Battery", text: "A 120 mAh rechargeable cell under the main board.", at: battery, from: [0.25, -1, 0.05] },
     ],
     opened(is) {
       open = is;
@@ -145,7 +156,7 @@ export function createInside({ stage, at, materials, faces, opened, fits }) {
   });
   button.onclick = async () => {
     if (!open) {
-      try { stage.busy("Opening the Sprout"); await (loaded ??= load()); } catch (err) { loaded = null; stage.showError("The inside did not load.", err, () => button.onclick()); return; } finally { stage.busy(""); }
+      try { stage.busy("Opening the Sprout"); await Promise.all([loaded ??= load(), need()]); } catch (err) { loaded = null; stage.showError("The inside did not load.", err, () => button.onclick()); return; } finally { stage.busy(""); }
     }
     details.toggle(!open);
   };

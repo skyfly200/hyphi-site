@@ -399,3 +399,18 @@ Skyler liked the cutaway picture of the Sprout and said that it can maybe be a v
 - **Hinges:** the first hinge rods of the ornament model do not show in this view, because the board is there now.
 
 To test on a phone: open the Sprout with the Dodecahedron, press the icon next to Take apart, turn the model, and go through the tags.
+
+## The Sprout's case, its openings and its inside (Dec 29)
+
+Skyler: the cutout for the USB plug does not look right; the PCB shows for a moment while the page loads, and something is wrong with it; cut the bottom case open too; make the cup and the collar as short as possible.
+
+- **USB cutout:** the page showed only the outer skin of the case, with no openings. The USB cover stuck out through it. Now the case has all its openings: USB, power button, microphones, eject hole and stem. `scripts/make-sprout-case.mjs` makes the cuts one time, from the list of the engine and the changes of version 3 of the case. The worker of the page (`smart-sprout/worker.js`) keeps the part of the patterned skin that is inside. The engine files do not change.
+- **Check against the real file:** the inside of this case and of the version 3 print file (Voronoi, seed 1) are the same within 0.2 mm3.
+- **Power button:** it is there now, with the logo with 30 dots. It is drawn for the product pictures.
+- **Main board:** in the old web file the parts were damaged. One chip had 1 triangle of 426. `scripts/make-sprout-board.mjs` makes it again from the board file of Dec 10, and the file is 60 % smaller.
+- **Loading:** the loader stays until the full product is there. The main board loads after that, and shows only when the case is open.
+- **Look inside** cuts the case also. The tags are Flex PCB, Wires, Flex tail, Main board and Battery.
+- **Drawn here, not from a file:** the battery (12 mm wide is the plan; the length and the height are what fits), and the last bend of the flat tail to its connector. The LED board has its target size, but it is not drawn as a board yet.
+- **Stem:** version 7 of the parts, with a holder of 2.4 mm, a base of 4.8 mm and 33 mm of stem between them.
+
+To test on a phone: open the Sprout. Look at the USB end. Reload the page and look for parts that show too early. Press Look inside and go through the five tags.

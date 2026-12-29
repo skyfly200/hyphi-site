@@ -1,5 +1,5 @@
 // Hyphi Sprout full-page 3D customizer.
-// Geometry for the case and the ornament comes from the customizer worker (../web/worker.js, unchanged).
+// Geometry for the case and the ornament comes from ./worker.js: the shared engine, plus the openings and the inside of the case.
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
@@ -21,11 +21,11 @@ const EFFECTS = [["seed", "Seed colors"], ["solid", "One color"], ["breathe", "B
 const CASE_PATTERNS = ["auto", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire", "reaction"];
 const WINDOW_PATTERNS = ["auto", "none", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"];
 
-// Assembly placement (case frame, mm). Approximate: worked out from the part bounding boxes and the hand-offs.
-const BOARD = { ox: -25.58, oy: -7, top: 2.43 };          // board OBJ frame -> case frame (rotated 90 deg about z)
-const STEM_BOARD_XY = [7.0, 23.1];                          // stem axis in board coords (stem hand-off, 2026-12-12)
-const STEM_X = STEM_BOARD_XY[1] + BOARD.ox;                 // board (x, y) -> case (y + ox, x + oy)
-const STEM_Y = STEM_BOARD_XY[0] + BOARD.oy;
+// Where the parts sit in the case (frame of the case, mm): from the fit check of version 3 of the case (Dec 28).
+const BOARD = { ox: -25.09, oy: -7, top: 2.73 };            // the board's own frame -> frame of the case, turned 90 degrees round z
+const STEM_X = -1.1, STEM_Y = 0;
+const BASE_Z = -4.5;
+const BATTERY = { x: -2, long: 30, wide: 12, high: 3.5, z: -2.1 };   // drawn: 12 mm wide is the plan, the rest is what fits under the board
 const LID_TOP = 7.4;                                        // manifest top.P.TOP_Z
 
 const PART_INFO = {
@@ -62,14 +62,18 @@ function readHash() {
 const writeHash = hash.write;
 
 // ---------------------------------------------------------------- stage
-const caseMat = new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 });
+const caseMat = cuttable(new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 }));
+const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000 }));
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
+const inOrder = outInOrder(STEPS, PART_INFO);
+let cutOpen = 0;                                             // 1 while you look inside
 const stage = createStage({
   // click the bloom on the model to switch the lights on and off
   hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
   partInfo: PART_INFO,
-  explodeAt: outInOrder(STEPS, PART_INFO),
+  // the main board is only drawn when you can see into the case
+  explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 }),
   state,
   floor: [130, 70, -4.8],
   animated: () => animated(),
@@ -80,47 +84,68 @@ const { scene, parts, busy, busyText, showError, clearError, applyExplode, refit
 const markDirty = stage.markDirty;
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
-const call = workerClient(new URL("../web/worker.js", import.meta.url), (e) => showError("The 3D engine could not start in this browser.", e));
+const call = workerClient(new URL("./worker.js", import.meta.url), (e) => showError("The 3D engine could not start in this browser.", e));
 const STEP_WORDS = { "texture maps": "Growing the texture", "cutting the top": "Cutting the top pattern" };
 
 // ---------------------------------------------------------------- static parts (GLB)
 const glb = (name) => loadGlb(new URL(`./models/${name}.glb`, import.meta.url).href);
+const own = (root, part, fn) => root.traverse((o) => {
+  if (!o.isMesh) return;
+  o.material = o.material.clone();
+  fn?.(o.material, o);
+  parts[part].materials.add(o.material);
+});
+let button = null;
 async function loadStaticParts() {
-  const [board, stem, base, usb] = await Promise.all(["pcb", "stem", "slide_base", "usb_cover"].map(glb));
-  // board: OBJ frame (x 0..14, y -50.9..0, top at z 0) -> case frame
-  board.rotation.z = Math.PI / 2;
-  board.position.set(BOARD.ox, BOARD.oy, BOARD.top);
-  parts.board.group.add(board);
+  const [stem, base, usb, power] = await Promise.all(["stem", "slide_base", "usb_cover", "button"].map(glb));
   // stem: axis +z, base at z 0
   stem.position.set(STEM_X, STEM_Y, LID_TOP);
   parts.stem.group.add(stem);
-  // slide base sits at the bottom of the case, USB cover over the port end (+x)
-  base.position.set(0, 0, -4.7);
+  base.position.set(0, 0, BASE_Z);
   parts.base.group.add(base);
-  usb.position.set(0, 0, 1.0);
-  parts.usb.group.add(usb);
-  const tint = (root, part, fn) => root.traverse((o) => {
-    if (!o.isMesh) return;
-    o.material = o.material.clone();
-    fn?.(o.material, o);
-    parts[part].materials.add(o.material);
-  });
-  tint(board, "board");
-  tint(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.color.setHex(STEM_COLOURS[state.stemColour][1]); m.roughness = 0.5; } });
-  tint(base, "base", (m) => { m.color.setHex(0x2c2c34); m.roughness = 0.7; });
-  tint(usb, "usb", (m) => { m.color.setHex(0x1d1d22); m.roughness = 0.8; });
-  for (const id of ["board", "stem", "base", "usb"]) parts[id].ready = true;
+  parts.usb.group.add(usb);                                 // these two are in the frame of the case already
+  button = power;
+  parts.shell.group.add(button);
+  own(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.color.setHex(STEM_COLOURS[state.stemColour][1]); m.roughness = 0.5; } });
+  own(base, "base", (m) => { cuttable(m).color.setHex(0x2c2c34); m.roughness = 0.7; });
+  own(usb, "usb", (m) => cuttable(m));
+  button.traverse((o) => { if (o.isMesh) { if (/logo/.test(o.name + o.parent.name)) o.material = logoMat; else cuttable(o.material); parts.shell.materials.add(o.material); } });
+  for (const id of ["stem", "base", "usb"]) parts[id].ready = true;
   markDirty();
+}
+// The main board is the largest file and nobody sees it until the case is open. So it comes after the first picture.
+let boardFile = null;
+const loadBoard = () => (boardFile ??= glb("pcb").then((board) => {
+  board.rotation.z = Math.PI / 2;
+  board.position.set(BOARD.ox, BOARD.oy, BOARD.top);
+  parts.board.group.add(board, battery());
+  own(parts.board.group, "board");
+  parts.board.ready = true;
+  markDirty();
+}).catch((err) => { boardFile = null; throw err; }));
+function battery() {
+  const { x, long, wide, high, z } = BATTERY, r = 1, g = new THREE.Group();
+  const shape = new THREE.Shape(), w = wide / 2;
+  shape.moveTo(-w + r, 0); shape.lineTo(w - r, 0); shape.quadraticCurveTo(w, 0, w, r); shape.lineTo(w, high - r); shape.quadraticCurveTo(w, high, w - r, high);
+  shape.lineTo(-w + r, high); shape.quadraticCurveTo(-w, high, -w, high - r); shape.lineTo(-w, r); shape.quadraticCurveTo(-w, 0, -w + r, 0);
+  const slab = (from, to, color, metalness, bigger) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: to - from, bevelEnabled: false, curveSegments: 6 }), new THREE.MeshStandardMaterial({ color, roughness: 0.4, metalness })); m.rotation.set(Math.PI / 2, Math.PI / 2, 0); m.scale.set(bigger, bigger, 1); m.position.set(from, 0, -(bigger - 1) * high / 2); g.add(m); };
+  slab(0, long, 0xc4c8ce, 0.45, 1);
+  slab(long - 3.5, long + 0.3, 0xd6a02a, 0, 1.02);
+  g.name = "battery";
+  g.position.set(x - long / 2, 0, z);
+  return g;
 }
 
 // ---------------------------------------------------------------- case (worker)
 const growCase = latestOnly(async (fresh) => {
   busy("Growing the case texture");
   try {
-    const r = await call("preview", { seed: lookSeed(seedValue(), state.look), pattern: state.pattern }, (m) => busyText(`${STEP_WORDS[m.step] ?? "Growing the case"} ${Math.round(m.fraction * 100)}%`));
+    const r = await call("case", { seed: lookSeed(seedValue(), state.look), pattern: state.pattern }, (m) => busyText(`${STEP_WORDS[m.step] ?? "Growing the case"} ${Math.round(m.fraction * 100)}%`));
     if (!fresh()) return;
     clearError(growCase);
+    if (button) parts.shell.group.remove(button);
     clear(parts.shell.group);
+    if (button) parts.shell.group.add(button);
     for (const p of r.parts) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(p.positions, 3));
@@ -146,7 +171,6 @@ const growCase = latestOnly(async (fresh) => {
 // ---------------------------------------------------------------- ornament (worker)
 let ornFaces = null;
 const ledSprites = [];
-let cutOpen = 0;                                             // 1 while you look inside
 const ornLight = new THREE.PointLight(0xffffff, 0, 90, 1.6);
 const caseLight = new THREE.PointLight(0xffffff, 0, 60, 1.6);
 caseLight.position.set(0, 0, 3);
@@ -229,11 +253,13 @@ function windows(holder) {
 }
 const inside = createInside({
   stage, at: new THREE.Vector3(STEM_X, STEM_Y, LID_TOP),
-  materials: () => [...parts.ornament.materials, ...parts.stem.materials],
+  materials: () => ["ornament", "stem", "shell", "base", "usb"].flatMap((id) => [...parts[id].materials]),
   faces: () => (parts.ornament.group.children[0] ? windows(parts.ornament.group.children[0]) : []),
   // the light in the middle stands in for the LEDs. With the ornament open you see the LEDs themselves, so it goes down
-  opened: (v) => { cutOpen = v; updateLights(performance.now()); },
+  opened: (v) => { cutOpen = v; applyExplode(); updateLights(performance.now()); },
   fits: () => state.solid === "dodeca",
+  need: loadBoard,
+  battery: () => { const m = parts.board.group.getObjectByName("battery"); m.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(m); return [box.min.clone().setY(box.min.y), box.max.clone().setY(box.min.y)]; },
 });
 
 // ---------------------------------------------------------------- lights (simulation)
@@ -285,8 +311,9 @@ function updateLights(t) {
   const glow = on && state.caseGlow;
   faceColour(0, 1, t, tmp);
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);
-  caseLight.intensity = glow ? 500 * k : 0;
+  caseLight.intensity = glow ? 500 * k * (1 - 0.97 * cutOpen) : 0;
   caseMat.emissive.copy(caseLight.color).multiplyScalar(glow ? 0.08 * k : 0);
+  logoMat.emissive.copy(caseLight.color).multiplyScalar(on ? 0.9 * k : 0);
   inside.light();
   markDirty();
 }
@@ -305,7 +332,11 @@ $("pattern").onchange = () => { state.pattern = state.opattern = $("pattern").va
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
 setupShare($("share"), hash);
 
-createStepper({ stage, state, steps: STEPS });
+// Take apart shows the main board: if it is not there yet, get it first
+createStepper({ stage, state, steps: STEPS, first: () => parts.board.ready ? null : (async () => {
+  busy("Loading the board");
+  try { await loadBoard(); } catch (err) { showError("The main board did not load.", err, () => $("take-apart").click()); throw err; } finally { busy(""); }
+})() });
 
 $("effect").onchange = () => { state.effect = $("effect").value; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", () => updateLights(performance.now()));
@@ -361,7 +392,7 @@ stage.start();
 
 busy("Loading the parts");
 loadStaticParts()
-  .then(() => { applyExplode(); refit(); })
+  .then(() => { applyExplode(); refit(); setTimeout(() => loadBoard().catch(() => {}), 1500); })
   .catch((err) => showError("Some parts did not load.", err, () => location.reload()))
   .finally(() => busy(""));
 growOrnament();

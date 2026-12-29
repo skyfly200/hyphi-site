@@ -143,7 +143,17 @@ export const glowTexture = (() => {
 export const GLOW = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, transparent: true };
 const loader = new GLTFLoader();
 export function loadGlb(url) {
-  return new Promise((resolve, reject) => loader.load(url, (g) => resolve(g.scene), undefined, reject));
+  return new Promise((resolve, reject) => loader.load(url, (g) => { g.scene.traverse(unpack); resolve(g.scene); }, undefined, reject));
+}
+/** Our small files hold the points as whole steps, packed (scripts/glb.mjs). Here they become plain mm, as in every other mesh. */
+function unpack(m) {
+  const at = m.geometry?.attributes.position;
+  if (!at?.isInterleavedBufferAttribute) return;
+  const points = new Float32Array(at.count * 3), v = new THREE.Vector3();
+  for (let i = 0; i < at.count; i++) v.fromBufferAttribute(at, i).multiply(m.scale).toArray(points, i * 3);
+  m.geometry.setAttribute("position", new THREE.BufferAttribute(points, 3));
+  m.geometry.boundingBox = m.geometry.boundingSphere = null;
+  m.scale.setScalar(1);
 }
 /** Copy link button: keeps the design in the URL. */
 export function setupShare(button, hash) {
@@ -346,8 +356,10 @@ export function createStage(o) {
   let busyCount = 0, readyTimer = 0;
   // the page shows the Hyphi loader until the first picture is whole. A long job, such as growing a pattern on a slow phone,
   // goes on behind the page after a while, with its own banner.
-  const reveal = () => $("stage").classList.remove("is-loading");
-  setTimeout(reveal, 8000);
+  // The product itself is not drawn before it is whole: half of it, or what is inside it, looks broken.
+  const page = $("stage").classList, whole = () => { page.remove("is-loading", "is-growing"); device.visible = floorShadow.visible = true; dirty = true; };
+  device.visible = floorShadow.visible = false;
+  setTimeout(() => { if (page.contains("is-loading")) { page.remove("is-loading"); page.add("is-growing"); } }, 8000);
   function busy(text) {
     if (text) {
       if (!busyCount++ && !readyTimer) announce(text);
@@ -356,7 +368,7 @@ export function createStage(o) {
       $("busy-text").textContent = text; $("busy").hidden = false;
     } else if (--busyCount <= 0) {
       busyCount = 0; $("busy").hidden = true; startShimmer?.();
-      reveal();
+      whole();
       clearTimeout(readyTimer);
       readyTimer = setTimeout(() => { readyTimer = 0; if ($("error").hidden) announce("The picture is ready."); }, 400);
     }

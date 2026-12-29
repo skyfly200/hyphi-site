@@ -30,7 +30,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-stage > * { transition: opacity .35s; }
 .is-loading > :not(.cz-load) { visibility: hidden; opacity: 0; }
 .cz-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.cz-stage:not(.is-loading) > .cz-load { visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
+.cz-stage:not(.is-loading, .is-growing) > .cz-load { visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
 .cz-load img { width: 96px; height: 96px; }
 .cz-load p { position: absolute; top: calc(50% + 80px); padding: 0 1rem; color: var(--muted); font-size: .9rem; text-align: center; visibility: hidden; animation: cz-late 0s 12s forwards; }
 @keyframes cz-late { to { visibility: visible; } }

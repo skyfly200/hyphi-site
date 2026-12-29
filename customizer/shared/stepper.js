@@ -24,8 +24,9 @@ export const stepsOf = (steps) => Object.fromEntries(steps.flatMap((ids, k) => i
  * @param {object} stage      the stage from createStage
  * @param {object} state      page state; explode holds the place in the steps / 100, with fractions during a move
  * @param {string[][]} steps
+ * @param {() => Promise | null} [first]   what has to be there before a part can come off
  */
-export function createStepper({ stage, state, steps }) {
+export function createStepper({ stage, state, steps, first }) {
   const LAST = steps.length - 1, button = document.getElementById("take-apart"), [icon, word] = button.children;
   const MOVE = 450, REST = 70;      // ms
   let playing = 0, anim = 0, timer = 0;      // playing: 0 still, 1 taking apart, -1 putting together
@@ -60,7 +61,11 @@ export function createStepper({ stage, state, steps }) {
     sync();
     next();
   }
-  button.onclick = () => play(nextDir());
+  button.onclick = async () => {
+    const wait = first?.();
+    if (wait) { try { await wait; } catch { return; } }
+    play(nextDir());
+  };
   sync();
   return { play };
 }

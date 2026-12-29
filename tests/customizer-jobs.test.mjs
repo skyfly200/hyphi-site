@@ -68,7 +68,7 @@ test('Sprout: one dropped download, then Try again grows it and takes the messag
   const copies = new Map();
   let drop = true, line = Promise.resolve();
   const answer = (w, m) => {
-    copies.has(w) || copies.set(w, runWorker('customizer/web/worker.js').then((ask) => {
+    copies.has(w) || copies.set(w, runWorker('customizer/smart-sprout/worker.js').then((ask) => {
       const net = globalThis.fetch;
       globalThis.fetch = async (url, init) => {
         if (drop && /shellBase\.pos/.test(url?.url ?? String(url))) { drop = false; throw new TypeError('Failed to fetch'); }
@@ -103,16 +103,16 @@ test('Sprout: when the worker cannot start, the spinner stops and Try again show
   const asked = p.jobs.length;
   p.$('error-retry').click();
   await tick(5);
-  assert.deepEqual(p.jobs.slice(asked).map(([, m]) => m.type).sort(), ['ornament-preview', 'preview'], 'both jobs run again');
+  assert.deepEqual(p.jobs.slice(asked).map(([, m]) => m.type).sort(), ['case', 'ornament-preview'], 'both jobs run again');
 });
 
 test('Sprout: ten quick looks grow two pictures, not ten', async () => {
   const p = await openCustomizer('smart-sprout');
-  const count = () => p.jobs.filter(([, m]) => m.type === 'preview').length;
+  const count = () => p.jobs.filter(([, m]) => m.type === 'case').length;
   assert.equal(count(), 1);
   for (let i = 0; i < 10; i++) p.$('look-next').click();
   assert.equal(count(), 1, 'the first is still running');
-  const [w, m] = p.jobs.find(([, x]) => x.type === 'preview');
+  const [w, m] = p.jobs.find(([, x]) => x.type === 'case');
   w.onmessage({ data: { id: m.id, type: 'error', message: 'old' } });
   await tick(5);
   assert.equal(count(), 2);

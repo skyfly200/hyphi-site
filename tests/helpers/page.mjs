@@ -1,6 +1,7 @@
 // A small stand-in for a browser page, so tests can run the real customizer app.js, shop.js and designs.js in Node.
 // It has just enough DOM for those files and no WebGL: the pages then take their own "can't show 3D" path, where the
 // options, link, saved design and cart still work. It is not a browser: layout, CSS and real focus rules are absent.
+import { registerHooks } from 'node:module';
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -276,6 +277,11 @@ export async function openCustomizer(name, o = {}) {
   } finally { console.error = error; }
   return page;
 }
+// each run of a worker file is a new worker: a file it builds on is loaded again too, as in a browser
+registerHooks({ resolve(specifier, context, next) {
+  const found = next(specifier, context), run = /smart-sprout\/worker\.js(\?worker=\d+)$/.exec(context.parentURL ?? '');
+  return run && found.url.endsWith('web/worker.js') ? { ...found, url: found.url + run[1] } : found;
+} });
 /** Run a worker file in this process: returns a function from a message to its answers. */
 export async function runWorker(path) {
   const out = [], self = { postMessage: (m) => out.push(structuredClone(m)) }, net = globalThis.fetch;

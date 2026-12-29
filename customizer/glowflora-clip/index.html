@@ -66,17 +66,19 @@
       <legend>Light</legend>
       <select id="light" aria-label="Light"></select>
     </fieldset>
-    <fieldset class="cz-group" data-view="front back switch">
-      <legend>Case</legend>
-      <select id="case" aria-label="Case color"></select>
-      <select id="edge" aria-label="Case edge"></select>
-    </fieldset>
-    <fieldset class="cz-group">
-      <legend>Length</legend>
+    <fieldset class="cz-group" data-view="stem calyx">
+      <legend>Stem</legend>
       <div class="cz-row cz-length">
         <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
         <output id="len-out" for="len">12 cm</output>
       </div>
+      <select id="cover" aria-label="Stem cover"></select>
+      <select id="covercolor" aria-label="Stem color"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="front back switch">
+      <legend>Case</legend>
+      <select id="case" aria-label="Case color"></select>
+      <select id="edge" aria-label="Case edge"></select>
     </fieldset>
     <div class="cz-details" id="details-bar" role="group" aria-label="Details" hidden>
       <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>

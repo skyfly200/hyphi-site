@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
 import { SPROUT } from "../shared/sizes.js";
+import { COVERS, COVER_COLORS, NYLON_WALL, coverColors, paintCover } from "../shared/cover.js";
 import { createInside, cuttable } from "./inside.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
@@ -15,7 +16,9 @@ const SHAPE_FALLBACK = [
   ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"],
 ];
 const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
-const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa] };
+const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa], green: COVER_COLORS.green, red: COVER_COLORS.red };
+// The four printed sleeves, and the two covers of the other products over the plain sleeve. The covers are drawn, not tried on a Sprout.
+const STEM_DESIGNS = { leaves: "Leaves", column: "Twisted", ribs: "Flowing ribs", plain: "Plain", ...COVERS };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
 const EFFECTS = [["seed", "Seed colors"], ["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"]];
 const CASE_PATTERNS = ["auto", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire", "reaction"];
@@ -42,14 +45,15 @@ const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["base"], ["board"]];
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural",
+  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", design: "leaves",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
   explode: 0,
 };
-const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look" }, "smart-sprout");
+const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look", design: "design" }, "smart-sprout");
 // short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
-hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES }, look: { default: "1" } });
+hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES }, look: { default: "1" },
+  design: { default: "leaves", map: { leaves: "l", column: "c", ribs: "r", plain: "p", shrink: "s", nylon: "n" } } });
 function readHash() {
   hash.read();
   // a link can hold anything: keep only what this page offers
@@ -58,6 +62,7 @@ function readHash() {
   if (!WINDOW_PATTERNS.includes(state.opattern)) state.opattern = "auto";
   if (!Object.hasOwn(CASE_COLOURS, state.caseColour)) state.caseColour = "sage";
   if (!Object.hasOwn(STEM_COLOURS, state.stemColour)) state.stemColour = "natural";
+  if (!Object.hasOwn(STEM_DESIGNS, state.design)) state.design = "leaves";
 }
 const writeHash = hash.write;
 
@@ -96,8 +101,58 @@ const own = (root, part, fn) => root.traverse((o) => {
   parts[part].materials.add(o.material);
 });
 let button = null;
+// The stem between its two ends. Its materials stay the same ones when another design comes in, so the cut of "Look inside" stays in them.
+const sleeveMat = cuttable(new THREE.MeshStandardMaterial({ roughness: 0.5 })), coverMat = cuttable(new THREE.MeshStandardMaterial()), bandMat = cuttable(new THREE.MeshStandardMaterial());
+for (const m of [sleeveMat, coverMat, bandMat]) parts.stem.materials.add(m);
+const sleeve = new THREE.Group(), sleeves = new Map();
+sleeve.position.set(STEM_X, STEM_Y, LID_TOP);
+parts.stem.group.add(sleeve);
+/** a cover over the plain sleeve, from z0 to z1: round with a flat back, and wider at both ends, like the sleeve. wall: how thick */
+function coverGeometry(z0, z1, wall) {
+  const rows = 40, turns = 32, pos = [], uv = [], idx = [], along = 4 / (2 * Math.PI * (2.2 + wall));
+  for (let j = 0; j <= rows; j++) {
+    const z = z0 + ((z1 - z0) * j) / rows, end = Math.min(z - FROM, TO - z), r = 2.2 + 0.4 * (1 - THREE.MathUtils.smoothstep(end, 0, 4)) + wall;
+    for (let i = 0; i <= turns; i++) {
+      const a = (i / turns) * Math.PI * 2;
+      pos.push(Math.max(r * Math.cos(a), -(2.03 + wall)), r * Math.sin(a), z);
+      uv.push(z * along, (i / turns) * 4);
+      if (j < rows && i < turns) { const p = j * (turns + 1) + i, q = p + turns + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+const FROM = 4.8, TO = 38;                                 // the stem shows between its base and its holder: models/stem.glb
+async function loadStem() {
+  const id = state.design, file = Object.hasOwn(COVERS, id) ? "plain" : id;
+  if (!sleeves.has(file)) sleeves.set(file, glb(`stem_${file}`).then((root) => { root.traverse((o) => { if (o.isMesh) o.material = sleeveMat; }); return root; }).catch((err) => { sleeves.delete(file); throw err; }));
+  const root = await sleeves.get(file);
+  if (id !== state.design) return;                         // another one was picked meanwhile
+  for (const m of sleeve.children) if (m.isMesh) m.geometry.dispose();
+  sleeve.clear();
+  sleeve.add(root);
+  if (file !== id) {
+    const wall = id === "nylon" ? NYLON_WALL : 0.3;
+    sleeve.add(new THREE.Mesh(coverGeometry(FROM, TO, wall), coverMat));
+    if (id === "nylon") for (const [a, b] of [[FROM, FROM + 4], [TO - 4, TO]]) sleeve.add(new THREE.Mesh(coverGeometry(a, b, wall + 0.2), bandMat));      // heat shrink holds both ends
+  }
+  paintStem();
+}
+/** the color of the stem and of its holder */
+function paintStem() {
+  const hex = STEM_COLOURS[state.stemColour][1];
+  for (const m of parts.stem.materials) if (m.userData.stemBody) m.color.setHex(hex);
+  sleeveMat.color.setHex(hex);
+  paintCover(coverMat, state.design, hex);
+  paintCover(bandMat, "shrink", hex);
+  markDirty();
+}
 async function loadStaticParts() {
-  const [stem, base, usb, power] = await Promise.all(["stem", "slide_base", "usb_cover", "button"].map(glb));
+  const [stem, base, usb, power] = await Promise.all([...["stem", "slide_base", "usb_cover", "button"].map(glb), loadStem()]);
   // stem: axis +z, base at z 0
   stem.position.set(STEM_X, STEM_Y, LID_TOP);
   parts.stem.group.add(stem);
@@ -106,7 +161,8 @@ async function loadStaticParts() {
   parts.usb.group.add(usb);                                 // these two are in the frame of the case already
   button = power;
   parts.shell.group.add(button);
-  own(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.color.setHex(STEM_COLOURS[state.stemColour][1]); m.roughness = 0.5; } });
+  own(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.roughness = 0.5; } });
+  paintStem();
   own(base, "base", (m) => { cuttable(m).color.setHex(0x2c2c34); m.roughness = 0.7; });
   own(usb, "usb", (m) => cuttable(m));
   button.traverse((o) => { if (o.isMesh) { if (/logo/.test(o.name + o.parent.name)) o.material = logoMat; else cuttable(o.material); parts.shell.materials.add(o.material); } });
@@ -329,6 +385,8 @@ $("seed-random").onclick = () => seedBox.set(randomSeed());
 $("solid").onchange = () => { state.solid = $("solid").value; writeHash(); stage.refreshInfo(); growOrnament(); };
 // one pattern for the case and the windows; a link or a saved design can still hold two
 $("pattern").onchange = () => { state.pattern = state.opattern = $("pattern").value; writeHash(); growCase(); growOrnament(); };
+$("design").onchange = () => { state.design = $("design").value; loadStem().catch((err) => showError("That stem did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); };
+$("stem-colour").onchange = () => { state.stemColour = $("stem-colour").value; paintStem(); writeHash(); stage.refreshInfo(); };
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
 setupShare($("share"), hash);
 
@@ -383,6 +441,8 @@ writeHash();
 fillSelect($("solid"), SHAPE_FALLBACK.map(([v, l]) => [v, l]), state.solid);
 fillSelect($("case-colour"), Object.entries(CASE_COLOURS).map(([k, [l, c]]) => [k, l, false, `#${c.toString(16).padStart(6, "0")}`]), state.caseColour);
 fillSelect($("pattern"), [["auto", "Surprise"], ...["voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"].map((p) => [p, PATTERN_NAMES[p]])], state.pattern);
+fillSelect($("design"), Object.entries(STEM_DESIGNS), state.design);
+fillSelect($("stem-colour"), coverColors(STEM_COLOURS), state.stemColour);
 fillSelect($("effect"), EFFECTS, state.effect);
 caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]);
 $("seed").value = state.seed;

@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { LILY, plainMap, sleeveGeometry } from "../shared/lily.js";
+import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, createStage, svg } from "../shared/stage.js";
@@ -57,6 +58,10 @@ const CASE_FALLBACK = [
 ];
 // the texture on the edge of the back, one file each
 const EDGE_FALLBACK = [["smooth", "Smooth"], ["cellular", "Cellular"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["truchet", "Truchet"], ["moire", "Moire ripples"], ["contours", "Contours"]].map(([id, label]) => ({ id, label }));
+const COVER_FALLBACK = Object.entries(COVERS).map(([id, label]) => ({ id, label }));
+const COVER_COLOR_FALLBACK = Object.entries(COVER_COLORS).map(([id, [label, hex]]) => ({ id, label, swatch: `#${hex.toString(16).padStart(6, "0")}` }));
+const coverOf = () => (Object.hasOwn(COVERS, state.cover) ? state.cover : "shrink");
+const stemR = () => STEM_R + (coverOf() === "nylon" ? NYLON_WALL : 0);
 const edgeOf = () => (EDGE_FALLBACK.some((e) => e.id === state.edge) ? state.edge : "smooth");
 const caseOf = () => choices("case", CASE_FALLBACK).find((c) => c.id === state.case) ?? CASE_FALLBACK[0];
 const stemLen = () => Math.min(STEM_MAX, Math.max(STEM_MIN, Math.round(Number(state.len) / STEM_STEP) * STEM_STEP || STEM_DEFAULT));
@@ -80,15 +85,16 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", len: String(STEM_DEFAULT),
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", cover: "shrink", covercolor: "black", len: String(STEM_DEFAULT),
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge" }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
-  tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } } });          // links from before Dec 29 also held the petal tips
+  tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } },
+  cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" } });          // links from before Dec 29 also held the petal tips
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -860,8 +866,18 @@ function aimGlow(camera) {
 // this piece goes over the seam and shrinks onto both. So it is tight on the stem, and only gets wider, up over the flower. It bends with
 // the stem under it: each ring sits square on the stem's curve (bendCalyx).
 const CALYX = { from: -12, to: 1, wall: 0.2 };          // along the stem, 0 at its tip
-const calyxMesh = new THREE.Mesh(sleeveGeometry(LILY, { ...CALYX, r: STEM_R, point: FLOWER_UP + POINT }), calyxMat);
-const calyxRest = { position: calyxMesh.geometry.attributes.position.clone(), normal: calyxMesh.geometry.attributes.normal.clone() };
+const calyxMesh = new THREE.Mesh(undefined, calyxMat);
+let calyxRest = null, calyxR = 0;
+/** the calyx on a stem this thick: it is wider on a stem with a nylon sleeve */
+function fitCalyx(r) {
+  if (r === calyxR) return;
+  calyxMesh.geometry.dispose();
+  calyxMesh.geometry = sleeveGeometry(LILY, { ...CALYX, r, point: FLOWER_UP + POINT });
+  const { position, normal } = calyxMesh.geometry.attributes;
+  calyxRest = { position: position.clone(), normal: normal.clone() };
+  calyxR = r;
+}
+fitCalyx(STEM_R);
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
 const Z_UP = new THREE.Vector3(0, 0, 1);
@@ -917,10 +933,16 @@ function buildStem() {
     pts.push(p.clone());
   }
   const curve = new THREE.CatmullRomCurve3(pts);
-  if (stemMesh) { stemMesh.geometry.dispose(); parts.stem.group.remove(stemMesh); }
+  if (stemMesh) { stemMesh.traverse((m) => m.geometry?.dispose()); parts.stem.group.remove(stemMesh); }
+  const r = stemR();
   // the heat shrink runs all the way up into the base of the flower, so there is no thin place between the two
-  stemMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, STEM_R, 12, false), stemMat);
+  stemMesh = new THREE.Mesh(braidTube(new THREE.TubeGeometry(curve, 120, r, 20, false), stemLen(), r), stemMat);
   stemMesh.userData.core = curve;
+  if (r > STEM_R) {                                      // a short piece of heat shrink holds the lower end of the sleeve; the calyx holds the upper end
+    const low = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => curve.getPointAt(((i / 8) * 10) / stemLen())));
+    stemMesh.add(new THREE.Mesh(new THREE.TubeGeometry(low, 16, r + 0.2, 20, false), calyxMat));
+  }
+  fitCalyx(r);
   parts.stem.group.add(stemMesh);
   // the aluminium wire and the twisted red and black leads, all the way up inside the heat shrink
   // the holder comes with its leads, so the core is part of the holder; the heat shrink slides off it
@@ -1024,7 +1046,7 @@ function applyGlow() {
 
 // ---------------------------------------------------------------- UI
 function fillOptions() {
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["light", LIGHTS]]) {
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
   }
   stage.refreshInfo();
@@ -1034,6 +1056,15 @@ $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); 
 $("topper").onchange = () => { state.topper = $("topper").value; writeHash(); stage.refreshInfo(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 $("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
+/** the cover of the stem; the calyx is a piece of heat shrink in the same color */
+function applyCover() {
+  const hex = parseInt((choices("covercolor", COVER_COLOR_FALLBACK).find((c) => c.id === state.covercolor)?.swatch ?? "#15151a").slice(1), 16);
+  paintCover(stemMat, coverOf(), hex);
+  paintCover(calyxMat, "shrink", hex);
+  markDirty();
+}
+$("cover").onchange = () => { state.cover = $("cover").value; applyCover(); buildStem(); writeHash(); stage.refreshInfo(); syncBuy(); };
+$("covercolor").onchange = () => { state.covercolor = $("covercolor").value; applyCover(); writeHash(); stage.refreshInfo(); syncBuy(); };
 let lenFrame = 0;
 $("len").oninput = () => {
   state.len = $("len").value;
@@ -1085,7 +1116,8 @@ async function setupCart() {
     buildLight();
     applyCase();
     applyFlower();
-    if (fixed) { hash.settle(); loadEdge().catch(() => {}); }
+    applyCover();
+    if (fixed) { hash.settle(); buildStem(); loadEdge().catch(() => {}); }
     stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
@@ -1101,7 +1133,7 @@ async function setupCart() {
     syncBuy({ on: true, text: catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart" });
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, edge: state.edge, light: state.light }, 1, hash.settings());
+      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, edge: state.edge, cover: state.cover, covercolor: state.covercolor, light: state.light }, 1, hash.settings());
       reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
@@ -1120,6 +1152,7 @@ buildLight();
 fillOptions();
 syncLen();
 applyCase();
+applyCover();
 stage.refreshInfo();
 applyFlower();
 applyClipOpen();

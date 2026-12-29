@@ -82,8 +82,8 @@ test('the logo shows on every case, and a design with the old white case or the 
 test('hostile links open a working page and save nothing broken', async () => {
   const bad = ['constructor', '__proto__', 'NaN', '', '1e999', '0xzz', '\ud83c', 'x'.repeat(5000), '<img src=x onerror=alert(1)>', '%E0%A4%A'];
   const keys = {
-    'smart-sprout': ['solid', 'seed', 'pattern', 'opattern', 'case', 'stem', 'look'],
-    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look', 'flower', 'plant'],
+    'smart-sprout': ['solid', 'seed', 'pattern', 'opattern', 'case', 'stem', 'look', 'design'],
+    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look', 'flower', 'plant', 'cover', 'covercolor'],
     'glowflora-clip': ['color', 'finish', 'light', 'topper', 'case', 'len', 'pose', 'bend'],
   };
   const schema = readJson('products/design-schema.json');
@@ -234,5 +234,40 @@ test('the Stem: each edge texture has its model, only the smooth one is sold, an
     assert.equal(p.$('add-cart').disabled, !!c.soon, c.label);
     assert.equal(p.$('cart-reason').textContent, c.why ?? '');
   }
+  assert.deepEqual(p.errors, []);
+});
+
+test('the stems: each cover and color has its look, a nylon sleeve makes the stem thicker, and old links open as before', async () => {
+  const width = (m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return b.max.y - b.min.y; };
+  let p = await openCustomizer('glowflora-clip', { hash: '#d=1.red.glossy.d.lily.w.80.p' });
+  assert.deepEqual([p.$('cover').value, p.$('covercolor').value, p.$('add-cart').disabled], ['shrink', 'black', false]);
+  const stem = () => p.stage.parts.stem.group.children.find(m => m.isMesh), thin = width(stem());
+  p.set('cover', 'nylon'); await tick(20);
+  assert.ok(Math.abs(width(stem()) - thin - 1.2) < 0.05, 'a wall of 0.6 mm');
+  assert.ok(stem().material.map && stem().material.normalMap);
+  assert.equal(p.$('add-cart').disabled, true, 'it has no price yet');
+  p.set('covercolor', 'violet'); p.set('cover', 'shrink'); await tick(20);
+  assert.ok(!stem().material.map && Math.abs(width(stem()) - thin) < 0.01);
+  assert.equal(p.$('add-cart').disabled, true);
+  p.set('covercolor', 'black');
+  assert.equal(p.$('add-cart').disabled, false);
+  assert.deepEqual(p.errors, []);
+
+  p = await openCustomizer('glowflora-home', { hash: '#d=1.moss.a.a.45.10.4.black.white.1.p.150.s' });
+  assert.deepEqual([p.$('cover').value, p.$('covercolor').value], ['shrink', 'green']);
+  p.set('cover', 'nylon'); p.set('covercolor', 'white');
+  p = await openCustomizer('glowflora-home', { hash: location.hash });
+  assert.deepEqual([p.$('cover').value, p.$('covercolor').value], ['nylon', 'white']);
+  assert.deepEqual(p.errors, []);
+
+  p = await openCustomizer('smart-sprout', { hash: '#d=1.cube.moss.a.a.sage.black' });
+  assert.deepEqual([p.$('design').value, p.$('stem-colour').value], ['leaves', 'black']);
+  for (const id of [...p.$('design').options].map(o => o.value)) {
+    p.set('design', id); await tick(60);
+    const set = p.stage.parts.stem.group.children.find(g => g.isGroup && g.children.some(c => c.isMesh || c.children.length));
+    assert.ok(set, id);
+  }
+  p = await openCustomizer('smart-sprout', { hash: location.hash });
+  assert.equal(p.$('design').value, 'nylon');
   assert.deepEqual(p.errors, []);
 });

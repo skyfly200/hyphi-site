@@ -99,3 +99,12 @@ Skyler: the settings decide which pattern is on the top and which is on the side
 - In the link, `sp` and `tp` have the new value `any` (code `y`). The old value `auto` (code `a`) has the same result as before: one pattern for both faces, picked by the seed. A link with settings but without a pattern also opens as `auto`.
 - The grooves of the lid now get less light the deeper they are. Before, the lid faced the light and its pattern was hard to see. The model did not change.
 - Two ideas for richer patterns are drawn, not built: rippled panels and petals. The code of the drawings is `hyphi/patterns/planter-ideas-2026-12-29` in the project files.
+
+## Stem cover and color (2026-12-29)
+
+Skyler: color options for the heat shrink or the nylon cover on the Stem, the Planter and the Sprout, and a stem design choice on the Sprout.
+
+- `customizer/shared/cover.js` holds the covers and the colors for the three products. The nylon is a braided sleeve with a wall of 0.6 mm: 16 strands each way, two over and two under.
+- Short pieces of heat shrink hold the ends of the sleeve. On the Planter they also cover the joints of the branches.
+- The Sprout has six stem designs: Leaves, Twisted, Flowing ribs and Plain (models of 2026-12-29, not printed), and heat shrink or nylon over the plain sleeve (drawn only).
+- On the Stem, only black heat shrink can be ordered. The other covers and colors have no price and nobody has made one. The colors are our picks.

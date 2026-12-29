@@ -257,10 +257,10 @@ test('the Stem starts from a little above, the Case tab looks from lower down, a
 test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
   const p = await openCustomizer('glowflora-clip');
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
-  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Light', 'Case', 'Length']);
+  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Light', 'Stem', 'Case']);
   const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
   assert.deepEqual(open(), ['Color']);
-  tabs()[3].click();
+  tabs()[4].click();
   assert.deepEqual(open(), ['Case']);
   const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips')[0].querySelectorAll('.cz-chip');   // the first row: the color
   assert.ok(chips.length > 1);
@@ -361,7 +361,7 @@ test('the calyx covers the seam where the flower comes down over the stem, and n
         rings.push([(at / 600 - 1) * long, best]);
       }
       const near = (z, w = 0.4) => rings.filter(([a]) => Math.abs(a - z) < w).map(([, d]) => d);
-      const sleeveEnd = (() => { const g = mesh.geometry, n = g.attributes.position.count; const c = middle(g, 12, n - 13); return -c.distanceTo(tip); })();
+      const sleeveEnd = (() => { const g = mesh.geometry, n = g.attributes.position.count; const c = middle(g, 20, n - 21); return -c.distanceTo(tip); })();
       const from = Math.min(...rings.map(([a]) => a)), to = Math.max(...rings.map(([a]) => a));
       assert.ok(Math.abs(sleeveEnd) < 0.2, `${what}: the stem's own heat shrink runs up into the flower, to ${sleeveEnd.toFixed(1)}`);
       assert.ok(from < -11 && to > 0.8, `${what}: from the stem up over the flower's base, ${from.toFixed(1)} to ${to.toFixed(1)}`);

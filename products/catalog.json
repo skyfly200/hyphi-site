@@ -111,6 +111,81 @@
           ]
         },
         {
+          "id": "cover",
+          "label": "Stem cover",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "Skyler asked for both (Dec 29). The braided sleeve goes over the heat shrink. No Stem has been made with it and it has no price, so it can be viewed and not ordered.",
+          "choices": [
+            {
+              "id": "shrink",
+              "label": "Heat shrink",
+              "delta": 0,
+              "default": true
+            },
+            {
+              "id": "nylon",
+              "label": "Braided nylon",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "The braided sleeve opens once one is made and priced."
+            }
+          ]
+        },
+        {
+          "id": "covercolor",
+          "label": "Stem color",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "Black is the color of every Stem so far. The other colors are our picks; none is in stock or has a price, so they can be viewed and not ordered.",
+          "choices": [
+            {
+              "id": "black",
+              "label": "Black",
+              "swatch": "#15151a",
+              "delta": 0,
+              "default": true
+            },
+            {
+              "id": "white",
+              "label": "White",
+              "swatch": "#e6e3da",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
+              "id": "green",
+              "label": "Dark green",
+              "swatch": "#2c3a2e",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
+              "id": "red",
+              "label": "Red",
+              "swatch": "#a3202c",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
+              "id": "violet",
+              "label": "Violet",
+              "swatch": "#783cc2",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            }
+          ]
+        },
+        {
           "id": "topper",
           "label": "Flower top",
           "type": "choice",

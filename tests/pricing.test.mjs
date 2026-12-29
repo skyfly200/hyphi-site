@@ -9,7 +9,7 @@ const forSale = { ...catalog, products: catalog.products.map(p => ({ ...p, statu
 test('base price with default options', () => {
   const l = priceLine(catalog, { slug: 'glow-flora-clip', qty: 2 });
   assert.equal(l.unitAmount, 3000);
-  assert.deepEqual(l.options, { color: 'white', finish: 'textured', case: 'white', edge: 'smooth', topper: 'lily', light: 'double' });
+  assert.deepEqual(l.options, { color: 'white', finish: 'textured', case: 'white', edge: 'smooth', cover: 'shrink', covercolor: 'black', topper: 'lily', light: 'double' });
 });
 
 test('option deltas add to the unit price', () => {

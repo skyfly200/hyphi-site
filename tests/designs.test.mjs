@@ -94,7 +94,7 @@ for (const [slug, dir] of Object.entries(PAGES)) {
     const [, keys, used] = app.match(/hashState\(state, \{([^}]*)\}, "([^"]+)"\)/);
     assert.equal(used, slug);
     assert.deepEqual([...keys.matchAll(/(\w+): "/g)].map(m => m[1]).filter(k => k !== 'mode').sort(), spec.fields.map(f => f.key).sort());
-    const source = app + read(`customizer/${dir}/index.html`) + read('customizer/shared/sizes.js');
+    const source = app + read(`customizer/${dir}/index.html`) + read('customizer/shared/sizes.js') + read('customizer/shared/cover.js');
     for (const f of spec.fields.filter(x => x.kind === 'choice')) {
       for (const v of Object.keys(f.values)) assert.match(source, new RegExp(`(["']${v}["']|\\b${v}: [\\[{"])`), `${f.key}=${v}`);
     }

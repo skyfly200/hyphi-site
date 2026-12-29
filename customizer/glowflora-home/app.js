@@ -7,6 +7,7 @@
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
 import { LILY, sleeveGeometry, plainMap } from "../shared/lily.js";
+import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
@@ -19,6 +20,7 @@ const R0 = 55, R1 = 59;                         // pot taper: foot and top radiu
 const NUT_SEAT = 84, LID_Z0 = 81.6;             // v2r: the collar and lid underside do not change
 const DS = 1.0, DT = 0.8;                       // the design depths (side, top) that set the shell and lid
 const TOP = NUT_SEAT + DT;                      // lid top, 84.8
+const NUT_TOP = 113;                             // models/v2s_nut.glb
 const INSET = 2, RIM_TOP = TOP + INSET;         // the lid sits 2 mm below the shell rim
 const LIP_OUT = 1.5, LIP_H = 8, RIM_W = 5;      // pot lip and the flat rim ring
 const S0 = 14;                                  // shell bottom edge, all the way round
@@ -87,16 +89,17 @@ function explodeAt(id, t) {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "cellular", topPattern: "cellular", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", flower: "150", plant: "standard",
+  seed: "", look: "1", sidePattern: "cellular", topPattern: "cellular", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", flower: "150", plant: "standard", cover: "shrink", covercolor: "green",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: null, flower: "flower", plant: "plant" }, "glow-flora-home");
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: null, flower: "flower", plant: "plant", cover: "cover", covercolor: "covercolor" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { any: "y", auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" },
-  tips: { gone: "p" }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } } });
+  tips: { gone: "p" }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } },
+  cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "green" } });
 const okPattern = (p) => Object.hasOwn(OPTIONS, p) || p === "none" || BY_SEED.includes(p);
 function readHash() {
   if (location.hash.length > 1) state.sidePattern = state.topPattern = "auto";       // a link that names no pattern leaves it to the seed, as always
@@ -110,6 +113,8 @@ function readHash() {
   if (!Object.hasOwn(PAPERS, state.paper)) state.paper = "white";
   if (!Object.hasOwn(PLANTER.flowers, state.flower)) state.flower = "150";
   if (!Object.hasOwn(PLANTER.stems, state.plant)) state.plant = "standard";
+  if (!Object.hasOwn(COVERS, state.cover)) state.cover = "shrink";
+  if (!Object.hasOwn(COVER_COLORS, state.covercolor)) state.covercolor = "green";
 }
 /** Blooms and pot against the catalog, once it is here: a link may hold a choice newer than the lists in this file. */
 function checkChoices() {
@@ -150,6 +155,7 @@ const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
+const jointMat = stemMat.clone();                          // the heat shrink under the flowers, and on the joints of a braided sleeve
 const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.geometry);
 petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
 petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
@@ -170,14 +176,14 @@ const stage = createStage({
 const { parts, busy, busyText, showError, clearError, applyExplode, refit, markDirty } = stage;
 holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => state.blooms > 0);
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
-for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band", bandMat], ["board", boardMat], ["stems", stemMat], ["blooms", petalMat]]) parts[id].materials.add(m);
+for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band", bandMat], ["board", boardMat], ["stems", stemMat], ["stems", jointMat], ["blooms", petalMat], ["blooms", jointMat]]) parts[id].materials.add(m);
 
 // ---------------------------------------------------------------- static parts (GLB)
 const PART_FILES = {
   base: ["v2s_base"], band: ["v2s_glow_band"], frame: ["plate_a_stem_catch", "plate_b", "plate_c", "spacer_1", "spacer_2", "spacer_3", "catch_cap"],
   collar: ["collar_half_a", "collar_half_b"], nut: ["v2s_nut"], battery: ["ref_battery_18650"], board: ["ref_board_leds", "ref_wires"], stems: ["ref_stem"],
 };
-const PART_MATS = { base: POT.base, band: bandMat, frame: FRAME.frame, collar: FRAME.collar, nut: POT.nut, stems: stemMat };
+const PART_MATS = { base: POT.base, band: bandMat, frame: FRAME.frame, collar: FRAME.collar, nut: POT.nut, stems: jointMat };
 const SPECIAL = {
   ref_battery_18650: new THREE.MeshStandardMaterial({ color: 0x3a6fd8, roughness: 0.4 }),
   ref_board_leds: new THREE.MeshStandardMaterial({ color: 0xf6f6f0, roughness: 0.3, emissive: 0x000000 }),
@@ -366,7 +372,7 @@ function bloomMesh(r, k) {
   const g = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat), point = pointOf(r, k);
   lily.position.z = point;
   const sleeve = sleeveGeometry(LILY, { r: r / k, point, from: point / 1.5, to: 3.5 / k, wall: 0.3 / k });      // over the seam
-  g.add(lily, new THREE.Mesh(sleeve, stemMat));
+  g.add(lily, new THREE.Mesh(sleeve, jointMat));
   g.scale.setScalar(k);
   return g;
 }
@@ -378,7 +384,7 @@ function stemMesh(curve, r) {
     const k = 1 + ((r[1] / r[0] - 1) * i) / N;
     for (let j = i * ring; j < (i + 1) * ring; j++) { v.fromBufferAttribute(p, j).sub(at).multiplyScalar(k).add(at); p.setXYZ(j, v.x, v.y, v.z); }
   }
-  return new THREE.Mesh(g, stemMat);
+  return new THREE.Mesh(braidTube(g, curve.getLength(), r[0]), stemMat);
 }
 function buildBlooms() {
   for (const b of parts.blooms.group.children) for (const m of b.children) if (m.material === petalMat) b.remove(m);   // shared by the blooms: keep its shape
@@ -408,7 +414,24 @@ function buildBlooms() {
   for (const [up, turn, lean0, lean1, long] of PLANTER.sides[n] ?? PLANTER.sides[5]) {
     stems.push({ curve: arc(stems[0].curve.getPointAt(up), deg(main.turn + turn), deg(lean0), deg(lean1 + plant.lean), long + plant.reach), r: sideR });
   }
-  for (const { curve, r } of stems) {
+  const nylon = state.cover === "nylon", wall = nylon ? NYLON_WALL : 0;
+  /** heat shrink over a stem with a sleeve, from a to b (mm along it) */
+  const hold = (curve, r, a, b) => {
+    const L = curve.getLength(), pts = Array.from({ length: 7 }, (_, i) => curve.getPointAt(Math.min(1, Math.max(0, (a + ((b - a) * i) / 6) / L))));
+    branches.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, r + 0.25, 16, false), jointMat));
+  };
+  if (nylon) {                                             // the sleeve starts at the nut
+    const low = new THREE.LineCurve3(new THREE.Vector3(0, 0, NUT_TOP), new THREE.Vector3(0, 0, from)), r = main.r[0] + wall;
+    branches.add(stemMesh(low, [r, r]));
+    hold(low, r, 0, 10);
+    for (const [i, [up]] of (PLANTER.sides[n] ?? PLANTER.sides[5]).entries()) {
+      const at = up * stems[0].curve.getLength();
+      hold(stems[0].curve, THREE.MathUtils.lerp(main.r[0], main.r[1], up) + wall, at - 4, at + 8);
+      hold(stems[i + 1].curve, sideR[0] + wall, 0, 13);
+    }
+  }
+  for (const { curve, r: bare } of stems) {
+    const r = bare.map((v) => v + wall);
     branches.add(stemMesh(curve, r));
     const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize(), point = pointOf(r[1], k);
     const b = bloomMesh(r[1], k);
@@ -587,6 +610,15 @@ $("pattern").onchange = () => {
   regrow();
 };
 $("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
+/** the cover of the stems; the pieces of heat shrink have the same color */
+function applyCover() {
+  const hex = COVER_COLORS[state.covercolor][1];
+  paintCover(stemMat, state.cover, hex, 0.55);
+  paintCover(jointMat, "shrink", hex, 0.55);
+  markDirty();
+}
+$("cover").onchange = () => { state.cover = $("cover").value; applyCover(); buildBlooms(); writeHash(); stage.refreshInfo(); };
+$("covercolor").onchange = () => { state.covercolor = $("covercolor").value; applyCover(); writeHash(); stage.refreshInfo(); };
 for (const id of ["flower", "plant"]) $(id).onchange = () => { state[id] = $(id).value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
@@ -643,6 +675,9 @@ fillSelect($("pattern"), PATTERNS, picked("side"));
 syncPattern();
 fillSelect($("effect"), EFFECTS, state.zones.f.effect);
 fillSelect($("flower"), Object.entries(PLANTER.flowers).sort(([a], [b]) => b - a), state.flower);
+fillSelect($("cover"), Object.entries(COVERS), state.cover);
+fillSelect($("covercolor"), coverColors(), state.covercolor);
+applyCover();
 fillSelect($("plant"), Object.entries(PLANTER.stems).map(([id, { label }]) => [id, label]), state.plant);
 fillOptions();
 petalMat.color.setHex(PAPERS[state.paper][1]);

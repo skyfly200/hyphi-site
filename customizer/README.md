@@ -16,7 +16,8 @@ Full-page 3D product customizers. First product: Smart Sprout, at `/customizer/s
 | File | Source | Notes |
 |---|---|---|
 | `pcb.glb` | `SmartSprout_Main_PCB_obj.zip` (Drive, models_all_2026-12-10) | `scripts/make-sprout-board.mjs`: all parts whole, the bare board as a plain plate of 0.8 mm. EasyEDA OBJ frame: x 0..14, y -50.9..0, board top at z 0. |
-| `stem.glb` | The print parts of the stem, version 7 (2026-12-29), with `scripts/make-sprout-stem.mjs` | Axis +z, 0 is the outside of the lid. |
+| `stem.glb` | The two ends of the stem: base and holder, version 8 (2026-12-29), with `scripts/make-sprout-stem.mjs` | Axis +z, 0 is the outside of the lid. |
+| `stem_leaves.glb`, `stem_column.glb`, `stem_ribs.glb`, `stem_plain.glb` | The sleeve between them, one file for each stem design. Same script and file | As the stem. The page loads only the one you pick. |
 | `inside.glb` | The LED board, folded for the 32 mm ornament with 12 sides, and the two wires. Same script and file | As the stem. Only for the cutaway view (`inside.js`). The sizes are targets: the board is not drawn at this size yet. |
 | `case-cut.bin` | The openings and the inside of the case, version 3 (2026-12-28), with `scripts/make-sprout-case.mjs` | Frame of the case. `smart-sprout/worker.js` cuts the patterned skin with it. |
 | `button.glb` | The power button with the lit logo, from the model of the product pictures, with `scripts/make-sprout-cover.mjs` | Frame of the case. The strap is drawn, folded into the anchor hole. |

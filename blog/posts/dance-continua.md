@@ -37,9 +37,7 @@ After the performance there was an afterparty in the theatre, with live music.
 
 A lot has changed since that table. I've redesigned the Planter's base, printed a new case for the Stem, given the lights [new names](/names/), and worked out how to fold the lily in 3D. I'll write about those here next.
 
-On July 18 I also brought Hyphi to House of Fire and was part of their event, at Junkyard Social Club. That night was called Electric Garden, and the theme was nature meets neon.
-
-[ask: What did you bring to Electric Garden, and where was it set up?]
+On July 18 I also brought the Planter, the Stem and the Sprout to House of Fire and was part of their event, at Junkyard Social Club. That night was called Electric Garden, and the theme was nature meets neon.
 
 Thank you to everyone at Dance Continua for having me. It was a pleasure being part of it and sharing my latest prototypes.
 

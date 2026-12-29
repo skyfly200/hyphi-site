@@ -13,6 +13,9 @@ test('every choice in the catalog can be picked, saved, found again and shared',
     p.status = 'available';
     for (const o of p.options) for (const c of o.choices) { delete c.soon; delete c.hidden; }
   }
+  // kept only for the names in old orders; the page turns it into one of the four designs
+  const finish = open.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'finish');
+  finish.choices = finish.choices.filter(c => c.id !== 'holographic');
   // and a choice newer than the lists in the pages
   const options = (slug, id) => open.products.find(p => p.slug === slug).options.find(o => o.id === id).choices;
   options('glow-flora-clip', 'color').push({ id: 'blue', label: 'Blue', swatch: '#2244cc', delta: 200 });

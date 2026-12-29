@@ -5,7 +5,8 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
-import { HINGE_TONE, POINTED, TIPS, hingeMap, loadLily } from "../shared/lily.js";
+import { HINGE_TONE, POINTED, TIPS, hingeMap, loadLily, sleeveGeometry } from "../shared/lily.js";
+import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage, svg } from "../shared/stage.js";
 
@@ -29,13 +30,14 @@ const BACK_Y = 8.2;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
 const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
-const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holographic", label: "Glossy holographic" }];
+const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holo-carbon", label: "Holo carbon" }, { id: "holo-stars", label: "Holo stars" }, { id: "holo-swirl", label: "Holo swirl" }, { id: "holo-waves", label: "Holo waves" }];
 const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
 const POSE_IDS = POSES.map(([id]) => id);
 // how far each pose bends when you click the stem through them, and the order the clicks go in
 const POSE_BEND = { straight: 0, curve: 0.5, s: 0.55, droop: 0.6, ship: 1 };
 const POSE_CYCLE = ["curve", "s", "droop", "straight", "ship"];
 const nextPose = () => POSE_CYCLE[(POSE_CYCLE.indexOf(state.pose) + 1) % POSE_CYCLE.length];
+const SHEEN = 0.75;               // how strong the rainbow of a holographic finish is, where it shows
 const ROOM = 0.45;                // how bright it is around the Stem: dusk, so the glow and the case both show
 // Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the color-cycling LED is a 5 mm through-hole part.
 const LIGHTS = [
@@ -104,6 +106,7 @@ function checkChoices() {
   const fix = (key, value) => { if (state[key] !== value) { state[key] = value; fixed = true; } };
   fix("len", String(stemLen()));
   if (!TIPS.includes(state.tips)) fix("tips", "pointed");
+  if (state.finish === "holographic") fix("finish", "holo-waves");      // from before each design had a name
   for (const o of catalogProduct?.options ?? []) {
     if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview))) continue;
     fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
@@ -205,7 +208,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: hingeMap() }));
+const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: hingeMap() })));
 
 // small noise map for the textured print finish
 const grainTex = (() => {
@@ -233,6 +236,7 @@ const STEPS = [[], ["calyx"], ["flower"], ["led"], ["stem"], ["clip"], ["tape"],
 const STEP_OF = stepsOf(STEPS);
 const explodeAt = outInOrder(STEPS, PART_INFO);     // each part moves out at its own step and stays there
 
+let holo = null;                                    // the light that shows the holographic finish
 const stage = createStage({
   partInfo: PART_INFO,
   explodeAt,
@@ -248,11 +252,12 @@ const stage = createStage({
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
     stem: { also: ["calyx"], hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
-  animated: () => state.power && !!lightOf().animated && !reduceMotion.matches,
-  tick: (t) => paintGlow(t),
+  animated: () => (state.power && !!lightOf().animated && !reduceMotion.matches) || holo?.due(),
+  tick: (t) => { holo?.step(); paintGlow(t); },
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
+holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => holoDesign() >= 0 && flowerGroup.visible);
 const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
@@ -556,8 +561,8 @@ function toggleClip() {
 // The finished origami lily, on the 100 mm sheet that the shop prints. Its closed point takes the end of the stem. Its wires run on up
 // inside the cone, so the light sits in the mouth of the flower, where you can see it.
 const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
-const POINT = -4;                                        // and the closed point of the lily this far up the group
-const LIGHT_UP = 18;                                     // the light sits this far above the flower group: 22 mm up the lily
+const POINT = -11;                                       // and the closed point of the lily this far up the group: its base comes down over the stem
+const LIGHT_UP = 11;                                     // the light sits this far above the flower group: 22 mm up the lily
 const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(POINTED.geometry, petalMat);
 let shape = POINTED;
 lily.position.z = POINT;
@@ -815,32 +820,11 @@ function aimGlow(camera) {
   glowSprite.material.color.copy(glare).multiplyScalar(halos.length ? 0 : power);
   epoxyMat.emissiveIntensity = 1 + 1.4 * into;
 }
-// The calyx is, for now, a second piece of heat shrink. It goes over three things and shrinks onto each: the end of the stem's own heat
-// shrink, the twisted wires that come out of it, and the base of the flower, which it holds. So it steps in over the wires and flares out
-// over the flower. It bends with the stem under it: each ring sits square on the stem's curve (bendCalyx).
-const STEM_ENDS = 6.5;                                   // mm below the tip where the stem's heat shrink stops and the wires show
-const CALYX = { from: -14, to: 4.2, wall: 0.2 };         // along the stem, 0 at its tip
-function calyxGeometry() {
-  const wires = LEAD_COIL + LEAD_R, point = FLOWER_UP + POINT, turns = 32, pos = [], idx = [];
-  const zs = [CALYX.from];
-  for (let z = CALYX.from + 0.05; z < CALYX.to; z += 0.25) zs.push(z);
-  zs.push(CALYX.to);
-  const ring = zs.length + 2;
-  for (let k = 0; k <= turns; k++) {
-    // over the lily it is square like the lily, so it lies on the flat sides too
-    const a = (k / turns) * Math.PI * 2, under = (z) => Math.max(z < -STEM_ENDS ? STEM_R : wires, shape.radius(z - point, a));
-    // the sleeve can't follow a sharp step: it spans it over about a millimetre, and never cuts into what is inside
-    const over = (z) => { let sum = 0, n = 0; for (let d = -1; d <= 1.001; d += 0.125) { sum += under(z + d); n++; } return Math.max(sum / n, under(z) + 0.04) + CALYX.wall; };
-    const prof = [[under(CALYX.from) + 0.04, CALYX.from], ...zs.map((z) => [over(z), z]), [under(CALYX.to + 0.05) - 0.05, CALYX.to + 0.05]];      // the cut edges, down onto what is inside
-    for (const [r, z] of prof) pos.push(r * Math.cos(a), r * Math.sin(a), z);
-    if (k < turns) for (let i = 0; i < ring - 1; i++) { const p = k * ring + i, q = p + ring; idx.push(p, q, p + 1, q, q + 1, p + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
+// The calyx is, for now, a second piece of heat shrink. The base of the flower comes down over the end of the stem's own heat shrink, and
+// this piece goes over the seam and shrinks onto both. So it is tight on the stem, and only gets wider, up over the flower. It bends with
+// the stem under it: each ring sits square on the stem's curve (bendCalyx).
+const CALYX = { from: -12, to: 1, wall: 0.2 };          // along the stem, 0 at its tip
+const calyxGeometry = () => sleeveGeometry(shape, { ...CALYX, r: STEM_R, point: FLOWER_UP + POINT });
 const calyxMesh = new THREE.Mesh(new THREE.BufferGeometry(), calyxMat), calyxRest = {};
 function fitCalyx() {
   calyxMesh.geometry.dispose();
@@ -904,10 +888,8 @@ function buildStem() {
   }
   const curve = new THREE.CatmullRomCurve3(pts);
   if (stemMesh) { stemMesh.geometry.dispose(); parts.stem.group.remove(stemMesh); }
-  // the heat shrink stops short of the tip; from there the wires run on, under the calyx
-  const covered = 1 - STEM_ENDS / curve.getLength();
-  const sleeve = new THREE.CatmullRomCurve3(Array.from({ length: N + 1 }, (_, i) => curve.getPointAt((covered * i) / N)));
-  stemMesh = new THREE.Mesh(new THREE.TubeGeometry(sleeve, 120, STEM_R, 12, false), stemMat);
+  // the heat shrink runs all the way up into the base of the flower, so there is no thin place between the two
+  stemMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 120, STEM_R, 12, false), stemMat);
   stemMesh.userData.core = curve;
   parts.stem.group.add(stemMesh);
   // the aluminium wire and the twisted red and black leads, all the way up inside the heat shrink
@@ -952,17 +934,18 @@ function buildStem() {
 
 // ---------------------------------------------------------------- finish, colour, glow
 const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state.color)?.swatch ?? "#f4efe6";
+/** which holographic design the finish has, or -1 */
+const holoDesign = () => HOLO.indexOf(state.finish.replace(/^holo-/, ""));
 function applyFlower() {
   petalMat.color.set(swatch());
   const f = state.finish;
-  petalMat.roughness = f === "textured" ? 0.88 : f === "glossy" ? 0.3 : 0.22;
-  petalMat.clearcoat = f === "textured" ? 0 : f === "glossy" ? 0.8 : 1;
+  // a holographic plate prints plain gloss; its design only shows where the light catches it
+  petalMat.roughness = f === "textured" ? 0.88 : 0.3;
+  petalMat.clearcoat = f === "textured" ? 0 : 0.8;
   petalMat.clearcoatRoughness = 0.12;
-  petalMat.iridescence = f === "holographic" ? 1 : 0;
-  petalMat.iridescenceIOR = 1.6;
-  petalMat.iridescenceThicknessMinimum = 250;
-  petalMat.iridescenceThicknessMaximum = 800;
-  petalMat.metalness = f === "holographic" ? 0.12 : 0;
+  const { uHolo, uHoloDesign } = petalMat.userData.holo, design = holoDesign();
+  uHolo.value = design >= 0 ? SHEEN : 0;
+  uHoloDesign.value = Math.max(0, design);
   petalMat.bumpMap = f === "textured" ? grainTex : null;
   petalMat.bumpScale = 1.2;
   petalMat.needsUpdate = true;

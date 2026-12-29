@@ -32,6 +32,7 @@ test('geometryOf leaves the mesh it is given alone', async () => {
 
 test('lights switched on the model stay as they were set when the pointer leaves', async () => {
   const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() });
+  THREE = p.stage.THREE;
   await grown(p);
   const glass = () => [...p.stage.parts.ornament.materials].filter(m => m.userData.face != null).map(m => m.emissive.getHexString());
   const lit = glass(), at = spot(p, 'ornament');
@@ -256,7 +257,7 @@ test('a tap on or near the stem bends it from every pose, all the way round', as
   assert.equal(seen[5], seen[0], 'five taps go once round the bends');
 });
 
-test('the calyx covers the end of the stem\'s heat shrink, the wires and the base of the flower, in every bend', async () => {
+test('the calyx covers the seam where the flower comes down over the stem, and nothing there is thinner than the stem, in every bend', async () => {
   const p = await openCustomizer('glowflora-clip');
   THREE = p.stage.THREE;
   await caseReady(p);
@@ -282,11 +283,17 @@ test('the calyx covers the end of the stem\'s heat shrink, the wires and the bas
       const near = (z, w = 0.4) => rings.filter(([a]) => Math.abs(a - z) < w).map(([, d]) => d);
       const sleeveEnd = (() => { const g = mesh.geometry, n = g.attributes.position.count; const c = middle(g, 12, n - 13); return -c.distanceTo(tip); })();
       const from = Math.min(...rings.map(([a]) => a)), to = Math.max(...rings.map(([a]) => a));
-      assert.ok(from < sleeveEnd - 5, `${what}: over at least 5 mm of the stem's heat shrink, ${from.toFixed(1)} under ${sleeveEnd.toFixed(1)}`);
-      assert.ok(to > 3.5, `${what}: up over the flower's base, to ${to.toFixed(1)}`);
-      assert.ok(Math.min(...near(-10)) > 1.5 && Math.max(...near(-10)) < 1.95, `${what}: tight on the stem ${near(-10).slice(0, 3)}`);
-      assert.ok(Math.max(...near(-4.2)) < Math.min(...near(-10)), `${what}: steps in over the wires`);
-      assert.ok(Math.min(...near(3.6)) > Math.max(...near(-4.2)) + 0.1, `${what}: flares out over the flower`);
+      assert.ok(Math.abs(sleeveEnd) < 0.2, `${what}: the stem's own heat shrink runs up into the flower, to ${sleeveEnd.toFixed(1)}`);
+      assert.ok(from < -11 && to > 0.8, `${what}: from the stem up over the flower's base, ${from.toFixed(1)} to ${to.toFixed(1)}`);
+      assert.ok(Math.min(...near(-11.5)) > 1.6 && Math.max(...near(-11.5)) < 1.95, `${what}: tight on the stem ${near(-11.5).slice(0, 3)}`);
+      let below = 0;
+      for (let z = -11.5; z <= 0.8; z += 0.5) {
+        const all = near(z), thin = Math.min(...all), wide = Math.max(...all);
+        assert.ok(thin > 1.6, `${what}: ${thin.toFixed(2)} at ${z}, never thinner than the stem`);
+        assert.ok(wide > below - 0.06, `${what}: never steps in, ${wide.toFixed(2)} after ${below.toFixed(2)} at ${z}`);
+        below = wide;
+      }
+      assert.ok(Math.min(...near(0.8)) > Math.max(...near(-11.5)) + 0.1, `${what}: flares out over the flower`);
     }
   }
 });

@@ -43,11 +43,15 @@
           "id": "finish",
           "label": "Flower finish",
           "type": "choice",
-          "_readme": "All finishes cost the same (Skyler, Dec 12).",
+          "_readme": "All finishes cost the same (Skyler, Dec 12). The four holographic designs are the ones Skyler named on Dec 28; each comes from its own print plate. The last one is from before that and stays only so that old designs and orders still have a name.",
           "choices": [
             { "id": "textured",    "label": "Textured",           "delta": 0 },
             { "id": "glossy",      "label": "Glossy",             "delta": 0 },
-            { "id": "holographic", "label": "Glossy holographic", "delta": 0 }
+            { "id": "holo-carbon", "label": "Holo carbon",         "delta": 0 },
+            { "id": "holo-stars",  "label": "Holo stars",          "delta": 0 },
+            { "id": "holo-swirl",  "label": "Holo swirl",          "delta": 0 },
+            { "id": "holo-waves",  "label": "Holo waves",          "delta": 0 },
+            { "id": "holographic", "label": "Glossy holographic", "delta": 0, "hidden": true }
           ]
         },
         {

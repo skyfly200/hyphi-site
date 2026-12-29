@@ -25,6 +25,11 @@ export const PLATES = {
   textured: { name: 'Textured PEI plate', bedType: 'Textured PEI Plate' },
   smooth: { name: 'Smooth plate', bedType: 'High Temp Plate' },
   // Bambu Studio has no holographic entry. Smooth-plate settings are our guess until a test print.
+  // One plate for each design. `holographic` is for orders from before the designs had names.
+  'holo-carbon': { name: 'Holographic plate, carbon fiber', bedType: 'High Temp Plate' },
+  'holo-stars': { name: 'Holographic plate, stars', bedType: 'High Temp Plate' },
+  'holo-swirl': { name: 'Holographic plate, swirl', bedType: 'High Temp Plate' },
+  'holo-waves': { name: 'Holographic plate, waves', bedType: 'High Temp Plate' },
   holographic: { name: 'Holographic plate', bedType: 'High Temp Plate' },
 };
 
@@ -65,7 +70,7 @@ export const PRODUCTS = {
         } },
         color: { from: 'color' },
         // The plate makes the finish, so the customer's finish picks the plate.
-        plate: { from: 'finish', values: { textured: 'textured', glossy: 'smooth', holographic: 'holographic' }, otherwise: 'textured' },
+        plate: { from: 'finish', values: { textured: 'textured', glossy: 'smooth', 'holo-carbon': 'holo-carbon', 'holo-stars': 'holo-stars', 'holo-swirl': 'holo-swirl', 'holo-waves': 'holo-waves', holographic: 'holographic' }, otherwise: 'textured' },
         material: 'PLA', process: '0.20mm Standard @BBL A1M',
         // From Skyler's own project file "Lily_Single Color - 100mm 0.4mm nozle.3mf".
         settings: { initial_layer_print_height: '0.1', bottom_surface_pattern: 'octagramspiral' },

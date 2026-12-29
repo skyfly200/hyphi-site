@@ -182,7 +182,7 @@ Asked for by Skyler: keep the layout simple, and keep the product large and in t
 - **Page:** the logo, the product name with its menu, Take apart, the product and one bar. The bar is always open and always the same height. It has one tab for each option, the choices of that tab, the price, Details, the link button and Add to cart.
 - **View:** the camera fits what it shows into the free space between the title and the bar. A tab shows the parts that it changes. Whole view goes back, and shows only when it does something.
 - **Take apart:** one part comes off at a time and stays in view. The button changes to Assemble at once. A press turns the move round, also in the middle of a part. The Stem has 11 steps, the Planter 7 and the Sprout 5.
-- **Calyx:** the heat shrink now goes over the last 7.5 mm of the stem's heat shrink, over the 6.5 mm of bare wires and over the base of the flower. It is tight on each of them.
+- **Calyx (replaced on Dec 28, see the last section):** the heat shrink now goes over the last 7.5 mm of the stem's heat shrink, over the 6.5 mm of bare wires and over the base of the flower. It is tight on each of them.
 - **Taken out:** the tray and the side panel, How it works with its part texts, part names on the model, the see-through view, the view and zoom buttons, full screen, the surroundings, the quantity box (use the cart), the order summary and the specs (use Details). The message about a saved design is out too. A saved design just opens. A link from another person shows one small button, "Open my own design".
 - **Planter and Sprout:** one pattern choice sets the sides and the top. The size and the depth of the pattern, the petal paper and the separate light zones have no control now. Old links with these settings still open as they were.
 
@@ -247,7 +247,7 @@ Asked for by Skyler: the finished paper lily goes in the customizer, in place of
 
 - **Model:** the last pose of the fold-by-fold paper lily. `scripts/make-lily.mjs` makes `customizer/shared/lily-data.js` from it. It has 388 triangles and is 16 KB. Hidden layers are left out. It agrees with the exported 3D model (`lily_folded`) to 0.01 mm.
 - **Size:** a 100 mm sheet, the same as the print file. The flower is 54.6 mm high and 56.2 mm across.
-- **Stem:** the closed point of the lily sits 3 mm below the tip of the stem. The calyx is square there, like the lily, and holds the last 7 mm of the point. The two leads go on inside the flower. The light starts 22 mm up, so the lights end at the mouth of the flower. The shape of the single-ended filament did not change.
+- **Stem (replaced on Dec 28, see the last section):** the closed point of the lily sits 3 mm below the tip of the stem. The calyx is square there, like the lily, and holds the last 7 mm of the point. The two leads go on inside the flower. The light starts 22 mm up, so the lights end at the mouth of the flower. The shape of the single-ended filament did not change.
 - **Planter:** the blooms are the same lily, on the same 100 mm sheet. Before, each bloom had six drawn petals and was larger. The light of each bloom shines out of the flower and not back through it. The size of the sheet for the Planter is not confirmed.
 - **Sprout:** it has no lily.
 
@@ -275,3 +275,33 @@ Asked for by Skyler: a lily with bent panels, depth and the features of the shee
 - **Lights:** the inner folds leave four open sides. The three stamens now stand in three of them, and the 5 mm LED sits 4 mm higher on longer legs. The two filaments did not change.
 
 To test by hand on a phone: change the petals on each page, look into the flower with each light, turn the model and see if it moves smoothly, and look at five blooms on the Planter.
+
+## The joint below the flower, and the holographic finish (Dec 28)
+
+- **Joint:** the closed point of the lily is 10 mm below the tip of the stem. The heat shrink of the stem goes up to the tip, so the base of the flower overlaps it. The second heat shrink goes from 12 mm below the tip to 1 mm above it. It is never thinner than the stem. This replaces the joint with 6.5 mm of bare wires. The light stays 22 mm up the lily.
+- **Planter:** the same joint, with a 3 mm stem radius. The code is `sleeveGeometry` in `customizer/shared/lily.js`.
+- **Finish (replaced later on Dec 28, see the last section):** `customizer/shared/holo.js` adds the rainbow of a fine grating to the petals. The color changes with the light, the view and the angle of the surface. The groove distance (1500 nm) and the strength are estimates. Compare them with a real print.
+- **Light:** one light goes around the flower in 14 s. The camera does not move. The light stops while you touch or turn the model, and for 2.5 s after. It stays still with reduced motion. It runs only with the holographic finish on the Stem, and always on the Planter.
+- **Speed:** the light moves at most about 33 times each second.
+
+To test on a phone:
+
+1. Look at the joint in each bend, at 4 cm and at 12 cm.
+2. Select Take apart. The order is: second heat shrink, flower, light, stem heat shrink.
+3. Select the holographic finish. Look for slow bands of color.
+4. Turn the model. The light stops, and the colors change with the view.
+5. Make sure that the model stays smooth and that the phone does not become hot.
+
+## Four holographic designs that show only at the right angle (Dec 28, late)
+
+Skyler: the finish was too intense. It must look like a plain gloss until you catch the right angle, and then the design of the plate shows.
+
+- **Finishes:** Textured, Glossy, Holo carbon, Holo stars, Holo swirl, Holo waves. All are in the same Finish tab and have the same price. An old link with `holographic` opens Holo waves.
+- **Look:** a holographic finish is the same material as Glossy. The design shows only in a band near the reflection of the light. In the check drawings, it shows on 0 to 13 percent of the petals at a time.
+- **Side:** the design is on the outside of the sheet, which is the side on the print plate. The inside of the sheet does not show on the folded flower.
+- **Light:** one light goes around in 14 s. It is high at the back and low in front.
+- **Planter:** the iridescent papers show the waves design in the same way.
+- **Print queue:** each design has its own plate name in `print/recipes.mjs`. The bed settings are a guess until a test print.
+- **Estimates:** the size of each design, its colors and its strength are by eye. Compare them with prints from the real plates.
+
+To test on a phone: select each design, wait for one turn of the light, and turn the model slowly.

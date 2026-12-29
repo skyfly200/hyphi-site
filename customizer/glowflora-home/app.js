@@ -6,7 +6,8 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
-import { POINTED, TIPS, hingeMap, loadLily } from "../shared/lily.js";
+import { POINTED, TIPS, sleeveGeometry, hingeMap, loadLily } from "../shared/lily.js";
+import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
@@ -141,8 +142,11 @@ const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
-const petalMat = new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: hingeMap() });
+const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: hingeMap() }));
+petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
+petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
 
+let holo = null;                                    // the light that shows the iridescent petals
 const stage = createStage({
   // click the blooms on the model to switch the lights on and off
   hotspots: { blooms: { also: ["stems"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
@@ -151,11 +155,12 @@ const stage = createStage({
   floor: [260, 260, -0.2],
   yaw: Math.PI,                    // port and pattern seam to the back
   explodeAt,
-  animated: () => animated(),
-  tick: (t) => updateLights(t),
+  animated: () => animated() || holo?.due(),
+  tick: (t) => { holo?.step(); if (animated()) updateLights(t); },
   describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { parts, busy, busyText, showError, clearError, applyExplode, refit, markDirty } = stage;
+holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => state.blooms > 0);
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
 for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band", bandMat], ["board", boardMat], ["stems", stemMat], ["blooms", petalMat]]) parts[id].materials.add(m);
 
@@ -343,15 +348,12 @@ const growPattern = latestOnly(async (fresh) => {
 const bloomLights = [];
 const bloomSprites = [];
 // the same folded lily as on the Stem, on the same 100 mm sheet
-let bloom = POINTED.geometry;
-const POINT = -6;                                        // its closed point takes the end of the stem, this far below the tip
-function bloomMesh() {
-  const g = new THREE.Group(), lily = new THREE.Mesh(bloom, petalMat);
+let bloom = POINTED;
+const STEM_R = 3, POINT = -12;                           // its closed base comes down over the end of the stem, this far below the tip
+function bloomMesh(sleeve) {
+  const g = new THREE.Group(), lily = new THREE.Mesh(bloom.geometry, petalMat);
   lily.position.z = POINT;
-  const cup = new THREE.Mesh(new THREE.ConeGeometry(3.6, 8, 18, 1, true), stemMat);
-  cup.rotation.x = -Math.PI / 2;
-  cup.position.z = 1;
-  g.add(lily, cup);
+  g.add(lily, new THREE.Mesh(sleeve, stemMat));
   return g;
 }
 /** the picked corners of the sheet; the rounded ones load the first time */
@@ -359,9 +361,9 @@ async function applyTips() {
   const want = state.tips;
   try {
     if (want !== "pointed") busy("Loading the flower");
-    const { geometry } = await loadLily(want);
-    if (want !== state.tips || geometry === bloom) return;
-    bloom = geometry;
+    const lily = await loadLily(want);
+    if (want !== state.tips || lily === bloom) return;
+    bloom = lily;
     buildBlooms();
   } catch (err) {
     showError("The flower did not load.", err, applyTips);
@@ -405,10 +407,11 @@ function buildBlooms() {
     const len = 40 + 12 * (1 - u);                               // lower branches reach further
     stems.push(arc(start, a, deg(20), deg(58 + 10 * (1 - u)), len));
   }
+  const sleeve = sleeveGeometry(bloom, { r: STEM_R, point: POINT, from: -8, to: 3.5, wall: 0.3 });      // over the seam, like the Stem's
   for (const curve of stems) {
-    branches.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, 3, 10, false), stemMat));
+    branches.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 48, STEM_R, 10, false), stemMat));
     const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize();
-    const b = bloomMesh();
+    const b = bloomMesh(sleeve);
     b.position.copy(tip);
     // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);

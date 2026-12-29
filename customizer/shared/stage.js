@@ -158,7 +158,8 @@ export function setupShare(button, hash) {
 
 // ---------------------------------------------------------------- studio lighting for reflections
 // A soft grey dome with three soft boxes, baked to an environment map: metals and gloss get
-// something to reflect, like a photo studio. Built once per page, no image file.
+// something to reflect, like a photo studio. The boxes fade toward their edges: a hard edge shows as a line across a
+// gently bent, glossy petal, which looks like a crease. Built once per page, no image file.
 function studioEnvironment(renderer) {
   const env = new THREE.Scene();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
@@ -168,7 +169,11 @@ function studioEnvironment(renderer) {
   }));
   env.add(dome);
   const box = (w, h, power, pos, look, tint = 0xffffff) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({
+      side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { light: { value: new THREE.Color(tint).multiplyScalar(power * 1.35) } },
+      vertexShader: "varying vec2 at; void main() { at = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: "uniform vec3 light; varying vec2 at; void main() { vec2 e = 1.0 - smoothstep(0.35, 1.0, abs(at)); gl_FragColor = vec4(light * e.x * e.y, 1.0); }",
+    }));
     m.position.set(...pos);
     m.lookAt(...look);
     env.add(m);

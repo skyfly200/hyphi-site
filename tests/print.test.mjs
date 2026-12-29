@@ -41,7 +41,7 @@ test('every choice the shop sells has a plate, a color and a file', () => {
 
 test('the finish picks the plate, and an unknown choice waits instead of guessing', () => {
   const flower = (finish) => jobsFor({ slug: STEM, name: 'Hyphi Stem', choices: { color: 'red', finish } })[0];
-  assert.deepEqual(['textured', 'glossy', 'holo-carbon', 'holo-stars', 'holo-swirl', 'holo-waves', 'holographic'].map(f => flower(f).plate), ['textured', 'smooth', 'holo-carbon', 'holo-stars', 'holo-swirl', 'holo-waves', 'holographic']);
+  assert.deepEqual(['textured', 'glossy', 'holo-shards', 'holo-stars', 'holo-swirl', 'holo-waves', 'holographic'].map(f => flower(f).plate), ['textured', 'smooth', 'holo-shards', 'holo-stars', 'holo-swirl', 'holo-waves', 'holographic']);
   assert.equal(flower('glossy').spec.bedType, 'High Temp Plate');
   for (const choices of [{ color: 'red', finish: 'velvet' }, { finish: 'glossy' }, { color: 'constructor' }]) assert.equal(jobsFor({ slug: STEM, name: 'S', choices })[0].part, 'none');
   assert.equal(jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', topper: 'morel' } })[0].part, 'none');

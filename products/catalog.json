@@ -47,7 +47,7 @@
           "choices": [
             { "id": "textured",    "label": "Textured",           "delta": 0 },
             { "id": "glossy",      "label": "Glossy",             "delta": 0 },
-            { "id": "holo-carbon", "label": "Holo carbon",         "delta": 0 },
+            { "id": "holo-shards", "label": "Holo shards",         "delta": 0 },
             { "id": "holo-stars",  "label": "Holo stars",          "delta": 0 },
             { "id": "holo-swirl",  "label": "Holo swirl",          "delta": 0 },
             { "id": "holo-waves",  "label": "Holo waves",          "delta": 0 },

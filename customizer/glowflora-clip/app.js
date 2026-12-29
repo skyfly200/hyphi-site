@@ -5,7 +5,7 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
-import { HINGE_TONE, POINTED, TIPS, hingeMap, loadLily, sleeveGeometry } from "../shared/lily.js";
+import { POINTED, TIPS, loadLily, plainMap, sleeveGeometry } from "../shared/lily.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage, svg } from "../shared/stage.js";
@@ -30,7 +30,7 @@ const BACK_Y = 8.2;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
 const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
-const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holo-carbon", label: "Holo carbon" }, { id: "holo-stars", label: "Holo stars" }, { id: "holo-swirl", label: "Holo swirl" }, { id: "holo-waves", label: "Holo waves" }];
+const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holo-shards", label: "Holo shards" }, { id: "holo-stars", label: "Holo stars" }, { id: "holo-swirl", label: "Holo swirl" }, { id: "holo-waves", label: "Holo waves" }];
 const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
 const POSE_IDS = POSES.map(([id]) => id);
 // how far each pose bends when you click the stem through them, and the order the clicks go in
@@ -107,6 +107,7 @@ function checkChoices() {
   fix("len", String(stemLen()));
   if (!TIPS.includes(state.tips)) fix("tips", "pointed");
   if (state.finish === "holographic") fix("finish", "holo-waves");      // from before each design had a name
+  if (state.finish === "holo-carbon") fix("finish", "holo-shards");     // its name for one evening
   for (const o of catalogProduct?.options ?? []) {
     if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview))) continue;
     fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
@@ -148,7 +149,6 @@ function glowing(m, edge, power) {
   return m;
 }
 /** Thin plastic near the light: a little of it comes through, most where the light points, and fades within a few millimetres. */
-const HINGE_GLOW = 0.9;
 function glowThrough(m) {
   const u = m.userData.through = { uLed: { value: new THREE.Vector3() }, uLedAxis: { value: new THREE.Vector3(0, 0, 1) }, uLedColor: { value: new THREE.Color(0) }, uReach: { value: 9 } };
   m.onBeforeCompile = (sh) => {
@@ -158,11 +158,7 @@ function glowThrough(m) {
       vec3 fromLed = -vViewPosition - (viewMatrix * vec4(uLed, 1.0)).xyz;
       float ledFar = length(fromLed);
       fromLed /= max(ledFar, 0.001);
-      float hinge = 0.0;                                   // 1 on a hinge: it is thin, so more light comes through
-      #ifdef USE_MAP
-        hinge = clamp((1.0 - texture2D(map, vMapUv).r) / ${(1 - new THREE.Color().setRGB(HINGE_TONE / 255, 0, 0, THREE.SRGBColorSpace).r).toFixed(3)}, 0.0, 1.0);
-      #endif
-      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * (1.0 + ${HINGE_GLOW.toFixed(1)} * hinge) * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
+      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
         * (0.35 + 0.65 * abs(dot(normal, fromLed))) / (1.0 + ledFar * ledFar / (uReach * uReach));`);
   };
   m.customProgramCacheKey = () => "through";
@@ -208,7 +204,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: hingeMap() })));
+const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap() })), POINTED.geometry);
 
 // small noise map for the textured print finish
 const grainTex = (() => {

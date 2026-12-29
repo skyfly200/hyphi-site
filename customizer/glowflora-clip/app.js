@@ -239,7 +239,9 @@ const stage = createStage({
   state,
   floor: [160, 120, -0.2],
   shadows: true,
-  cameraStart: new THREE.Vector3(170, -330, 210),
+  // from a little above: you look into the flower, at the light, and the soft box above shines along the back petal
+  side: new THREE.Vector3(0.35, -0.75, 0.95),
+  sides: { front: new THREE.Vector3(0.62, -0.95, 0.55) },     // the case and its logo, from lower down
   // work the clip and the switch on the model: hover shows what a click does, a click or tap does it
   hotspots: {
     clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },

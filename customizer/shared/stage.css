@@ -13,17 +13,18 @@
 html, body.cz { height: 100%; overflow: hidden; }
 body.cz { overscroll-behavior: none; }
 
+/* These pages have no frames of their own. On a draft preview, Netlify adds one with its own toolbar, which covers the price and the cart button on a phone. */
+iframe { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+
 /* nav floats over the stage */
 .cz nav { padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
 .cz nav > * { pointer-events: auto; }
 .cz nav .cart-btn { margin-left: auto; min-height: 44px; }
 
-/* studio: a soft grey sweep, brightest behind the product, like a photo studio */
+/* studio: a soft grey sweep, brightest behind the product, like a photo studio. It stays a dark grey at the edges, so a black stem still shows. */
 .cz-stage {
   position: fixed; inset: 0;
-  background:
-    radial-gradient(ellipse 60% 45% at 50% 44%, rgba(120, 124, 136, .30), transparent 70%),
-    radial-gradient(ellipse 120% 90% at 50% 40%, #34363d 0%, #202126 40%, #111114 75%, #0a0a0c 100%);
+  background: radial-gradient(ellipse 67% 67% at 50% 45%, #454650, #1a1a1d);
 }
 /* While the page gets ready: the Hyphi loader alone. The rest is laid out but not shown, so nothing jumps when it appears. */
 .cz-stage > * { transition: opacity .35s; }

@@ -206,7 +206,8 @@ function createRenderer(canvas) {
  * @param {boolean} [o.shadows]   the page has a light whose shadows matter
  * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
  * @param {number} [o.yaw]          turn of the whole product about z, in radians
- * @param {THREE.Vector3} o.cameraStart
+ * @param {THREE.Vector3} [o.side]   the side the product is seen from at the start and in "Whole view"
+ * @param {Record<string, THREE.Vector3>} [o.sides]   first part of a tab -> the side to see that tab from; other tabs use o.side
  * @param {() => boolean} o.animated true while a light effect moves
  * @param {(t) => void} o.tick       called each frame while animated
  * @param {() => {status: string, price?: string}} o.describe  what screen readers hear about the light, and the price
@@ -238,7 +239,7 @@ export function createStage(o) {
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
   camera.up.set(0, 0, 1);
-  camera.position.copy(o.cameraStart ?? new THREE.Vector3(140, -190, 120));
+  camera.position.set(140, -190, 120);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = !reduceMotion.matches;
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
@@ -393,7 +394,7 @@ export function createStage(o) {
   // The view always fits what it shows into the free part of the screen, as large as it goes and in the middle: the whole
   // product, or the parts the open tab is about. It fits again when the product, the screen or the side you look from
   // changes. Only a zoom or a shift by hand is left alone, until "Whole view", a tab or Take apart.
-  const VIEWS = { iso: new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
+  const VIEWS = { iso: o.side ?? new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
   const OUT = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((d) => d.some(Boolean)).map((d) => { const n = Math.hypot(...d); return d.map((v) => v / n); });
   let shows = null;            // the parts in view, or null for the whole product
   let byHand = false;          // the person zoomed or shifted the view
@@ -769,7 +770,9 @@ export function createStage(o) {
   });
 
   // ---------------------------------------------------------------- the bar with the options
-  const syncDock = setupDock($("dock"), (ids) => look(ids));
+  // a tab turns the view to the side where its parts look best, but tabs about the same parts keep the side you turned to
+  const sideOf = (ids) => (o.sides && String(ids) !== String(shows) ? (o.sides[ids?.[0]] ?? VIEWS.iso) : undefined);
+  const syncDock = setupDock($("dock"), (ids) => look(ids, sideOf(ids)));
   // ---------------------------------------------------------------- product switcher in the title
   function openMenu(open) {
     $("product-menu").hidden = !open;

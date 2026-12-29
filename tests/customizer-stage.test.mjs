@@ -171,6 +171,24 @@ test('the product is large and in the middle in every view, clear of the title a
   }
 });
 
+test('the Stem starts from a little above, the Case tab looks from lower down, and a turned flower stays turned', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  await caseReady(p); await tick(800);
+  const { camera, controls } = p.stage;
+  const side = () => camera.position.clone().sub(controls.target).normalize(), open = async (name) => { p.doc.querySelectorAll('.cz-tabs button').find(b => b.textContent === name).click(); await tick(900); };
+  const start = side();
+  assert.ok(start.z > 0.6, 'you look into the flower');
+  await open('Case');
+  assert.ok(side().z < 0.5, 'the logo faces you');
+  await open('Finish');
+  assert.ok(side().distanceTo(start) < 0.05, 'back to the light');
+  p.doc.querySelectorAll('.cz-keys button').find(b => b.textContent === 'Turn left').click(); await tick(900);
+  const turned = side();
+  assert.ok(turned.distanceTo(start) > 0.2);
+  await open('Petals');
+  assert.ok(side().distanceTo(turned) < 0.05, 'the same parts, so the same side');
+});
+
 test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
   const p = await openCustomizer('glowflora-clip');
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);

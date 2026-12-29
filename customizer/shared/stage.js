@@ -19,7 +19,7 @@ export { fillSelect, hashState, workerClient, latestOnly, cleanSeed };
 const PETALS = "M12 13C9 10 8.6 6.4 12 3c3.4 3.4 3 7 0 10ZM12 13c-3.6.3-6.6-1.4-8-5 3.8-1 7 .8 8 5ZM12 13c3.6.3 6.6-1.4 8-5-3.8-1-7 .8-8 5ZM12 13v8";
 const ICONS = {
   flower: `<path d="${PETALS}"/>`,
-  flowerThrough: `<path d="${PETALS}" stroke-dasharray="2 2.6"/>`,
+  flowerThrough: `<path d="${PETALS}" opacity=".5"/><circle cx="12" cy="9" r="1.6" fill="currentColor"/>`,
   flowerOff: `<path d="${PETALS}"/><path d="M4 20 20 4"/>`,
   apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
   together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',

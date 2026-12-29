@@ -94,8 +94,8 @@ export function orderConfirmation({ order, items, siteUrl }, env = process.env) 
   return {
     subject,
     html: frame({ env, site: siteUrl, title: subject, preview: `Thanks! Order ${ref} is paid and in the build queue.`, body:
-      h1(`Thank you. Order ${ref} is in.`) +
-      p("Your payment went through. Every piece is made by hand in Boulder, so we'll email you again with tracking when it ships.") +
+      h1('Thanks for your order') +
+      p(`Order ${ref} is paid. Every piece is made by hand in Boulder, so we'll email you again with tracking when it ships.`) +
       itemsTable(order, items) +
       (ship.length ? p(`${muted('Shipping to')}<br>${ship.map(esc).join('<br>')}`) : '') +
       small(`Questions? Reply to this email and quote ${ref}.`) }),

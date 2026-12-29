@@ -112,6 +112,10 @@ test('short links write d=1.<values> and read back, and old long links still ope
   assert.equal(d, '1.moss%2Egarden%20%7Ex.v.45');
   assert.deepEqual(decodeCompact(d, keys, spec), { seed: 'moss.garden ~x', sp: 'voronoi', size: '4.5' });
   assert.equal(decodeCompact('2.a.b.c', keys, spec), null);
+  // a key that is gone keeps its place, so older links still open
+  const gone = { ...spec, sp: { gone: 'p' } };
+  assert.equal(encodeCompact({ seed: 'a', size: '4.5' }, keys, gone), '1.a.p.45');
+  assert.deepEqual(decodeCompact('1.a.h.45', keys, gone), { seed: 'a', size: '4.5' });
   assert.equal(decodeCompact('1.a.b', keys, spec), null);
   // a key added later: links from before it get its default
   assert.deepEqual(decodeCompact('1.a.v', keys, { ...spec, size: { default: '4' } }), { seed: 'a', sp: 'voronoi', size: '4' });

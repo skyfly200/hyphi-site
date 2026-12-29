@@ -1,14 +1,10 @@
 // The GlowFlora lily: the finished fold, from its 3D export, on a 100 mm sheet. It points at +z, with its closed point at the origin.
-// scripts/make-lily.mjs makes the data of each shape. The faces are one-sided and carry their own normals.
+// scripts/make-lily.mjs makes the data. The faces are one-sided and carry their own normals.
 import * as THREE from "three";
-import * as pointed from "./lily-pointed.js";
+import * as data from "./lily-fold.js";
 
-/** The shapes of the sheet: pointed corners, or rounded corners with a hole in the center. The second one loads when it is picked. */
-export const TIPS = ["pointed", "rounded"];
-const shapes = { pointed: shapeOf(pointed) };
-export const loadLily = async (tips) => (shapes[tips] ??= shapeOf(await import(`./lily-${tips}.js`)));
-/** The shape that is here already */
-export const POINTED = shapes.pointed;
+/** The one shape: petal tips cut straight, 2 mm deep, and a 10 mm hole in the center of the sheet (Skyler, Dec 29). */
+export const LILY = shapeOf(data);
 
 function shapeOf(data) {
   const { rise, turns, at } = data.outline;

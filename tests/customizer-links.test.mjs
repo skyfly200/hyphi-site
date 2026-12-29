@@ -82,7 +82,7 @@ test('hostile links open a working page and save nothing broken', async () => {
   const bad = ['constructor', '__proto__', 'NaN', '', '1e999', '0xzz', '\ud83c', 'x'.repeat(5000), '<img src=x onerror=alert(1)>', '%E0%A4%A'];
   const keys = {
     'smart-sprout': ['solid', 'seed', 'pattern', 'opattern', 'case', 'stem', 'look'],
-    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look', 'tips', 'flower', 'plant'],
+    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look', 'flower', 'plant'],
     'glowflora-clip': ['color', 'finish', 'light', 'topper', 'case', 'len', 'pose', 'bend'],
   };
   const schema = readJson('products/design-schema.json');

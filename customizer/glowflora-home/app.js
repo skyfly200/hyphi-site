@@ -7,7 +7,7 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
-import { POINTED, TIPS, sleeveGeometry, loadLily, plainMap } from "../shared/lily.js";
+import { LILY, sleeveGeometry, plainMap } from "../shared/lily.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
@@ -85,16 +85,16 @@ function explodeAt(id, t) {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", tips: "pointed", flower: "150", plant: "standard",
+  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", flower: "150", plant: "standard",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: "tips", flower: "flower", plant: "plant" }, "glow-flora-home");
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: null, flower: "flower", plant: "plant" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" },
-  tips: { default: "pointed", map: { pointed: "p", rounded: "h" } }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } } });
+  tips: { gone: "p" }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } } });
 const okPattern = (p) => Object.hasOwn(PATTERN_NAMES, p);
 function readHash() {
   hash.read();
@@ -105,7 +105,6 @@ function readHash() {
   const d = Number(state.depth); state.depth = String(Number.isFinite(d) && state.depth !== "" ? Math.min(1.2, Math.max(0, d)) : DS);
   if (!/^[1-9]$/.test(state.blooms)) state.blooms = "4";     // something that can be drawn
   if (!Object.hasOwn(PAPERS, state.paper)) state.paper = "white";
-  if (!TIPS.includes(state.tips)) state.tips = "pointed";
   if (!Object.hasOwn(PLANTER.flowers, state.flower)) state.flower = "150";
   if (!Object.hasOwn(PLANTER.stems, state.plant)) state.plant = "standard";
 }
@@ -146,7 +145,7 @@ const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
-const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: POINTED.folds }), POINTED.geometry);
+const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.geometry);
 petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
 petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
 
@@ -349,13 +348,12 @@ const growPattern = latestOnly(async (fresh) => {
 const bloomLights = [];
 const bloomSprites = [];
 // the same folded lily as on the Stem, on a bigger sheet
-let bloom = POINTED;
 /** a lily over the end of a stem with radius r. It is drawn on a 100 mm sheet and made k times as big: its closed base comes down over the stem, as on the Stem. */
 const pointOf = (r, k) => (-4 * r) / k;
 function bloomMesh(r, k) {
-  const g = new THREE.Group(), lily = new THREE.Mesh(bloom.geometry, petalMat), point = pointOf(r, k);
+  const g = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat), point = pointOf(r, k);
   lily.position.z = point;
-  const sleeve = sleeveGeometry(bloom, { r: r / k, point, from: point / 1.5, to: 3.5 / k, wall: 0.3 / k });      // over the seam
+  const sleeve = sleeveGeometry(LILY, { r: r / k, point, from: point / 1.5, to: 3.5 / k, wall: 0.3 / k });      // over the seam
   g.add(lily, new THREE.Mesh(sleeve, stemMat));
   g.scale.setScalar(k);
   return g;
@@ -369,22 +367,6 @@ function stemMesh(curve, r) {
     for (let j = i * ring; j < (i + 1) * ring; j++) { v.fromBufferAttribute(p, j).sub(at).multiplyScalar(k).add(at); p.setXYZ(j, v.x, v.y, v.z); }
   }
   return new THREE.Mesh(g, stemMat);
-}
-/** the picked corners of the sheet; the rounded ones load the first time */
-async function applyTips() {
-  const want = state.tips;
-  try {
-    if (want !== "pointed") busy("Loading the flower");
-    const lily = await loadLily(want);
-    if (want !== state.tips || lily === bloom) return;
-    petalMat.aoMap = lily.folds;                          // the soft shadow in the folds is part of the shape
-    bloom = lily;
-    buildBlooms();
-  } catch (err) {
-    showError("The flower did not load.", err, applyTips);
-  } finally {
-    if (want !== "pointed") busy("");
-  }
 }
 function buildBlooms() {
   for (const b of parts.blooms.group.children) for (const m of b.children) if (m.material === petalMat) b.remove(m);   // shared by the blooms: keep its shape
@@ -568,7 +550,6 @@ $("seed-random").onclick = () => seedBox.set(randomSeed());
 $("pattern").onchange = () => { state.sidePattern = state.topPattern = $("pattern").value; regrow(); };
 $("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
 for (const id of ["flower", "plant"]) $(id).onchange = () => { state[id] = $(id).value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
-$("tips").onchange = () => { state.tips = $("tips").value; applyTips(); writeHash(); stage.refreshInfo(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
 
@@ -621,7 +602,6 @@ syncSize();
 writeHash();
 fillSelect($("pattern"), PATTERNS, state.sidePattern);
 fillSelect($("effect"), EFFECTS, state.zones.f.effect);
-fillSelect($("tips"), [["pointed", "Pointed"], ["rounded", "Flat tips"]], state.tips);
 fillSelect($("flower"), Object.entries(PLANTER.flowers).sort(([a], [b]) => b - a), state.flower);
 fillSelect($("plant"), Object.entries(PLANTER.stems).map(([id, { label }]) => [id, label]), state.plant);
 fillOptions();
@@ -634,7 +614,6 @@ stage.start();
 
 buildCase();          // smooth until the pattern grows
 buildBlooms();
-applyTips();
 busy("Loading the parts");
 loadStaticParts()
   .then(() => { applyExplode(); refit(); })

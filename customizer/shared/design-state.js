@@ -9,10 +9,12 @@ import { cleanSeed, usableSeed } from "./seed-check.js";
  * (a number stored as a whole number of 1/n steps, so "4.5" with scale 10 is "45"). Any other value goes in as
  * itself, URL-encoded, with "." and "~" encoded too, since "." splits the tokens. Version "1" leads the list.
  * A key added after links were already shared goes last and gets { default }, so the older links still open.
+ * A key that the page no longer has stays in its place as { gone: code }: links always hold that code there, and it is skipped when they are read.
  */
 export function encodeCompact(settings, keys, spec = {}) {
   const tok = (k, v) => {
     const f = spec[k] ?? {};
+    if (f.gone) return f.gone;
     if (f.map && Object.hasOwn(f.map, v)) return f.map[v];
     if (f.scale && v !== "" && Number.isFinite(Number(v))) return String(Math.round(Number(v) * f.scale));
     return encodeURIComponent(v).replace(/\./g, "%2E").replace(/~/g, "%7E");
@@ -24,10 +26,11 @@ export function decodeCompact(d, keys, spec = {}) {
   const parts = String(d).split(".");
   if (parts[0] !== "1" || parts.length > keys.length + 1) return null;
   // a key added later has a default, so links from before it still open
-  if (keys.slice(parts.length - 1).some((k) => spec[k]?.default == null)) return null;
+  if (keys.slice(parts.length - 1).some((k) => spec[k]?.default == null && !spec[k]?.gone)) return null;
   const out = {};
   keys.forEach((k, i) => {
     const f = spec[k] ?? {};
+    if (f.gone) return;
     if (i + 1 >= parts.length) { out[k] = f.default; return; }
     const t = parts[i + 1];
     const back = f.map && Object.entries(f.map).find(([, c]) => c === t);
@@ -49,13 +52,13 @@ export function decodeCompact(d, keys, spec = {}) {
  * and one button opens it, and the link's design is saved only once you change it.
  *
  * @param {object} state           page state
- * @param {Record<string,string>} keys  hash key -> state key
+ * @param {Record<string,string>} keys  hash key -> state key; null for a key that is gone, which only keeps its place in short links
  * @param {string} slug            product in products/catalog.json
  */
 export function hashState(state, keys, slug) {
   const store = window.HyphiDesigns;
   const track = (name, params) => window.HyphiTrack?.(name, { product: slug, surface: "customizer", ...params });
-  const designKeys = Object.entries(keys);
+  const linkKeys = Object.keys(keys), designKeys = Object.entries(keys).filter(([, s]) => s);
   const settings = () => Object.fromEntries(designKeys.map(([k, s]) => [k, String(state[s])])
     // an empty seed box grows from "hyphi" (seedValue in the pages), so that is what gets saved
     .map(([k, v]) => [k, k === "seed" ? cleanSeed(v) || "hyphi" : v]));
@@ -85,7 +88,7 @@ export function hashState(state, keys, slug) {
     let link;
     if (compact) {
       // the tokens are already URL-safe, so they go in as they are
-      link = `d=${encodeCompact(settings(), designKeys.map(([k]) => k), compact)}`;
+      link = `d=${encodeCompact(settings(), linkKeys, compact)}`;
     } else {
       for (const [k, v] of Object.entries(settings())) p.set(k, v);
       link = String(p);
@@ -114,7 +117,7 @@ export function hashState(state, keys, slug) {
       const p = new URLSearchParams(location.hash.slice(1));
       // read d raw: URLSearchParams would decode the %2E that keeps a "." inside a value
       const rawD = /(?:^|&)d=([^&]*)/.exec(location.hash.slice(1))?.[1];
-      const short = compact && rawD != null ? decodeCompact(rawD, designKeys.map(([k]) => k), compact) : null;
+      const short = compact && rawD != null ? decodeCompact(rawD, linkKeys, compact) : null;
       const late = (k) => compact?.[k]?.default;   // the value for links made before this key existed
       const whole = !short && designKeys.every(([k]) => p.has(k) || late(k) != null) && designKeys.some(([k]) => p.has(k));
       const has = (k) => (short ? k in short : p.has(k) || (whole && late(k) != null));

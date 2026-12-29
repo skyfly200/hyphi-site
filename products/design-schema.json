@@ -28,7 +28,6 @@
         { "key": "size", "kind": "number", "label": "Pattern size", "role": "build", "min": 2, "max": 5, "decimals": 1, "unit": "x" },
         { "key": "depth", "kind": "number", "label": "Groove depth", "role": "build", "min": 0, "max": 1.2, "decimals": 1, "unit": " mm" },
         { "key": "paper", "kind": "choice", "label": "Petal paper", "role": "preview", "values": { "white": "Iridescent white", "pink": "Iridescent pink", "violet": "Iridescent violet", "gold": "Iridescent gold" } },
-        { "key": "tips", "kind": "choice", "label": "Petal tips", "role": "build", "values": { "pointed": "Pointed", "rounded": "Flat tips" } },
         { "key": "flower", "kind": "choice", "label": "Flower size", "role": "build", "values": { "150": "Large, 150 mm sheet", "120": "Medium, 120 mm sheet" } },
         { "key": "plant", "kind": "choice", "label": "Stem shape", "role": "build", "values": { "standard": "Standard", "open": "Open", "upright": "Upright" } }
       ]
@@ -40,7 +39,6 @@
         { "key": "finish", "kind": "option" },
         { "key": "light", "kind": "option" },
         { "key": "topper", "kind": "option" },
-        { "key": "tips", "kind": "option" },
         { "key": "case", "kind": "option" },
         { "key": "len", "kind": "number", "label": "Stem length", "role": "build", "min": 40, "max": 120, "decimals": 0, "unit": " cm", "scale": 0.1, "default": 120, "receipt": true }
       ]

@@ -1,7 +1,6 @@
-// Makes the folded lilies that the customizers draw (customizer/shared/lily-pointed.js and lily-rounded.js) from the 3D exports of the
-// finished fold.
+// Makes the folded lily that the customizers draw (customizer/shared/lily-fold.js) from the 3D export of the finished fold. It takes about 15 minutes.
 //
-//   node scripts/make-lily.mjs <lily.glb> customizer/shared/lily-pointed.js [--bend]
+//   node scripts/make-lily.mjs <lily.glb> customizer/shared/lily-fold.js [--bend]
 //
 // The newest export (web3.py of the lily model: the inner points tent outward, and each petal is one curve) is used as it is. --bend is for the
 // exports of web2.py: it makes their two bends into one curve.

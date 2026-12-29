@@ -250,20 +250,17 @@ test('the Stem starts from a little above, the Case tab looks from lower down, a
   p.doc.querySelectorAll('.cz-keys button').find(b => b.textContent === 'Turn left').click(); await tick(900);
   const turned = side();
   assert.ok(turned.distanceTo(start) > 0.2);
-  await open('Petals');
+  await open('Color');
   assert.ok(side().distanceTo(turned) < 0.05, 'the same parts, so the same side');
 });
 
 test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
   const p = await openCustomizer('glowflora-clip');
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
-  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Petals', 'Light', 'Case', 'Length']);     
+  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Light', 'Case', 'Length']);
   const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
   assert.deepEqual(open(), ['Color']);
-  // one flower on sale: its row is out of sight, beside the petals
-  tabs()[2].click();
-  assert.deepEqual(p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips').filter(r => !r.hidden).map(r => r.querySelectorAll('.cz-chip').map(c => c.textContent)), [['Pointed', 'Flat tips (soon)']]);
-  tabs()[4].click();
+  tabs()[3].click();
   assert.deepEqual(open(), ['Case']);
   const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chip');
   assert.ok(chips.length > 1);

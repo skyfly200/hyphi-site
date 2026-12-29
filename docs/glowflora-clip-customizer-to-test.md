@@ -418,3 +418,12 @@ To test on a phone: open the Sprout. Look at the USB end. Reload the page and lo
 The strap of the USB cover (Skyler, Dec 28: "tucked in so that it is the tether"): it now goes down along the wall and into the anchor hole under the opening. The folded strap is drawn, in the web copy only. In the files, the strap is a flat tab of 2.4 x 0.8 mm, 3.9 mm long, with an eye of 2.8 mm. The anchor hole is 1.3 mm wide and 3 mm deep, so that tab does not go in. The real parts need a thinner, longer strap with a barb, or a wider hole.
 
 The stem is version 8 now (Dec 29): the cup at the ornament and the base at the case are 5.2 mm wide and level with the stem. Do not mix its parts with version 7.
+
+## One lily, with the petal tips cut straight (Dec 29)
+
+Skyler: cut the petal tips straight, 60 % of the depth of the rounded ones, and use one tip. Later, about the fold: "That lily fold is perfect."
+
+- **Model:** `lily_folded_web_tension_cut2_hole10.glb` from the lily project, through `scripts/make-lily.mjs`, in `customizer/shared/lily-fold.js`. The sheet has a straight cut of 2 mm on each corner and a hole of 10 mm in the center. The two older shapes are not in the site now.
+- **No Petals choice:** it is not in the Stem, the Planter, the shop catalog or the saved designs. Old links with it still open, with the rest of the design.
+- **On the stems:** the flower now starts 4.7 mm above its closed point. The second heat shrink covers that opening on the Stem and on the Planter.
+- **Not changed:** the print queue still has the old sheet file, with pointed corners and no hole (`print/recipes.mjs`). The new sheet (v9) is not sliced and not test printed. Change the file after its test print is good.

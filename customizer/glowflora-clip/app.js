@@ -5,7 +5,7 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
-import { POINTED, TIPS, loadLily, plainMap, sleeveGeometry } from "../shared/lily.js";
+import { LILY, plainMap, sleeveGeometry } from "../shared/lily.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, createStage, svg } from "../shared/stage.js";
@@ -46,7 +46,6 @@ const LIGHTS = [
   { id: "rgb", label: "5 mm color-cycling LED", color: 0xff3030, animated: true },
   { id: "stamens", label: "Fairy light stamens", color: 0xffc98a },
 ];
-const TIPS_FALLBACK = [{ id: "pointed", label: "Pointed" }, { id: "rounded", label: "Flat tips", soon: true, preview: true }];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
 const CASE_FALLBACK = [
@@ -77,15 +76,15 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", len: String(STEM_DEFAULT), tips: "pointed",
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", len: String(STEM_DEFAULT),
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: "tips" }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
-  tips: { default: "pointed", map: { pointed: "p", rounded: "h" } } });
+  tips: { gone: "p" } });          // links from before Dec 29 also held the petal tips
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -105,7 +104,6 @@ function checkChoices() {
   let fixed = false;
   const fix = (key, value) => { if (state[key] !== value) { state[key] = value; fixed = true; } };
   fix("len", String(stemLen()));
-  if (!TIPS.includes(state.tips)) fix("tips", "pointed");
   if (state.finish === "holographic") fix("finish", "holo-waves");      // from before each design had a name
   if (state.finish === "holo-carbon") fix("finish", "holo-shards");     // its name for one evening
   for (const o of catalogProduct?.options ?? []) {
@@ -223,7 +221,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: POINTED.folds })), POINTED.geometry);
+const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds })), LILY.geometry);
 
 // small noise map for the textured print finish
 const grainTex = (() => {
@@ -580,29 +578,10 @@ function toggleClip() {
 const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
 const POINT = -11;                                       // and the closed point of the lily this far up the group: its base comes down over the stem
 const LIGHT_UP = 11;                                     // the light sits this far above the flower group: 22 mm up the lily
-const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(POINTED.geometry, petalMat);
-let shape = POINTED;
+const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat);
 lily.position.z = POINT;
 flowerGroup.add(lily);
 parts.flower.group.add(flowerGroup);
-/** the picked corners of the sheet; the rounded ones load the first time */
-async function applyTips() {
-  const want = state.tips;
-  try {
-    if (want !== "pointed") busy("Loading the flower");
-    const got = await loadLily(want);
-    if (want !== state.tips || got === shape) return;
-    shape = got;
-    lily.geometry = shape.geometry;
-    petalMat.aoMap = shape.folds;
-    fitCalyx();
-    buildStem();
-  } catch (err) {
-    showError("The flower did not load.", err, applyTips);
-  } finally {
-    if (want !== "pointed") busy("");
-  }
-}
 // The light top in the heart of the flower. It is rebuilt when the light type changes.
 const ledGroup = new THREE.Group();
 const lightBody = new THREE.Group();
@@ -865,14 +844,8 @@ function aimGlow(camera) {
 // this piece goes over the seam and shrinks onto both. So it is tight on the stem, and only gets wider, up over the flower. It bends with
 // the stem under it: each ring sits square on the stem's curve (bendCalyx).
 const CALYX = { from: -12, to: 1, wall: 0.2 };          // along the stem, 0 at its tip
-const calyxGeometry = () => sleeveGeometry(shape, { ...CALYX, r: STEM_R, point: FLOWER_UP + POINT });
-const calyxMesh = new THREE.Mesh(new THREE.BufferGeometry(), calyxMat), calyxRest = {};
-function fitCalyx() {
-  calyxMesh.geometry.dispose();
-  const g = calyxMesh.geometry = calyxGeometry();
-  calyxRest.position = g.attributes.position.clone(); calyxRest.normal = g.attributes.normal.clone();
-}
-fitCalyx();
+const calyxMesh = new THREE.Mesh(sleeveGeometry(LILY, { ...CALYX, r: STEM_R, point: FLOWER_UP + POINT }), calyxMat);
+const calyxRest = { position: calyxMesh.geometry.attributes.position.clone(), normal: calyxMesh.geometry.attributes.normal.clone() };
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
 const Z_UP = new THREE.Vector3(0, 0, 1);
@@ -1035,7 +1008,7 @@ function applyGlow() {
 
 // ---------------------------------------------------------------- UI
 function fillOptions() {
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["tips", TIPS_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
   }
   stage.refreshInfo();
@@ -1043,7 +1016,6 @@ function fillOptions() {
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); stage.refreshInfo(); };
 $("topper").onchange = () => { state.topper = $("topper").value; writeHash(); stage.refreshInfo(); };
-$("tips").onchange = () => { state.tips = $("tips").value; applyTips(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 let lenFrame = 0;
 $("len").oninput = () => {
@@ -1111,7 +1083,7 @@ async function setupCart() {
     syncBuy({ on: true, text: catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart" });
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light, tips: state.tips }, 1, hash.settings());
+      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light }, 1, hash.settings());
       reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
@@ -1136,7 +1108,6 @@ applyClipOpen();
 setupCart();
 stage.start();
 buildStem();
-applyTips();
 busy("Loading the case");
 loadCase()
   .then(() => { applyExplode(); refit(); })

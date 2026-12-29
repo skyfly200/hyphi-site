@@ -78,26 +78,18 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   await ready(p);
   const v = new T.Vector3();
   // the free space inside the flower, from its own shape: how far it is from the middle to the first petal, at each height and direction
-  const flower = p.stage.parts.flower.group.children[0], ray = new T.Raycaster(), out = new T.Vector3(), rooms = {}, TURN = 48;
-  const foot = light(p).group.getWorldPosition(new T.Vector3());
-  const shapesSeen = [];
-  for (const tips of ['pointed', 'rounded']) {
-    p.set('tips', tips); await until(() => p.$('busy').hidden, 'the flower'); await tick(20);
-    shapesSeen.push(flower.children[0].geometry);
-    p.stage.scene.updateMatrixWorld(true);
-    assert.ok(foot.distanceTo(light(p).group.getWorldPosition(new T.Vector3())) < 1e-6);
-    rooms[tips] = Array.from({ length: 34 }, (_, z) => Array.from({ length: TURN }, (_, k) => {
-      ray.set(light(p).group.localToWorld(v.set(0, 0, z - 2)).clone(), out.set(Math.cos(k * 2 * Math.PI / TURN), Math.sin(k * 2 * Math.PI / TURN), 0).transformDirection(flower.matrixWorld));
-      return ray.intersectObject(flower, true)[0]?.distance ?? 99;
-    }));
-  }
-  assert.equal(new Set(shapesSeen).size, 2, 'two shapes');      // the room for the light is the same in both: only their corners differ
-  const free = (room, { x, y, z }) => { const k = Math.atan2(y, x) / (2 * Math.PI) * TURN + TURN; return Math.min(...[Math.floor(z), Math.ceil(z)].flatMap(h => [Math.floor(k), Math.ceil(k)].map(n => room[h + 2]?.[n % TURN] ?? 99))); };
+  const flower = p.stage.parts.flower.group.children[0], ray = new T.Raycaster(), out = new T.Vector3(), TURN = 48;
+  p.stage.scene.updateMatrixWorld(true);
+  const room = Array.from({ length: 34 }, (_, z) => Array.from({ length: TURN }, (_, k) => {
+    ray.set(light(p).group.localToWorld(v.set(0, 0, z - 2)).clone(), out.set(Math.cos(k * 2 * Math.PI / TURN), Math.sin(k * 2 * Math.PI / TURN), 0).transformDirection(flower.matrixWorld));
+    return ray.intersectObject(flower, true)[0]?.distance ?? 99;
+  }));
+  const free = ({ x, y, z }) => { const k = Math.atan2(y, x) / (2 * Math.PI) * TURN + TURN; return Math.min(...[Math.floor(z), Math.ceil(z)].flatMap(h => [Math.floor(k), Math.ceil(k)].map(n => room[h + 2]?.[n % TURN] ?? 99))); };
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
     const { body } = light(p);
     let worst = 9;
-    for (const m of body) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.z > -1.5 && v.z < 31) for (const room of Object.values(rooms)) worst = Math.min(worst, free(room, v) - Math.hypot(v.x, v.y)); } }
+    for (const m of body) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.z > -1.5 && v.z < 31) worst = Math.min(worst, free(v) - Math.hypot(v.x, v.y)); } }
     assert.ok(worst > -0.1, `${id} cuts ${(-worst).toFixed(2)} mm into the petals`);
     for (const len of ['120', '70', '40']) {
       p.set('len', len, 'input'); await tick(40);
@@ -222,23 +214,22 @@ test('the light shines up and out of the flower, its petals block it, and the gl
   group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
 });
 
-test('both shapes of the lily are the finished fold on the 100 mm sheet, and the calyx holds the closed point', async () => {
+test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the closed point', async () => {
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
   const group = p.stage.parts.flower.group.children[0], [lily] = group.children;
   const v = new T.Vector3(), n = new T.Vector3(), calyx = p.stage.parts.calyx.group.children[0], ray = new T.Raycaster();
-  // the sizes of the newer model, which the page uses as it is; the rounded sheet has a hole, so its flower starts 2.8 mm above the point
-  for (const [tips, across, from] of [['pointed', 58.85, 0], ['rounded', 54.6, 2.8]]) {
-    p.set('tips', tips); await until(() => p.$('busy').hidden, tips); await tick(20);
+  // the sizes of the model, which the page uses as it is; the sheet has a 10 mm hole, so the flower starts 4.7 mm above the point
+  {
     const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
-    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [across, across, 54.85][k]) < 0.25, `${tips}: ${x}`));
-    assert.ok(Math.abs(box.min.z - from) < 0.35, `${tips}: starts at ${box.min.z}`);
+    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [56.6, 56.6, 54.85][k]) < 0.25, `${x}`));
+    assert.ok(Math.abs(box.min.z - 4.7) < 0.35, `starts at ${box.min.z}`);
     assert.ok(position.count / 3 < 20000, 'light enough for a phone');
     assert.ok([normal, uv, uv1].every(a => a.count === position.count));
     assert.equal(lily.material.map.channel, 0); assert.equal(lily.material.bumpMap.channel, 1);
     // the folds are shaded by the shape itself: open petals get nearly all the light of the room, the folds inside get little
     const { aoMap } = lily.material, shade = Array.from({ length: aoMap.image.data.length / 4 }, (_, k) => aoMap.image.data[k * 4]).sort((a, b) => a - b), part = (f) => shade[Math.floor(f * (shade.length - 1))];
     assert.equal(aoMap.channel, 2); assert.equal(lily.geometry.attributes.uv2.count, position.count);
-    assert.ok(part(0.1) < 110 && part(0.9) > 190, `${tips}: from ${part(0.1)} to ${part(0.9)}`);
+    assert.ok(part(0.1) < 110 && part(0.9) > 190, `from ${part(0.1)} to ${part(0.9)}`);
     // each face shows its front along its normals
     const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
     let wrong = 0;
@@ -255,13 +246,15 @@ test('both shapes of the lily are the finished fold on the 100 mm sheet, and the
           const at = k * Math.PI / 8 + 0.01;
           n.set(Math.cos(at), Math.sin(at), 0).transformDirection(group.matrixWorld);
           ray.set(group.localToWorld(v.set(0, 0, z)).addScaledVector(n, 12), n.negate());
-          assert.equal({ [calyx.id]: 'calyx', [lily.id]: 'lily' }[ray.intersectObjects([calyx, lily])[0]?.object.id], first, `${tips} ${len} ${i}: ${z} mm, side ${k}`);
+          assert.equal({ [calyx.id]: 'calyx', [lily.id]: 'lily' }[ray.intersectObjects([calyx, lily])[0]?.object.id], first, `${len} ${i}: ${z} mm, side ${k}`);
         }
       }
     }
   }
-  // it can be looked at, but not ordered yet, and the design keeps it
-  assert.deepEqual([p.$('add-cart').disabled, p.$('add-cart').textContent, p.$('price').textContent], [true, 'Coming soon', '$30.00']);
+  // the petal tips are no choice any more; a link that still holds them opens, with the rest of its design
+  assert.equal(p.$('tips'), null);
+  const old = await openCustomizer('glowflora-clip', { hash: '#d=1.red.glossy.d.lily.bp.80.h' });
+  assert.deepEqual([['color', 'finish', 'case', 'len'].map(id => old.$(id).value), old.errors], [['red', 'glossy', 'black-purple', '80'], []]);
 });
 
 test('the Planter wears the same lily, and its blooms do not run through each other', async () => {
@@ -271,7 +264,7 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
   await until(() => p.$('price').textContent, 'the price');
   assert.deepEqual([p.$('price').textContent, [...p.$('blooms').options].map(o => o.textContent)], ['$333.00', ['3 blooms \u2212$18', '4 blooms', '5 blooms +$12']]);
   assert.deepEqual(['flower', 'plant'].map(id => [...p.$(id).options].map(o => o.textContent)), [['Large flowers', 'Medium flowers'], ['Standard', 'Open', 'Upright']]);
-  const wide = { 150: 88.3, 120: 70.6 }, size = new T.Vector3();
+  const wide = { 150: 84.9, 120: 67.9 }, size = new T.Vector3();
   for (const [n, plant, sheet] of ['3', '4', '5'].flatMap(n => [...['standard', 'open', 'upright'].map(plant => [n, plant, '150']), [n, 'standard', '120']])) {
     p.set('blooms', n); p.set('plant', plant); p.set('flower', sheet); await tick(20);
     p.stage.scene.updateMatrixWorld(true);
@@ -299,16 +292,14 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
   assert.ok(Math.abs(band.min.z) < 0.01 && band.max.z > 14, `the band is from ${band.min.z} to ${band.max.z}`);
   p.set('effect', 'solid'); await tick(20);
   assert.ok(glow.getZ(0) > 0.1); assert.ok(glow.getZ(last) < 1e-6);
-  // the rounded shape goes on every bloom, and comes back from the saved design
-  const shapes = (page) => { const all = []; page.stage.parts.blooms.group.traverse(m => { if (m.isMesh && !m.geometry.index) all.push(m.geometry.attributes.position.count); }); return all; }, before = shapes(p)[0];
-  p.set('flower', '120'); p.set('plant', 'open');
-  p.set('tips', 'rounded'); await until(() => shapes(p)[0] !== before, 'the rounded flower');
-  assert.equal(new Set(shapes(p)).size, 1); assert.equal(shapes(p).length, 5);
+  // the flower size and the stem shape come back from the saved design, and from a link that still holds the petal tips
+  p.set('flower', '120'); p.set('plant', 'open'); await tick(20);
   const { tips, flower, plant } = p.saved('glow-flora-home').current.settings;
-  assert.deepEqual([tips, flower, plant], ['rounded', '120', 'open']);
+  assert.deepEqual([tips, flower, plant], [undefined, '120', 'open']);
   const again = await openCustomizer('glowflora-home', { disk: p.disk });
-  await until(() => shapes(again)[0] === shapes(p)[0], 'the saved flower');
-  assert.deepEqual(['tips', 'flower', 'plant'].map(id => again.$(id).value), ['rounded', '120', 'open']); assert.deepEqual(shapes(again), shapes(p));
+  assert.deepEqual(['tips', 'flower', 'plant'].map(id => again.$(id)?.value), [undefined, '120', 'open']);
+  const old = await openCustomizer('glowflora-home', { hash: '#d=1.fern.x.x.20.10.3.black.gold.1.h.120.u' });
+  assert.deepEqual([['blooms', 'flower', 'plant'].map(id => old.$(id).value), old.errors], [['3', '120', 'upright'], []]);
 });
 
 test('one button makes the flower see-through, then hides it, then brings it back', async () => {

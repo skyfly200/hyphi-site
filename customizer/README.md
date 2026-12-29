@@ -38,7 +38,7 @@ The case and the ornament come live from the worker. The fixed parts are placed 
 
 A preview. Spire is not in the catalog, so the page has no price and no cart, and no other page links to it.
 
-- `column.js`: the shape, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. It also writes the print file.
+- `column.js`: the shape, with all shape settings of the script, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. It also writes the print file.
 - `app.js`: the page. The lights shine through the wall in a small shader; there is no light map.
 - `models/base.glb`: the base of the tube light design, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.
 

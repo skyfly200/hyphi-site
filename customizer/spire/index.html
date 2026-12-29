@@ -18,6 +18,8 @@
   <style>
     /* a quiet button, as Details on the other pages */
     #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+    .cz-row > span:first-child { flex: none; width: 3.4rem; font-size: .9rem; color: var(--muted); }
+    .cz-row input { min-height: 40px; }
     #print-file:hover { color: var(--text); }
   </style>
   <script type="importmap">
@@ -62,20 +64,21 @@
       <select id="shape" aria-label="Shape"></select>
     </fieldset>
     <fieldset class="cz-group">
-      <legend>Points</legend>
-      <div class="cz-row"><input type="range" id="points" aria-label="Points of the star"><output id="points-out" for="points"></output></div>
+      <legend>Star 1</legend>
+      <div class="cz-row"><span aria-hidden="true">Points</span><input type="range" id="points" aria-label="Star 1, points"><output id="points-out" for="points"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Depth</span><input type="range" id="depth" aria-label="Star 1, depth"><output id="depth-out" for="depth"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Twist</span><input type="range" id="twist" aria-label="Star 1, twist"><output id="twist-out" for="twist"></output></div>
     </fieldset>
     <fieldset class="cz-group">
-      <legend>Depth</legend>
-      <div class="cz-row"><input type="range" id="depth" aria-label="Depth of the grooves"><output id="depth-out" for="depth"></output></div>
+      <legend>Star 2</legend>
+      <div class="cz-row"><span aria-hidden="true">Points</span><input type="range" id="points2" aria-label="Star 2, points"><output id="points2-out" for="points2"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Depth</span><input type="range" id="depth2" aria-label="Star 2, depth"><output id="depth2-out" for="depth2"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Twist</span><input type="range" id="twist2" aria-label="Star 2, twist"><output id="twist2-out" for="twist2"></output></div>
     </fieldset>
     <fieldset class="cz-group">
-      <legend>Twist</legend>
-      <div class="cz-row"><input type="range" id="twist" aria-label="Twist from foot to top"><output id="twist-out" for="twist"></output></div>
-    </fieldset>
-    <fieldset class="cz-group">
-      <legend>Height</legend>
-      <div class="cz-row"><input type="range" id="height" aria-label="Height of the column"><output id="height-out" for="height"></output></div>
+      <legend>Size</legend>
+      <div class="cz-row"><span aria-hidden="true">Height</span><input type="range" id="height" aria-label="Height of the column"><output id="height-out" for="height"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Width</span><input type="range" id="extra" aria-label="Width of the column"><output id="extra-out" for="extra"></output></div>
     </fieldset>
     <fieldset class="cz-group">
       <legend>Light</legend>

@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { $, fillSelect, hashState, loadGlb, glowTexture, GLOW, setupShare, createStage } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
-import { SHAPES, RANGE, STEEP, INSIDE, radiusAt, width, steepest, columnMesh, printFile } from "./column.js";
+import { SHAPES, RANGE, STEEP, INSIDE, startOf, shapeOf, oldSecond, radiusAt, width, steepest, columnMesh, printFile } from "./column.js";
 
 // ---------------------------------------------------------------- layout, from slim.py and swap.py of the tube light
 const BASE_TOP = 18, SOCKET = { floor: 11.5, r: 21.95 };
@@ -24,18 +24,23 @@ const PART_INFO = { base: { explode: [0, 0, 0] }, ring: { explode: [0, 0, 0] }, 
 const STEPS = [[], ["column"]];
 
 // ---------------------------------------------------------------- state + URL
-const state = { shape: "crossed", ...Object.fromEntries(Object.entries(RANGE).map(([k, r]) => [k, r[3]])), light: "warm", power: true, explode: 0 };
-const hash = hashState(state, { shape: "shape", points: "points", depth: "depth", twist: "twist", height: "height", light: "light" }, "spire");
-hash.useCompact({ depth: { scale: 10 } });
+const state = { shape: "crossed", light: "warm", power: true, explode: 0 };
+const hash = hashState(state, Object.fromEntries(["shape", "points", "depth", "twist", "height", "light", "points2", "depth2", "twist2", "extra"].map((k) => [k, k])), "spire");
+// the last four came later: a link or a saved shape without them is from the first version, where the shape set star 2
+hash.useCompact({ depth: { scale: 10 }, points2: { default: "" }, depth2: { scale: 10, default: "" }, twist2: { default: "" }, extra: { scale: 10, default: "" } });
 function readHash() {
+  for (const k of Object.keys(RANGE)) state[k] = "";
   hash.read();
   // a link can hold anything: keep only what this page offers
-  if (!Object.hasOwn(SHAPES, state.shape)) state.shape = "crossed";
   if (!Object.hasOwn(LIGHTS, state.light)) state.light = "warm";
-  for (const [k, [lo, hi, step, start]] of Object.entries(RANGE)) {
-    const n = state[k] === "" ? NaN : Number(state[k]);
+  const old = Object.hasOwn(SHAPES, state.shape) ? state.shape : "crossed";
+  const fit = (k, start) => {
+    const [lo, hi, step] = RANGE[k], n = state[k] === "" ? NaN : Number(state[k]);
     state[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n / step) * step)) : start;
-  }
+  };
+  for (const k of ["points", "depth", "twist", "height", "extra"]) fit(k, RANGE[k][3]);
+  for (const [k, start] of Object.entries(oldSecond(old, state))) fit(k, start);
+  state.shape = shapeOf(state);
 }
 
 // ---------------------------------------------------------------- the lit wall
@@ -73,7 +78,7 @@ const stage = createStage({
   partInfo: PART_INFO, state, explodeAt: outInOrder(STEPS, PART_INFO),
   floor: [120, 120, 0], side: new THREE.Vector3(0.45, -0.95, 0.3),
   // the place of the price on the other pages: here, how big the whole light is
-  describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: `About ${Math.round(Math.max(58, width(state)) / 10)} × ${Math.round((FOOT + state.height) / 10)} cm` }),
+  describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: `About ${Math.round((58 * baseSize(state)) / 10)} × ${Math.round((FOOT + state.height) / 10)} cm` }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
 const room = [[scene, "environmentIntensity", scene.environmentIntensity]];
@@ -89,6 +94,8 @@ function paintLight() {
 }
 
 // ---------------------------------------------------------------- column and ring
+/** The base is drawn for columns up to 53 mm across. For a wider one it is drawn wider too, so that it still carries the ring. */
+function baseSize(s) { return Math.max(1, (width(s) / 2 + 2.3) / 29); }
 const column = new THREE.Mesh(new THREE.BufferGeometry(), wall), ring = new THREE.Mesh(new THREE.BufferGeometry(), ringMat);
 column.position.z = FOOT;
 column.onBeforeRender = () => { glow.uLift.value.set(0, 0, FOOT + parts.column.group.position.z); };
@@ -97,8 +104,8 @@ parts.ring.group.add(ring); parts.ring.materials.add(ringMat);
 
 /** The ring between the round socket of the base and the foot of the column. Each outline needs its own. */
 function ringGeometry(s) {
-  const N = 240, foot = (a) => radiusAt(a, 0, s);
-  const loops = [[() => SOCKET.r, SOCKET.floor], [() => SOCKET.r, BASE_TOP], [(a) => foot(a) + 1.8, BASE_TOP], [(a) => foot(a) + 1.6, BASE_TOP + LIP], [(a) => foot(a) + 0.3, BASE_TOP + LIP],
+  const N = 360, foot = (a) => radiusAt(a, 0, s), socket = SOCKET.r * baseSize(s);
+  const loops = [[() => socket, SOCKET.floor], [() => socket, BASE_TOP], [(a) => foot(a) + 1.8, BASE_TOP], [(a) => foot(a) + 1.6, BASE_TOP + LIP], [(a) => foot(a) + 0.3, BASE_TOP + LIP],
     [(a) => foot(a) + 0.3, FOOT], [() => INSIDE - 1, FOOT], [() => INSIDE - 1, SOCKET.floor]];
   const at = [];
   const p = (k, i) => { const [r, z] = loops[k % loops.length], a = (i / N) * 2 * Math.PI; return [r(a) * Math.cos(a), r(a) * Math.sin(a), z]; };
@@ -108,14 +115,16 @@ function ringGeometry(s) {
   g.computeVertexNormals();
   return g;
 }
-function shape() {
-  const { positions, indices } = columnMesh(state), g = new THREE.BufferGeometry();
+let base = null;                                             // the part of the base that gets wider with the column
+function shape(rough = false) {
+  const { positions, indices } = columnMesh(state, rough), g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   g.setIndex(new THREE.BufferAttribute(indices, 1));
   g.computeVertexNormals();
   column.geometry.dispose(); ring.geometry.dispose();
   column.geometry = g; ring.geometry = ringGeometry(state);
   parts.column.ready = parts.ring.ready = true;
+  base?.scale.set(baseSize(state), baseSize(state), 1);
   $("note").textContent = steepest(state) > STEEP ? "Very steep. This one may need supports to print." : "";
   markDirty();
 }
@@ -138,27 +147,37 @@ function shape() {
 }
 
 // ---------------------------------------------------------------- UI
-const SHOWN = { points: (v) => String(v), depth: (v) => `${v} mm`, twist: (v) => `${v}°`, height: (v) => `${v / 10} cm` };
+const turn = (v) => `${v < 0 ? "\u2212" : ""}${Math.abs(v)}°`, mm = (v) => `${v} mm`;
+const SHOWN = { points: String, depth: mm, twist: turn, points2: String, depth2: mm, twist2: turn, height: (v) => `${v / 10} cm`, extra: () => `${(width(state) / 10).toFixed(1)} cm` };
+const say = (k) => { const text = SHOWN[k](state[k]); $(`${k}-out`).textContent = text; $(k).setAttribute("aria-valuetext", text); };
+/** put the state in the sliders and mark the starting point it is on, if any */
+function syncAll() {
+  for (const k of Object.keys(SHOWN)) { $(k).value = state[k]; say(k); }
+  $("shape").value = state.shape = shapeOf(state);
+}
 let waiting = 0;
-for (const [k, show] of Object.entries(SHOWN)) {
-  const slider = $(k), say = () => { $(`${k}-out`).textContent = show(state[k]); slider.setAttribute("aria-valuetext", show(state[k])); };
+// one new shape for each picture, however fast the drag, and the fine one once the slider rests
+const redraw = (rough) => { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(() => { shape(rough); refit(); }); };
+for (const k of Object.keys(SHOWN)) {
+  const slider = $(k);
   ["min", "max", "step"].forEach((name, i) => slider.setAttribute(name, RANGE[k][i]));
   slider.oninput = () => {
     state[k] = Number(slider.value);
-    say();
-    waiting ||= requestAnimationFrame(() => { waiting = 0; shape(); if (k === "height") refit(); });     // one new shape for each picture, however fast the drag
+    say(k);
+    say("extra");                                           // the width follows the depth too
+    $("shape").value = state.shape = shapeOf(state);
+    redraw(true);
   };
-  slider.onchange = () => { hash.write(); refit(false); };
-  slider.sync = () => { slider.value = state[k]; say(); };
+  slider.onchange = () => { hash.write(); redraw(false); };
 }
-$("shape").onchange = () => { state.shape = $("shape").value; hash.write(); shape(); };
+$("shape").onchange = () => { Object.assign(state, startOf($("shape").value)); syncAll(); hash.write(); redraw(false); };
 $("light").onchange = () => { state.light = $("light").value; state.power = true; hash.write(); paintLight(); };
 createStepper({ stage, state, steps: STEPS });
 setupShare($("share"), { write: hash.write, shared() {} });     // the shop's database has no Spire, so nothing is sent there
 $("print-file").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([printFile(state)], { type: "model/stl" }));
-  a.download = `hyphi-spire-${state.shape}-${state.points}-${state.depth}-${state.twist}-${state.height}.stl`;
+  a.download = `hyphi-spire-${["points", "depth", "twist", "points2", "depth2", "twist2", "height"].map((k) => state[k]).join("_")}.stl`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
@@ -168,7 +187,7 @@ readHash();
 hash.write();
 fillSelect($("shape"), Object.entries(SHAPES).map(([id, { label }]) => [id, label]), state.shape);
 fillSelect($("light"), Object.entries(LIGHTS).map(([id, [label, c]]) => [id, label, false, `#${c.toString(16).padStart(6, "0")}`]), state.light);
-for (const k of Object.keys(SHOWN)) $(k).sync();
+syncAll();
 shape();
 paintLight();
 stage.refreshInfo();
@@ -176,10 +195,11 @@ stage.start();
 async function loadBase() {
   busy("Loading the base");
   try {
-    const base = await loadGlb(new URL("./models/base.glb", import.meta.url).href);
-    base.traverse((o) => { if (o.isMesh) { o.material.color.setHex(DARK); parts.base.materials.add(o.material); } });
-    parts.base.group.add(base);
+    const file = await loadGlb(new URL("./models/base.glb", import.meta.url).href);
+    file.traverse((o) => { if (o.isMesh) { if (o.name === "base") base = o; o.material.color.setHex(DARK); parts.base.materials.add(o.material); } });
+    parts.base.group.add(file);
     parts.base.ready = true;
+    shape();
     applyExplode();
     refit();
   } catch (err) { showError("The base did not load.", err, loadBase); } finally { busy(""); }

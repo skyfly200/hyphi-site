@@ -18,12 +18,10 @@ body.cz { overscroll-behavior: none; }
 .cz nav > * { pointer-events: auto; }
 .cz nav .cart-btn { margin-left: auto; min-height: 44px; }
 
-/* studio: a soft grey sweep, brightest behind the product, like a photo studio */
+/* studio: a soft grey sweep, brightest behind the product, like a photo studio. It stays a dark grey at the edges, so a black stem still shows. */
 .cz-stage {
   position: fixed; inset: 0;
-  background:
-    radial-gradient(ellipse 60% 45% at 50% 44%, rgba(120, 124, 136, .30), transparent 70%),
-    radial-gradient(ellipse 120% 90% at 50% 40%, #34363d 0%, #202126 40%, #111114 75%, #0a0a0c 100%);
+  background: radial-gradient(ellipse 67% 67% at 50% 45%, #454650, #1a1a1d);
 }
 /* While the page gets ready: the Hyphi loader alone. The rest is laid out but not shown, so nothing jumps when it appears. */
 .cz-stage > * { transition: opacity .35s; }

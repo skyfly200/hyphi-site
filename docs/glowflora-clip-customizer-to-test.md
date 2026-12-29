@@ -329,3 +329,16 @@ To test on a phone:
 2. Select each design on a dark color. Compare it with the plate.
 3. Do the same on the Planter, with Pointed and with Rounded petals.
 4. Make sure that the model stays smooth.
+
+## The light and the view of the sample pictures (Dec 28, late night)
+
+Skyler: the customizer must have the same lighting as the sample pictures of the holographic finishes.
+
+The lamps were already the same. Two other things were different, and they are changed:
+
+- **Side:** the samples look into the flower from a little above. From there the soft box above the product shines along the back petal, and you see the light in the flower. The Stem now starts from that side, and "Whole view" goes back to it. The tabs for the flower use it too. If you turn the flower and go to another tab for the flower, your side stays. The Case tab looks from lower down, at the logo.
+- **Background:** a lighter grey sweep, the same as in the samples. It stays dark grey at the edges, so the black stem shows better. The Planter and the Sprout have the same background. Their start side did not change.
+
+The holographic designs, the lights, the heat shrink and the petals did not change.
+
+To test on a phone: open the Stem, select a dark color and each finish, and turn the flower slowly. Then select the Case tab.

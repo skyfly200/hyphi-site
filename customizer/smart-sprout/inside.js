@@ -138,7 +138,7 @@ export function createInside({ stage, at, materials, faces, opened, fits }) {
     ],
     opened(is) {
       open = is;
-      icon.innerHTML = svg(is ? "whole" : "cut");
+      icon.innerHTML = svg(is ? "close" : "cut");
       button.title = word.textContent = is ? "Close" : "Look inside";
       slide(is ? 1 : 0);
     },

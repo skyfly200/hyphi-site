@@ -86,13 +86,13 @@ export async function blockContact(cfg, email, doFetch) {
 }
 
 /**
- * What the shop's email setup looks like, for the function log: no email goes out, no contact changes.
+ * What the shop's email setup looks like, for deploy previews: no email goes out, no contact changes.
  * Says which settings are missing and if Brevo takes the key for contacts and for emails. The key itself is never in it.
  */
 export async function setupReport(cfg, doFetch) {
   const ask = async (path) => {
     try { await brevo(cfg, 'GET', path, null, doFetch); return 'ok'; }
-    catch (err) { return `refused: ${err.status ?? err.name} ${err.code ?? ''} ${err.message ?? ''}`.trim(); }
+    catch (err) { return `refused: ${err.status ?? err.name} ${err.code ?? ''} ${String(err.message ?? '').replace(/[0-9a-f]*[.:][0-9a-f.:]{4,}/gi, '(address)')}`.trim(); }
   };
   const missing = [!cfg.key && 'BREVO_API_KEY', !cfg.sender.email && 'BREVO_SENDER_EMAIL', !cfg.listId && 'BREVO_LIST_ID', !cfg.welcomeListId && 'BREVO_WELCOME_LIST_ID'].filter(Boolean);
   if (!cfg.key) return { missing };

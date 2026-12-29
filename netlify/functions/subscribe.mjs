@@ -13,8 +13,9 @@ import { normalizeEmail } from './lib/subscribers.mjs';
 import { json, readBody, clientIp } from './lib/http.mjs';
 
 export default async (req, context) => {
-  // Before launch, opening this address writes the state of the email setup to the function log. The visitor sees only the 405.
-  if (req.method === 'GET' && !/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '')) console.log('[subscribe] email setup', JSON.stringify(await setupReport(brevoConfig())));
+  // On a deploy preview, before launch, opening this address says which email settings are missing and if Brevo takes the key. It never holds a value.
+  const preview = context?.deploy?.context === 'deploy-preview' && !/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '');
+  if (req.method === 'GET' && preview) return json({ error: 'Method not allowed', setup: await setupReport(brevoConfig()) }, 405);
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const reply = (req.headers.get('content-type') ?? '').includes('json') ? json
     : (body, status = 200) => new Response(null, { status: 303, headers: {

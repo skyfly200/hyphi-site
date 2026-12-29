@@ -1,7 +1,7 @@
 // Unit tests: Brevo client, email templates, Neon HTTP client. No network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sendEmail, upsertContact, deleteContact, webhookAuthorized, brevoConfig } from '../netlify/functions/lib/brevo.mjs';
+import { sendEmail, upsertContact, deleteContact, webhookAuthorized, brevoConfig, setupReport } from '../netlify/functions/lib/brevo.mjs';
 import { confirmSubscription, orderConfirmation, orderShipped, trackingUrl, esc } from '../netlify/functions/lib/emails.mjs';
 import { createDb, sqlEndpoint, splitSql, prepareParam } from '../netlify/functions/lib/db.mjs';
 import { normalizeEmail, toCsv, brevoEventKey } from '../netlify/functions/lib/subscribers.mjs';
@@ -121,4 +121,15 @@ test('splitSql keeps $$ bodies and quoted semicolons whole', () => {
   const parts = splitSql("SELECT ';'; -- a;b\nCREATE FUNCTION f() RETURNS int AS $$ BEGIN RETURN 1; END $$ LANGUAGE plpgsql;\n");
   assert.equal(parts.length, 2);
   assert.match(parts[1], /RETURN 1; END/);
+});
+
+test('the setup report only reads, names what is missing, and never holds the key', async () => {
+  const f = fakeFetch(200, { lists: [], count: 0 });
+  const report = await setupReport({ key: 'xkeysib-test', sender: { email: null }, listId: null, welcomeListId: 4 }, f);
+  assert.deepEqual(report, { missing: ['BREVO_SENDER_EMAIL', 'BREVO_LIST_ID'], contacts: 'ok', emails: 'ok' });
+  assert.deepEqual(f.calls.map(c => c.method), ['GET', 'GET']);
+  const no = await setupReport(cfg, fakeFetch(401, { code: 'unauthorized', message: 'Key not found' }));
+  assert.equal(no.contacts, 'refused: 401 unauthorized Key not found'); assert.ok(!JSON.stringify(no).includes('xkeysib'));
+  const none = fakeFetch(200, {});
+  assert.deepEqual((await setupReport(brevoConfig({}), none)).missing[0], 'BREVO_API_KEY'); assert.equal(none.calls.length, 0);
 });

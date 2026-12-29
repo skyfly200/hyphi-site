@@ -7,12 +7,14 @@
 //
 // A plain HTML form post (no JavaScript) gets a 303 to /subscribe/ instead of JSON.
 import { db } from './lib/db.mjs';
-import { brevoConfig } from './lib/brevo.mjs';
+import { brevoConfig, setupReport } from './lib/brevo.mjs';
 import { subscribe } from './lib/flows.mjs';
 import { normalizeEmail } from './lib/subscribers.mjs';
 import { json, readBody, clientIp } from './lib/http.mjs';
 
 export default async (req, context) => {
+  // Before launch, opening this address writes the state of the email setup to the function log. The visitor sees only the 405.
+  if (req.method === 'GET' && !/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '')) console.log('[subscribe] email setup', JSON.stringify(await setupReport(brevoConfig())));
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const reply = (req.headers.get('content-type') ?? '').includes('json') ? json
     : (body, status = 200) => new Response(null, { status: 303, headers: {

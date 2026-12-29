@@ -85,6 +85,20 @@ export async function blockContact(cfg, email, doFetch) {
   }
 }
 
+/**
+ * What the shop's email setup looks like, for the function log: no email goes out, no contact changes.
+ * Says which settings are missing and if Brevo takes the key for contacts and for emails. The key itself is never in it.
+ */
+export async function setupReport(cfg, doFetch) {
+  const ask = async (path) => {
+    try { await brevo(cfg, 'GET', path, null, doFetch); return 'ok'; }
+    catch (err) { return `refused: ${err.status ?? err.name} ${err.code ?? ''} ${err.message ?? ''}`.trim(); }
+  };
+  const missing = [!cfg.key && 'BREVO_API_KEY', !cfg.sender.email && 'BREVO_SENDER_EMAIL', !cfg.listId && 'BREVO_LIST_ID', !cfg.welcomeListId && 'BREVO_WELCOME_LIST_ID'].filter(Boolean);
+  if (!cfg.key) return { missing };
+  return { missing, contacts: await ask('/contacts/lists?limit=1'), emails: await ask('/smtp/statistics/aggregatedReport?days=1') };
+}
+
 /** Remove a contact from Brevo (erasure requests). A contact Brevo doesn't have counts as removed. */
 export async function deleteContact(cfg, email, doFetch) {
   if (!cfg.key) return { skipped: true };

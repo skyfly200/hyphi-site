@@ -152,7 +152,7 @@ Paid orders turn into print jobs for the A1 Mini, one job per plate, under **Pri
 - **Labels:** see Shipping labels below.
 - **Pre-orders:** a paid order with a pre-order item waits here and cannot be packed or shipped until it is released, one order or a whole product at a time. It also shows how many confirmed subscribers asked about each product. This works while no product is on pre-order. To open pre-orders for a product, set its status to `preorder` in `catalog.json`.
 - **Designs:** the latest saved designs, and per product how many were saved, shared, put in a cart and ordered.
-- **Stock:** batch sizes. **Email:** list counts, CSV, erase, Brevo sync.
+- **Products:** show or hide each customizer on the site, and batch sizes. **Email:** list counts, CSV, erase, Brevo sync.
 
 ## Lists in the admin
 

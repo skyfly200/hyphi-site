@@ -41,6 +41,7 @@ const VIEWS = {
   packed: o => o.status === 'fulfilled', shipped: o => o.status === 'shipped',
   unpaid: o => ['pending', 'cancelled'].includes(o.status), refunded: o => o.status === 'refunded', all: () => true,
 };
+const shown = new Set();
 const batches = { 'glow-flora-clip': { cap: 25, taken: 7, left: 18 } };
 const saved = Object.values(DESIGNS).map((d, i) => ({
   id: d.id, product_slug: d.slug, product_name: d.name, settings: d.settings, details: d.details,
@@ -88,6 +89,10 @@ export default async function sample(path, body) {
       return { product_slug: slug, product_name: own[0].product_name, designs: own.length, shares: sum('share_count'), carts: sum('cart_count'), ordered: sum('ordered') };
     });
     return { designs, totals };
+  }
+  if (name === 'products') {
+    if (body) shown[body.shown ? 'add' : 'delete'](body.slug);
+    return { shown: [...shown] };
   }
   if (name === 'batches') {
     if (!body) return { batches };

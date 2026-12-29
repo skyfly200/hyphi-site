@@ -23,6 +23,9 @@
 //   GET    batches                      each product's batch size, units taken, units left
 //   POST   batches                      { slug, cap (whole number, or null to remove), restart?, note? }
 //
+//   GET    products                     the products that the site lists
+//   POST   products                     { slug, shown } list a product's customizer on the site, or hide it
+//
 //   GET    print                        print queue, print files, filament (rules: print/plan.mjs)
 //   POST   print/jobs/:id/:action       hold, release, start, done, fail { reason, pieces? }, again, reslice, cancel, first
 //   POST   print/plate                  { ids } put these waiting prints on one plate, or { run } take a plate apart
@@ -52,6 +55,7 @@ import { quoteLabel, buyLabel, cancelLabel } from './lib/labels.mjs';
 import catalog from '../../products/catalog.json' with { type: 'json' };
 import { json, readBody } from './lib/http.mjs';
 import { batchState, setBatch } from './lib/batches.mjs';
+import { shownSlugs, setShown } from './lib/shown.mjs';
 import { printCount, printRoute } from './lib/print.mjs';
 import { workRoute } from './lib/work.mjs';
 import { listDesigns, getDesign, designFile } from './lib/designs.mjs';
@@ -145,6 +149,7 @@ export async function route(req, { db, brevo, env, fetch }) {
     }
     // The admin page joins this with /products/catalog.json for names.
     if (path === 'batches') return json({ batches: Object.fromEntries(await batchState(db, { live: isLive(env) })) });
+    if (path === 'products') return json({ shown: await shownSlugs(db) });
     if (path === 'review') return json({ people: await reviewList(db) });
     if (path === 'subscribers.csv') {
       const status = url.searchParams.get('status');
@@ -181,6 +186,10 @@ export async function route(req, { db, brevo, env, fetch }) {
   if (path === 'preorders/release') {
     const slug = slugOf(body.slug);
     return slug ? json({ released: await releaseProduct(db, slug) }) : json({ error: 'Unknown product' }, 400);
+  }
+  if (path === 'products') {
+    if (typeof body.shown !== 'boolean') return json({ error: 'shown must be true or false' }, 400);
+    return (await setShown(db, slugOf(body.slug), body.shown)) ? json({ shown: body.shown }) : json({ error: 'Unknown product' }, 400);
   }
   if (path === 'batches') {
     const slug = slugOf(body.slug);

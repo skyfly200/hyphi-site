@@ -359,7 +359,16 @@
     document.body.append(el('div', { class: 'test-banner', role: 'note' }, 'Shop test mode · no real charges'));
   }
 
+  /** "Customize in 3D" shows once the product is switched on (products/lineup.js). */
+  function showCustomizer() {
+    const button = document.querySelector('[data-customize]');
+    if (!button) return;
+    import('/products/lineup.js').then(m => m.lineup())
+      .then((list) => { button.hidden = !list.some(p => p.slug === button.dataset.customize); }).catch(() => {});
+  }
+
   async function init() {
+    showCustomizer();
     const schemaReady = fetch(SCHEMA_URL, { cache: 'no-cache' }).then(r => r.json()).catch(() => null);
     try {
       const res = await fetch(CATALOG_URL, { cache: 'no-cache' });

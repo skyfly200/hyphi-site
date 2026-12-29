@@ -10,6 +10,7 @@ import { hashState } from "./design-state.js";
 import { fillSelect, setupDock } from "./dock.js";
 import { workerClient, latestOnly } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
+import { lineup } from "../../products/lineup.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -797,7 +798,23 @@ export function createStage(o) {
     if (open) $("product-menu").querySelector("a")?.focus();
   }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("product-menu").hidden) { openMenu(false); $("product-switch").focus(); } });
-  $("product-switch").onclick = () => openMenu($("product-menu").hidden);
+  $("product-switch").onclick = () => { if ($("product-menu").children.length > 1) openMenu($("product-menu").hidden); };
+  // The menu holds this page and the products that are switched on. With nothing else to show, the title is only a title.
+  const arrow = $("product-switch").querySelector("[data-icon]");
+  if (arrow) arrow.hidden = true;
+  lineup().then((list) => {
+    const menu = $("product-menu"), here = menu.querySelector("a"), at = here.getAttribute("href");
+    const rows = list.filter((p) => p.customizer !== at).map((p) => {
+      const a = document.createElement("a");
+      a.href = p.customizer;
+      a.textContent = p.name.replace(/^Hyphi /, "") + (p.shown ? "" : " (hidden)");
+      const li = document.createElement("li");
+      li.append(a);
+      return li;
+    });
+    menu.append(...rows);
+    if (arrow) arrow.hidden = !rows.length;
+  });
   document.addEventListener("click", (e) => { if (!$("product-menu").hidden && !e.target.closest(".cz-switch")) openMenu(false); });
 
   // ---------------------------------------------------------------- the light, the price and the picked choices

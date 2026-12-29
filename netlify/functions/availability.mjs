@@ -1,4 +1,6 @@
-// GET /api/availability  ->  { soldOut: ["slug", ...] }
+// GET /api/availability  ->  { soldOut: ["slug", ...], shown: ["slug", ...] }
+//
+// shown: the products whose customizer the site lists (the switches on the admin page). Everything else is hidden.
 //
 // Product pages ask this to show "Sold out" when a batch is used up. It only
 // says which products are sold out, never how many are left (Skyler, Dec 18:
@@ -8,9 +10,10 @@ import catalog from '../../products/catalog.json' with { type: 'json' };
 import { db } from './lib/db.mjs';
 import { batchState, soldOutSlugs } from './lib/batches.mjs';
 import { checkKey } from './lib/pricing.mjs';
+import { shownSlugs } from './lib/shown.mjs';
 
 export default async () => {
-  let soldOut = [];
+  let soldOut = [], shown = [];
   if (process.env.DATABASE_URL) {
     try {
       const key = checkKey(catalog, process.env.STRIPE_SECRET_KEY, process.env);
@@ -19,8 +22,9 @@ export default async () => {
     } catch (err) {
       console.error('[availability]', err?.code, err?.message);
     }
+    try { shown = await shownSlugs(db()); } catch (err) { console.error('[availability] shown', err?.code, err?.message); }
   }
-  return new Response(JSON.stringify({ soldOut }), {
+  return new Response(JSON.stringify({ soldOut, shown }), {
     headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=30' },
   });
 };

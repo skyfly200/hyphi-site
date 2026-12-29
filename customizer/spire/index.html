@@ -20,6 +20,7 @@
     #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
     .cz-row > span:first-child { flex: none; width: 3.4rem; font-size: .9rem; color: var(--muted); }
     .cz-row input { min-height: 40px; }
+    .cz-row[hidden] { display: none; }
     #print-file:hover { color: var(--text); }
   </style>
   <script type="importmap">
@@ -83,6 +84,7 @@
     <fieldset class="cz-group">
       <legend>Light</legend>
       <select id="light" aria-label="Light"></select>
+      <div class="cz-row" id="hue-row" hidden><span aria-hidden="true">Color</span><input type="range" id="hue" aria-label="Color of the light"><output id="hue-out" for="hue"></output></div>
     </fieldset>
     <div class="cz-buy">
       <span class="sr-only">Size with the base, an estimate:</span>

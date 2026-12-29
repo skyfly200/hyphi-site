@@ -10,13 +10,13 @@
 //   ridges grow outward from it. So every shape goes over the lights.
 // Units are mm, z up, 0 at the foot of the column.
 
-// The lights are seven folded stalks, 13 mm apart (project files, hyphi/tube-light). They reach 14.5 mm from the middle,
-// and a wall can take 0.8 mm. ESTIMATE: nothing is printed or measured yet.
+// Free radius inside. The light on its core reaches about 10 mm from the middle. The rest is distance to the wall: it makes
+// the glow even and keeps the wall cool. ESTIMATE: nothing is printed or measured yet.
 export const INSIDE = 16.5;
 
 /**
  * number settings: [least, most, step, start]. The script's own ranges, at 20 mm for its 1: points 3 to 20, depth 0 to 0.6,
- * twist 360 degrees either way. The column is never shorter than the lights. "extra" is room beyond what the lights need.
+ * twist 360 degrees either way. "extra" is room beyond what the lights need.
  */
 const POINTS = [3, 20, 1], DEPTH = [0, 12, 0.5], TWIST = [-360, 360, 5];
 export const RANGE = {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { openPage, until, tick } from './helpers/page.mjs';
 import { INSIDE, RANGE, SHAPES, columnMesh, middle, oldSecond, printFile, radiusAt, room, shapeOf, startOf, steepest, width } from '../customizer/spire/column.js';
-import { FLOOR, FOOT, MOST, foldFor } from '../customizer/spire/lights.js';
+import { AT, CORE, FOOT, LENGTH, LIGHTS, nameOf, spiralAt, spiralFor } from '../customizer/spire/lights.js';
 
 const START = Object.fromEntries(Object.entries(RANGE).map(([k, r]) => [k, r[3]]));
 const some = [...Object.keys(SHAPES).map((id) => ({ ...START, ...startOf(id) })),
@@ -13,15 +13,17 @@ const some = [...Object.keys(SHAPES).map((id) => ({ ...START, ...startOf(id) }))
   { points: 5, depth: 9, twist: -135, points2: 14, depth2: 2.5, twist2: 200, height: 160, extra: 6.5 },
   { points: 19, depth: 3, twist: 45, points2: 20, depth2: 7, twist2: 300, height: 185, extra: 0 }];
 
-test('the folded string lights every column from its foot to its top, and fits in it', () => {
+test('the light goes from the foot to the top of every column, always the same length, and fits in it', () => {
   for (let height = RANGE.height[0]; height <= RANGE.height[1]; height += RANGE.height[2]) {
-    const { stalk, leds, string } = foldFor(height), z = leds.map((p) => p[2] - FOOT).sort((a, b) => a - b), what = `${height} mm`;
-    assert.ok(FLOOR + stalk <= FOOT + height - 2, `${what}: the stalks touch the top`);
-    assert.ok(z.at(-1) > height - 16 && z.filter((v) => v > height * 0.75).length >= 2, `${what}: the top is dark`);
-    assert.ok(z[0] < 25 && Math.max(...z.slice(1).map((v, i) => v - z[i])) <= 18, `${what}: a dark band`);
-    assert.ok(leds.every(([x, y]) => Math.hypot(x, y) + 0.5 < INSIDE), `${what}: outside the free room`);
-    assert.ok(leds.length <= MOST && Math.abs(leds.length - string / 100) <= 1, `${what}: a light every 100 mm of string`);
+    const spiral = spiralFor(height), what = `${height} mm`;
+    let length = 0, last = spiralAt(spiral, 0, 0);
+    for (let i = 1; i <= 2000; i++) { const p = spiralAt(spiral, 0, i / 2000); length += Math.hypot(...p.map((v, k) => v - last[k])); last = p; }
+    assert.ok(Math.abs(length - LENGTH) < 0.1, `${what}: ${length} mm of light`);
+    assert.ok(spiral.low - FOOT < 6 && FOOT + height - spiral.high < 8 && spiral.top < FOOT + height - 2, `${what}: a dark end, or it touches the top`);
+    assert.ok(Math.PI / spiral.turn < 23, `${what}: the two spirals leave a dark band`);
+    assert.ok((1 + (1 / (spiral.turn * AT)) ** 2) * AT > 9.5, `${what}: bent too tightly`);
   }
+  assert.ok(Math.max(CORE, AT + 1) < INSIDE - 5, 'too close to the wall to look even');
 });
 
 /** The formula of the script, as it is in the sketchbook (commit 65a7053). */
@@ -89,12 +91,12 @@ async function open(hash = '', disk = new Map()) {
   } finally { console.error = error; }
   return page;
 }
-const KEYS = ['shape', ...Object.keys(RANGE), 'light'];
+const KEYS = ['shape', ...Object.keys(RANGE), 'light', 'hue'];
 const shows = (p) => Object.fromEntries(KEYS.map((k) => [k, p.$(k).value]));
-const first = { shape: 'crossed', points: '8', depth: '5', twist: '90', points2: '8', depth2: '5', twist2: '-90', height: '140', extra: '0', light: 'warm' };
+const first = { shape: 'crossed', points: '8', depth: '5', twist: '90', points2: '8', depth2: '5', twist2: '-90', height: '140', extra: '0', light: 'warm', hue: '330' };
 
 test('each star has its own settings, and a shape can be found again and shared', async () => {
-  const disk = new Map(), want = { points: '11', depth: '3.5', twist: '300', points2: '4', depth2: '8.5', twist2: '-45', height: '125', extra: '7.5', light: 'violet' };
+  const disk = new Map(), want = { points: '11', depth: '3.5', twist: '300', points2: '4', depth2: '8.5', twist2: '-45', height: '125', extra: '7.5', light: 'color', hue: '215' };
   let p = await open('', disk);
   assert.deepEqual(shows(p), first);
   for (const [k, v] of Object.entries(want)) p.set(k, v);
@@ -102,7 +104,7 @@ test('each star has its own settings, and a shape can be found again and shared'
   assert.equal(p.$('twist2-out').textContent, '\u221245°');
   p.$('share').click();
   const link = location.hash;
-  assert.equal(link, '#d=1.own.11.35.300.125.violet.4.85.-45.75');
+  assert.equal(link, '#d=1.own.11.35.300.125.color.4.85.-45.75.215');
   assert.deepEqual(shows(await open('', disk)), { ...want, shape: '' });
   p = await open(link);
   assert.deepEqual(shows(p), { ...want, shape: '' });
@@ -116,17 +118,26 @@ test('each star has its own settings, and a shape can be found again and shared'
 test('links from the first version of the page open the same column', async () => {
   for (const shape of Object.keys(SHAPES)) {
     const p = await open(`#d=1.${shape}.9.45.120.160.pink`), now = shows(p), second = oldSecond(shape, { points: 9, depth: 4.5, twist: 120 });
-    assert.deepEqual([now.points, now.depth, now.twist, now.height, now.extra, now.light], ['9', '4.5', '120', '160', '0', 'pink']);
+    assert.deepEqual([now.points, now.depth, now.twist, now.height, now.extra, now.light, now.hue], ['9', '4.5', '120', '160', '0', 'color', '340']);
     assert.deepEqual([now.points2, now.depth2, now.twist2], [second.points2, second.depth2, second.twist2].map(String));
   }
+});
+
+test('the color slider is there only for the light that can show any color', async () => {
+  const p = await open();
+  for (const [light, hidden] of [['warm', true], ['color', false], ['rainbow', true]]) { p.set('light', light); assert.equal(p.$('hue-row').hidden, hidden, light); }
+  p.set('hue', '120');
+  assert.equal(p.$('hue-out').textContent, 'Green');
+  assert.deepEqual([0, 30, 60, 180, 215, 260, 330, 355].map(nameOf), ['Red', 'Orange', 'Yellow', 'Teal', 'Blue', 'Violet', 'Pink', 'Red']);
 });
 
 test('a broken link opens a working page', async () => {
   for (const bad of ['constructor', '__proto__', 'NaN', '', '1e999', '-5', '<img src=x onerror=alert(1)>', 'x'.repeat(3000)]) {
     const v = encodeURIComponent(bad);
-    for (const hash of [`#d=1.${Array(10).fill(v).join('.')}`, `#shape=${v}&points=${v}&depth=${v}&twist=${v}&height=${v}&light=${v}&points2=${v}&depth2=${v}&twist2=${v}&extra=${v}`]) {
+    for (const hash of [`#d=1.${Array(11).fill(v).join('.')}`, `#shape=${v}&points=${v}&depth=${v}&twist=${v}&height=${v}&light=${v}&points2=${v}&depth2=${v}&twist2=${v}&extra=${v}&hue=${v}`]) {
       const p = await open(hash), now = shows(p);
       for (const [k, [lo, hi]] of Object.entries(RANGE)) assert.ok(Number(now[k]) >= lo && Number(now[k]) <= hi, `${k} from ${bad.slice(0, 20)}: ${now[k]}`);
+      assert.ok(now.light in LIGHTS && now.hue >= 0 && now.hue <= 355);
       assert.deepEqual(p.errors, []);
     }
   }

@@ -79,8 +79,8 @@ The page is much simpler now. The notes above on panels, view buttons and How it
 ## The new lid center (E6d3, Dec 29)
 
 - Skyler picked the new lid center: small petals, a pattern that runs up to the nut, and a nut with facets from the lid to the stem and no hex.
-- `models/v2s_nut.glb` is the nut from the E6d3 web model, in mm. It replaces the v2r hex nut. The base, the glow band and the shell are the same as in E6d.
-- The lid is drawn in `app.js` from numbers measured on the E6d3 lid file: hole radius 9.3 mm, petals 2.4 to 8 mm long and 2.2 mm high. The seven patterns start 0.5 mm from the hole.
+- `models/v2s_nut.glb` is the nut from the E6d3 web model, in mm. It replaces the v2r hex nut. The nut has a flat ledge, 0.2 mm wide, in each of its dips at z 91.6, where the wall over the thread ends. On the page the ledge has the shading of the wall above it, because it showed as a bright line. The shape is not changed. The base, the glow band and the shell are the same as in E6d.
+- The lid is drawn in `app.js` from numbers measured on the E6d3 lid file: hole radius 9.3 mm, petals 2.4 to 8 mm long and 2.2 mm high. The seven patterns start 0.5 mm from the hole. The flat triangles in the Cellular automata pattern belong to that pattern: the E6d3 lid file has them too.
 - The top pattern has a new start radius, so the middle of the lid is not the same as before for the same seed. The pattern on the side does not change.
 - The nut must turn, so a small gap shows between the nut and the lid: 0.65 mm at the ridges and 1.75 mm in the dips (from the print model, not measured on a print).
 

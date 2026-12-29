@@ -15,7 +15,7 @@ function shapeOf(data) {
   return {
     height: data.height, across: data.across,              // mm
     geometry: geometryOf(data),
-    /** The closed part: how far its outside is from the axis, at height z (up to 12 mm) and angle a. 0 where there is no flower. */
+    /** The closed part: how far its outside is from the axis, at height z (up to 16 mm) and angle a. 0 where there is no flower. */
     radius(z, a) {
       if (z < 0) return 0;
       const h = Math.min(z / rise, at.length - 1), k = (((a / (Math.PI * 2)) % 1) + 1) % 1 * turns;
@@ -23,6 +23,29 @@ function shapeOf(data) {
       return (r(i, j) * (1 - v) + r(i, j + 1) * v) * (1 - u) + (r(i + 1, j) * (1 - v) + r(i + 1, j + 1) * v) * u;
     },
   };
+}
+/** Heat shrink over the seam where the closed base of the lily comes down over a stem. r: the stem's radius. point, from and to: the height of
+ *  the lily's closed point and of the two ends, from the tip of the stem. It is tight on the stem and gets wider over the flower, never thinner. */
+export function sleeveGeometry(lily, { r: stem, point, from, to, wall }) {
+  const turns = 32, pos = [], idx = [];
+  const zs = [from];
+  for (let z = from + 0.05; z < to; z += 0.25) zs.push(z);
+  zs.push(to);
+  const ring = zs.length + 2;
+  for (let k = 0; k <= turns; k++) {
+    // over the lily it is square like the lily, so it lies on the flat sides too
+    const a = (k / turns) * Math.PI * 2, under = (z) => Math.max(stem, lily.radius(z - point, a));
+    // the sleeve can't follow a sharp step: it spans it over about a millimetre, and never cuts into what is inside
+    const over = (z) => { let sum = 0, n = 0; for (let d = -1; d <= 1.001; d += 0.125) { sum += under(z + d); n++; } return Math.max(sum / n, under(z) + 0.04) + wall; };
+    const prof = [[under(from) + 0.04, from], ...zs.map((z) => [over(z), z]), [under(to + 0.05) - 0.05, to + 0.05]];      // the cut edges, down onto what is inside
+    for (const [r, z] of prof) pos.push(r * Math.cos(a), r * Math.sin(a), z);
+    if (k < turns) for (let i = 0; i < ring - 1; i++) { const p = k * ring + i, q = p + ring; idx.push(p, q, p + 1, q, q + 1, p + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
 }
 function unpack(Type, text) { return new Type(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer); }
 function geometryOf(data) {

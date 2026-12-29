@@ -82,7 +82,7 @@ const seen = tris.filter(([[a, b, c], ns], i) => {
 });
 
 // ---------------------------------------------------------------- how far out the closed point reaches, for the calyx: a row of angles for each half millimetre
-const TURNS = 64, RISE = 0.5, ROWS = 25;
+const TURNS = 64, RISE = 0.5, ROWS = 33;
 const reach = Array.from({ length: ROWS }, (_, r) => Array.from({ length: TURNS }, (_, k) => {
   const a = (k / TURNS) * Math.PI * 2, d = [-Math.cos(a), -Math.sin(a), 0], z = Math.max(0.02, r * RISE), hit = hits([-30 * d[0], -30 * d[1], z], d)[0];
   return Math.max(0, Math.round((30 - (hit?.[0] ?? 30)) * 100));

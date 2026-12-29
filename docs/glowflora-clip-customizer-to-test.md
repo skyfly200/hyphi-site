@@ -344,3 +344,15 @@ The holographic designs, the lights, the heat shrink and the petals did not chan
 On a draft preview, Netlify adds a toolbar that covered the price and the cart button on a phone. The three customizers hide it.
 
 To test on a phone: open the Stem, select a dark color and each finish, and turn the flower slowly. Then select the Case tab.
+
+## Fairy light stamens, drawn like the real string (Dec 28, late night)
+
+Skyler: the shell is too round and then goes straight into a tube; it must taper slowly. Show the two wires, and a small LED soldered between them that shines to one side only.
+
+- **Drop:** clear epoxy, 2.4 mm wide and 7 mm long. It is round on top and gets thinner slowly, down to the wires. There is no rubber tail now.
+- **LED:** a small white body, 1.25 x 1.1 mm, between the two wires. Its yellow window is on one side. From the back you see the body, and only a little light comes round it.
+- **Wires:** two thin wires in a light twist, one turn in 5 mm. They open to the two ends of the LED.
+- **Direction:** each of the three is turned its own way, so you see a lit side and a back together.
+- **Glow:** the soft light round a lamp made the grey studio behind it darker. That is repaired on all three customizers.
+
+The size of the drop is read from a photo of the string (1.3 to 2 mm wide, 4 to 6 mm long) and drawn a little larger. The size of the LED is an estimate. The filaments and the 5 mm LED did not change.

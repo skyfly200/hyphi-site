@@ -8,7 +8,7 @@ import { createDetails } from "../shared/details.js";
 import { POINTED, TIPS, loadLily, plainMap, sleeveGeometry } from "../shared/lily.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage, svg } from "../shared/stage.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, createStage, svg } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -148,6 +148,18 @@ function glowing(m, edge, power) {
   m.customProgramCacheKey = () => `glow ${edge} ${power}`;
   return m;
 }
+/** Makes the glow of a shape one-sided: full toward its own +x, and very little toward -x. */
+function oneSided(m) {
+  const glow = m.onBeforeCompile, key = m.customProgramCacheKey();
+  m.onBeforeCompile = (sh, renderer) => {
+    glow(sh, renderer);
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vFront;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvFront = normal.x;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vFront;")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= mix(0.06, 1.0, smoothstep(-0.35, 0.8, vFront));");
+  };
+  m.customProgramCacheKey = () => `${key} one side`;
+  return m;
+}
 /** Thin plastic near the light: a little of it comes through, most where the light points, and fades within a few millimetres. */
 function glowThrough(m) {
   const u = m.userData.through = { uLed: { value: new THREE.Vector3() }, uLedAxis: { value: new THREE.Vector3(0, 0, 1) }, uLedColor: { value: new THREE.Color(0) }, uReach: { value: 9 } };
@@ -181,12 +193,14 @@ const dotsMap = (() => {
 // the rubber of a filament, the LED in a stamen, the clear epoxy of a 5 mm LED and the lit chip that its lens shows
 const RUBBER = 0xe0b04c;
 const ledMat = glowing(new THREE.MeshPhysicalMaterial({ color: RUBBER, roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.16, emissive: 0x000000, emissiveMap: dotsMap }), 0.3, 1.2);
+// the LED of a stamen: a white body with a small yellow window on one side only
 const tipMat = glowing(new THREE.MeshStandardMaterial({ color: 0xf1d37a, roughness: 0.5, emissive: 0x000000 }), 0.25, 1.5);
+const chipMat = new THREE.MeshStandardMaterial({ color: 0xefeadd, roughness: 0.55 });
 const epoxyMat = glowing(new THREE.MeshPhysicalMaterial({ color: 0x8f8d88, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, transparent: true, opacity: 0.45, depthWrite: false, emissive: 0x000000 }), 0.15, 1.5);
 const dieMat = glowing(new THREE.MeshStandardMaterial({ color: 0xfff2d6, roughness: 0.4, emissive: 0x000000 }), 0.1, 2.5);
 const ledGlueMat = new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.25, transparent: true, opacity: 0.6 });
-// clear rubber: the drop and the tail of a stamen
-const dropMat = glowing(new THREE.MeshPhysicalMaterial({ color: 0x8a7a66, roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false, emissive: 0x000000 }), 0.12, 2.2);
+// the clear epoxy round the LED of a stamen. It glows on the side the LED shines to; the back only gets what goes round the LED
+const dropMat = oneSided(glowing(new THREE.MeshPhysicalMaterial({ color: 0x9a8f80, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.06, transparent: true, opacity: 0.34, depthWrite: false, emissive: 0x000000 }), 0.3, 1.4));
 // light in the air: strongest at the source and gone softly, with no rim you can see
 const softGlow = (() => {
   const c = document.createElement("canvas");
@@ -197,7 +211,8 @@ const softGlow = (() => {
   g.fillRect(0, 0, 128, 128);
   return new THREE.CanvasTexture(c);
 })();
-const tipGlowMat = new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+// one for each stamen: how much of its light reaches you depends on the way it faces
+const tipGlowMats = [0, 1, 2].map(() => new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, ...GLOW }));
 const tabMat = new THREE.MeshStandardMaterial({ color: 0xc59a52, roughness: 0.35, metalness: 0.8 });
 const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35, metalness: 0.85 });
 // the wires inside the stem: their own materials, so they stand out with the stem and not with the holder
@@ -256,7 +271,7 @@ const stage = createStage({
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
 holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => holoDesign() >= 0 && flowerGroup.visible);
-const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
+const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, chipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);
 
 function coverSpace() {
@@ -680,10 +695,20 @@ function applyHolder() {
   cellPivot.updateMatrixWorld(true);
 }
 scene.onBeforeRender = (renderer, scene, camera) => { const together = state.explode * 100 < STEP_OF.led - 0.95; joints.visible = together; applyHolder(); aimGlow(camera); };
-// the drop of rubber on a stamen's LED: it swells out of the tail and is round on top
-const DROP = new THREE.LatheGeometry([[0.45, 0], [0.55, 0.5], [0.95, 1.1], [1.45, 1.9], [1.65, 2.7], [1.5, 3.6], [1.05, 4.3], [0.5, 4.65], [0, 4.75]].map(([r, z]) => new THREE.Vector2(r, z)), 24).rotateX(Math.PI / 2);
+// A fairy light, in mm (estimates: the drop is read from a photo of the string, the LED is a common small part). A clear drop of epoxy, round on
+// top, that slowly gets thinner down to the two wires. In it an LED is soldered across the gap between the wires. It shines to one side, +x;
+// from the other side you see its small square body. z = 0 is the middle of the LED.
+const LED_DROP = { r: 1.2, up: 1.75, down: 5.2, neck: 0.36 };
+const DROP = (() => {
+  const { r, up, down, neck } = LED_DROP, pts = [];
+  for (let i = 0; i <= 20; i++) { const u = i / 20, s = u * u * (3 - 2 * u); pts.push([neck + (r - neck) * (0.45 * u + 0.55 * s), -down + down * u]); }
+  for (let i = 1; i <= 14; i++) { const a = (i / 14) * (Math.PI / 2); pts.push([r * Math.cos(a), up * Math.sin(a)]); }
+  return new THREE.LatheGeometry([[0, -down], ...pts].map(([x, z]) => new THREE.Vector2(Math.max(0, x), z)), 28).rotateX(Math.PI / 2);
+})();
+const CHIP = { body: new THREE.BoxGeometry(0.55, 1.25, 1.1), window: new THREE.BoxGeometry(0.12, 0.85, 0.8), pad: new THREE.BoxGeometry(0.5, 0.18, 0.8) };
+const SHARED = new Set([DROP, ...Object.values(CHIP)]);
 function buildLight() {
-  for (const c of [...lightBody.children]) { if (c.isMesh && c.geometry !== DROP) c.geometry.dispose(); lightBody.remove(c); }
+  for (const c of [...lightBody.children]) { if (c.isMesh && !SHARED.has(c.geometry)) c.geometry.dispose(); lightBody.remove(c); }
   const L = lightOf();
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
   glue = [2.2, 2.2];
@@ -698,22 +723,33 @@ function buildLight() {
     lightBody.add(strip(pts), tab(0, -0.55, 0.6), tab(0, 0.55, 0.6));
     ends = [V(0, -0.65, 1.8), V(0, 0.65, 1.8)];
   } else if (L.id === "stamens") {
-    // Three fairy lights, each one LED on its own pair of thin wires, and each a different length. LED and wires are dipped in clear rubber: a drop
-    // on the LED, a thin flexible tail below it. Each stands in one of the four open sides of the flower. They come together at the base, where the six wires meet the two leads.
+    // Three fairy lights, each cut from the string with its own pair of thin wires, and each a different length. Each stands in one of the four open
+    // sides of the flower and is turned its own way, so you see the lit side of one and the back of another. They come together at the base, where the six wires meet the two leads.
     ends = [V(-0.9, 0, 1), V(0.9, 0, 1)];
-    [[19.5, 2.4, -0.1], [23, 2.6, 1.65], [17, 2, 3.25]].forEach(([top, out, a]) => {
-      const at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z), line = [at(0.6, 2.6), at(0.65, 6.5), at(0.65 + (out - 0.65) * 0.45, 6.5 + (top - 6.5) * 0.55), at(out, top)];
-      const tail = new THREE.CatmullRomCurve3(line), dir = tail.getTangent(1), turn = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir);
-      lightBody.add(thin(line, 0.5, dropMat));
-      const drop = new THREE.Mesh(DROP, dropMat), led = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 0.7, 6, 12).rotateX(Math.PI / 2), tipMat), halo = new THREE.Sprite(tipGlowMat);
-      for (const [m, up] of [[drop, -0.6], [led, 2], [halo, 2.2]]) { m.position.copy(tail.getPoint(1)).addScaledVector(dir, up); m.quaternion.copy(turn); }
-      halo.userData.at = halo.position.clone();
-      lightBody.add(led, drop, halo);
-      // the pair of wires, side by side in the rubber, and on to the two contacts
-      const across = V(0, 0, 1).cross(at(1, 0)).normalize();
+    [[19.5, 2.2, -0.1, 0.9], [23, 2.4, 1.65, 2.6], [17, 1.8, 3.25, -0.5]].forEach(([top, out, a, turned], n) => {
+      const at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z), curve = new THREE.CatmullRomCurve3([at(0.6, 2.6), at(0.65, 6.5), at(0.65 + (out - 0.65) * 0.45, 6.5 + (top - 6.5) * 0.55), at(out, top)]);
+      const up = curve.getTangent(1), side = V(0, 0, 1).cross(at(1, 0)).normalize().applyAxisAngle(up, turned), face = side.clone().cross(up).normalize();      // the way the LED shines; turned 0 is straight out from the middle
+      const light = new THREE.Group(), body = new THREE.Mesh(CHIP.body, chipMat), glass = new THREE.Mesh(CHIP.window, tipMat), halo = new THREE.Sprite(tipGlowMats[n]);
+      light.position.copy(curve.getPoint(1));
+      light.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(face, side, up));
+      glass.position.x = 0.3;
+      const place = (m) => { m.position.applyQuaternion(light.quaternion).add(light.position); m.quaternion.copy(light.quaternion); lightBody.add(m); };
+      const pads = [-0.68, 0.68].map((y) => { const pad = new THREE.Mesh(CHIP.pad, legMat); pad.position.y = y; return pad; });
+      [body, glass, ...pads, new THREE.Mesh(DROP, dropMat)].forEach(place);
+      halo.position.copy(light.position).addScaledVector(face, 0.9);
+      halo.userData = { at: halo.position.clone(), face };
+      lightBody.add(halo);
+      // the two wires: apart at the LED, one at each end of it, then close together out of the drop, in a light twist, and on to the two contacts
+      const long = curve.getLength(), drop = LED_DROP.down / long;
       ends.forEach((end, k) => {
-        const inside = [0, 0.33, 0.66, 1].map((u) => tail.getPoint(u).addScaledVector(across, k ? 0.2 : -0.2));
-        lightBody.add(thin([end, end.clone().lerp(inside[0], 0.5).add(V(0, 0, 0.2)), ...inside, inside[3].clone().addScaledVector(dir, 1.4)], 0.11, tabMat));
+        const sign = k ? 1 : -1, path = [];
+        for (let i = 0; i <= 26; i++) {
+          const u = i / 26, p = curve.getPointAt(u), q = curve.getTangentAt(u), y = side.clone(), x = y.clone().cross(q).normalize();
+          const open = clamp01((u - (1 - drop)) / drop) ** 1.6, turn = ((1 - u) * long) / 5 * Math.PI * 2 * (1 - open), gap = 0.17 + (0.62 - 0.17) * open;
+          path.push(p.addScaledVector(y, sign * gap * Math.cos(turn)).addScaledVector(x, sign * gap * Math.sin(turn)));
+        }
+        path.push(light.position.clone().addScaledVector(side, sign * 0.66).addScaledVector(up, 0.35));
+        lightBody.add(thin([end, end.clone().lerp(path[0], 0.5).add(V(0, 0, 0.2)), ...path], 0.1, tabMat));
       });
     });
     glue = [1.6, 1.9];
@@ -762,7 +798,7 @@ const PETAL_SHADE = 0.75;                                    // thin petals let 
 lamp.shadow.intensity = PETAL_SHADE;
 ledGroup.add(lamp, lamp.target);
 flowerGroup.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
-const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, ...GLOW }));
 ledGroup.add(glowSprite);
 // See inside: one button fades the flower to see-through, then hides it, then brings it back. It changes only the view, not the design.
 const SEE = [{ gone: 0, next: ["flowerThrough", "See-through"] }, { gone: 0.72, next: ["flowerOff", "Hide flower"] }, { gone: 1, next: ["flower", "Show flower"] }];
@@ -814,7 +850,8 @@ function aimGlow(camera) {
     s.scale.setScalar(size);
     s.updateMatrixWorld(true);
   }
-  tipGlowMat.color.copy(glare).multiplyScalar(power);
+  // a stamen shines to one side: from behind, only a little light comes round its LED
+  halos.forEach((s) => s.material.color.copy(glare).multiplyScalar(power * (0.12 + 0.88 * THREE.MathUtils.smoothstep(eye.clone().sub(s.userData.at).normalize().dot(s.userData.face), -0.35, 0.7))));
   glowSprite.material.color.copy(glare).multiplyScalar(halos.length ? 0 : power);
   epoxyMat.emissiveIntensity = 1 + 1.4 * into;
 }

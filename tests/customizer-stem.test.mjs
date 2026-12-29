@@ -10,7 +10,7 @@ function light(p) {
   const group = p.stage.parts.led.group.children[0], [body, joints] = group.children;
   return { group, body: body.children.filter(m => m.isMesh), joints };
 }
-const mats = (p) => { const [strip, tip, rubber, , , metal] = [...p.stage.parts.led.materials]; return { strip, tip, rubber, metal }; };
+const mats = (p) => { const [strip, tip, chip, epoxy, , , metal] = [...p.stage.parts.led.materials]; return { strip, tip, chip, epoxy, metal }; };
 const box = (T, m) => { m.updateMatrix(); return new T.Box3().setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(m.matrix); };
 
 test('both filaments are the same rubber strip: one tab on each end, or both tabs on one end and a free end', async () => {
@@ -42,16 +42,27 @@ test('both filaments are the same rubber strip: one tab on each end, or both tab
   assert.ok(Math.abs(shape.double.long - 40) < 4 && Math.abs(shape.single.long - 25) < 1, JSON.stringify(shape));
 });
 
-test('the stamens: three LEDs, each in a drop of rubber on its own thin tail, that come together at the base', async () => {
-  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { tip, rubber } = mats(p);
+test('the stamens: three fairy lights, each a one-sided LED across two wires in a drop that slowly gets thinner', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { tip, chip, epoxy, metal } = mats(p);
   p.set('light', 'stamens');
-  const { body } = light(p), leds = body.filter(m => m.material === tip), soft = body.filter(m => m.material === rubber);
-  assert.deepEqual([leds.length, soft.length], [3, 6]);
-  const drops = soft.filter(m => box(T, m).min.z > 10);
-  for (const led of leds) assert.ok(drops.some(d => box(T, d).containsBox(box(T, led))), 'inside its drop');
-  const at = leds.map(l => l.position), feet = soft.map(m => box(T, m)).filter(b => b.min.z < 3);
-  for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) assert.ok(at[a].distanceTo(at[b]) > 3.4, 'apart at the top');
-  assert.equal(feet.length, 3);
+  const { body, group } = light(p), of = (m) => body.filter(x => x.material === m), windows = of(tip), chips = of(chip), drops = of(epoxy), wires = of(metal);
+  assert.deepEqual([windows, chips, drops, wires].map(l => l.length), [3, 3, 3, 6]);
+  const halos = []; group.traverse(o => { if (o.userData.face) halos.push(o); });
+  for (let i = 0; i < 3; i++) {
+    assert.ok(box(T, drops[i]).containsBox(box(T, chips[i])), 'inside its drop');
+    const out = windows[i].position.clone().sub(chips[i].position).normalize(), { face } = halos[i].userData;
+    assert.ok(out.dot(face) > 0.99, 'the light is on one side of the body');
+    // one wire ends at each end of the LED, and both reach the foot
+    const across = new T.Vector3(0, 1, 0).applyQuaternion(chips[i].quaternion), ends = wires.slice(i * 2, i * 2 + 2).map(w => w.geometry.parameters.path.getPoint(1).sub(chips[i].position).dot(across));
+    assert.ok(ends[0] * ends[1] < 0 && ends.every(e => Math.abs(Math.abs(e) - 0.66) < 0.05), `${ends}`);
+  }
+  for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) assert.ok(chips[a].position.distanceTo(chips[b].position) > 3.4, 'apart at the top');
+  // from round to thin without a step: no point of the drop turns in faster than a third of its way down
+  const at = drops[0].geometry.attributes.position, wide = new Map();
+  for (let i = 0; i < at.count; i++) { const z = Math.round(at.getZ(i) * 100) / 100 || 0; wide.set(z, Math.max(wide.get(z) ?? 0, Math.hypot(at.getX(i), at.getY(i)))); }
+  const down = [...wide].filter(([z, r]) => z <= 0 && r > 0).sort((a, b) => b[0] - a[0]);
+  assert.ok(down.length > 15 && down[0][1] > 1.1 && down.at(-1)[1] < 0.4);
+  for (let i = 1; i < down.length; i++) { const slope = (down[i - 1][1] - down[i][1]) / (down[i - 1][0] - down[i][0]); assert.ok(slope >= 0 && slope < 0.34, `${down[i]} ${slope}`); }
   // on sale later: the model shows it, the price is there, and it can't be ordered
   assert.equal(p.$('price').textContent, '$40.00');
   assert.equal(p.$('add-cart').disabled, true);

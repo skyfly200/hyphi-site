@@ -3,7 +3,7 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
@@ -181,7 +181,7 @@ function buildOrnament() {
     parts.ornament.materials.add(glass);
     holder.add(new THREE.Mesh(geometryOf(f.glass, M), glass));
     if (f.led) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ...GLOW }));
       s.position.fromArray(f.led.position);
       s.scale.setScalar(9);
       s.userData.glass = glass;

@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { POINTED, TIPS, sleeveGeometry, loadLily, plainMap } from "../shared/lily.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 
@@ -422,7 +422,7 @@ function buildBlooms() {
     light.target.position.copy(tip).addScaledVector(dir, 100);
     parts.blooms.group.add(light, light.target);
     bloomLights.push(light);
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ...GLOW }));
     sp.position.copy(tip).addScaledVector(dir, POINT + 40);
     sp.scale.setScalar(18);
     parts.blooms.group.add(sp);

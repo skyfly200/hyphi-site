@@ -137,6 +137,8 @@ export const glowTexture = (() => {
   g.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(c);
 })();
+/** Light in the air: it adds to what is behind it. The alpha stays as it is, or the glow would darken the studio behind the canvas. */
+export const GLOW = { blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, depthWrite: false, transparent: true };
 const loader = new GLTFLoader();
 export function loadGlb(url) {
   return new Promise((resolve, reject) => loader.load(url, (g) => resolve(g.scene), undefined, reject));

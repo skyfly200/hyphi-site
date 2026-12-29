@@ -14,8 +14,11 @@ test('base price with default options', () => {
 
 test('option deltas add to the unit price', () => {
   const l = priceLine(forSale, { slug: 'glow-flora-home', qty: 1, options: { blooms: '5', pot: 'terracotta' } });
-  assert.equal(l.unitAmount, 30000 + 4000);
+  assert.equal(l.unitAmount, 34500);
   assert.match(l.description, /5 blooms/);
+  // the Planter's prices, set by Skyler on Dec 29. Four blooms are picked at the start.
+  const planter = (options) => { const { unitAmount, options: { blooms } } = priceLine(forSale, { slug: 'glow-flora-home', qty: 1, options }); return [blooms, unitAmount]; };
+  assert.deepEqual([planter({ blooms: '3' }), planter({ blooms: '4' }), planter({})], [['3', 31500], ['4', 33300], ['4', 33300]]);
 });
 
 test('default flag picks the default choice', () => {

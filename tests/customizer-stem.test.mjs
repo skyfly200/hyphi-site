@@ -268,6 +268,8 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
   const p = await openCustomizer('glowflora-home'), T = p.stage.THREE;
   // a sheet of 150 mm on the usual plant; the smaller flower and the two other stem shapes are there to pick
   assert.deepEqual([p.$('blooms').value, p.$('flower').value, p.$('plant').value], ['4', '150', 'standard']);
+  await until(() => p.$('price').textContent, 'the price');
+  assert.deepEqual([p.$('price').textContent, [...p.$('blooms').options].map(o => o.textContent)], ['$333.00', ['3 blooms \u2212$18', '4 blooms', '5 blooms +$12']]);
   assert.deepEqual(['flower', 'plant'].map(id => [...p.$(id).options].map(o => o.textContent)), [['Large flowers', 'Medium flowers'], ['Standard', 'Open', 'Upright']]);
   const wide = { 150: 88.3, 120: 70.6 }, size = new T.Vector3();
   for (const [n, plant, sheet] of ['3', '4', '5'].flatMap(n => [...['standard', 'open', 'upright'].map(plant => [n, plant, '150']), [n, 'standard', '120']])) {

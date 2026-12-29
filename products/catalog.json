@@ -130,8 +130,8 @@
       "name": "Hyphi Planter",
       "status": "coming-soon",
       "_statusNote": "Coming soon, no checkout, until a full product revision: circuit board, case and stem manufacturing (Skyler, Dec 15).",
-      "price": 30000,
-      "_priceNote": "Skyler, Dec 23. With 3 blooms; the extra for 4 and 5 blooms is still a placeholder.",
+      "price": 33300,
+      "_priceNote": "Skyler, Dec 29: 3 blooms $315, 4 blooms $333 (the one that is picked at the start), 5 blooms $345.",
       "maxQty": 4,
       "image": "/products/glow-flora-home/images/01.jpg",
       "customizer": "/customizer/glowflora-home/",
@@ -142,11 +142,10 @@
           "id": "blooms",
           "label": "Blooms",
           "type": "choice",
-          "placeholder": true,
           "choices": [
-            { "id": "3", "label": "3 blooms", "delta": 0 },
-            { "id": "4", "label": "4 blooms", "delta": 2000 },
-            { "id": "5", "label": "5 blooms", "delta": 4000 }
+            { "id": "3", "label": "3 blooms", "delta": -1800 },
+            { "id": "4", "label": "4 blooms", "delta": 0, "default": true },
+            { "id": "5", "label": "5 blooms", "delta": 1200 }
           ]
         },
         {

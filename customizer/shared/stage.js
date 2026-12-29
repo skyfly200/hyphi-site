@@ -58,7 +58,7 @@ export function randomSeed() {
   const b = crypto.getRandomValues(new Uint8Array(8));
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
-const plusPrice = (cents) => `+$${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}`;
+const plusPrice = (cents) => { const c = Math.abs(cents); return `${cents < 0 ? "\u2212" : "+"}$${c % 100 ? (c / 100).toFixed(2) : c / 100}`; };
 /** Catalog choices as entries for fillSelect: what each one adds to the price, if it can be picked here, and its color.
  * A choice with "preview" is not sold yet, but the model can show it. */
 export const choiceEntries = (choices) => choices.filter((c) => !c.hidden).map((c) => [c.id, `${c.label}${c.delta ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);

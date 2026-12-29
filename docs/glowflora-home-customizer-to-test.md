@@ -71,7 +71,7 @@ The page is much simpler now. The notes above on panels, view buttons and How it
 
 ## Four flowers, and the E6d base (Dec 29)
 
-- Four flowers are the default here (Skyler, Dec 28), so the page opens at $320. The $300 was set for three flowers, and the extra $20 for four is still a placeholder. The product page still starts with three, because its starting choice has to be the one in the price. Skyler decides.
+- Four flowers are the default (Skyler, Dec 28), here and on the product page. Prices (Skyler, Dec 29): three flowers $315, four $333, five $345. The flower size, the stem shape, the pot and the pattern do not change the price.
 - Plants (`shared/sizes.js`): the first branch starts 32 mm up the main stem on every plant (it was 37 mm with three and four flowers). With four, the flowers have about 6 mm more room between them. With five, each side stalk is 8 to 10 mm longer. With three, the top flower is 7 mm lower. The total height of the other two is not changed.
 - Base: E6d (Skyler's pick). `models/v2s_base.glb` and `models/v2s_glow_band.glb` come from its print files with `models/stl2glb.py`. The shell and lid are the same as in E4, so all seven patterns work as before.
 - Glow: the band goes down to the table, with no lines from ribs. The light on the band and the pool of light on the table are drawn, with the small unevenness of the light simulation. They are not measured on a real print. The band test arcs on the print list show the real glow.

@@ -33,3 +33,13 @@ The case and the ornament come live from the worker. The fixed parts are placed 
 - Stem: axis at (-1.1, 0), 0 of the stem on the lid top (z 7.4). The corner of the ornament stands 40.4 mm above the lid.
 - Slide base at z -4.5. The USB cover and the power button are in the frame of the case already.
 - Drawn in `app.js` and `inside.js`, with no file: the battery, and the last bend of the flat tail to its connector.
+
+## Hyphi Spire (`spire/`)
+
+A preview. Spire is not in the catalog, so the page has no price and no cart, and no other page links to it.
+
+- `column.js`: the shape, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. It also writes the print file.
+- `app.js`: the page. The lights shine through the wall in a small shader; there is no light map.
+- `models/base.glb`: the base of the tube light design, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.
+
+All sizes are estimates from the tube light drawings: nothing is printed or measured. Change `INSIDE` in `column.js` when the real tubes and lights are measured.

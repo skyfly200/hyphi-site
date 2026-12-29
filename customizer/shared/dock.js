@@ -53,6 +53,7 @@ function makeChips(sel, name) {
       return b;
     });
     row.replaceChildren(...buttons);
+    row.hidden = buttons.length < 2;                       // one choice is no choice
     sync();
   };
   row.addEventListener("keydown", (e) => {

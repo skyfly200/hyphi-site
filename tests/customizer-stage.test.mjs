@@ -173,10 +173,13 @@ test('the product is large and in the middle in every view, clear of the title a
 test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
   const p = await openCustomizer('glowflora-clip');
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
-  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Light', 'Case', 'Length']);      // one flower on sale: no tab
+  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Petals', 'Light', 'Case', 'Length']);     
   const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
   assert.deepEqual(open(), ['Color']);
-  tabs()[3].click();
+  // one flower on sale: its row is out of sight, beside the petals
+  tabs()[2].click();
+  assert.deepEqual(p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips').filter(r => !r.hidden).map(r => r.querySelectorAll('.cz-chip').map(c => c.textContent)), [['Pointed', 'Rounded with hole (soon)']]);
+  tabs()[4].click();
   assert.deepEqual(open(), ['Case']);
   const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chip');
   assert.ok(chips.length > 1);

@@ -5,7 +5,7 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
-import { lilyGeometry, lilyRadius } from "../shared/lily.js";
+import { HINGE_TONE, POINTED, TIPS, hingeMap, loadLily } from "../shared/lily.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage, svg } from "../shared/stage.js";
 
@@ -44,6 +44,7 @@ const LIGHTS = [
   { id: "rgb", label: "5 mm color-cycling LED", color: 0xff3030, animated: true },
   { id: "stamens", label: "Fairy light stamens", color: 0xffc98a },
 ];
+const TIPS_FALLBACK = [{ id: "pointed", label: "Pointed" }, { id: "rounded", label: "Rounded with hole", soon: true, preview: true }];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
 const CASE_FALLBACK = [
@@ -74,14 +75,15 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", len: String(STEM_DEFAULT),
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", len: String(STEM_DEFAULT), tips: "pointed",
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len" }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: "tips" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
-  case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) } });
+  case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
+  tips: { default: "pointed", map: { pointed: "p", rounded: "h" } } });
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -101,6 +103,7 @@ function checkChoices() {
   let fixed = false;
   const fix = (key, value) => { if (state[key] !== value) { state[key] = value; fixed = true; } };
   fix("len", String(stemLen()));
+  if (!TIPS.includes(state.tips)) fix("tips", "pointed");
   for (const o of catalogProduct?.options ?? []) {
     if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview))) continue;
     fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
@@ -142,6 +145,7 @@ function glowing(m, edge, power) {
   return m;
 }
 /** Thin plastic near the light: a little of it comes through, most where the light points, and fades within a few millimetres. */
+const HINGE_GLOW = 0.9;
 function glowThrough(m) {
   const u = m.userData.through = { uLed: { value: new THREE.Vector3() }, uLedAxis: { value: new THREE.Vector3(0, 0, 1) }, uLedColor: { value: new THREE.Color(0) }, uReach: { value: 9 } };
   m.onBeforeCompile = (sh) => {
@@ -151,7 +155,11 @@ function glowThrough(m) {
       vec3 fromLed = -vViewPosition - (viewMatrix * vec4(uLed, 1.0)).xyz;
       float ledFar = length(fromLed);
       fromLed /= max(ledFar, 0.001);
-      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
+      float hinge = 0.0;                                   // 1 on a hinge: it is thin, so more light comes through
+      #ifdef USE_MAP
+        hinge = clamp((1.0 - texture2D(map, vMapUv).r) / ${(1 - new THREE.Color().setRGB(HINGE_TONE / 255, 0, 0, THREE.SRGBColorSpace).r).toFixed(3)}, 0.0, 1.0);
+      #endif
+      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * (1.0 + ${HINGE_GLOW.toFixed(1)} * hinge) * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
         * (0.35 + 0.65 * abs(dot(normal, fromLed))) / (1.0 + ledFar * ledFar / (uReach * uReach));`);
   };
   m.customProgramCacheKey = () => "through";
@@ -197,7 +205,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, side: THREE.DoubleSide, roughness: 0.85 }));
+const petalMat = glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: hingeMap() }));
 
 // small noise map for the textured print finish
 const grainTex = (() => {
@@ -216,6 +224,7 @@ const grainTex = (() => {
   g.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.channel = 1;
   return t;
 })();
 
@@ -549,12 +558,27 @@ function toggleClip() {
 const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
 const POINT = -4;                                        // and the closed point of the lily this far up the group
 const LIGHT_UP = 18;                                     // the light sits this far above the flower group: 22 mm up the lily
-const flowerGroup = new THREE.Group();
-{
-  const lily = new THREE.Mesh(lilyGeometry(), petalMat);
-  lily.position.z = POINT;
-  flowerGroup.add(lily);
-  parts.flower.group.add(flowerGroup);
+const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(POINTED.geometry, petalMat);
+let shape = POINTED;
+lily.position.z = POINT;
+flowerGroup.add(lily);
+parts.flower.group.add(flowerGroup);
+/** the picked corners of the sheet; the rounded ones load the first time */
+async function applyTips() {
+  const want = state.tips;
+  try {
+    if (want !== "pointed") busy("Loading the flower");
+    const got = await loadLily(want);
+    if (want !== state.tips || got === shape) return;
+    shape = got;
+    lily.geometry = shape.geometry;
+    fitCalyx();
+    buildStem();
+  } catch (err) {
+    showError("The flower did not load.", err, applyTips);
+  } finally {
+    if (want !== "pointed") busy("");
+  }
 }
 // The light top in the heart of the flower. It is rebuilt when the light type changes.
 const ledGroup = new THREE.Group();
@@ -672,9 +696,9 @@ function buildLight() {
     ends = [V(0, -0.65, 1.8), V(0, 0.65, 1.8)];
   } else if (L.id === "stamens") {
     // Three fairy lights, each one LED on its own pair of thin wires, and each a different length. LED and wires are dipped in clear rubber: a drop
-    // on the LED, a thin flexible tail below it. They come together at the base, where the six wires meet the two leads.
+    // on the LED, a thin flexible tail below it. Each stands in one of the four open sides of the flower. They come together at the base, where the six wires meet the two leads.
     ends = [V(-0.9, 0, 1), V(0.9, 0, 1)];
-    [[19.5, 2.4, 0.5], [23, 2.7, 2.6], [17, 2, 4.7]].forEach(([top, out, a]) => {
+    [[19.5, 2.4, -0.1], [23, 2.6, 1.65], [17, 2, 3.25]].forEach(([top, out, a]) => {
       const at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z), line = [at(0.6, 2.6), at(0.65, 6.5), at(0.65 + (out - 0.65) * 0.45, 6.5 + (top - 6.5) * 0.55), at(out, top)];
       const tail = new THREE.CatmullRomCurve3(line), dir = tail.getTangent(1), turn = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir);
       lightBody.add(thin(line, 0.5, dropMat));
@@ -693,17 +717,17 @@ function buildLight() {
   } else {
     // 5 mm through-hole package: flange, body, dome, up where the petals leave room for it; legs down into the calyx
     const flange = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 2.9, 1, 28), epoxyMat);
-    flange.rotation.x = Math.PI / 2; flange.position.z = 14;
+    flange.rotation.x = Math.PI / 2; flange.position.z = 18;
     const body = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.5, 5.6, 28, 1, true), epoxyMat);
-    body.rotation.x = Math.PI / 2; body.position.z = 17.3;
+    body.rotation.x = Math.PI / 2; body.position.z = 21.3;
     const dome = new THREE.Mesh(new THREE.SphereGeometry(2.5, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), epoxyMat);
-    dome.rotation.x = Math.PI / 2; dome.position.z = 20.1;
-    lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 15.5));
+    dome.rotation.x = Math.PI / 2; dome.position.z = 24.1;
+    lightBody.add(flange, body, dome, ...legs([-1.27, 1.27], 0, 19.5));
     ends = [V(-1.27, 0, 0.2), V(1.27, 0, 0.2)];
     glue = [2.4, 2.4];
     // the chip as the lens shows it: a small bright point in the dome
     const die = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 12), dieMat);
-    die.position.set(0, 0, 18.6);
+    die.position.set(0, 0, 22.6);
     lightBody.add(die);
   }
   lightBody.traverse((o) => { o.renderOrder = 1; });          // after the see-through petals, so the light stays clear behind them
@@ -719,7 +743,7 @@ function buildLight() {
 const LAMP = {
   double: { lamp: 11, tip: 21.5, heart: 14, side: [9, 0.12], bare: [30, 0.16], down: [30, 0.45], reach: 11 },
   single: { lamp: 11, tip: 28, heart: 16, side: [8, 0.12], bare: [32, 0.16], down: [26, 0.45], reach: 11 },
-  rgb: { lamp: 15, tip: 20, heart: 18.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], reach: 11 },
+  rgb: { lamp: 19, tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], reach: 11 },
   stamens: { lamp: 15, side: [5.5, 0.35], bare: [9, 0.4], down: [9, 0.4], reach: 11 },
 };
 const lamp = new THREE.SpotLight(0xffb35c, 0, 90, 1.4, 1, 1);
@@ -738,7 +762,7 @@ flowerGroup.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = tru
 const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
 ledGroup.add(glowSprite);
 // See inside: one button fades the flower to see-through, then hides it, then brings it back. It changes only the view, not the design.
-const SEE = [{ gone: 0, next: ["flowerThrough", "See-through"] }, { gone: 0.78, next: ["flowerOff", "Hide flower"] }, { gone: 1, next: ["flower", "Show flower"] }];
+const SEE = [{ gone: 0, next: ["flowerThrough", "See-through"] }, { gone: 0.72, next: ["flowerOff", "Hide flower"] }, { gone: 1, next: ["flower", "Show flower"] }];
 const SEE_TIME = 450;                                        // ms for one change
 let gone = 0, seeing = 0, seeRun = 0;                        // gone: how far the flower has faded, 0 to 1
 function fadeFlower(v) {
@@ -796,7 +820,7 @@ function aimGlow(camera) {
 // over the flower. It bends with the stem under it: each ring sits square on the stem's curve (bendCalyx).
 const STEM_ENDS = 6.5;                                   // mm below the tip where the stem's heat shrink stops and the wires show
 const CALYX = { from: -14, to: 4.2, wall: 0.2 };         // along the stem, 0 at its tip
-const calyxMesh = (() => {
+function calyxGeometry() {
   const wires = LEAD_COIL + LEAD_R, point = FLOWER_UP + POINT, turns = 32, pos = [], idx = [];
   const zs = [CALYX.from];
   for (let z = CALYX.from + 0.05; z < CALYX.to; z += 0.25) zs.push(z);
@@ -804,7 +828,7 @@ const calyxMesh = (() => {
   const ring = zs.length + 2;
   for (let k = 0; k <= turns; k++) {
     // over the lily it is square like the lily, so it lies on the flat sides too
-    const a = (k / turns) * Math.PI * 2, under = (z) => Math.max(z < -STEM_ENDS ? STEM_R : wires, lilyRadius(z - point, a));
+    const a = (k / turns) * Math.PI * 2, under = (z) => Math.max(z < -STEM_ENDS ? STEM_R : wires, shape.radius(z - point, a));
     // the sleeve can't follow a sharp step: it spans it over about a millimetre, and never cuts into what is inside
     const over = (z) => { let sum = 0, n = 0; for (let d = -1; d <= 1.001; d += 0.125) { sum += under(z + d); n++; } return Math.max(sum / n, under(z) + 0.04) + CALYX.wall; };
     const prof = [[under(CALYX.from) + 0.04, CALYX.from], ...zs.map((z) => [over(z), z]), [under(CALYX.to + 0.05) - 0.05, CALYX.to + 0.05]];      // the cut edges, down onto what is inside
@@ -815,11 +839,17 @@ const calyxMesh = (() => {
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
-  return new THREE.Mesh(g, calyxMat);
-})();
+  return g;
+}
+const calyxMesh = new THREE.Mesh(new THREE.BufferGeometry(), calyxMat), calyxRest = {};
+function fitCalyx() {
+  calyxMesh.geometry.dispose();
+  const g = calyxMesh.geometry = calyxGeometry();
+  calyxRest.position = g.attributes.position.clone(); calyxRest.normal = g.attributes.normal.clone();
+}
+fitCalyx();
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
-const calyxRest = { position: calyxMesh.geometry.attributes.position.clone(), normal: calyxMesh.geometry.attributes.normal.clone() };
 const Z_UP = new THREE.Vector3(0, 0, 1);
 /** lay the calyx along the last 14 mm of the stem; above the tip it goes straight on, up the flower's point */
 function bendCalyx(curve) {
@@ -974,7 +1004,7 @@ function applyGlow() {
 
 // ---------------------------------------------------------------- UI
 function fillOptions() {
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["tips", TIPS_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
   }
   stage.refreshInfo();
@@ -982,6 +1012,7 @@ function fillOptions() {
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); stage.refreshInfo(); };
 $("topper").onchange = () => { state.topper = $("topper").value; writeHash(); stage.refreshInfo(); };
+$("tips").onchange = () => { state.tips = $("tips").value; applyTips(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 let lenFrame = 0;
 $("len").oninput = () => {
@@ -1049,7 +1080,7 @@ async function setupCart() {
     syncBuy({ on: true, text: catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart" });
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light }, 1, hash.settings());
+      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light, tips: state.tips }, 1, hash.settings());
       reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
@@ -1074,6 +1105,7 @@ applyClipOpen();
 setupCart();
 stage.start();
 buildStem();
+applyTips();
 busy("Loading the case");
 loadCase()
   .then(() => { applyExplode(); refit(); })

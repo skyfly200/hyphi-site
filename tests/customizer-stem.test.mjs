@@ -66,24 +66,25 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
   await ready(p);
   const v = new T.Vector3();
-  // the free space inside the flower, from its own shape: how far it is from the middle to the first petal, at each height
-  const flower = p.stage.parts.flower.group.children[0], ray = new T.Raycaster(), petals = [], out = new T.Vector3();
-  p.stage.scene.updateMatrixWorld(true);
-  const light0 = light(p).group;
-  for (let z = -2; z < 34; z++) {                    // heights along the light, from its own foot
-    let r = 99;
-    for (let k = 0; k < 24; k++) {
-      ray.set(light0.localToWorld(v.set(0, 0, z)).clone(), out.set(Math.cos(k * Math.PI / 12), Math.sin(k * Math.PI / 12), 0).transformDirection(flower.matrixWorld));
-      r = Math.min(r, ray.intersectObject(flower, true)[0]?.distance ?? 99);
-    }
-    petals[z] = r;
+  // the free space inside the flower, from its own shape: how far it is from the middle to the first petal, at each height and direction
+  const flower = p.stage.parts.flower.group.children[0], ray = new T.Raycaster(), out = new T.Vector3(), rooms = {}, TURN = 48;
+  const foot = light(p).group.getWorldPosition(new T.Vector3());
+  for (const tips of ['pointed', 'rounded']) {
+    p.set('tips', tips); await until(() => p.$('busy').hidden, 'the flower'); await tick(20);
+    p.stage.scene.updateMatrixWorld(true);
+    assert.ok(foot.distanceTo(light(p).group.getWorldPosition(new T.Vector3())) < 1e-6);
+    rooms[tips] = Array.from({ length: 34 }, (_, z) => Array.from({ length: TURN }, (_, k) => {
+      ray.set(light(p).group.localToWorld(v.set(0, 0, z - 2)).clone(), out.set(Math.cos(k * 2 * Math.PI / TURN), Math.sin(k * 2 * Math.PI / TURN), 0).transformDirection(flower.matrixWorld));
+      return ray.intersectObject(flower, true)[0]?.distance ?? 99;
+    }));
   }
-  const free = (z) => Math.min(petals[Math.floor(z)] ?? 99, petals[Math.ceil(z)] ?? 99);
+  assert.notDeepEqual(rooms.pointed, rooms.rounded, 'two shapes');
+  const free = (room, { x, y, z }) => { const k = Math.atan2(y, x) / (2 * Math.PI) * TURN + TURN; return Math.min(...[Math.floor(z), Math.ceil(z)].flatMap(h => [Math.floor(k), Math.ceil(k)].map(n => room[h + 2]?.[n % TURN] ?? 99))); };
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
     const { body } = light(p);
     let worst = 9;
-    for (const m of body) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.z > -1.5) worst = Math.min(worst, free(v.z) - Math.hypot(v.x, v.y)); } }
+    for (const m of body) { m.updateMatrix(); const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i += 3) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrix); if (v.z > -1.5 && v.z < 31) for (const room of Object.values(rooms)) worst = Math.min(worst, free(room, v) - Math.hypot(v.x, v.y)); } }
     assert.ok(worst > -0.1, `${id} cuts ${(-worst).toFixed(2)} mm into the petals`);
     for (const len of ['120', '70', '40']) {
       p.set('len', len, 'input'); await tick(40);
@@ -187,28 +188,42 @@ test('the light shines up and out of the flower, its petals block it, and the gl
   group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
 });
 
-test('the flower is the finished paper lily, on the 100 mm sheet, and the calyx holds its closed point', async () => {
+test('both shapes of the lily are the finished fold on the 100 mm sheet, and the calyx holds the closed point', async () => {
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
-  const group = p.stage.parts.flower.group.children[0], [lily] = group.children, box = new T.Box3().setFromBufferAttribute(lily.geometry.attributes.position), size = box.getSize(new T.Vector3());
-  // the sizes that the lily's own export gives
-  assert.deepEqual([size.x, size.y, size.z].map(x => Number(x.toFixed(1))), [56.2, 56.2, 54.6]);
-  assert.ok(lily.geometry.attributes.position.count / 3 < 500, 'light enough for a phone');
+  const group = p.stage.parts.flower.group.children[0], [lily] = group.children;
   const v = new T.Vector3(), n = new T.Vector3(), calyx = p.stage.parts.calyx.group.children[0], ray = new T.Raycaster();
-  for (const len of ['120', '40']) {
-    p.set('len', len, 'input'); await tick(40);
-    for (let i = 0; i < 5; i++) {
-      bend(p); await tick(10);
-      p.stage.scene.updateMatrixWorld(true);
-      calyx.material.side = lily.material.side = T.DoubleSide;
-      // looking in from all sides at the closed point: the calyx is always the first thing there, and the lily just above it
-      for (const [z, first] of [[-3, calyx], [0, calyx], [2.5, calyx], [5, lily]]) for (let k = 0; k < 16; k++) {
-        const a = k * Math.PI / 8 + 0.01;
-        n.set(Math.cos(a), Math.sin(a), 0).transformDirection(group.matrixWorld);
-        ray.set(group.localToWorld(v.set(0, 0, z)).addScaledVector(n, 12), n.negate());
-        assert.equal(ray.intersectObjects([calyx, lily])[0]?.object, first, `${len} ${i}: ${z} mm, side ${k}`);
+  // the sizes that each export gives; the rounded sheet has a hole, so its flower starts 2.8 mm above the point
+  for (const [tips, across, from] of [['pointed', 56.4, 0], ['rounded', 52.3, 2.8]]) {
+    p.set('tips', tips); await until(() => p.$('busy').hidden, tips); await tick(20);
+    const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
+    assert.deepEqual([size.x, size.y, box.max.z].map(x => Number(x.toFixed(1))), [across, across, 54.7], tips);
+    assert.ok(Math.abs(box.min.z - from) < 0.35, `${tips}: starts at ${box.min.z}`);
+    assert.ok(position.count / 3 < 12000, 'light enough for a phone');
+    assert.ok([normal, uv, uv1].every(a => a.count === position.count));
+    assert.equal(lily.material.map.channel, 0); assert.equal(lily.material.bumpMap.channel, 1);
+    // each face shows its front along its normals
+    const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+    let wrong = 0;
+    for (let i = 0; i < position.count; i += 3) { a.fromBufferAttribute(position, i); b.fromBufferAttribute(position, i + 1).sub(a); c.fromBufferAttribute(position, i + 2).sub(a); b.cross(c); let faces = 0; for (let k = i; k < i + 3; k++) faces += b.dot(n.fromBufferAttribute(normal, k)); if (faces < 0) wrong++; }
+    assert.ok(wrong < position.count / 3 / 100, `${wrong} faces turned`);
+    for (const len of ['120', '40']) {
+      p.set('len', len, 'input'); await tick(40);
+      for (let i = 0; i < 5; i++) {
+        bend(p); await tick(10);
+        p.stage.scene.updateMatrixWorld(true);
+        calyx.material.side = lily.material.side = T.DoubleSide;
+        // looking in from all sides at the closed point: the calyx is always the first thing there, and the lily just above it
+        for (const [z, first] of [[-3, 'calyx'], [0, 'calyx'], [2.5, 'calyx'], [5, 'lily']]) for (let k = 0; k < 16; k++) {
+          const at = k * Math.PI / 8 + 0.01;
+          n.set(Math.cos(at), Math.sin(at), 0).transformDirection(group.matrixWorld);
+          ray.set(group.localToWorld(v.set(0, 0, z)).addScaledVector(n, 12), n.negate());
+          assert.equal({ [calyx.id]: 'calyx', [lily.id]: 'lily' }[ray.intersectObjects([calyx, lily])[0]?.object.id], first, `${tips} ${len} ${i}: ${z} mm, side ${k}`);
+        }
       }
     }
   }
+  // it can be looked at, but not ordered yet, and the design keeps it
+  assert.deepEqual([p.$('add-cart').disabled, p.$('add-cart').textContent, p.$('price').textContent], [true, 'Coming soon', '$30.00']);
 });
 
 test('the Planter wears the same lily, and its blooms do not run through each other', async () => {
@@ -219,19 +234,29 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
     const lilies = [];
     p.stage.parts.blooms.group.traverse(m => { if (m.isMesh && m.geometry.attributes.position.count > 900) lilies.push(m); });
     assert.equal(lilies.length, Number(n));
-    // each edge of one flower against the faces of the others
-    const ray = new T.Raycaster(), a = new T.Vector3(), b = new T.Vector3();
-    for (const one of lilies) {
-      const at = one.geometry.attributes.position, rest = lilies.filter(m => m !== one);
-      for (let i = 0; i < at.count; i += 3) for (let k = 0; k < 3; k++) {
-        a.fromBufferAttribute(at, i + k).applyMatrix4(one.matrixWorld); b.fromBufferAttribute(at, i + (k + 1) % 3).applyMatrix4(one.matrixWorld);
-        const far = a.distanceTo(b);
-        if (far < 0.5) continue;
-        ray.set(a, b.sub(a).normalize()); ray.far = far;
-        assert.equal(ray.intersectObjects(rest).length, 0, `${n} blooms`);
+    // the 1.5 mm cells of space that each flower goes through: none of them is shared
+    const cells = lilies.map(m => {
+      const at = m.geometry.attributes.position, own = new Set(), v = [0, 1, 2].map(() => new T.Vector3()), q = new T.Vector3();
+      for (let i = 0; i < at.count; i += 3) {
+        v.forEach((c, k) => c.fromBufferAttribute(at, i + k).applyMatrix4(m.matrixWorld));
+        const n = Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])));
+        for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
+          q.set(0, 0, 0).addScaledVector(v[0], a / n).addScaledVector(v[1], b / n).addScaledVector(v[2], (n - a - b) / n);
+          own.add(`${Math.floor(q.x / 1.5)},${Math.floor(q.y / 1.5)},${Math.floor(q.z / 1.5)}`);
+        }
       }
-    }
+      return own;
+    });
+    cells.forEach((one, i) => cells.slice(i + 1).forEach((two, k) => assert.equal([...one].filter(c => two.has(c)).length, 0, `${n} blooms: ${i} and ${i + 1 + k}`)));
   }
+  // the rounded shape goes on every bloom, and comes back from the saved design
+  const shapes = (page) => { const all = []; page.stage.parts.blooms.group.traverse(m => { if (m.isMesh && m.geometry.attributes.position.count > 900) all.push(m.geometry.attributes.position.count); }); return all; }, before = shapes(p)[0];
+  p.set('tips', 'rounded'); await until(() => shapes(p)[0] !== before, 'the rounded flower');
+  assert.equal(new Set(shapes(p)).size, 1); assert.equal(shapes(p).length, 5);
+  assert.equal(p.saved('glow-flora-home').current.settings.tips, 'rounded');
+  const again = await openCustomizer('glowflora-home', { disk: p.disk });
+  await until(() => shapes(again)[0] === shapes(p)[0], 'the saved flower');
+  assert.equal(again.$('tips').value, 'rounded'); assert.deepEqual(shapes(again), shapes(p));
 });
 
 test('one button makes the flower see-through, then hides it, then brings it back', async () => {

@@ -6,7 +6,7 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
-import { lilyGeometry } from "../shared/lily.js";
+import { POINTED, TIPS, hingeMap, loadLily } from "../shared/lily.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
@@ -82,15 +82,16 @@ function explodeAt(id, t) {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white",
+  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "3", pot: "black", paper: "white", tips: "pointed",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0,
 };
-const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look" }, "glow-flora-home");
+const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: "tips" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
-hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" } });
+hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" },
+  tips: { default: "pointed", map: { pointed: "p", rounded: "h" } } });
 const okPattern = (p) => Object.hasOwn(PATTERN_NAMES, p);
 function readHash() {
   hash.read();
@@ -101,6 +102,7 @@ function readHash() {
   const d = Number(state.depth); state.depth = String(Number.isFinite(d) && state.depth !== "" ? Math.min(1.2, Math.max(0, d)) : DS);
   if (!/^[1-9]$/.test(state.blooms)) state.blooms = "3";     // something that can be drawn
   if (!Object.hasOwn(PAPERS, state.paper)) state.paper = "white";
+  if (!TIPS.includes(state.tips)) state.tips = "pointed";
 }
 /** Blooms and pot against the catalog, once it is here: a link may hold a choice newer than the lists in this file. */
 function checkChoices() {
@@ -139,7 +141,7 @@ const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
-const petalMat = new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, side: THREE.DoubleSide, emissive: 0x000000 });
+const petalMat = new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: hingeMap() });
 
 const stage = createStage({
   // click the blooms on the model to switch the lights on and off
@@ -341,10 +343,10 @@ const growPattern = latestOnly(async (fresh) => {
 const bloomLights = [];
 const bloomSprites = [];
 // the same folded lily as on the Stem, on the same 100 mm sheet
-const BLOOM = lilyGeometry();
+let bloom = POINTED.geometry;
 const POINT = -6;                                        // its closed point takes the end of the stem, this far below the tip
 function bloomMesh() {
-  const g = new THREE.Group(), lily = new THREE.Mesh(BLOOM, petalMat);
+  const g = new THREE.Group(), lily = new THREE.Mesh(bloom, petalMat);
   lily.position.z = POINT;
   const cup = new THREE.Mesh(new THREE.ConeGeometry(3.6, 8, 18, 1, true), stemMat);
   cup.rotation.x = -Math.PI / 2;
@@ -352,7 +354,23 @@ function bloomMesh() {
   g.add(lily, cup);
   return g;
 }
+/** the picked corners of the sheet; the rounded ones load the first time */
+async function applyTips() {
+  const want = state.tips;
+  try {
+    if (want !== "pointed") busy("Loading the flower");
+    const { geometry } = await loadLily(want);
+    if (want !== state.tips || geometry === bloom) return;
+    bloom = geometry;
+    buildBlooms();
+  } catch (err) {
+    showError("The flower did not load.", err, applyTips);
+  } finally {
+    if (want !== "pointed") busy("");
+  }
+}
 function buildBlooms() {
+  for (const b of parts.blooms.group.children) for (const m of b.children) if (m.material === petalMat) b.remove(m);   // shared by the blooms: keep its shape
   clear(parts.blooms.group);
   for (const c of [...parts.stems.group.children]) if (c.userData.branches) { clear(c); parts.stems.group.remove(c); }
   for (const l of bloomLights) l.removeFromParent();
@@ -539,6 +557,7 @@ $("seed-random").onclick = () => seedBox.set(randomSeed());
 // one pattern for the sides and the top; a link or a saved design can still hold two, and a size and depth of its own
 $("pattern").onchange = () => { state.sidePattern = state.topPattern = $("pattern").value; regrow(); };
 $("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
+$("tips").onchange = () => { state.tips = $("tips").value; applyTips(); writeHash(); stage.refreshInfo(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
 
@@ -591,6 +610,7 @@ syncSize();
 writeHash();
 fillSelect($("pattern"), PATTERNS, state.sidePattern);
 fillSelect($("effect"), EFFECTS, state.zones.f.effect);
+fillSelect($("tips"), [["pointed", "Pointed"], ["rounded", "Rounded with hole"]], state.tips);
 fillOptions();
 petalMat.color.setHex(PAPERS[state.paper][1]);
 applyPot();
@@ -601,6 +621,7 @@ stage.start();
 
 buildCase();          // smooth until the pattern grows
 buildBlooms();
+applyTips();
 busy("Loading the parts");
 loadStaticParts()
   .then(() => { applyExplode(); refit(); })

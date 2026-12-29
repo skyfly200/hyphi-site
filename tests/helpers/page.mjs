@@ -127,7 +127,7 @@ class Element extends Target {
     return { left: 0, top: this.id === 'dock' ? 650 : 0, right: 1300, bottom: this.id === 'hero' ? 100 : 850, width: 1300, height: 850 };
   }
   getContext(kind) {
-    return kind !== '2d' ? null : { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) };
+    return kind !== '2d' ? null : { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) };
   }
   matches(sel) { return sel.split(',').some(s => matches(this, s.trim())); }
   closest(sel) { for (let n = this; n; n = n.parentElement) if (n.matches(sel)) return n; return null; }

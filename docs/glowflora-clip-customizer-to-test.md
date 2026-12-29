@@ -264,3 +264,14 @@ Asked for by Skyler: look at the light without the flower.
 - Take apart and Details bring the flower back, because they show every part.
 
 To test by hand on a phone: use the button with each of the four lights, and turn the Stem while the flower is see-through.
+
+## The rounder lily, and a choice of petal tips (Dec 28, night)
+
+Asked for by Skyler: a lily with bent panels, depth and the features of the sheet, and the version with the hole and the rounded corners as an option.
+
+- **Models:** `lily_folded_web_sharp.glb` and `lily_folded_web.glb` from the lily project. `scripts/make-lily.mjs` keeps only the faces that can be seen (9,840 of 19,421 and 8,934 of 16,088). Each file is about 100 KB on the network. The rounded one loads when it is picked.
+- **Petals tab:** "Pointed" or "Rounded with hole", on the Stem and the Planter. On the Stem, the rounded one can be looked at but not ordered ("soon"), because its sheet (v7: 8 mm corners, 6 mm hole) has no test print. The sheet in the shop has pointed corners.
+- **Hinges:** the lines of the sheet show on the petals. They are a little darker with the light off, and brighter near the light. How much brighter is a guess.
+- **Lights:** the inner folds leave four open sides. The three stamens now stand in three of them, and the 5 mm LED sits 4 mm higher on longer legs. The two filaments did not change.
+
+To test by hand on a phone: change the petals on each page, look into the flower with each light, turn the model and see if it moves smoothly, and look at five blooms on the Planter.

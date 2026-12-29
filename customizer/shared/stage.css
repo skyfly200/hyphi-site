@@ -106,6 +106,7 @@ body.cz { overscroll-behavior: none; }
 .cz-tabs button[hidden], .cz-group[hidden] { display: none; }
 .cz-group { border: 0; min-width: 0; padding: .3rem 0 .6rem; }
 .cz-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* the tab says it */
+.cz-chips[hidden] { display: none; }
 .cz-chips { display: flex; justify-content: safe center; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
 .cz-chip {
   flex: none; display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; white-space: nowrap;
@@ -178,6 +179,12 @@ body.cz { overscroll-behavior: none; }
   }
   .cz-tabs button { padding: 0 .65rem; }
   .cz-tabs button[aria-selected="true"]::after { left: .65rem; right: .65rem; }
+}
+/* a small phone: six tabs in one row */
+@media (max-width: 400px) {
+  .cz-tabs { gap: 0; }
+  .cz-tabs button { padding: 0 .48rem; }
+  .cz-tabs button[aria-selected="true"]::after { left: .48rem; right: .48rem; }
 }
 /* the narrowest phones: the three buttons still fit beside the name */
 @media (max-width: 350px) {

@@ -90,6 +90,14 @@
           ]
         },
         {
+          "id": "tips", "label": "Petal tips", "type": "choice",
+          "_note": "The corners of the flower sheet. The shop's sheet has pointed corners. Rounded is sheet v7: 8 mm corners and a 6 mm hole in the center, both proposed and not test printed. Take \"soon\" off, and add its print file to print/recipes.mjs, after its test print passes.",
+          "choices": [
+            { "id": "pointed", "label": "Pointed",           "delta": 0 },
+            { "id": "rounded", "label": "Rounded with hole", "delta": 0, "soon": true, "preview": true }
+          ]
+        },
+        {
           "id": "topper",
           "label": "Flower top",
           "type": "choice",

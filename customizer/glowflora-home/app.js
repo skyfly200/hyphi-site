@@ -142,7 +142,7 @@ const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
-const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap() }), POINTED.geometry);
+const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: POINTED.folds }), POINTED.geometry);
 petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
 petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
 
@@ -363,6 +363,7 @@ async function applyTips() {
     if (want !== "pointed") busy("Loading the flower");
     const lily = await loadLily(want);
     if (want !== state.tips || lily === bloom) return;
+    petalMat.aoMap = lily.folds;                          // the soft shadow in the folds is part of the shape
     bloom = lily;
     buildBlooms();
   } catch (err) {

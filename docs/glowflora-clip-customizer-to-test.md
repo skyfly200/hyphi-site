@@ -357,6 +357,19 @@ Skyler: the shell is too round and then goes straight into a tube; it must taper
 
 The size of the drop is read from a photo of the string (1.3 to 2 mm wide, 4 to 6 mm long) and drawn a little larger. The size of the LED is an estimate. The filaments and the 5 mm LED did not change.
 
+## Folds, shadows and depth on the flower, and the names of the petal tips (Dec 28, late night)
+
+Skyler: the sides of the flower do not show the folds, shadows or depth that the sample pictures have. The petal tips must be named "Pointed" and "Flat tips", with no word about the hole.
+
+- **Cause:** on the page, the light of the room reached each place of the flower equally, and the LED's glow went through the walls as if there were no folds behind them. Only the sample pictures calculated this shadow.
+- **Shadow in the folds:** `scripts/make-lily.mjs` now measures it from the shape, for each side of the sheet: how much of the room each place sees, and how many layers of the fold are between the light and that place. The page uses the result as a small picture (`folds` in the lily files). There are no painted lines and no dark edges. It adds no work for the phone's graphics chip, apart from one more picture to read.
+- **Newer lily:** both shapes come from the newer lily model (`lily_folded_web_tension.glb`). The inner points stand out like small tents, and the panels bend a little. Each petal is still one continuous curve. The pointed shape is made with the same method and pointed corners.
+- **Open question:** the newer lily has small gaps at the corners between the petals. Nobody has compared them with a real folded flower. To go back to the lily before it, revert the commit that has only the lily files.
+- **Cut edges:** the thin edge of the sheet had the shading of the sheet beside it, so it looked speckled. Each edge has its own direction now.
+- **Size:** a lily file is about 300 KB when sent (it was 200 KB). A flower has about 13,300 triangles (it was 17,000).
+
+To test on a phone: turn the flower until you see its side and its underside, with the light on and off, in white and in a dark color.
+
 ## The color LED follows the real one (Dec 28, late night)
 
 Skyler sent a video of the 5 mm color LED in a white flower. The page has the same order now: red, green, blue, yellow, sky blue, purple, white, and red again. It holds each color for 3 s and fades to the next one in 2.8 s, with no dark gap. One round takes about 41 s. It starts on red each time that you switch it on. The color also reaches more of the petals, as in the video. The colors are by eye, because a camera changes them. If the phone is set to reduce motion, the LED stays red.

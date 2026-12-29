@@ -15,6 +15,7 @@ function shapeOf(data) {
   return {
     height: data.height, across: data.across,              // mm
     geometry: geometryOf(data),
+    folds: foldsOf(data.folds),
     /** The closed part: how far its outside is from the axis, at height z (up to 16 mm) and angle a. 0 where there is no flower. */
     radius(z, a) {
       if (z < 0) return 0;
@@ -47,6 +48,17 @@ export function sleeveGeometry(lily, { r: stem, point, from, to, wall }) {
   g.computeVertexNormals();
   return g;
 }
+/** The light and shadow of the folds, worked out on the shape by scripts/make-lily.mjs. Red: how much of the room's light gets to a place.
+ *  Green: how much of the light in the flower comes through to it. Left half: the side of the sheet that is out; right half: the other side. */
+function foldsOf({ size, data }) {
+  const two = unpack(Uint8Array, data), rgba = new Uint8Array(size * size * 2 * 4);
+  for (let i = 0; i < size * size * 2; i++) rgba.set([two[i * 2] * 255 / 252, two[i * 2 + 1] * 255 / 252, 0, 255], i * 4);
+  const map = new THREE.DataTexture(rgba, size * 2, size);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
+  map.channel = 2;
+  map.needsUpdate = true;
+  return map;
+}
 function unpack(Type, text) { return new Type(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)).buffer); }
 function geometryOf(data) {
   const index = unpack(Uint16Array, data.index), g = new THREE.BufferGeometry(), grain = new Float32Array(index.length * 2);
@@ -72,6 +84,13 @@ function geometryOf(data) {
     for (let k = i; k < i + 3; k++) { a.fromBufferAttribute(p, k); grain[k * 2] = a.dot(across) / 8; grain[k * 2 + 1] = a.dot(up) / 8; }
   }
   flat.setAttribute("uv1", new THREE.BufferAttribute(grain, 2));
+  // which side of the sheet a face is: seen from its front, the other side lies mirrored on the sheet. Its place in the map of the folds: uv2
+  const sheet = flat.attributes.uv, folds = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i += 3) {
+    const [u, v] = [sheet.getX(i), sheet.getY(i)], side = (sheet.getX(i + 1) - u) * (sheet.getY(i + 2) - v) - (sheet.getX(i + 2) - u) * (sheet.getY(i + 1) - v) < 0 ? 1 : 0;
+    for (let k = i; k < i + 3; k++) { folds[k * 2] = (Math.min(0.997, Math.max(0.003, sheet.getX(k))) + side) / 2; folds[k * 2 + 1] = sheet.getY(k); }
+  }
+  flat.setAttribute("uv2", new THREE.BufferAttribute(folds, 2));
   flat.computeBoundingSphere();
   return flat;
 }

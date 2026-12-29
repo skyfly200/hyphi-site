@@ -171,7 +171,11 @@ function glowThrough(m) {
       float ledFar = length(fromLed);
       fromLed /= max(ledFar, 0.001);
       totalEmissiveRadiance += uLedColor * diffuseColor.rgb * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
-        * (0.35 + 0.65 * abs(dot(normal, fromLed))) / (1.0 + ledFar * ledFar / (uReach * uReach));`);
+        * (0.35 + 0.65 * abs(dot(normal, fromLed))) / (1.0 + ledFar * ledFar / (uReach * uReach))
+        #ifdef USE_AOMAP
+          * 1.4 * texture2D(aoMap, vAoMapUv).g    // the folds between the light and this place
+        #endif
+        ;`);
   };
   m.customProgramCacheKey = () => "through";
   return m;
@@ -219,7 +223,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap() })), POINTED.geometry);
+const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: POINTED.folds })), POINTED.geometry);
 
 // small noise map for the textured print finish
 const grainTex = (() => {
@@ -590,6 +594,7 @@ async function applyTips() {
     if (want !== state.tips || got === shape) return;
     shape = got;
     lily.geometry = shape.geometry;
+    petalMat.aoMap = shape.folds;
     fitCalyx();
     buildStem();
   } catch (err) {

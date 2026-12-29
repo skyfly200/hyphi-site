@@ -226,15 +226,19 @@ test('both shapes of the lily are the finished fold on the 100 mm sheet, and the
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
   const group = p.stage.parts.flower.group.children[0], [lily] = group.children;
   const v = new T.Vector3(), n = new T.Vector3(), calyx = p.stage.parts.calyx.group.children[0], ray = new T.Raycaster();
-  // the sizes with each petal in one curve; the rounded sheet has a hole, so its flower starts 2.8 mm above the point
-  for (const [tips, across, from] of [['pointed', 53.6, 0], ['rounded', 49.2, 2.8]]) {
+  // the sizes of the newer model, which the page uses as it is; the rounded sheet has a hole, so its flower starts 2.8 mm above the point
+  for (const [tips, across, from] of [['pointed', 58.85, 0], ['rounded', 54.6, 2.8]]) {
     p.set('tips', tips); await until(() => p.$('busy').hidden, tips); await tick(20);
     const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
-    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [across, across, 55.2][k]) < 0.25, `${tips}: ${x}`));
+    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [across, across, 54.85][k]) < 0.25, `${tips}: ${x}`));
     assert.ok(Math.abs(box.min.z - from) < 0.35, `${tips}: starts at ${box.min.z}`);
     assert.ok(position.count / 3 < 20000, 'light enough for a phone');
     assert.ok([normal, uv, uv1].every(a => a.count === position.count));
     assert.equal(lily.material.map.channel, 0); assert.equal(lily.material.bumpMap.channel, 1);
+    // the folds are shaded by the shape itself: open petals get nearly all the light of the room, the folds inside get little
+    const { aoMap } = lily.material, shade = Array.from({ length: aoMap.image.data.length / 4 }, (_, k) => aoMap.image.data[k * 4]).sort((a, b) => a - b), part = (f) => shade[Math.floor(f * (shade.length - 1))];
+    assert.equal(aoMap.channel, 2); assert.equal(lily.geometry.attributes.uv2.count, position.count);
+    assert.ok(part(0.1) < 110 && part(0.9) > 190, `${tips}: from ${part(0.1)} to ${part(0.9)}`);
     // each face shows its front along its normals
     const a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
     let wrong = 0;

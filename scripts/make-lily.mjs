@@ -1,14 +1,17 @@
 // Makes the folded lilies that the customizers draw (customizer/shared/lily-pointed.js and lily-rounded.js) from the 3D exports of the
 // finished fold.
 //
-//   node scripts/make-lily.mjs <lily.glb> customizer/shared/lily-pointed.js
+//   node scripts/make-lily.mjs <lily.glb> customizer/shared/lily-pointed.js [--bend]
+//
+// The newest export (web3.py of the lily model: the inner points tent outward, and each petal is one curve) is used as it is. --bend is for the
+// exports of web2.py: it makes their two bends into one curve.
 //
 // The GLB is in metres with y up and the closed point at the origin, for a 100 mm sheet. Its faces are one-sided and carry their own
 // normals. A folded sheet has many layers: only what can be seen is kept, so a phone draws little. The data has z up, in millimetres.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
-const [from, out] = process.argv.slice(2);
+const [from, out] = process.argv.slice(2), bend = process.argv.includes('--bend');
 if (!out) { console.error('node scripts/make-lily.mjs <lily.glb> <file.js>'); process.exit(1); }
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -70,15 +73,38 @@ function hits(o, d, { first = false, skip = -1 } = {}) {
   return first ? false : found.sort((a, b) => a[0] - b[0]);
 }
 
+// ---------------------------------------------------------------- the cut edge of the sheet
+// The export gives the narrow faces of the edge (0.3 mm) the direction of the sheet beside them. Gloss then sparkles there, and nothing says which
+// side is their front. Each one gets its own direction: away from the sheet.
+for (const f of tris) {
+  const [[a, b, c], ns] = f, flat = unit(cross(sub(b, a), sub(c, a))), up = unit(ns[0]);
+  if (Math.max(...ns.map((n) => Math.abs(dot(flat, n)))) > 0.35) continue;
+  const m = [0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3);
+  // the sheet is on the side where there is a face close above and close below
+  const within = (s) => { const o = m.map((x, k) => x + s * 0.08 * flat[k]); return [up, up.map((x) => -x)].filter((d) => (hits(o, d)[0]?.[0] ?? 9) < 0.35).length; };
+  const s = within(1) > within(-1) ? -1 : 1;
+  f[1] = ns.map(() => flat.map((x) => x * s)); f[3] = up;
+}
+console.log(`${tris.filter((f) => f[3]).length} faces of the cut edge`);
+
 // ---------------------------------------------------------------- keep what can be seen: does any straight line from its front get out?
 const N = 160, dirs = Array.from({ length: N }, (_, i) => { const z = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - z * z), a = i * 2.39996; return [Math.cos(a) * r, Math.sin(a) * r, z]; });
 const inside = [[1 / 3, 1 / 3], [0.08, 0.08], [0.84, 0.08], [0.08, 0.84], [0.46, 0.46], [0.46, 0.08], [0.08, 0.46]];
-const seen = tris.filter(([[a, b, c], ns], i) => {
+const seen = tris.filter(([[a, b, c], ns, , edge], i) => {
   const flat = unit(cross(sub(b, a), sub(c, a))), side = Math.sign(dot(flat, ns[0]) + dot(flat, ns[1]) + dot(flat, ns[2])) || 1, n = flat.map((x) => x * side);
-  return inside.some(([u, v]) => {
+  const out = ([u, v]) => {
     const o = a.map((x, k) => x + u * (b[k] - x) + v * (c[k] - x) + 0.002 * n[k]);
     return dirs.some((d) => dot(d, n) > 0.02 && !hits(o, d, { first: true, skip: i }));
-  });
+  };
+  // An edge that lies under another layer can come through it by a few hundredths of a millimetre, and shows as a hairline. So for an edge, the
+  // middle of its 0.3 mm must be in sight.
+  const tall = edge && [a, b, c].map((p) => dot(p, edge)), half = edge && (Math.min(...tall) + Math.max(...tall)) / 2;
+  const middle = ([u, v]) => !edge || Math.abs(tall[0] + u * (tall[1] - tall[0]) + v * (tall[2] - tall[0]) - half) < 0.04;
+  if (inside.some((at) => middle(at) && out(at))) return true;
+  // a long face can lie under another one with only a tip of it in sight: look at a place every half millimetre before it goes
+  const steps = Math.min(edge ? 40 : 24, Math.ceil(Math.max(Math.hypot(...sub(b, a)), Math.hypot(...sub(c, a)), Math.hypot(...sub(c, b))) / (edge ? 0.08 : 0.5)));
+  for (let x = 0; x <= steps; x++) for (let y = 0; x + y <= steps; y++) { const at = [0.01 + (0.97 * x) / steps, 0.01 + (0.97 * y) / steps]; if (middle(at) && out(at)) return true; }
+  return false;
 });
 
 // ---------------------------------------------------------------- how far out the closed point reaches, for the calyx: a row of angles for each half millimetre
@@ -154,7 +180,7 @@ function welder(size = 0.03) {
 }
 const oneBefore = welder();
 let moved = 0;
-const smooth = seen.map(([t, ns, sheet]) => t.map(oneBefore).map((p, k) => {
+const smooth = !bend ? seen.map(([t, ns, sheet, edge]) => t.map((p, k) => ({ p: [...p], n: ns[k], uv: sheet[k], edge }))) : seen.map(([t, ns, sheet]) => t.map(oneBefore).map((p, k) => {
   const flat = unwarp(p.map((x, j) => x - HALF * ns[k][j])), n0 = unwarpNormal(flat, ns[k]), c = corner({ flat, n0, petal: onPetal(flat, n0), uv: sheet[k], was: p });
   moved = Math.max(moved, Math.hypot(...sub(c.p, p)));
   return c;
@@ -168,7 +194,7 @@ function part(a, b, f) {
 }
 // Some corners of the export lie halfway along another triangle's edge. Bent, that would open a crack, so that triangle gets a corner there too.
 const CELL = 2, cells = new Map(), cell = (p) => p.map((x) => Math.floor(x / CELL));
-for (const c of new Map(smooth.flat().map((c) => [c.was.map((x) => Math.round(x * 100)).join(), c])).values()) { const k = cell(c.was).join(); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(c.was); }
+if (bend) for (const c of new Map(smooth.flat().map((c) => [c.was.map((x) => Math.round(x * 100)).join(), c])).values()) { const k = cell(c.was).join(); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(c.was); }
 function onEdge(a, b) {
   const d = sub(b.was, a.was), l = dot(d, d), lo = cell(a.was.map((x, k) => Math.min(x, b.was[k]) - 0.03)), hi = cell(a.was.map((x, k) => Math.max(x, b.was[k]) + 0.03));
   let best = null, far = 1;
@@ -200,8 +226,8 @@ function middle(a, b) {
   between.set(key, m);
   return m;
 }
-let fine = smooth.flatMap((t) => close(t));
-for (let round = 0; round < 6; round++) fine = fine.flatMap(([a, b, c]) => {
+let fine = bend ? smooth.flatMap((t) => close(t)) : smooth;
+if (bend) for (let round = 0; round < 6; round++) fine = fine.flatMap(([a, b, c]) => {
   const ab = middle(a, b), bc = middle(b, c), ca = middle(c, a), cuts = [ab, bc, ca].filter(Boolean).length;
   if (!cuts) return [[a, b, c]];
   if (cuts === 3) return [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]];
@@ -222,10 +248,64 @@ for (const f of fine) {
   const t = f.map((c) => c.p), ns = f.map((c) => c.n), sheet = f.map((c) => c.uv);
   const flat = cross(sub(t[1], t[0]), sub(t[2], t[0])), order = dot(flat, ns[0]) + dot(flat, ns[1]) + dot(flat, ns[2]) < 0 ? [0, 2, 1] : [0, 1, 2];
   for (const k of order) {
-    const id = [...t[k].map((x) => Math.round(x * 200)), ...square(ns[k]).map((x) => Math.round(x * 32767)), ...sheet[k].map((x) => Math.round(Math.min(1, Math.max(0, x)) * 10000))], key = id.join();
+    const id = [...t[k].map((x) => Math.round(x * 200)), ...square(ns[k]).map((x) => (f[k].edge ? Math.round(x * 16) * 2047 : Math.round(x * 32767))), ...sheet[k].map((x) => Math.round(Math.min(1, Math.max(0, x)) * 10000))], key = id.join();
     if (!points.has(key)) { points.set(key, points.size); pos.push(...id.slice(0, 3)); nor.push(...id.slice(3, 5)); uv.push(...id.slice(5)); }
     idx.push(points.get(key));
   }
+}
+
+// ---------------------------------------------------------------- light and shadow of the folds
+// Two values for each place on the sheet, on both of its sides: how much of the room's light gets there, and how much of the light in the middle
+// of the flower comes through to it. Folded paper has many layers: the inner points and folds stand between the light and the walls, so their
+// shadows show on the outside, and the light of the room does not reach down into the folds. This is worked out on the shape, not painted.
+const PLACES = 224, HALF_SPHERE = 56, REACH = 16, LAYER = 0.34;     // places along the sheet; rays; mm in which a shadow gets soft; what one more layer lets by
+const LAMPS = [27, 31, 35, 39, 43].flatMap((z) => [[1, 0.6, z], [-1, -0.6, z]]);      // where the lights stand in the flower
+const rays = Array.from({ length: HALF_SPHERE }, (_, i) => { const u = (i + 0.5) / HALF_SPHERE, a = i * 2.39996323, r = Math.sqrt(u); return [Math.cos(a) * r, Math.sin(a) * r, Math.sqrt(1 - u)]; });
+const light = new Float32Array(PLACES * PLACES * 2 * 2).fill(-1);
+/** 0 for the side of the sheet that is out, 1 for the other one: seen from its front, the sheet lies mirrored */
+const sideOf = (sheet) => ((sheet[1][0] - sheet[0][0]) * (sheet[2][1] - sheet[0][1]) - (sheet[2][0] - sheet[0][0]) * (sheet[1][1] - sheet[0][1]) < 0 ? 1 : 0);
+for (const f of fine) {
+  let t = f.map((c) => c.p), sheet = f.map((c) => c.uv), n = cross(sub(t[1], t[0]), sub(t[2], t[0]));
+  if (dot(n, f[0].n) + dot(n, f[1].n) + dot(n, f[2].n) < 0) { t = [t[0], t[2], t[1]]; sheet = [sheet[0], sheet[2], sheet[1]]; }
+  const side = sideOf(sheet), [a, b, c] = sheet.map(([u, v]) => [u * PLACES - 0.5, v * PLACES - 0.5]), area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+  if (Math.abs(area) < 1e-6) continue;
+  const lo = [0, 1].map((k) => Math.max(0, Math.floor(Math.min(a[k], b[k], c[k])))), hi = [0, 1].map((k) => Math.min(PLACES - 1, Math.ceil(Math.max(a[k], b[k], c[k]))));
+  for (let y = lo[1]; y <= hi[1]; y++) for (let x = lo[0]; x <= hi[0]; x++) {
+    let v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area, w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area;
+    if (v < -0.02 || w < -0.02 || v + w > 1.02) continue;
+    const at = (y * PLACES * 2 + x + side * PLACES) * 2;
+    if (light[at] >= 0) continue;
+    const p = t[0].map((q, k) => q + v * (t[1][k] - q) + w * (t[2][k] - q)), up = unit(f[0].n.map((q, k) => q + v * (f[1].n[k] - q) + w * (f[2].n[k] - q)));
+    const e = unit(cross(up, Math.abs(up[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), g = cross(up, e), o = p.map((q, k) => q + 0.12 * up[k]);      // two layers can cross by up to 0.06 mm
+    let open = 0;
+    for (const d of rays) { const far = hits(o, [0, 1, 2].map((k) => d[0] * e[k] + d[1] * g[k] + d[2] * up[k]))[0]?.[0]; open += far === undefined ? 1 : 1 - Math.exp(-far / REACH); }
+    let through = 0;
+    for (const l of LAMPS) {
+      const d = sub(l, p), long = Math.hypot(...d), to = d.map((q) => q / long);
+      // each layer of the sheet is two faces, 0.3 mm apart; what lies closer is the layer that this place is on
+      const layers = hits(o, to).filter(([far]) => far > 0.6 && far < long).length / 2;
+      through += LAYER ** Math.max(0, Math.round(layers));
+    }
+    light[at] = open / rays.length; light[at + 1] = through / LAMPS.length;
+  }
+}
+// places that no face shows take the value of their neighbors, so the edges stay clean; then the grain of the few rays is smoothed out
+const at = (x, y, side) => (y * PLACES * 2 + x + side * PLACES) * 2, near = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]];
+const known = Uint8Array.from({ length: PLACES * PLACES * 2 }, (_, i) => (light[i * 2] >= 0 ? 1 : 0));
+for (let round = 0; round < 24; round++) {
+  const was = light.slice();
+  for (let side = 0; side < 2; side++) for (let y = 0; y < PLACES; y++) for (let x = 0; x < PLACES; x++) {
+    const i = at(x, y, side); if (was[i] >= 0) continue;
+    let sum = [0, 0], n = 0;
+    for (const [u, v] of near) { const X = x + u, Y = y + v; if (X < 0 || Y < 0 || X >= PLACES || Y >= PLACES) continue; const j = at(X, Y, side); if (was[j] >= 0) { sum[0] += was[j]; sum[1] += was[j + 1]; n++; } }
+    if (n) { light[i] = sum[0] / n; light[i + 1] = sum[1] / n; }
+  }
+}
+const soft = new Uint8Array(light.length);
+for (let side = 0; side < 2; side++) for (let y = 0; y < PLACES; y++) for (let x = 0; x < PLACES; x++) for (let k = 0; k < 2; k++) {
+  let sum = 0, n = 0; const here = Math.max(0, light[at(x, y, side) + k]);
+  for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const X = x + u, Y = y + v; if (X < 0 || Y < 0 || X >= PLACES || Y >= PLACES) continue; const q = Math.max(0, light[at(X, Y, side) + k]), w = Math.exp(-((q - here) ** 2) / 0.02) * (u || v ? 0.6 : 1); sum += q * w; n += w; }
+  soft[at(x, y, side) + k] = Math.round((sum / n) * 63) * 4;      // 6 bits: it packs small
 }
 if (points.size > 65535) throw new Error('too many points for a phone');
 const pack = (A, v) => JSON.stringify(Buffer.from(A.from(v).buffer).toString('base64'));
@@ -236,6 +316,8 @@ export const position = ${pack(Int16Array, pos)};      // 16 bit, 200 to a milli
 export const normal = ${pack(Int16Array, nor)};      // 16 bit, the sphere folded out to a square
 export const sheet = ${pack(Uint16Array, uv)};      // 16 bit, the place on the flat sheet, 100 to a millimetre
 export const index = ${pack(Uint16Array, idx)};      // 16 bit
+// the light of the folds: the side of the sheet that is out, then the other side, ${PLACES} places each way; for each place how much of the room's light gets there and how much light comes through
+export const folds = { size: ${PLACES}, data: ${pack(Uint8Array, soft)} };
 // how far the closed point reaches from the axis, in hundredths: a row for each ${RISE} mm of height, ${TURNS} places around in each
 export const outline = { rise: ${RISE}, turns: ${TURNS}, at: ${JSON.stringify(outline)} };
 `);

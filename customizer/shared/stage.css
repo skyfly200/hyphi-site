@@ -14,7 +14,7 @@ html, body.cz { height: 100%; overflow: hidden; }
 body.cz { overscroll-behavior: none; }
 
 /* These pages have no frames of their own. On a draft preview, Netlify adds one with its own toolbar, which covers the price and the cart button on a phone. */
-.cz iframe { display: none !important; }
+iframe { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 
 /* nav floats over the stage */
 .cz nav { padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }

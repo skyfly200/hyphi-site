@@ -78,7 +78,7 @@ Neon (Postgres) is the record; Stripe takes payment; Brevo sends email. Schema: 
 Limits: 20 sign-ups an hour from one connection and 150 a day, because Brevo's free plan sends 300 emails a day and order emails use the same 300. A person who unsubscribed stays unsubscribed until they click a new confirm link. Until Brevo is set up, the form says that sign-up is not available.
 
 1. A form posts to `/api/subscribe`. The person is saved as `pending` with their consent details, and Brevo emails a confirm link. The reply is the same for every address, so the form never shows who is on the list. A 10-minute window stops repeat emails.
-2. The link opens `/subscribe/confirm/`. The person presses the button (an email scanner opening the link does not count). `/api/confirm` sets `confirmed`.
+2. The link opens `/subscribe/confirm/`. The page confirms by itself when a browser shows it, so the click in the email is the only one (Skyler, Dec 29). A plain fetch of the page confirms nobody. `/api/confirm` sets `confirmed`.
 3. The site adds the contact to the Brevo list (`BREVO_LIST_ID`) with `SOURCE`, `INTERESTS` and `CUSTOMER`. Brevo's welcome automation starts on list join (`email/brevo/README.md`).
 4. Unsubscribes, spam reports and hard bounces in Brevo come back through `/api/brevo-webhook` and are written to Neon.
 

@@ -1,8 +1,11 @@
 // Unit tests: Brevo client, email templates, Neon HTTP client. No network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { sendEmail, upsertContact, deleteContact, webhookAuthorized, brevoConfig, setupReport } from '../netlify/functions/lib/brevo.mjs';
 import { confirmSubscription, orderConfirmation, orderShipped, trackingUrl, esc } from '../netlify/functions/lib/emails.mjs';
+import confirmFn, { config as confirmConfig } from '../netlify/functions/confirm.mjs';
+import subscribeFn from '../netlify/functions/subscribe.mjs';
 import { createDb, sqlEndpoint, splitSql, prepareParam } from '../netlify/functions/lib/db.mjs';
 import { normalizeEmail, toCsv, brevoEventKey } from '../netlify/functions/lib/subscribers.mjs';
 
@@ -84,6 +87,63 @@ test('confirm email carries the link in HTML and text', () => {
   assert.match(e.html, /token=abc/);
   assert.match(e.text, /token=abc/);
   assert.equal(esc('"&'), '&quot;&amp;');
+});
+
+test('every email has the logo, readable sizes and one shared look', () => {
+  const site = 'https://preview.example';
+  const mine = [confirmSubscription({ confirmUrl: `${site}/subscribe/confirm/?token=abc` }, {}), orderConfirmation({ order, items, siteUrl: site }, {}), orderShipped({ order, items }, { SITE_URL: site })].map(e => e.html);
+  for (const html of mine) assert.ok(html.includes(`<img src="${site}/email/img/hyphi-logo-2x.png"`));
+  const brevo = ['welcome', 'launch'].map(n => readFileSync(new URL(`../email/brevo/${n}.html`, import.meta.url), 'utf8'));
+  assert.ok(existsSync(new URL('../email/img/hyphi-logo-2x.png', import.meta.url)));
+  for (const html of [...mine, ...brevo]) {
+    assert.match(html, /hyphi-logo-2x\.png" width="176" alt="Hyphi"/);
+    for (const [, px] of html.matchAll(/font-size:(\d+)px/g)) assert.ok(+px >= 14, `${px}px`);
+    assert.doesNotMatch(html, /[ ;"]color:#ff6b35|letter-spacing|monospace/);
+  }
+  assert.equal(mine[0].replace(/href="[^"]*"/g, '').includes('token='), false); // the long link is never shown
+});
+
+test('confirm: only a POST confirms, and the page without JavaScript gets a page back', async () => {
+  assert.deepEqual([confirmConfig.method, confirmConfig.path], ['POST', ['/api/confirm', '/subscribe/confirm/']]);
+  const old = process.env.DATABASE_URL; delete process.env.DATABASE_URL;
+  try {
+    assert.equal((await confirmFn(new Request('https://x.test/subscribe/confirm/?token=abc'))).status, 405);
+    const r = await confirmFn(new Request('https://x.test/subscribe/confirm/?token=abc', { method: 'POST' }));
+    assert.equal(r.status, 503); assert.match(r.headers.get('content-type'), /html/); assert.match(await r.text(), /Something went wrong/);
+    assert.deepEqual(await (await confirmFn(new Request('https://x.test/api/confirm', { method: 'POST' }))).json(), { state: 'error' });
+  } finally { if (old !== undefined) process.env.DATABASE_URL = old; }
+});
+
+test('the confirm page finishes by itself in a browser; the button is only the fallback', async () => {
+  const html = readFileSync(new URL('../subscribe/confirm/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<form class="actions" method="post">/);
+  const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const open = async ({ answer, webdriver = false, visible = true, token = 'abc' }) => {
+    const el = () => ({ hidden: false, focus() {}, get textContent() { return this.t ?? this.innerHTML; }, set textContent(v) { this.t = v; } });
+    const [title, copy, button] = [el(), el(), el()]; const on = {}; const calls = [];
+    button.form = { addEventListener: (_, f) => { on.submit = f; } };
+    const document = { visibilityState: visible ? 'visible' : 'hidden', querySelector: (q) => ({ '[data-title]': title, '[data-copy]': copy, '[data-confirm]': button })[q],
+      addEventListener: (_, f) => { on.see = f; }, removeEventListener() {} };
+    const fetch = async (url, init) => { calls.push([url, init.method]); if (!answer) throw new TypeError('down'); return { json: async () => ({ state: answer }) }; };
+    new Function('document', 'location', 'navigator', 'fetch', script)(document, { search: `?token=${token}` }, { webdriver }, fetch);
+    const settle = () => new Promise(r => setTimeout(r, 5)); await settle();
+    return { title, button, calls, on, document, settle };
+  };
+  for (const answer of ['confirmed', 'already']) {
+    const v = await open({ answer });
+    assert.deepEqual(v.calls, [['/api/confirm', 'POST']]); assert.match(v.title.innerHTML, /You're <strong>in/); assert.equal(v.button.hidden, true);
+  }
+  const down = await open({}); assert.match(down.title.innerHTML, /went wrong/); assert.equal(down.button.hidden, false);
+  const robot = await open({ answer: 'confirmed', webdriver: true }); assert.equal(robot.calls.length, 0); assert.equal(robot.button.hidden, false);
+  const later = await open({ answer: 'confirmed', visible: false }); assert.equal(later.calls.length, 0);
+  later.document.visibilityState = 'visible'; later.on.see(); await later.settle(); assert.equal(later.calls.length, 1);
+  assert.equal((await open({ answer: 'confirmed', token: '' })).calls.length, 0);
+});
+
+test('email samples show on deploy previews only', async () => {
+  const get = (context) => subscribeFn(new Request('https://x.test/api/subscribe?show=confirm'), { deploy: { context } });
+  const live = await get('production'); assert.equal(live.status, 405); assert.doesNotMatch(await live.text(), /Confirm your email/);
+  const r = await get('deploy-preview'); assert.equal(r.status, 200); assert.match(await r.text(), /Confirm your email/);
 });
 
 test('normalizeEmail', () => {

@@ -8,6 +8,7 @@
 // A plain HTML form post (no JavaScript) gets a 303 to /subscribe/ instead of JSON.
 import { db } from './lib/db.mjs';
 import { brevoConfig, setupReport } from './lib/brevo.mjs';
+import { confirmSubscription, orderConfirmation, orderShipped } from './lib/emails.mjs';
 import { subscribe } from './lib/flows.mjs';
 import { normalizeEmail } from './lib/subscribers.mjs';
 import { json, readBody, clientIp } from './lib/http.mjs';
@@ -15,13 +16,31 @@ import { json, readBody, clientIp } from './lib/http.mjs';
 export default async (req, context) => {
   // On a deploy preview, before launch, opening this address says which email settings are missing and if Brevo takes the key. It never holds a value.
   const preview = context?.deploy?.context === 'deploy-preview' && !/^(sk|rk)_live_/.test(process.env.STRIPE_SECRET_KEY ?? '');
-  if (req.method === 'GET' && preview) return json({ error: 'Method not allowed', setup: await setupReport(brevoConfig()) }, 405);
+  // With ?show=confirm, order or shipped it draws that email with made-up details instead. Nothing is sent.
+  if (req.method === 'GET' && preview) {
+    const sample = sampleEmail(new URL(req.url));
+    if (sample) return new Response(sample, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+    return json({ error: 'Method not allowed', setup: await setupReport(brevoConfig()) }, 405);
+  }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const reply = (req.headers.get('content-type') ?? '').includes('json') ? json
     : (body, status = 200) => new Response(null, { status: 303, headers: {
       location: `/subscribe/${status === 200 ? '' : status === 400 ? '?status=invalid' : '?status=error'}` } });
   return handle(req, context, reply);
 };
+
+function sampleEmail({ origin, searchParams }) {
+  const order = { id: 12, currency: 'usd', subtotal_cents: 6000, shipping_cents: 650, tax_cents: 0, total_cents: 6650, shipping_name: 'Sample Person',
+    shipping_address: { line1: '1 Sample Street', city: 'Boulder', state: 'CO', postal_code: '80302', country: 'US' },
+    shipping_service: 'USPS Ground Advantage', tracking_carrier: 'USPS', tracking_number: '0000 0000 0000' };
+  const items = [{ product_name: 'Hyphi Stem', description: 'Flower color: Pink', quantity: 2, unit_price_cents: 3000 }];
+  const env = { ...process.env, SITE_URL: origin };
+  return {
+    confirm: () => confirmSubscription({ confirmUrl: `${origin}/subscribe/confirm/?token=sample` }, env).html,
+    order: () => orderConfirmation({ order, items, siteUrl: origin }, env).html,
+    shipped: () => orderShipped({ order, items }, env).html,
+  }[searchParams.get('show')]?.();
+}
 
 async function handle(req, context, json) {
   if (!process.env.DATABASE_URL) {

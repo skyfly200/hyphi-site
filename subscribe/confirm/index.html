@@ -29,11 +29,12 @@
 
 <main id="main" tabindex="-1" class="checkout-page">
   <h1 data-title aria-describedby="copy">Confirm your <strong>email</strong></h1>
-  <p data-copy id="copy">One click and you're on the list. We only write when there is something really cool to share.</p>
-  <div class="actions">
-    <button type="button" class="btn-primary" data-confirm>Yes, sign me up</button>
+  <p data-copy id="copy">Press the button and you're on the list. We only write when there is something really cool to share.</p>
+  <!-- Only for no JavaScript, or when confirming failed: the form posts to this same address, token included (netlify/functions/confirm.mjs). -->
+  <form class="actions" method="post">
+    <button type="submit" class="btn-primary" data-confirm>Yes, sign me up</button>
     <a class="btn-ghost" href="/#products">Back to products</a>
-  </div>
+  </form>
 </main>
 
 <footer>
@@ -42,8 +43,9 @@
 </footer>
 
 <script>
-  // The emailed link opens this page; only the button press confirms. That keeps
-  // email security scanners, which open links on their own, from signing people up.
+  // The emailed link opens this page and the page confirms by itself, so the click
+  // in the email is the only one. Fetching the page confirms nobody: it takes a real
+  // browser with the page in view, so mail scanners that only open links don't count.
   (() => {
     const token = new URLSearchParams(location.search).get('token') || '';
     const title = document.querySelector('[data-title]');
@@ -55,16 +57,17 @@
       document.title = `${title.textContent} - Hyphi`;
       title.tabIndex = -1; title.focus();
     };
+    const IN = ["You're <strong>in</strong>", 'Thanks for confirming. You will hear from us when there is something really cool to share.'];
     const DONE = {
-      confirmed: ["You're <strong>in</strong>", 'Thanks for confirming. You will hear from us when there is something really cool to share.'],
-      already: ["You're already <strong>in</strong>", 'This email is already confirmed. Nothing else to do.'],
+      confirmed: IN,
+      already: IN,
       expired: ['This link <strong>expired</strong>', 'Links last 7 days. Sign up again from the home page and we will send a fresh one.'],
       invalid: ['This link <strong>does not work</strong>', 'It may be incomplete. Try copying the whole link from the email, or sign up again.'],
     };
     if (!token) return show(...DONE.invalid);
-    button.addEventListener('click', async () => {
+    const confirm = async () => {
       button.disabled = true;
-      button.textContent = 'Confirming…';
+      show('One <strong>moment</strong>', 'Adding you to the list.');
       try {
         const res = await fetch('/api/confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
         const { state } = await res.json();
@@ -75,6 +78,14 @@
         button.textContent = 'Try again';
         show('Something <strong>went wrong</strong>', 'We could not confirm right now. Please try again in a minute.', true);
       }
+    };
+    button.form.addEventListener('submit', (e) => { e.preventDefault(); confirm(); });
+    if (navigator.webdriver) return; // an automated browser gets the button
+    if (document.visibilityState === 'visible') return confirm();
+    document.addEventListener('visibilitychange', function seen() {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', seen);
+      confirm();
     });
   })();
 </script>

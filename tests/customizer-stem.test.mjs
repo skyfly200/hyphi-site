@@ -192,11 +192,11 @@ test('both shapes of the lily are the finished fold on the 100 mm sheet, and the
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE;
   const group = p.stage.parts.flower.group.children[0], [lily] = group.children;
   const v = new T.Vector3(), n = new T.Vector3(), calyx = p.stage.parts.calyx.group.children[0], ray = new T.Raycaster();
-  // the sizes that each export gives; the rounded sheet has a hole, so its flower starts 2.8 mm above the point
-  for (const [tips, across, from] of [['pointed', 56.4, 0], ['rounded', 52.3, 2.8]]) {
+  // the sizes with each petal in one curve; the rounded sheet has a hole, so its flower starts 2.8 mm above the point
+  for (const [tips, across, from] of [['pointed', 53.6, 0], ['rounded', 49.2, 2.8]]) {
     p.set('tips', tips); await until(() => p.$('busy').hidden, tips); await tick(20);
     const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
-    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [across, across, 54.7][k]) < 0.25, `${tips}: ${x}`));      // the smooth bends move places by up to 0.2 mm
+    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [across, across, 55.2][k]) < 0.25, `${tips}: ${x}`));
     assert.ok(Math.abs(box.min.z - from) < 0.35, `${tips}: starts at ${box.min.z}`);
     assert.ok(position.count / 3 < 20000, 'light enough for a phone');
     assert.ok([normal, uv, uv1].every(a => a.count === position.count));

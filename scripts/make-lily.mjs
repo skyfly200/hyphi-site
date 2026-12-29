@@ -91,11 +91,11 @@ const reach = Array.from({ length: ROWS }, (_, r) => Array.from({ length: TURNS 
 const outline = reach.map((row) => row.map((r, k) => Math.max(r, row[(k + 1) % TURNS], row[(k + TURNS - 1) % TURNS])));
 
 // ---------------------------------------------------------------- smooth bends
-// In the export, the petals bend like a pipe: flat, then all at once an even curve, then flat. Gloss shows a line where the curve starts. Here each
-// bend comes and goes softly. And where the square body gets rounder, the export has few corners, so more are put in, on the exact shape.
+// In the export, the petals bend like a pipe: flat, then all at once an even curve, then flat. Gloss shows a line where the curve starts. Here a
+// petal is one curve that starts softly. And where the square body gets rounder, the export has few corners, so more are put in, on the exact shape.
 // This follows web2.py of the lily model: a petal is a sheet that bends in one direction only, then the body is rounded (warp), then each
 // side of the sheet stands HALF from its middle.
-const HALF = 0.15, ROUND = 5, EASE = 3;                      // mm; the exponent of the rounding; mm over which a bend comes and goes
+const HALF = 0.15, ROUND = 5;                               // mm; the exponent of the rounding
 const swell = (x, y) => { const m = Math.max(Math.abs(x), Math.abs(y)); return m < 1e-9 ? 1 : m / (Math.abs(x) ** ROUND + Math.abs(y) ** ROUND) ** (1 / ROUND); };
 const warp = ([x, y, z]) => { const g = swell(x, y); return [x * g, y * g, z]; };
 const unwarp = ([x, y, z]) => { const g = swell(x, y); return [x / g, y / g, z]; };      // the swell depends on the direction only
@@ -107,16 +107,18 @@ const unwarpNormal = (p, n) => unit(slopes(p).map((c) => dot(c, n)));
 // the middle of a petal from the side: how far out and how high, for each distance s along the sheet from the closed point. Angles from the axis.
 const RAD = Math.PI / 180, RIM = 47.77, STEP = 0.01, COUNT = 7072;
 const bends = [[RIM, 2.5, 38.5], ...Array.from({ length: 8 }, (_, k) => [RIM + 10.227 + 1.589 * k, 0.7945, 12.5])];   // [where, half its width, degrees]
-const turnAt = (s) => { let a = 11.5; for (const [at, half, by] of bends) a += by * Math.min(1, Math.max(0, (s - at + half) / (2 * half))); return a + Math.max(0, s - RIM - 22.1445) * 12.5 / 1.589; };
+// Skyler, Dec 28: one continuous curve. The export bends 38.5 degrees at the rim, is nearly flat for 7 mm, then bends 100 degrees more. Here the same
+// 138.5 degrees start at FROM, grow over GROW mm, and then go on evenly to the tip.
+const FROM = 44.3, GROW = 9, TIP = 70.71, LAST = 150;
+const oneCurve = (s) => { const x = Math.max(0, s - FROM), rate = (LAST - 11.5) / (TIP - FROM - GROW / 2), g = Math.min(1, x / GROW); return 11.5 + rate * (GROW * (g ** 3 - g ** 4 / 2) + Math.max(0, x - GROW)); };
 const speedAt = (s) => { for (const [at, half, by] of bends) if (Math.abs(s - at) < half) { const u = (s - at + half) / (2 * half); return Math.hypot(1 - u + u * Math.cos(by * RAD), u * Math.sin(by * RAD)); } return 1; };
 const inBend = (s) => { let a = 11.5; for (const [at, half, by] of bends) { if (s >= at + half) { a += by; continue; } if (s > at - half) { const u = (s - at + half) / (2 * half); return a + Math.atan2(u * Math.sin(by * RAD), 1 - u + u * Math.cos(by * RAD)) / RAD; } } return a; };
-const soft = (f) => { const n = 60, w = Array.from({ length: n }, (_, i) => 1 + Math.cos(Math.PI * ((2 * i + 1) / n - 1))), all = w.reduce((a, b) => a + b); return (s) => w.reduce((sum, v, i) => sum + v * f(s + EASE * ((2 * i + 1) / n - 1)), 0) / all; };
 function profile(angle, speed) {
   const at = [[0, 0, angle(0)]];
   for (let i = 1; i <= COUNT; i++) { const s = (i - 0.5) * STEP, a = angle(s) * RAD, v = speed(s) * STEP, [u, z] = at[i - 1]; at.push([u + Math.sin(a) * v, z + Math.cos(a) * v, angle(i * STEP)]); }
   return at;
 }
-const sharp = profile(inBend, speedAt), eased = profile(soft(turnAt), soft(speedAt));
+const sharp = profile(inBend, speedAt), eased = profile(oneCurve, () => 1);
 const along = (line, s) => { const x = Math.min(COUNT - 1e-6, Math.max(0, s / STEP)), i = Math.floor(x), f = x - i; return line[i].map((v, k) => v + (line[i + 1][k] - v) * f); };
 /** where a corner is on a petal: which one, s along it, t across it, h out of its middle, and the angle of its normal against the sheet; or null */
 // near a corner of the body both of its sides can fit: the one that faces the same way counts

@@ -24,9 +24,26 @@ export function readGlb(file) {
   return out;
 }
 
+/** One normal for each corner of each triangle, in steps of 1/127: the mean of the faces round that point that turn less than `degrees` from this one. */
+function creased(triangles, degrees) {
+  const least = Math.cos((degrees * Math.PI) / 180), round = new Map(), key = (p) => p.map((v) => Math.round(v / STEP)).join();
+  const faces = triangles.map(([a, b, c]) => {
+    const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], size = Math.hypot(...n) || 1;
+    return { n, unit: n.map((v) => v / size) };
+  });
+  triangles.forEach((t, i) => t.forEach((p) => { const k = key(p); if (!round.has(k)) round.set(k, []); round.get(k).push(i); }));
+  return triangles.flatMap((t, i) => t.map((p) => {
+    const sum = [0, 0, 0], { unit } = faces[i];
+    for (const j of round.get(key(p))) { const f = faces[j]; if (f.unit[0] * unit[0] + f.unit[1] * unit[1] + f.unit[2] * unit[2] > least) for (let d = 0; d < 3; d++) sum[d] += f.n[d]; }
+    const size = Math.hypot(...sum) || 1;
+    return sum.map((v) => Math.round((v / size) * 127));
+  }));
+}
+
 /**
  * Write parts to customizer/<name>. No normals: the page then shades each face flat, which keeps edges crisp.
- * @param {{name: string, material: {name?: string, color: number[], metal?: number, rough?: number}, triangles: number[][][]}[]} parts
+ * With crease (degrees), faces that meet at a smaller angle are shaded as one round surface: for a shape with many small faces.
+ * @param {{name: string, material: {name?: string, color: number[], metal?: number, rough?: number}, triangles: number[][][], crease?: number}[]} parts
  */
 export function writeGlb(name, parts) {
   const json = { asset: { version: "2.0", generator: "scripts/glb.mjs" }, extensionsUsed: ["KHR_mesh_quantization"], extensionsRequired: ["KHR_mesh_quantization"], scene: 0, scenes: [{ nodes: [] }], nodes: [], meshes: [], materials: [], accessors: [], bufferViews: [], buffers: [] };
@@ -40,18 +57,22 @@ export function writeGlb(name, parts) {
     return json.bufferViews.length - 1;
   };
   for (const part of parts) {
-    const at = [], index = [], seen = new Map();
-    for (const t of part.triangles) {
-      const ids = t.map((p) => { const q = p.map((v) => Math.round(v / STEP)), k = q.join(); if (!seen.has(k)) { seen.set(k, at.length / 4); at.push(...q, 0); } return seen.get(k); });
+    const at = [], index = [], seen = new Map(), turns = [], shade = part.crease && creased(part.triangles, part.crease);
+    for (const [i, t] of part.triangles.entries()) {
+      const ids = t.map((p, c) => {
+        const q = p.map((v) => Math.round(v / STEP)), n = shade?.[i * 3 + c], k = [...q, ...(n ?? [])].join();
+        if (!seen.has(k)) { seen.set(k, at.length / 4); at.push(...q, 0); if (n) turns.push(...n, 0); }
+        return seen.get(k);
+      });
       if (new Set(ids).size === 3) index.push(...ids);
     }
-    if (at.length / 4 > 65535) throw new Error(`${part.name} has too many points`);
     if (at.some((v) => Math.abs(v) > 32767)) throw new Error(`${part.name} is too large for the step`);
     const end = (k, f) => at.reduce((m, v, i) => (i % 4 === k ? f(m, v) : m), f === Math.min ? Infinity : -Infinity), min = [0, 1, 2].map((k) => end(k, Math.min)), max = [0, 1, 2].map((k) => end(k, Math.max));
     json.accessors.push({ bufferView: view(new Int16Array(at), 34962, 8), componentType: 5122, count: at.length / 4, type: "VEC3", min, max });
-    json.accessors.push({ bufferView: view(new Uint16Array(index), 34963), componentType: 5123, count: index.length, type: "SCALAR" });
+    json.accessors.push({ bufferView: view(new (at.length / 4 > 65535 ? Uint32Array : Uint16Array)(index), 34963), componentType: at.length / 4 > 65535 ? 5125 : 5123, count: index.length, type: "SCALAR" });
+    const normal = shade && json.accessors.push({ bufferView: view(new Int8Array(turns), 34962, 4), componentType: 5120, normalized: true, count: turns.length / 4, type: "VEC3" }) - 1;
     json.materials.push({ name: part.material.name ?? part.name, pbrMetallicRoughness: { baseColorFactor: [...part.material.color, 1], metallicFactor: part.material.metal ?? 0, roughnessFactor: part.material.rough ?? 0.6 } });
-    json.meshes.push({ name: part.name, primitives: [{ attributes: { POSITION: json.accessors.length - 2 }, indices: json.accessors.length - 1, material: json.materials.length - 1 }] });
+    json.meshes.push({ name: part.name, primitives: [{ attributes: { POSITION: json.accessors.length - (shade ? 3 : 2), ...(shade && { NORMAL: normal }) }, indices: json.accessors.length - (shade ? 2 : 1), material: json.materials.length - 1 }] });
     json.nodes.push({ mesh: json.meshes.length - 1, name: part.name, scale: [STEP, STEP, STEP] });
     json.scenes[0].nodes.push(json.nodes.length - 1);
     all += index.length / 3;

@@ -1,5 +1,6 @@
 // Hyphi Stem full-page 3D customizer.
-// The case (front, back, switch cover and the inlaid logo) is Cover V2.blend (Drive, Hyphi folder, June 2026), baked to GLB in ./models.
+// The case (front, back with its textured edge, switch slider, logo and name) is Cover V8, the version that Skyler printed in Dec 2026. Its print files
+// (project files, hardware/stem-case/v8-2026-12-25) are baked to GLB in ./models with scripts/make-stem-case.mjs.
 // The flower, stem, light top, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
 // the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
 // Units are mm, z up. The front of the light faces -y.
@@ -17,16 +18,16 @@ const CASE_Z = 20;              // centre of the round case, in the world
 // saved designs, made before this choice, open at the default.
 const STEM_MIN = 40, STEM_MAX = 120, STEM_STEP = 10, STEM_DEFAULT = 120;
 const STEM_R = 1.5;             // heat shrink over the aluminium wire and the LED leads
-// Cover V2 CAD: the case lies face down in x-y, the round body centred on the origin, the neck and
-// the stem hole at +y, the front (logo) face at z = -0.4 and the back at z = +8.2.
+// Cover V8 CAD: the case lies face down in x-y, the round body centred on the origin, the neck and
+// the stem hole at +y, the front (logo) face at z = -0.8 and the back at z = +8.6.
 // Stand it up: neck up, logo to the front (-y). The x axis turns over so this stays a rotation.
 const COVER = new THREE.Matrix4().set(
   -1, 0, 0, 0,
   0, 0, 1, 0,
   0, 1, 0, CASE_Z,
   0, 0, 0, 1);
-const SWITCH_TRAVEL = 2;          // the switch cover is 10 mm wide in a 12 mm channel (on/off direction is a guess)
-const BACK_Y = 8.2;               // world y of the flat back of the case
+const SWITCH = { x: 3, travel: 1.55 };      // the slider: the middle of its slot, and how far it goes each way (which end is on is a guess)
+const BACK_Y = 8.6;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
 const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
@@ -54,6 +55,9 @@ const CASE_FALLBACK = [
   { id: "black-white", label: "Black with white logo", swatch: "#1c1c22", accent: "#efebe2" },
   { id: "gray-white", label: "Gray with white logo", swatch: "#8b8d92", accent: "#efebe2" },
 ];
+// the texture on the edge of the back, one file each
+const EDGE_FALLBACK = [["smooth", "Smooth"], ["cellular", "Cellular"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["truchet", "Truchet"], ["moire", "Moire ripples"], ["contours", "Contours"]].map(([id, label]) => ({ id, label }));
+const edgeOf = () => (EDGE_FALLBACK.some((e) => e.id === state.edge) ? state.edge : "smooth");
 const caseOf = () => choices("case", CASE_FALLBACK).find((c) => c.id === state.case) ?? CASE_FALLBACK[0];
 const stemLen = () => Math.min(STEM_MAX, Math.max(STEM_MIN, Math.round(Number(state.len) / STEM_STEP) * STEM_STEP || STEM_DEFAULT));
 const lightOf = () => LIGHTS.find((l) => l.id === state.light) ?? LIGHTS[0];
@@ -76,15 +80,15 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", len: String(STEM_DEFAULT),
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", len: String(STEM_DEFAULT),
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
-  tips: { gone: "p" } });          // links from before Dec 29 also held the petal tips
+  tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } } });          // links from before Dec 29 also held the petal tips
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -284,16 +288,29 @@ function coverSpace() {
 }
 
 // ---------------------------------------------------------------- case (GLB)
+const model = (name) => new URL(`./models/${name}.glb`, import.meta.url).href;
+const backSpace = coverSpace(), edges = new Map();       // the back with each texture that was looked at
+parts.back.group.add(backSpace);
+/** Show the back with the picked texture. The old one stays until the new one is here. */
+async function loadEdge() {
+  const id = edgeOf();
+  if (!edges.has(id)) edges.set(id, loadGlb(model(`back_${id}`)).catch((err) => { edges.delete(id); throw err; }));
+  const root = await edges.get(id);
+  if (id !== edgeOf()) return;                           // another one was picked meanwhile
+  root.traverse((o) => { if (o.isMesh) o.material = backMat; });
+  backSpace.clear();
+  backSpace.add(root);
+  markDirty();
+}
 const switchSlide = new THREE.Group();   // slides along CAD x in the switch channel
 async function loadCase() {
-  const files = [["front", "cover_front", caseMat], ["front", "cover_logo", inlayMat], ["front", "cover_name", inlayMat],
-    ["back", "cover_back", backMat], ["switch", "cover_switch", switchMat]];
-  const roots = await Promise.all(files.map(([, f]) => loadGlb(new URL(`./models/${f}.glb`, import.meta.url).href)));
-  files.forEach(([part, , mat], i) => {
-    roots[i].traverse((o) => { if (o.isMesh) o.material = mat; });
-    if (part === "switch") switchSlide.add(roots[i]);
-    else { const cs = coverSpace(); cs.add(roots[i]); parts[part].group.add(cs); }
-  });
+  const [root] = await Promise.all([loadGlb(model("case")), loadEdge()]), cs = coverSpace();
+  for (const [name, mat] of [["front", caseMat], ["logo", inlayMat], ["name", inlayMat], ["slider", switchMat]]) {
+    const m = root.getObjectByName(name);
+    m.material = mat;
+    (name === "slider" ? switchSlide : cs).add(m);
+  }
+  parts.front.group.add(cs);
   const ss = coverSpace();
   ss.add(switchSlide);
   parts.switch.group.add(ss);
@@ -302,8 +319,7 @@ async function loadCase() {
   markDirty();
 }
 function applySwitch() {
-  // the CAD has the switch cover at the +x end of its channel; call that on
-  switchSlide.position.x = state.power ? 0 : -SWITCH_TRAVEL;
+  switchSlide.position.x = SWITCH.x + (state.power ? SWITCH.travel : -SWITCH.travel);
   holderNub.position.x = switchSlide.position.x;
   markDirty();
 }
@@ -330,8 +346,8 @@ function twistPoints(curve, u0, u1, r, phase, pitch) {
   }
   return pts;
 }
-// Drawn in Cover V2's CAD frame. The holder fills the inside of the case: round at the bottom, square at the top,
-// where its slide switch pokes up into the switch channel. The switch cover's slot (x 3..5, z 2.5..4.5) takes the nub.
+// Drawn in the CAD frame of the case. The holder fills the inside of the case: round at the bottom, square at the top,
+// where its slide switch pokes up into the slot of the slider.
 const holderNub = new THREE.Group();
 // What the photos of the holder will settle: which side the flap hinges on, and where its two tabs are (placeholders).
 const HOLDER = { hingeY: 7, tabAngles: [-128, -52] };
@@ -448,8 +464,8 @@ const cellPivot = new THREE.Group();     // turns about CAD x at the hinge: the 
   const housing = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 4), holderMat);
   housing.position.set(3.5, TOP + 0.5, 3.5);
   cs.add(housing);
-  const nub = new THREE.Mesh(new THREE.BoxGeometry(1.9, 3.6, 1.9), nubMat);
-  nub.position.set(4, TOP + 2.3, 3.5);
+  const nub = new THREE.Mesh(new THREE.BoxGeometry(1.45, 2.3, 2.4), nubMat);        // the lever, read from photos (Cover V8 notes)
+  nub.position.set(0, TOP + 1.65, 3.5);
   holderNub.add(nub);
   cs.add(holderNub);
   // The aluminium wire comes down the stem, bends over the top left corner of the holder (beside the switch housing)
@@ -1008,7 +1024,7 @@ function applyGlow() {
 
 // ---------------------------------------------------------------- UI
 function fillOptions() {
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["light", LIGHTS]]) {
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
   }
   stage.refreshInfo();
@@ -1017,6 +1033,7 @@ $("color").onchange = () => { state.color = $("color").value; applyFlower(); wri
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); stage.refreshInfo(); };
 $("topper").onchange = () => { state.topper = $("topper").value; writeHash(); stage.refreshInfo(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
+$("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
 let lenFrame = 0;
 $("len").oninput = () => {
   state.len = $("len").value;
@@ -1050,7 +1067,8 @@ createDetails({ stage, items: [
 let sale = { on: false, text: "Add to cart" };
 function syncBuy(now = sale) {
   sale = now;
-  const soon = (catalogProduct?.options ?? []).some((o) => o.choices.find((c) => c.id === state[o.id])?.soon);
+  const waits = (catalogProduct?.options ?? []).map((o) => o.choices.find((c) => c.id === state[o.id])).filter((c) => c?.soon), soon = waits.length > 0;
+  if (sale.on) $("cart-reason").textContent = waits.find((c) => c.why)?.why ?? "";
   $("add-cart").disabled = !sale.on || soon;
   $("add-cart").textContent = soon && sale.text !== "Sold out" ? "Coming soon" : sale.text;
 }
@@ -1067,7 +1085,7 @@ async function setupCart() {
     buildLight();
     applyCase();
     applyFlower();
-    if (fixed) hash.settle();
+    if (fixed) { hash.settle(); loadEdge().catch(() => {}); }
     stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
@@ -1083,7 +1101,7 @@ async function setupCart() {
     syncBuy({ on: true, text: catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart" });
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, light: state.light }, 1, hash.settings());
+      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, edge: state.edge, light: state.light }, 1, hash.settings());
       reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };

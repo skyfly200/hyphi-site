@@ -59,8 +59,10 @@ const OPTIONS = {
   "moire": { label: "Moire ripples", pattern: "ripples", k: 4.0, prmSide: { wrap: true, pair: 0, spacing: 16 }, prmTop: { wrap: false, pair: 0, spacing: 16 } },
 };
 const OPTION_IDS = Object.keys(OPTIONS);
-const PATTERNS = [["auto", "Surprise"], ...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "Smooth"]];
-const PATTERN_NAMES = Object.fromEntries(PATTERNS);
+const PATTERNS = [...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "Smooth"]];
+// The two values that leave the pattern to the seed. "any": the seed picks one for each face. "auto": one for both; only links and designs from before Dec 29 hold it.
+const BY_SEED = ["any", "auto"];
+const FACES = [["both", "Side and top"], ["side", "Side"], ["top", "Top"]];
 const BLOOM_FALLBACK = [["3", "3 blooms"], ["4", "4 blooms"], ["5", "5 blooms"]];
 const POT_FALLBACK = { black: ["Matte black", "#1b1b22"], terracotta: ["Terracotta", "#c4693f"] };
 const PAPERS = { white: ["Iridescent white", 0xf4f1ff], pink: ["Iridescent pink", 0xffc4e6], violet: ["Iridescent violet", 0xc9b6ff], gold: ["Iridescent gold", 0xffe2a8] };
@@ -85,18 +87,19 @@ function explodeAt(id, t) {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  seed: "", look: "1", sidePattern: "auto", topPattern: "auto", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", flower: "150", plant: "standard",
+  seed: "", look: "1", sidePattern: "cellular", topPattern: "cellular", scale: "", depth: "1", blooms: "4", pot: "black", paper: "white", flower: "150", plant: "standard",
   power: true, speed: 0.5,
   zones: { f: { effect: "breathe", colour: "#ff6bd5", bright: 0.8 }, r: { effect: "breathe", colour: "#7b5cfa", bright: 0.7 } },
   explode: 0,
 };
 const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: null, flower: "flower", plant: "plant" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
-const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
+const PATTERN_CODES = { any: "y", auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" },
   tips: { gone: "p" }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } } });
-const okPattern = (p) => Object.hasOwn(PATTERN_NAMES, p);
+const okPattern = (p) => Object.hasOwn(OPTIONS, p) || p === "none" || BY_SEED.includes(p);
 function readHash() {
+  if (location.hash.length > 1) state.sidePattern = state.topPattern = "auto";       // a link that names no pattern leaves it to the seed, as always
   hash.read();
   if (!okPattern(state.sidePattern)) state.sidePattern = "auto";
   if (!okPattern(state.topPattern)) state.topPattern = "auto";
@@ -122,11 +125,12 @@ function checkChoices() {
 const writeHash = hash.write;
 const seedValue = () => cleanSeed(state.seed) || "hyphi";
 const growSeed = () => lookSeed(seedValue(), state.look);
-/** the option a face shows: its own pick, or for "Chosen by the seed" one of the seven, picked by the seed */
+/** the option a face shows: its own pick, or one of the seven, picked by the seed */
 function optionFor(face) {
   const p = face === "side" ? state.sidePattern : state.topPattern;
   if (p === "none") return null;
   if (Object.hasOwn(OPTIONS, p)) return p;
+  if (p === "any") return OPTION_IDS[seedDigest(growSeed(), "glowflorahome.pick.v1|")[face === "side" ? 0 : 1] % OPTION_IDS.length];
   return OPTION_IDS[seedDigest(growSeed(), "glowflorahome.top.v1|")[0] % OPTION_IDS.length];
 }
 let sizeFor = null;                // the side option that the size slider was set for
@@ -140,6 +144,7 @@ function syncSize() {
 // one material per part, so a part can fade on its own when another is picked
 const potBase = new THREE.MeshStandardMaterial({ color: POT_FALLBACK.black[1], roughness: 0.78, metalness: 0, side: THREE.DoubleSide });
 const POT = Object.fromEntries(["shell", "lid", "base", "nut"].map((id) => [id, potBase.clone()]));
+POT.lid.vertexColors = true;                 // the shade in the grooves of its top, set in buildCase
 const frameBase = new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.6 });
 const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
@@ -307,7 +312,14 @@ function buildCase() {
   clear(parts.shell.group);
   clear(parts.lid.group);
   parts.shell.group.add(new THREE.Mesh(side, POT.shell), new THREE.Mesh(lathe(inner), POT.shell));
-  parts.lid.group.add(new THREE.Mesh(top, POT.lid), new THREE.Mesh(well, POT.lid), new THREE.Mesh(lathe(lidRest), POT.lid));
+  // The lid faces the light, so its grooves would hardly show: they get less light the deeper they are, as in a real groove.
+  const rest = lathe(lidRest), lit = (x, y) => 1 - 0.55 * Math.min(1, dt / DT) * (1 - sample(maps?.top, x, y));
+  for (const g of [top, well, rest]) {
+    const at = g.attributes.position, c = new Float32Array(at.count * 3).fill(1);
+    if (g === top) for (let i = 0; i < at.count; i++) if (Math.hypot(at.getX(i), at.getY(i)) < R_HF - 0.01) c.fill(lit(at.getX(i), at.getY(i)), 3 * i, 3 * i + 3);
+    g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  }
+  parts.lid.group.add(new THREE.Mesh(top, POT.lid), new THREE.Mesh(well, POT.lid), new THREE.Mesh(rest, POT.lid));
   parts.shell.ready = parts.lid.ready = true;
   markDirty();
 }
@@ -543,11 +555,37 @@ function fillOptions() {
   fillSelect($("pot"), choiceEntries(optionChoices("pot") ?? Object.entries(POT_FALLBACK).map(([id, [label]]) => ({ id, label }))), state.pot);
 }
 
-const regrow = () => { syncSize(); writeHash(); stage.refreshInfo(); growPattern(); };
+const regrow = () => { syncSize(); syncPattern(); writeHash(); stage.refreshInfo(); growPattern(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
-// one pattern for the sides and the top; a link or a saved design can still hold two, and a size and depth of its own
-$("pattern").onchange = () => { state.sidePattern = state.topPattern = $("pattern").value; regrow(); };
+// The pattern of the side and of the top: the same one, or one each. The seed only shapes them, unless its box says that it picks them too.
+const seedPicks = () => BY_SEED.includes(state.sidePattern) && BY_SEED.includes(state.topPattern);
+const picked = (face) => optionFor(face) ?? "none";
+/** What the seed picked becomes the visitor's own pick. */
+function keepPicks() { [state.sidePattern, state.topPattern] = [picked("side"), picked("top")]; }
+function syncPattern() {
+  $("seed-picks").checked = seedPicks();
+  if (picked("side") !== picked("top") && $("face").value === "both") $("face").value = "side";
+  $("pattern").value = picked($("face").value === "top" ? "top" : "side");
+}
+$("seed-picks").onchange = () => {
+  if ($("seed-picks").checked) state.sidePattern = state.topPattern = "any";
+  else keepPicks();
+  regrow();
+};
+$("face").onchange = () => {
+  const face = $("face").value;
+  if (face === "both" && picked("side") !== picked("top")) { keepPicks(); state.topPattern = state.sidePattern; regrow(); return; }
+  syncPattern();
+  stage.refreshInfo();
+};
+$("pattern").onchange = () => {
+  const face = $("face").value, to = $("pattern").value;
+  keepPicks();
+  if (face !== "top") state.sidePattern = to;
+  if (face !== "side") state.topPattern = to;
+  regrow();
+};
 $("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
 for (const id of ["flower", "plant"]) $(id).onchange = () => { state[id] = $(id).value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
@@ -600,7 +638,9 @@ if (!state.seed) state.seed = randomSeed();
 const looks = lookStepper(state, MAX_LOOK, regrow);
 syncSize();
 writeHash();
-fillSelect($("pattern"), PATTERNS, state.sidePattern);
+fillSelect($("face"), FACES, picked("side") === picked("top") ? "both" : "side");
+fillSelect($("pattern"), PATTERNS, picked("side"));
+syncPattern();
 fillSelect($("effect"), EFFECTS, state.zones.f.effect);
 fillSelect($("flower"), Object.entries(PLANTER.flowers).sort(([a], [b]) => b - a), state.flower);
 fillSelect($("plant"), Object.entries(PLANTER.stems).map(([id, { label }]) => [id, label]), state.plant);

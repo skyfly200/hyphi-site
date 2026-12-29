@@ -58,9 +58,11 @@
         <input id="look" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" aria-label="Look">
         <button type="button" id="look-next" aria-label="Next look">+</button>
       </div>
+      <label class="cz-check"><input type="checkbox" id="seed-picks"> Let the seed pick the patterns too</label>
     </fieldset>
     <fieldset class="cz-group" data-view="shell lid base band">
       <legend>Pattern</legend>
+      <select id="face" aria-label="Where the pattern goes"></select>
       <select id="pattern" aria-label="Pattern"></select>
     </fieldset>
     <fieldset class="cz-group">

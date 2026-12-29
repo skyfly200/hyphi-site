@@ -262,7 +262,7 @@ test('the bar: one tab open at a time, a tab only where there is a choice, and t
   assert.deepEqual(open(), ['Color']);
   tabs()[3].click();
   assert.deepEqual(open(), ['Case']);
-  const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chip');
+  const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips')[0].querySelectorAll('.cz-chip');   // the first row: the color
   assert.ok(chips.length > 1);
   chips[1].click();
   assert.equal(p.$('case').value, chips[1].dataset.value);

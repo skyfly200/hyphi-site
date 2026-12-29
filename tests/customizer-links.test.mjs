@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newDisk, openCustomizer, readJson, tick } from './helpers/page.mjs';
+import { seedDigest } from '../customizer/src/seed.js';
 
 const catalog = readJson('products/catalog.json');
 const PAGES = { 'smart-sprout': 'smart-sprout', 'glowflora-home': 'glow-flora-home', 'glowflora-clip': 'glow-flora-clip' };
@@ -179,4 +180,59 @@ test('a sold-out batch cannot be added from any customizer', async () => {
     assert.equal(p.$('add-cart').disabled, true, name);
     assert.match(p.$('cart-reason').textContent, /sold out/);
   }
+});
+
+test('the Planter: the side and the top have their own pattern, and the seed picks only when its box is on', async () => {
+  const disk = newDisk(), picks = (p) => { const { sp, tp } = p.saved('glow-flora-home').current.settings; return [sp, tp]; };
+  let p = await openCustomizer('glowflora-home', { disk });
+  assert.deepEqual([p.$('seed-picks').checked, p.$('face').value, p.$('pattern').value, ...picks(p)], [false, 'both', 'cellular', 'cellular', 'cellular']);
+  p.$('seed-random').click(); await tick(20);
+  assert.deepEqual(picks(p), ['cellular', 'cellular'], 'a new seed keeps the picked pattern');
+  p.set('pattern', 'voronoi');
+  assert.deepEqual(picks(p), ['voronoi', 'voronoi']);
+  p.set('face', 'top');
+  p.set('pattern', 'moire');
+  assert.deepEqual(picks(p), ['voronoi', 'moire']);
+  p.set('face', 'side');
+  assert.equal(p.$('pattern').value, 'voronoi');
+  p.set('pattern', 'none');
+  assert.deepEqual(picks(p), ['none', 'moire']);
+  p = await openCustomizer('glowflora-home', { hash: location.hash });
+  assert.deepEqual([p.$('face').value, p.$('pattern').value], ['side', 'none'], 'a split design opens split');
+  p.set('face', 'both');
+  assert.deepEqual([p.$('pattern').value, p.$('seed-picks').checked], ['none', false]);
+  p.$('seed-picks').checked = true; p.$('seed-picks').onchange();
+  const link = location.hash, shows = () => { const out = ['side', 'top'].map((f) => { p.set('face', f); return p.$('pattern').value; }); return out; };
+  assert.match(link, /\.y\.y\./);
+  const both = shows();
+  p = await openCustomizer('glowflora-home', { hash: link });
+  assert.deepEqual([shows(), p.$('seed-picks').checked], [both, true], 'the same seed picks the same two');
+  p.$('seed-picks').checked = false; p.$('seed-picks').onchange();
+  assert.deepEqual(shows(), both, 'switching it off keeps what shows');
+  assert.equal(p.$('seed-picks').checked, false);
+  assert.deepEqual(p.errors, []);
+});
+
+test('the Planter: a link from before the two choices still shows one pattern, picked by the seed', async () => {
+  for (const seed of ['moss', 'creek stones', '0x0123456789abcdef']) {
+    const p = await openCustomizer('glowflora-home', { hash: `#d=1.${encodeURIComponent(seed)}.a.a.45.10.4.black.white.1.p.150.s` });
+    const want = ['voronoi', 'hyphae', 'contours', 'pebbles', 'truchet', 'cellular', 'moire'][seedDigest(seed, 'glowflorahome.top.v1|')[0] % 7];
+    assert.deepEqual([p.$('seed-picks').checked, p.$('face').value, p.$('pattern').value], [true, 'both', want]);
+    assert.match(location.hash, /\.a\.a\./, 'the link stays as it is');
+  }
+});
+
+test('the Stem: each edge texture has its model, only the smooth one is sold, and an old link opens the smooth one', async () => {
+  const edges = catalog.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'edge').choices;
+  assert.deepEqual(edges.filter(c => !c.soon).map(c => c.id), ['smooth']);
+  const p = await openCustomizer('glowflora-clip', { hash: '#d=1.red.glossy.d.lily.w.80.p' });
+  assert.equal(p.$('edge').value, 'smooth');
+  for (const c of edges) {
+    p.set('edge', c.id);
+    await tick(60);
+    assert.ok(p.stage.parts.back.group.children[0].children.length === 1, c.label);
+    assert.equal(p.$('add-cart').disabled, !!c.soon, c.label);
+    assert.equal(p.$('cart-reason').textContent, c.why ?? '');
+  }
+  assert.deepEqual(p.errors, []);
 });

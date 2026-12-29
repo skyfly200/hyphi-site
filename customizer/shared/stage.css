@@ -120,6 +120,8 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }
 .cz-seed button { min-width: 44px; padding: 0 .7rem; }
 .cz-seed input[type="number"] { width: 3.4rem; padding: 0 .3rem; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.cz-check { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; font-size: .95rem; cursor: pointer; }
+.cz-check input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--mint); }
 .cz-seed input::-webkit-inner-spin-button, .cz-seed input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .cz-buy { display: flex; align-items: center; gap: .6rem; padding-top: .6rem; border-top: 1px solid var(--hair); }
 .cz-price { font-size: 1.15rem; font-weight: 500; }

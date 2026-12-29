@@ -88,3 +88,14 @@ The page is much simpler now. The notes above on panels, view buttons and How it
 
 - The plant with four flowers has the branch layout of the pattern reel, which Skyler approved ("the spacing on the last planter looks great"). It replaces the four-flower numbers above. The numbers are in `shared/sizes.js`.
 - The plant with four opens from the same side as in the reel, so each flower shows. The plants with three and five flowers are not changed.
+
+## Side and top patterns apart (2026-12-29)
+
+Skyler: the settings decide which pattern is on the top and which is on the side. The seed decides only how these patterns look. One checkbox lets the seed pick everything.
+
+- The Pattern tab has two rows. The first row sets where the pattern goes: "Side and top", "Side" or "Top". The second row sets the pattern. A pick for "Side" or "Top" splits the two. "Side and top" makes them the same again.
+- The Seed tab has the checkbox "Let the seed pick the patterns too". When it is on, the seed picks one of the seven patterns for each face, apart. When you clear it, the patterns that show stay.
+- A new visitor starts with Cellular automata on both faces and the checkbox clear.
+- In the link, `sp` and `tp` have the new value `any` (code `y`). The old value `auto` (code `a`) has the same result as before: one pattern for both faces, picked by the seed. A link with settings but without a pattern also opens as `auto`.
+- The grooves of the lid now get less light the deeper they are. Before, the lid faced the light and its pattern was hard to see. The model did not change.
+- Two ideas for richer patterns are drawn, not built: rippled panels and petals. The code of the drawings is `hyphi/patterns/planter-ideas-2026-12-29` in the project files.

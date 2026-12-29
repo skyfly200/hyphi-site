@@ -613,7 +613,7 @@ syncSize();
 writeHash();
 fillSelect($("pattern"), PATTERNS, state.sidePattern);
 fillSelect($("effect"), EFFECTS, state.zones.f.effect);
-fillSelect($("tips"), [["pointed", "Pointed"], ["rounded", "Rounded with hole"]], state.tips);
+fillSelect($("tips"), [["pointed", "Pointed"], ["rounded", "Flat tips"]], state.tips);
 fillOptions();
 petalMat.color.setHex(PAPERS[state.paper][1]);
 applyPot();

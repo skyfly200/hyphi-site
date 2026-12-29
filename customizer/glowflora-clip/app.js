@@ -46,7 +46,7 @@ const LIGHTS = [
   { id: "rgb", label: "5 mm color-cycling LED", color: 0xff3030, animated: true },
   { id: "stamens", label: "Fairy light stamens", color: 0xffc98a },
 ];
-const TIPS_FALLBACK = [{ id: "pointed", label: "Pointed" }, { id: "rounded", label: "Rounded with hole", soon: true, preview: true }];
+const TIPS_FALLBACK = [{ id: "pointed", label: "Pointed" }, { id: "rounded", label: "Flat tips", soon: true, preview: true }];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
 const CASE_FALLBACK = [
@@ -261,7 +261,7 @@ const stage = createStage({
   hotspots: {
     clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
     // the flower and the case work the switch too: the switch itself is only 10 mm wide
-    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; applySwitch(); applyGlow(); stage.refreshInfo(); } },
+    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); stage.refreshInfo(); } },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
     stem: { also: ["calyx"], hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
@@ -779,10 +779,11 @@ function buildLight() {
 // behind it is lit. lamp: how far up the light sits. Size (mm) and strength of the glare: side, from the side in the flower, where it must
 // not reach past the petals; bare, from the side with the flower taken off; down, when you look straight down into the light.
 // tip and heart: how far up the glare sits, seen from above and from the side. reach: how far the light carries in the petals (mm).
+// strength: how much more light than the others it puts on the petals. The color LED colors the whole flower, as in Skyler's video of it.
 const LAMP = {
   double: { lamp: 11, tip: 21.5, heart: 14, side: [9, 0.12], bare: [30, 0.16], down: [30, 0.45], reach: 11 },
   single: { lamp: 11, tip: 28, heart: 16, side: [8, 0.12], bare: [32, 0.16], down: [26, 0.45], reach: 11 },
-  rgb: { lamp: 19, tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], reach: 11 },
+  rgb: { lamp: 19, tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], reach: 16, strength: 2.4 },
   stamens: { lamp: 15, side: [5.5, 0.35], bare: [9, 0.4], down: [9, 0.4], reach: 11 },
 };
 const lamp = new THREE.SpotLight(0xffb35c, 0, 90, 1.4, 1, 1);
@@ -990,16 +991,23 @@ const baseLights = [];
 scene.traverse((o) => { if (o.isLight && !o.isPointLight) baseLights.push([o, o.intensity]); });
 const BLACK = new THREE.Color(0);
 const hsl = new THREE.Color();
-// The colour of the light right now. The color-cycling LED changes it every frame.
+// The color-cycling LED, as in Skyler's video of it (Dec 28): it starts on red, holds each color, then fades straight into the next one with no dark
+// gap. One round takes about 41 seconds. It has three chips, red, green and blue; the numbers are how bright each one is.
+const CYCLE = { hold: 3, fade: 2.83, colors: [[1, 0.02, 0.02], [0, 1, 0.08], [0.02, 0.02, 1], [1, 0.72, 0], [0, 0.5, 1], [0.42, 0, 1], [0.78, 0.9, 1]].map((c) => new THREE.Color().setRGB(...c)) };
+let cycleFrom = performance.now();                         // it starts again each time it is switched on, like the real one
+function cycleNow(t) {
+  const { hold, fade, colors } = CYCLE, at = (Math.max(0, t - cycleFrom) / 1000 / (hold + fade)) % colors.length, i = Math.floor(at);
+  return hsl.lerpColors(colors[i], colors[(i + 1) % colors.length], ease(clamp01(((at - i) * (hold + fade) - hold) / fade)));
+}
+/** the color of the light right now; the color-cycling LED changes it every frame. Reduced motion: it stays red */
 function lightNow(t) {
   const L = lightOf();
-  const base = new THREE.Color(L.color);
-  if (L.id !== "rgb" || reduceMotion.matches || !state.power) return base;
-  return hsl.setHSL(((t / 1000) / 15) % 1, 1, 0.5).clone();      // slow cycle: about 15 s round the colour wheel
+  if (L.id !== "rgb" || !state.power) return new THREE.Color(L.color);
+  return reduceMotion.matches ? CYCLE.colors[0] : cycleNow(t);
 }
 const glare = new THREE.Color(0);                          // the colour of the glare, black while the light is off
 function paintGlow(t = performance.now()) {
-  const on = state.power;
+  const on = state.power, { strength = 1 } = LAMP[lightOf().id];
   const color = lightNow(t);
   const lit = (c, m, k) => c.copy(on ? m : BLACK).multiplyScalar(on ? k : 0);
   // The LED itself is a small, very bright point. What is around it stays low enough to keep its colour and its shape.
@@ -1009,9 +1017,9 @@ function paintGlow(t = performance.now()) {
   lit(dropMat.emissive, color, 0.7);
   lit(dieMat.emissive, color, 9);
   lit(epoxyMat.emissive, color, 0.8);
-  lit(petalMat.userData.through.uLedColor.value, color, 1.5);
+  lit(petalMat.userData.through.uLedColor.value, color, 1.5 * strength);
   lit(glare, color, 1);
-  lamp.intensity = on ? 36 : 0;
+  lamp.intensity = on ? 36 * strength : 0;
   lamp.color.copy(color);
   markDirty();
 }
@@ -1048,7 +1056,7 @@ function applyCase() {
   inlayMat.color.set(c.accent ?? c.swatch);
   markDirty();
 }
-$("light").onchange = () => { state.light = $("light").value; buildLight(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };
+$("light").onchange = () => { state.light = $("light").value; cycleFrom = performance.now(); buildLight(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };
 setupShare($("share"), hash);
 
 // ---------------------------------------------------------------- details, on the model itself

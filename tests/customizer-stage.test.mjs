@@ -197,7 +197,7 @@ test('the bar: one tab open at a time, a tab only where there is a choice, and t
   assert.deepEqual(open(), ['Color']);
   // one flower on sale: its row is out of sight, beside the petals
   tabs()[2].click();
-  assert.deepEqual(p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips').filter(r => !r.hidden).map(r => r.querySelectorAll('.cz-chip').map(c => c.textContent)), [['Pointed', 'Rounded with hole (soon)']]);
+  assert.deepEqual(p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips').filter(r => !r.hidden).map(r => r.querySelectorAll('.cz-chip').map(c => c.textContent)), [['Pointed', 'Flat tips (soon)']]);
   tabs()[4].click();
   assert.deepEqual(open(), ['Case']);
   const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chip');

@@ -80,8 +80,10 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   // the free space inside the flower, from its own shape: how far it is from the middle to the first petal, at each height and direction
   const flower = p.stage.parts.flower.group.children[0], ray = new T.Raycaster(), out = new T.Vector3(), rooms = {}, TURN = 48;
   const foot = light(p).group.getWorldPosition(new T.Vector3());
+  const shapesSeen = [];
   for (const tips of ['pointed', 'rounded']) {
     p.set('tips', tips); await until(() => p.$('busy').hidden, 'the flower'); await tick(20);
+    shapesSeen.push(flower.children[0].geometry);
     p.stage.scene.updateMatrixWorld(true);
     assert.ok(foot.distanceTo(light(p).group.getWorldPosition(new T.Vector3())) < 1e-6);
     rooms[tips] = Array.from({ length: 34 }, (_, z) => Array.from({ length: TURN }, (_, k) => {
@@ -89,7 +91,7 @@ test('every light stays clear of the inner petals, and the leads reach its conta
       return ray.intersectObject(flower, true)[0]?.distance ?? 99;
     }));
   }
-  assert.notDeepEqual(rooms.pointed, rooms.rounded, 'two shapes');
+  assert.equal(new Set(shapesSeen).size, 2, 'two shapes');      // the room for the light is the same in both: only their corners differ
   const free = (room, { x, y, z }) => { const k = Math.atan2(y, x) / (2 * Math.PI) * TURN + TURN; return Math.min(...[Math.floor(z), Math.ceil(z)].flatMap(h => [Math.floor(k), Math.ceil(k)].map(n => room[h + 2]?.[n % TURN] ?? 99))); };
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
@@ -118,6 +120,27 @@ test('every light stays clear of the inner petals, and the leads reach its conta
   await until(() => p.stage.parts.led.group.position.distanceTo(p.stage.parts.led.home) > 6, 'the light off', 15000);
   p.stage.scene.onBeforeRender(null, p.stage.scene, p.stage.camera);
   assert.equal(light(p).joints.visible, false);
+});
+
+test('the color LED goes through the seven colors of the real one, in its order and at its speed', async () => {
+  const p = await openCustomizer('glowflora-clip'), now = performance.now, { reduceMotion } = await import('../customizer/shared/stage.js');
+  await ready(p); await until(() => p.$('busy').hidden, 'the lily');
+  const { uLedColor } = p.stage.parts.flower.group.children[0].children[0].material.userData.through;
+  /** which of the three chips are bright */
+  const chips = () => { const c = uLedColor.value.toArray(), top = Math.max(...c); return c.map((v, i) => (v > top * 0.35 ? 'RGB'[i] : '')).join(''); };
+  let from; const at = async (s) => { performance.now = () => from + s * 1000; await tick(25); return chips(); };
+  try {
+    p.set('light', 'double'); from = now.call(performance) + 5000; await at(0);
+    p.set('light', 'rgb');
+    const seen = []; for (let i = 0; i < 8; i++) seen.push(await at(i * 5.83 + 1.5));
+    assert.deepEqual(seen, ['R', 'G', 'B', 'RG', 'GB', 'RB', 'RGB', 'R']);
+    // it holds a color, then fades into the next one, and it is never dark between two colors
+    await at(0.2); const red = uLedColor.value.toArray().join(); await at(2.8); assert.equal(uLedColor.value.toArray().join(), red);
+    for (let s = 3; s < 41; s += 0.7) { await at(s); assert.ok(Math.max(...uLedColor.value.toArray()) > 0.5, `dark at ${s}`); }
+    reduceMotion.matches = true; reduceMotion.dispatchEvent?.({ type: 'change' });
+    p.set('light', 'double'); p.set('light', 'rgb'); assert.equal(await at(9), 'R', 'reduced motion: it stays red');
+  } finally { performance.now = now; reduceMotion.matches = false; }
+  assert.deepEqual(p.errors, []);
 });
 
 test('Details: five tags on the model, one line in the bar, and back to the same view', async () => {

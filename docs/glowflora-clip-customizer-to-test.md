@@ -327,7 +327,7 @@ To test on a phone:
 
 1. Select Glossy. Turn the flower slowly. Look for lines across the bend of a petal.
 2. Select each design on a dark color. Compare it with the plate.
-3. Do the same on the Planter, with Pointed and with Rounded petals.
+3. Do the same on the Planter, with Pointed and with Flat tips.
 4. Make sure that the model stays smooth.
 
 ## The light and the view of the sample pictures (Dec 28, late night)
@@ -356,3 +356,8 @@ Skyler: the shell is too round and then goes straight into a tube; it must taper
 - **Glow:** the soft light round a lamp made the grey studio behind it darker. That is repaired on all three customizers.
 
 The size of the drop is read from a photo of the string (1.3 to 2 mm wide, 4 to 6 mm long) and drawn a little larger. The size of the LED is an estimate. The filaments and the 5 mm LED did not change.
+
+## The color LED follows the real one (Dec 28, late night)
+
+Skyler sent a video of the 5 mm color LED in a white flower. The page has the same order now: red, green, blue, yellow, sky blue, purple, white, and red again. It holds each color for 3 s and fades to the next one in 2.8 s, with no dark gap. One round takes about 41 s. It starts on red each time that you switch it on. The color also reaches more of the petals, as in the video. The colors are by eye, because a camera changes them. If the phone is set to reduce motion, the LED stays red.
+

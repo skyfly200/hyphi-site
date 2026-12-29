@@ -416,3 +416,5 @@ Skyler: the cutout for the USB plug does not look right; the PCB shows for a mom
 To test on a phone: open the Sprout. Look at the USB end. Reload the page and look for parts that show too early. Press Look inside and go through the five tags.
 
 The strap of the USB cover (Skyler, Dec 28: "tucked in so that it is the tether"): it now goes down along the wall and into the anchor hole under the opening. The folded strap is drawn, in the web copy only. In the files, the strap is a flat tab of 2.4 x 0.8 mm, 3.9 mm long, with an eye of 2.8 mm. The anchor hole is 1.3 mm wide and 3 mm deep, so that tab does not go in. The real parts need a thinner, longer strap with a barb, or a wider hole.
+
+The stem is version 8 now (Dec 29): the cup at the ornament and the base at the case are 5.2 mm wide and level with the stem. Do not mix its parts with version 7.

@@ -1,4 +1,4 @@
-// Makes the Sprout's stem for the customizer, from the model of the stem with the short ends (v7, Dec 29: 33 mm of stem shows, for the 32 mm ornament):
+// Makes the Sprout's stem for the customizer, from the model of the stem with the short ends (v8, Dec 29: 33 mm of stem shows, for the 32 mm ornament, and the cup and base are level with the stem):
 //   node scripts/make-sprout-stem.mjs sprout_stem_short_ends.glb
 //   customizer/smart-sprout/models/stem.glb    what you see: the base at the case, the sleeve with the leaves, the holder at the ornament
 //   customizer/smart-sprout/models/inside.glb  what is in it, for "Look inside": the folded LED board and the two aluminum wires

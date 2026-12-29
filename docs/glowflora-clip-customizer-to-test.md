@@ -254,3 +254,13 @@ Asked for by Skyler: the finished paper lily goes in the customizer, in place of
 The model is ideal paper with no thickness. Before you print a calyx for it, measure a real printed and folded lily.
 
 To test by hand on a phone: look into the flower with each light, bend the stem, take it apart, and look at the Planter with 3, 4 and 5 blooms.
+
+## See inside the flower (Dec 28, evening)
+
+Asked for by Skyler: look at the light without the flower.
+
+- One button beside Take apart. The first tap makes the flower see-through. The second tap hides the flower. The third tap shows it again. On a phone, the button is a flower icon.
+- It changes only the view. It does not change the design, the price or the order.
+- Take apart and Details bring the flower back, because they show every part.
+
+To test by hand on a phone: use the button with each of the four lights, and turn the Stem while the flower is see-through.

@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { lilyGeometry, lilyRadius } from "../shared/lily.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage } from "../shared/stage.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, setupShare, createStage, svg } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -706,6 +706,7 @@ function buildLight() {
     die.position.set(0, 0, 18.6);
     lightBody.add(die);
   }
+  lightBody.traverse((o) => { o.renderOrder = 1; });          // after the see-through petals, so the light stays clear behind them
   lamp.position.z = LAMP[L.id].lamp;
   petalMat.userData.through.uReach.value = LAMP[L.id].reach;
   joinLight();
@@ -730,11 +731,40 @@ lamp.shadow.camera.near = 1;
 lamp.shadow.bias = -0.003;
 lamp.shadow.normalBias = 0.15;
 lamp.shadow.radius = 3;
-lamp.shadow.intensity = 0.75;                                // thin petals let some of it by
+const PETAL_SHADE = 0.75;                                    // thin petals let some of it by
+lamp.shadow.intensity = PETAL_SHADE;
 ledGroup.add(lamp, lamp.target);
 flowerGroup.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
 const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
 ledGroup.add(glowSprite);
+// See inside: one button fades the flower to see-through, then hides it, then brings it back. It changes only the view, not the design.
+const SEE = [{ gone: 0, next: ["flowerThrough", "See-through"] }, { gone: 0.78, next: ["flowerOff", "Hide flower"] }, { gone: 1, next: ["flower", "Show flower"] }];
+const SEE_TIME = 450;                                        // ms for one change
+let gone = 0, seeing = 0, seeRun = 0;                        // gone: how far the flower has faded, 0 to 1
+function fadeFlower(v) {
+  gone = v;
+  if (petalMat.transparent !== v > 0) { petalMat.transparent = v > 0; petalMat.depthWrite = !v; petalMat.needsUpdate = true; }
+  petalMat.opacity = 1 - v;
+  flowerGroup.visible = v < 1;
+  lamp.shadow.intensity = PETAL_SHADE * (1 - v);
+  markDirty();
+}
+function see(k) {
+  const from = gone, to = SEE[k].gone, t0 = performance.now(), run = ++seeRun, [icon, word] = $("see-inside").children;
+  seeing = k;
+  icon.innerHTML = svg(SEE[k].next[0]);
+  $("see-inside").title = word.textContent = SEE[k].next[1];
+  const step = () => {
+    if (run !== seeRun) return;
+    const u = reduceMotion.matches ? 1 : clamp01((performance.now() - t0) / SEE_TIME);
+    fadeFlower(u < 1 ? from + (to - from) * ease(u) : to);
+    if (u < 1) requestAnimationFrame(step);
+  };
+  step();
+}
+$("see-inside").onclick = () => see((seeing + 1) % SEE.length);
+// Take apart and Details show every part, so the flower comes back for them
+for (const id of ["take-apart", "details"]) $(id).addEventListener("click", () => { if (seeing) see(0); });
 /** just before each picture: the light's place for the petals, and the glare, which depends on where you look from */
 const ledAt = new THREE.Vector3(), ledAxis = new THREE.Vector3(), toEye = new THREE.Vector3(), flowerAt = new THREE.Vector3();
 function aimGlow(camera) {
@@ -745,7 +775,7 @@ function aimGlow(camera) {
   ledAt.setFromMatrixPosition(ledGroup.matrixWorld);
   toEye.setFromMatrixPosition(camera.matrixWorld).sub(ledAt).normalize();
   const into = Math.max(0, toEye.dot(ledAxis)) ** 8;       // 1 straight down into the light, under a third from 30 degrees off
-  const off = clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - LIGHT_UP / 25);      // the flower is taken off
+  const off = Math.max(gone, clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - LIGHT_UP / 25));      // the flower is taken off, or faded out
   const mix = (k) => { const a = side[k] + (bare[k] - side[k]) * off; return a + (down[k] - a) * into; };
   const size = mix(0), power = mix(1), halos = lightBody.children.filter((o) => o.isSprite);
   // glare is in the eye and not on the petals: looking in, it lies over them; from the side, it stays inside and they cover it

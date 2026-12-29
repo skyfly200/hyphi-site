@@ -233,3 +233,27 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
     }
   }
 });
+
+test('one button makes the flower see-through, then hides it, then brings it back', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, b = p.$('see-inside');
+  const group = p.stage.parts.flower.group.children[0], [lily] = group.children, word = () => b.children[1].textContent;
+  let lampLight; p.stage.parts.led.group.traverse(o => { if (o.isSpotLight) lampLight = o; });
+  const shade = lampLight.shadow.intensity;
+  const solid = () => { assert.equal(group.visible, true); assert.equal(lily.material.opacity, 1); assert.equal(lily.material.transparent, false); assert.equal(lily.material.depthWrite, true); assert.equal(lampLight.shadow.intensity, shade); assert.equal(word(), 'See-through'); };
+  solid();
+  b.click(); await tick(700);
+  assert.equal(word(), 'Hide flower'); assert.equal(group.visible, true);
+  assert.ok(lily.material.transparent && lily.material.opacity > 0.1 && lily.material.opacity < 0.3, 'a hint of the flower stays');
+  // a new color keeps the view
+  p.set('color', [...p.$('color').options].filter(o => !o.disabled)[1].value); await tick(20);
+  assert.ok(lily.material.opacity < 0.3);
+  b.click(); await tick(700);
+  assert.equal(word(), 'Show flower'); assert.equal(group.visible, false);
+  assert.equal(light(p).group.visible, true, 'the light stays');
+  b.click(); await tick(700); solid();
+  // two quick presses end hidden, and Take apart and Details show every part
+  for (const id of ['take-apart', 'details']) {
+    b.click(); b.click(); await tick(700); assert.equal(group.visible, false, id);
+    p.$(id).click(); await tick(700); solid();
+  }
+});

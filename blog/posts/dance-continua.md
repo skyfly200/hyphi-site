@@ -8,7 +8,7 @@ alt: A black pot with glowing red origami lilies on a table, with a band of red 
 credit: Photos by Lisa Doane (@lisa_doane_photography) for the Dance Continua Festival (@dancecontinua), cropped.
 ---
 
-On June 12, 2026 I set up a table of glowing flowers at the Dance Continua Festival, at The Spark in Boulder.
+On June 12, 2026 I set up a table of glowing flowers at the Dance Continua Festival, at The Spark in Boulder. It was the first time I got my prototype designs in front of people at an event. I'd already been out in public with some of this stuff, just not at an event.
 
 It started with a chat at Ozo Coffee. I got talking with one of the organizers, then followed up with a few photos of the light-up origami flowers I'd been working on. They had galleries for people to walk through before the performance, and they gave me a spot.
 
@@ -23,13 +23,11 @@ The main piece wasn't done yet. About a week before the festival I was racing to
 - **Hyphi Sprout:** an early one, with a small glowing shape on top.
 - **The parts:** a bare circuit board, and two of the flat red sheets that fold up into lilies.
 
-![A black tablecloth with a green circuit board, two flat red sheets, small lit flowers in red and white, a glowing triangle on a stem, and a card with the Hyphi spiral](dance-continua-parts.jpg)
+![A black tablecloth with a round green circuit board, two flat red sheets marked with fold lines, lit flowers in red and white on bendable stems, a glowing triangle on a purple base, and a Hyphi card](dance-continua-parts.jpg)
 
 ## The night
 
 The galleries were open for about an hour before the show, and people stopped by and picked up the lights. My table shared a room with a glockenspiel that plays itself.
-
-[ask: What is one thing somebody said or asked at your table that you still remember?]
 
 After the performance there was an afterparty in the theatre, with live music.
 
@@ -38,6 +36,10 @@ After the performance there was an afterparty in the theatre, with live music.
 ## Since then
 
 A lot has changed since that table. I've redesigned the Planter's base, printed a new case for the Stem, given the lights [new names](/names/), and worked out how to fold the lily in 3D. I'll write about those here next.
+
+I've also brought Hyphi to House of Fire and been part of their event.
+
+[ask: Which House of Fire night was it, and what did you bring?]
 
 Thank you to everyone at Dance Continua for having me. It was a pleasure being part of it and sharing my latest prototypes.
 

@@ -24,6 +24,8 @@ const ICONS = {
   apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
   together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  cut: '<path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" fill-opacity=".35"/><path d="M12 4a8 8 0 0 1 0 16" stroke-dasharray="2.4 2.6"/><path d="M12 2v20"/>',
+  whole: '<circle cx="12" cy="12" r="8"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   next: '<path d="M9 6l6 6-6 6"/>',
@@ -226,6 +228,7 @@ export function createStage(o) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
+  renderer.localClippingEnabled = true;                 // only a material with clippingPlanes is cut
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   if (o.shadows) renderer.shadowMap.enabled = true;       // only a light with castShadow makes them
@@ -494,9 +497,9 @@ export function createStage(o) {
     tween = { t0: reduceMotion.matches ? -1e9 : performance.now(), fromPos: camera.position.clone(), fromTarget: controls.target.clone(), toPos: v.position, toTarget: v.target };
     dirty = true;
   }
-  /** the box round these parts on the screen, in CSS pixels; null shows the whole product */
+  /** the box round these parts, or the points a function gives, on the screen, in CSS pixels; null: the whole product */
   function screenBox(ids) {
-    const points = pointsOf(ids);
+    const points = typeof ids === "function" ? ids() : pointsOf(ids);
     if (!points.length) return null;
     camera.updateMatrixWorld();
     const b = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity };

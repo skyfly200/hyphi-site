@@ -87,6 +87,38 @@ test('the Sprout has its 30 mm stem, and an ornament of 32 mm that stands with o
   assert.deepEqual(p.errors, []);
 });
 
+test('Look inside cuts the Sprout open and shows the folded LED board, its tail and the wires, in the same bar', async () => {
+  const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() }), b = p.$('look-inside'), { ornament, stem } = p.stage.parts;
+  await grown(p); await until(() => stem.ready, 'the stem', 20000); await tick(600);
+  const cut = () => [...ornament.materials, ...stem.materials].filter(m => m.clippingPlanes).length, all = () => ornament.materials.size + stem.materials.size;
+  const at = () => [...p.stage.camera.position.toArray(), ...p.stage.controls.target.toArray()].map(v => v.toFixed(1)).join(), was = at(), link = location.hash;
+  assert.deepEqual([b.hidden, b.children[1].textContent, p.$('details-bar').hidden, cut()], [false, 'Look inside', true, 0]);
+  b.click(); await until(() => !p.$('details-bar').hidden && p.$('busy').hidden, 'the inside', 20000); await tick(900);
+  assert.deepEqual([b.children[1].textContent, b.getAttribute('aria-expanded'), cut()], ['Close', 'true', all()]);
+  // the board, its small parts, 12 LEDs and two wires; each LED has the color of its window
+  const inside = stem.group.children.find(g => g.children.some(m => m.geometry?.type === 'TubeGeometry')), leds = inside.children.filter(m => m.geometry.attributes.position.count === 36);
+  assert.equal(inside.visible, true); assert.equal(leds.length, 12); assert.equal(inside.children.filter(m => m.geometry.type === 'TubeGeometry').length, 2);
+  const tones = new Set([...ornament.materials].filter(m => m.userData.face != null).map(m => m.emissive.getHexString()));
+  for (const l of leds) assert.ok(tones.has(l.material.emissive.clone().multiplyScalar(1 / 1.6).getHexString()));
+  // the board and its LEDs lie inside the ornament, and every window has one LED behind it
+  p.stage.scene.updateMatrixWorld(true);
+  const T = p.stage.THREE, middle = ornament.group.children[0].getWorldPosition(new T.Vector3()), out = leds.map(l => l.geometry.boundingBox.getCenter(new T.Vector3()).applyMatrix4(l.matrixWorld).sub(middle));
+  assert.ok(out.every(v => v.length() > 9 && v.length() < 12.7));
+  const windows = ornament.group.children[0].children.filter(m => m.isMesh && m.material.userData.face != null).map(m => m.geometry.boundingBox.getCenter(new T.Vector3()).applyMatrix4(m.matrixWorld).sub(middle));
+  assert.equal(new Set(out.map(v => windows.findIndex(w => w.angleTo(v) < 0.2))).size, 12);
+  const said = [p.$('detail-text').textContent];
+  for (let i = 0; i < 3; i++) { p.$('detail-next').click(); said.push(p.$('detail-text').textContent); }
+  assert.deepEqual(said.map((s, i) => s.startsWith(['Flex PCB ', 'LEDs ', 'Flex tail ', 'Wires '][i])), [true, true, true, true], said.join(' | '));
+  b.click(); await tick(1200);
+  assert.deepEqual([cut(), inside.visible, p.$('details-bar').hidden, b.children[1].textContent, at(), location.hash], [0, false, true, 'Look inside', was, link]);
+  // Take apart shows the whole parts, and another shape has no such board
+  b.click(); await tick(900); assert.ok(cut() > 0);
+  p.$('take-apart').click(); await tick(900); assert.equal(cut(), 0); assert.equal(p.$('details-bar').hidden, true);
+  ornament.ready = false; p.set('solid', 'cube'); await until(() => ornament.ready && p.$('busy').hidden, 'the cube', 60000);
+  assert.equal(b.hidden, true);
+  assert.deepEqual(p.errors, []);
+});
+
 const PRODUCTS = ['glowflora-clip', 'glowflora-home', 'smart-sprout'];
 /** The parts that are away from their place, in no order. */
 const away = (p) => Object.entries(p.stage.parts).filter(([, x]) => x.group.position.distanceTo(x.home) > 0.01).map(([id]) => id);

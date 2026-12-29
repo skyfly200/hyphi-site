@@ -43,6 +43,7 @@
     </div>
     <div class="cz-acts">
       <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
+      <button type="button" class="cz-act" id="look-inside" title="Look inside" aria-expanded="false" aria-controls="details-bar" hidden><span data-icon="cut"></span><span>Look inside</span></button>
       <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
@@ -77,6 +78,11 @@
       <legend>Glow</legend>
       <select id="effect" aria-label="Glow"></select>
     </fieldset>
+    <div class="cz-details" id="details-bar" role="group" aria-label="Inside the Sprout" hidden>
+      <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>
+      <p id="detail-text" role="status"></p>
+      <button type="button" id="detail-next" aria-label="Next"><span data-icon="next"></span></button>
+    </div>
     <div class="cz-buy">
       <span class="cz-price" id="price"></span>
       <a href="/products/smart-sprout/" id="back-link">Details</a>

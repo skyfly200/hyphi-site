@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
 import { SPROUT } from "../shared/sizes.js";
+import { createInside, cuttable } from "./inside.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
 const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
@@ -62,7 +63,8 @@ const writeHash = hash.write;
 
 // ---------------------------------------------------------------- stage
 const caseMat = new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 });
-const frameMat = new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 });
+const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
+const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
 const stage = createStage({
   // click the bloom on the model to switch the lights on and off
   hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
@@ -104,7 +106,7 @@ async function loadStaticParts() {
     parts[part].materials.add(o.material);
   });
   tint(board, "board");
-  tint(stem, "stem", (m) => { if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.color.setHex(STEM_COLOURS[state.stemColour][1]); m.roughness = 0.5; } });
+  tint(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.color.setHex(STEM_COLOURS[state.stemColour][1]); m.roughness = 0.5; } });
   tint(base, "base", (m) => { m.color.setHex(0x2c2c34); m.roughness = 0.7; });
   tint(usb, "usb", (m) => { m.color.setHex(0x1d1d22); m.roughness = 0.8; });
   for (const id of ["board", "stem", "base", "usb"]) parts[id].ready = true;
@@ -144,6 +146,7 @@ const growCase = latestOnly(async (fresh) => {
 // ---------------------------------------------------------------- ornament (worker)
 let ornFaces = null;
 const ledSprites = [];
+let cutOpen = 0;                                             // 1 while you look inside
 const ornLight = new THREE.PointLight(0xffffff, 0, 90, 1.6);
 const caseLight = new THREE.PointLight(0xffffff, 0, 60, 1.6);
 caseLight.position.set(0, 0, 3);
@@ -175,7 +178,7 @@ function buildOrnament() {
     const M = new THREE.Matrix4().set(...f.fold.flat());
     holder.add(new THREE.Mesh(geometryOf(f.panel, M), frameMat));
     if (f.rib) holder.add(new THREE.Mesh(geometryOf(f.rib, M), frameMat));
-    const glass = new THREE.MeshStandardMaterial({ color: 0xe9ecef, emissive: 0x000000, roughness: 0.35, transparent: true, opacity: 0.9 });
+    const glass = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9ecef, emissive: 0x000000, roughness: 0.35, transparent: true, opacity: 0.9 }));
     glass.userData.face = i;
     parts.ornament.materials.add(glass);
     holder.add(new THREE.Mesh(geometryOf(f.glass, M), glass));
@@ -197,6 +200,16 @@ function buildOrnament() {
   const wide = state.solid === "tetra" ? far * Math.sqrt(8 / 3) : far * 2, k = SPROUT.ornament[state.solid] / wide;
   holder.scale.setScalar(k);
   holder.position.set(0, 0, far * k);
+  // the three lower windows of the one with 12 sides stand over the three petals of the cup
+  if (state.solid === "dodeca") {
+    const low = windows(holder).sort((a, b) => a.center.z - b.center.z)[0].center;
+    holder.rotation.z = -Math.PI / 6 - Math.atan2(low.y, low.x);
+    // which way each window looks, one of each opposite pair; the walls start 17.9 from the middle, before the scale
+    const ways = [];
+    for (const f of ornFaces) { const w = new THREE.Vector3().setFromMatrixColumn(new THREE.Matrix4().set(...f.fold.flat()), 2).normalize(); if (!ways.some((x) => Math.abs(x.dot(w)) > 0.99)) ways.push(w); }
+    ways.slice(0, 6).forEach((w, i) => frameWalls.uWalls.value[i].copy(w));
+    frameWalls.uDeep.value = 17.9;
+  }
   g.add(holder);
   g.position.copy(parts.ornament.home);
   holder.add(ornLight);
@@ -205,9 +218,23 @@ function buildOrnament() {
   parts.ornament.ready = true;
   applyExplode();
   updateLights(performance.now());
+  inside.sync();
   refit();
   markDirty();
 }
+/** the middle of each window of the ornament, from its own middle when it stands alone, and its light now */
+function windows(holder) {
+  holder.updateWorldMatrix(true, true);
+  return holder.children.filter((m) => m.isMesh && m.material.userData.face != null).map((m) => { m.geometry.computeBoundingBox(); return { center: m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(m.matrixWorld), color: m.material.emissive }; });
+}
+const inside = createInside({
+  stage, at: new THREE.Vector3(STEM_X, STEM_Y, LID_TOP),
+  materials: () => [...parts.ornament.materials, ...parts.stem.materials],
+  faces: () => (parts.ornament.group.children[0] ? windows(parts.ornament.group.children[0]) : []),
+  // the light in the middle stands in for the LEDs. With the ornament open you see the LEDs themselves, so it goes down
+  opened: (v) => { cutOpen = v; updateLights(performance.now()); },
+  fits: () => state.solid === "dodeca",
+});
 
 // ---------------------------------------------------------------- lights (simulation)
 const tmp = new THREE.Color();
@@ -249,17 +276,18 @@ function updateLights(t) {
     avg.add(tmp);
   }
   for (const s of ledSprites) {
-    s.material.color.copy(s.userData.glass.emissive).multiplyScalar(0.8);
+    s.material.color.copy(s.userData.glass.emissive).multiplyScalar(0.8 - 0.45 * cutOpen);
     s.visible = on;
   }
   if (n) avg.multiplyScalar(1 / n);
   ornLight.color.copy(avg);
-  ornLight.intensity = on ? 900 * k : 0;
+  ornLight.intensity = on ? 900 * k * (1 - 0.96 * cutOpen) : 0;
   const glow = on && state.caseGlow;
   faceColour(0, 1, t, tmp);
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);
   caseLight.intensity = glow ? 500 * k : 0;
   caseMat.emissive.copy(caseLight.color).multiplyScalar(glow ? 0.08 * k : 0);
+  inside.light();
   markDirty();
 }
 const animated = () => state.power && !reduceMotion.matches && ["breathe", "rainbow", "chase", "sparkle"].includes(state.effect);

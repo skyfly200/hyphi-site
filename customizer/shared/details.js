@@ -11,10 +11,13 @@ const SVG = "http://www.w3.org/2000/svg", GAP = 46, EDGE = 8;
 /**
  * @param {object} stage   the stage from createStage
  * @param {{name: string, text: string, at: string[], from: number[]}[]} items  at most five.
- *        at: the parts the tag points to; from: the side to look from
+ *        at: the parts the tag points to, or a function with the points it is about; from: the side to look from;
+ *        show: the parts to fit in the view, in place of the whole product
+ * @param {HTMLElement} [button]   what opens and closes it, in place of #details; then the page sets its words in opened
+ * @param {(open: boolean) => void} [opened]
  */
-export function createDetails({ stage, items }) {
-  const button = $("details"), bar = $("details-bar"), dock = $("dock"), back = $("detail-back"), next = $("detail-next"), text = $("detail-text");
+export function createDetails({ stage, items, button = $("details"), opened }) {
+  const bar = $("details-bar"), dock = $("dock"), back = $("detail-back"), next = $("detail-next"), text = $("detail-text");
   const layer = document.createElement("div"), lines = document.createElementNS(SVG, "svg");
   layer.className = "cz-tags"; layer.hidden = true;
   layer.setAttribute("role", "group"); layer.setAttribute("aria-label", "Features");
@@ -36,20 +39,20 @@ export function createDetails({ stage, items }) {
   let now = -1, before = null;
   function show(i) {
     now = i;
-    const { name, text: about, from } = items[i], title = document.createElement("strong"), line = document.createElement("span");
+    const { name, text: about, from, show: parts = null } = items[i], title = document.createElement("strong"), line = document.createElement("span");
     title.textContent = `${name} `; line.textContent = about;
     text.replaceChildren(title, line);
     tags.forEach(({ b }, k) => b.setAttribute("aria-pressed", String(k === i)));
     setOff(back, i === 0);
     setOff(next, i === items.length - 1);
-    stage.look(null, from);
+    stage.look(parts, from);
   }
   function toggle(open) {
     if (open) before = stage.view();
     layer.hidden = bar.hidden = !open;
     dock.classList.toggle("is-details", open);
     button.setAttribute("aria-expanded", String(open));
-    button.textContent = open ? "Close" : "Details";
+    if (opened) opened(open); else button.textContent = open ? "Close" : "Details";
     if (open) show(0);
     else { now = -1; stage.setView(before); }
   }
@@ -70,7 +73,7 @@ export function createDetails({ stage, items }) {
   /** beside the product, each at the height of its feature, with a thin line to it */
   stage.onDraw(() => {
     if (now < 0) return;
-    const all = stage.screenBox(null), free = stage.freeRect();
+    const all = stage.screenBox(items[now].show ?? null), free = stage.freeRect();
     if (!all) return;
     for (const left of [true, false]) {
       const side = tags.map((t, i) => ({ ...t, on: stage.screenBox(items[i].at) })).filter((t) => t.left === left && t.on);
@@ -88,4 +91,5 @@ export function createDetails({ stage, items }) {
       }
     }
   });
+  return { toggle: (open) => { if (open !== now >= 0) toggle(open); } };
 }

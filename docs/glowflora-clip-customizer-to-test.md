@@ -386,3 +386,16 @@ Skyler: the first branch of the Planter is too tall, and its flowers must be big
 - **Not changed:** the price, the pre-order state and the pattern of the pot. A design that was saved before opens with the Large flower and the Standard stem.
 
 To test on a phone: on the Planter, select 3, 4 and 5 blooms with each stem shape and flower size. On the Sprout, select each solid and each stem color.
+
+## A look inside the Sprout (Dec 28, night, draft)
+
+Skyler liked the cutaway picture of the Sprout and said that it can maybe be a view in the customizer. The inside must be the custom flex PCB, not a filament.
+
+- **Button:** "Look inside", next to Take apart. It cuts the ornament and the stem in half. Close puts them back. Take apart also closes it.
+- **Inside:** the flex PCB folded into 12 panels, one LED on each panel, the flat tail in the stem, and the two aluminum wires. The shapes come from the parts set of the 30 mm stem. The board is shown at its new target size. It is not drawn as a board yet.
+- **Tags:** Flex PCB, LEDs, Flex tail and Wires, with one line in the bar, the same as Details on the Stem. There is no new panel.
+- **Lights:** each LED has the color of its window.
+- **Only for the shape with 12 sides:** the board is made for it. With the other shapes, the button does not show.
+- **Hinges:** the first hinge rods of the ornament model do not show in this view, because the board is there now.
+
+To test on a phone: open the Sprout with the Dodecahedron, press the icon next to Take apart, turn the model, and go through the tags.

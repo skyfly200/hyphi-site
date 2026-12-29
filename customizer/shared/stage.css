@@ -173,8 +173,8 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   .cz nav { padding: .6rem .75rem; }
   .cz-hero { top: 3.8rem; left: 1rem; right: .75rem; }
   .cz-title button { font-size: 1.7rem; }
-  #whole-view, #see-inside { width: 44px; padding: 0 !important; justify-content: center; }
-  #whole-view span:last-child, #see-inside span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #whole-view, #see-inside, #look-inside { width: 44px; padding: 0 !important; justify-content: center; }
+  #whole-view span:last-child, #see-inside span:last-child, #look-inside span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .cz-dock {
     left: 0; right: 0; bottom: 0; transform: none; width: auto; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
     padding: .2rem .75rem calc(.6rem + env(safe-area-inset-bottom));

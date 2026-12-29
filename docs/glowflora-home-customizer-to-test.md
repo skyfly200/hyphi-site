@@ -75,3 +75,16 @@ The page is much simpler now. The notes above on panels, view buttons and How it
 - Plants (`shared/sizes.js`): the first branch starts 32 mm up the main stem on every plant (it was 37 mm with three and four flowers). With four, the flowers have about 6 mm more room between them. With five, each side stalk is 8 to 10 mm longer. With three, the top flower is 7 mm lower. The total height of the other two is not changed.
 - Base: E6d (Skyler's pick). `models/v2s_base.glb` and `models/v2s_glow_band.glb` come from its print files with `models/stl2glb.py`. The shell and lid are the same as in E4, so all seven patterns work as before.
 - Glow: the band goes down to the table, with no lines from ribs. The light on the band and the pool of light on the table are drawn, with the small unevenness of the light simulation. They are not measured on a real print. The band test arcs on the print list show the real glow.
+
+## The new lid center (E6d3, Dec 29)
+
+- Skyler picked the new lid center: small petals, a pattern that runs up to the nut, and a nut with facets from the lid to the stem and no hex.
+- `models/v2s_nut.glb` is the nut from the E6d3 web model, in mm. It replaces the v2r hex nut. The base, the glow band and the shell are the same as in E6d.
+- The lid is drawn in `app.js` from numbers measured on the E6d3 lid file: hole radius 9.3 mm, petals 2.4 to 8 mm long and 2.2 mm high. The seven patterns start 0.5 mm from the hole.
+- The top pattern has a new start radius, so the middle of the lid is not the same as before for the same seed. The pattern on the side does not change.
+- The nut must turn, so a small gap shows between the nut and the lid: 0.65 mm at the ridges and 1.75 mm in the dips (from the print model, not measured on a print).
+
+## The four-flower plant (Dec 29)
+
+- The plant with four flowers has the branch layout of the pattern reel, which Skyler approved ("the spacing on the last planter looks great"). It replaces the four-flower numbers above. The numbers are in `shared/sizes.js`.
+- The plant with four opens from the same side as in the reel, so each flower shows. The plants with three and five flowers are not changed.

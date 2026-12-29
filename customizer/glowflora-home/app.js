@@ -1,9 +1,8 @@
 // Hyphi Planter full-page 3D customizer.
-// The base is the 14 mm design (hardware/glowflora-home/v2s-shell-redesign, variant E6d, Dec 29, Skyler's pick): a pot taper from
+// The base is the 14 mm design (hardware/glowflora-home/v2s-shell-redesign, variant E6d3, Dec 29, Skyler's pick): a pot taper from
 // 110 mm at the foot to 118 mm at the rim, the shell edge at z 14, a glow band under it that goes down to the table with no
-// ribs, an inset lid with a calyx,
-// and the USB port, thumb wheel and IR window in the shell wall. The base and glow band are the print files, baked to
-// GLB in ./models (v2s_*). The board, frame, collar and nut are the v2r parts. The shell and the lid are drawn here
+// ribs, an inset lid with a small calyx round a faceted nut, and the USB port, thumb wheel and IR window in the shell wall. The base, glow band and nut are the print files, baked to
+// GLB in ./models (v2s_*). The board, frame and collar are the v2r parts. The shell and the lid are drawn here
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
@@ -15,9 +14,9 @@ import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
 
-// ---------------------------------------------------------------- case geometry (v2s E6d, gfh_v2s_model.py; the shell and lid are the same as in E4)
+// ---------------------------------------------------------------- case geometry (v2s E6d3, gfh_v2s_model.py; the shell is the same as in E4)
 const R0 = 55, R1 = 59;                         // pot taper: foot and top radius
-const NUT_SEAT = 84, LID_Z0 = 81.6;             // v2r: the collar, nut and lid underside do not change
+const NUT_SEAT = 84, LID_Z0 = 81.6;             // v2r: the collar and lid underside do not change
 const DS = 1.0, DT = 0.8;                       // the design depths (side, top) that set the shell and lid
 const TOP = NUT_SEAT + DT;                      // lid top, 84.8
 const INSET = 2, RIM_TOP = TOP + INSET;         // the lid sits 2 mm below the shell rim
@@ -30,10 +29,11 @@ const rIn = (z) => Math.max(Rz(z) - DS - MIN_WALL, PLATE_R + 0.9);
 const R_REF = (Rz(26) + Rz(RIM_TOP)) / 2;       // the side pattern is drawn at this radius
 const R_SEAT = Math.min(...[0, 1, 2, 3, 4].map((k) => rIn(LID_Z0 + ((TOP - LID_Z0) * k) / 4)), Rz(RIM_TOP) + LIP_OUT - RIM_W);
 const R_LID = R_SEAT - 0.1, R_HF = R_LID - 0.9; // lid edge, and the edge of its patterned top
-const WELL_R = 19 / Math.sqrt(3) + 0.6;         // the calyx well round the nut
-const SEPAL = [4, 17];                          // sepal length, shortest and longest
-const R_KEEP = WELL_R + SEPAL[0] + 1.5;         // the top pattern starts here and runs onto the sepals
-const CALYX_AMP = Math.max(NUT_SEAT + 7 + 1 - TOP, 3);
+// the center of the lid, measured on the E6d3 lid file
+const WELL_R = 9.3, WELL_EDGE = 0.6;            // the calyx well round the nut, and the bevel at its top edge
+const SEPAL = [2.4, 8];                         // sepal length, shortest and longest
+const R_KEEP = WELL_R + 0.5;                    // the top pattern starts here, so it runs over the sepals, up to the nut
+const CALYX_AMP = 2.2;                          // how high the sepals stand at the nut
 const SEAM_AZ = Math.PI / 2;                    // pattern seam, above the IR window
 const deg = THREE.MathUtils.degToRad;
 const LED_R = 45.5, LED_N = 12, LED_AZ0 = 15;  // the 12 LEDs on the underside of the board
@@ -170,7 +170,7 @@ for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band"
 // ---------------------------------------------------------------- static parts (GLB)
 const PART_FILES = {
   base: ["v2s_base"], band: ["v2s_glow_band"], frame: ["plate_a_stem_catch", "plate_b", "plate_c", "spacer_1", "spacer_2", "spacer_3", "catch_cap"],
-  collar: ["collar_half_a", "collar_half_b"], nut: ["strain_relief_nut"], battery: ["ref_battery_18650"], board: ["ref_board_leds", "ref_wires"], stems: ["ref_stem"],
+  collar: ["collar_half_a", "collar_half_b"], nut: ["v2s_nut"], battery: ["ref_battery_18650"], board: ["ref_board_leds", "ref_wires"], stems: ["ref_stem"],
 };
 const PART_MATS = { base: POT.base, band: bandMat, frame: FRAME.frame, collar: FRAME.collar, nut: POT.nut, stems: stemMat };
 const SPECIAL = {
@@ -295,15 +295,15 @@ function buildCase() {
     const lobe = Math.abs(Math.cos(3 * (a - SEAM_AZ - deg(30)))) ** 3;
     const s = clamp01((r - WELL_R) / (SEPAL[0] + (SEPAL[1] - SEPAL[0]) * lobe));
     const g = (1 - s) ** 2 * (1 + 0.6 * s);
-    return [x, y, TOP - dt * (1 - sample(maps?.top, x, y)) + CALYX_AMP * g];
+    return [x, y, TOP - dt * (1 - sample(maps?.top, x, y)) + CALYX_AMP * g - Math.max(0, WELL_EDGE - (r - WELL_R))];
   });
   const well = gridSurface(2, TOP_SEGS, (i, j) => {
     const a = (2 * Math.PI * i) / (TOP_SEGS - 1), x = WELL_R * Math.cos(a), y = WELL_R * Math.sin(a);
-    if (j === 0) return [x, y, NUT_SEAT - 0.5];
+    if (j === 0) return [x, y, NUT_SEAT];
     const p = top.attributes.position;
     return [x, y, p.getZ(i)];
   });
-  const lidRest = [[R_HF, TOP], [R_LID - 0.8, TOP], [R_LID, TOP - 0.8], [R_LID, LID_Z0], [6.2, LID_Z0], [6.2, NUT_SEAT - 0.5], [WELL_R, NUT_SEAT - 0.5]];
+  const lidRest = [[R_HF, TOP], [R_LID - 0.8, TOP], [R_LID, TOP - 0.8], [R_LID, LID_Z0], [6.2, LID_Z0], [6.2, NUT_SEAT], [WELL_R, NUT_SEAT]];
   clear(parts.shell.group);
   clear(parts.lid.group);
   parts.shell.group.add(new THREE.Mesh(side, POT.shell), new THREE.Mesh(lathe(inner), POT.shell));
@@ -323,7 +323,7 @@ function faceJob(face) {
   const common = { pattern: o.pattern, prm, k, res: 0.35, edge: 1.8, fade: 1.4 };
   return face === "side"
     ? { ...common, rRef: R_REF, z0: S0 - 0.5, z1: RIM_TOP, seamHalf: 3, blurMm: 0.6 }
-    : { ...common, rLid: R_HF, rCalyx: R_KEEP, keepout: 1, blurMm: 0.5 };
+    : { ...common, rLid: R_HF, rCalyx: R_KEEP, keepout: 0, blurMm: 0.5 };
 }
 const growPattern = latestOnly(async (fresh) => {
   syncSize();
@@ -379,7 +379,7 @@ function buildBlooms() {
   branches.userData.branches = true;
   // One stem rises from the nut and leans a little: its bloom is the highest. The others branch off lower down.
   // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out. The sizes are in ../shared/sizes.js.
-  const { from, sideR } = PLANTER, main = { ...PLANTER.main, long: PLANTER.main.long[n] ?? PLANTER.main.long[5] }, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
+  const { from, sideR } = PLANTER, main = { ...PLANTER.main, turn: PLANTER.main.turn[n] ?? PLANTER.main.turn[5], long: PLANTER.main.long[n] ?? PLANTER.main.long[5] }, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
   petalMat.userData.holo.uHoloMm.value = Number(state.flower);
   const arc = (start, az, tilt0, tilt1, len) => {
     // a curve whose lean from vertical goes evenly from tilt0 to tilt1 along its length

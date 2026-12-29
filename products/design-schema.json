@@ -16,7 +16,7 @@
       ]
     },
     "glow-flora-home": {
-      "engine": "glowflora-home-v2s-e4+seed-v2",
+      "engine": "glowflora-home-v2s-e6d3+seed-v2",
       "fingerprint": "glowflorahome.side.v1|",
       "fields": [
         { "key": "blooms", "kind": "option" },

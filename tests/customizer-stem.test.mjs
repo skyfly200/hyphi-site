@@ -196,9 +196,9 @@ test('both shapes of the lily are the finished fold on the 100 mm sheet, and the
   for (const [tips, across, from] of [['pointed', 56.4, 0], ['rounded', 52.3, 2.8]]) {
     p.set('tips', tips); await until(() => p.$('busy').hidden, tips); await tick(20);
     const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
-    assert.deepEqual([size.x, size.y, box.max.z].map(x => Number(x.toFixed(1))), [across, across, 54.7], tips);
+    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [across, across, 54.7][k]) < 0.25, `${tips}: ${x}`));      // the smooth bends move places by up to 0.2 mm
     assert.ok(Math.abs(box.min.z - from) < 0.35, `${tips}: starts at ${box.min.z}`);
-    assert.ok(position.count / 3 < 12000, 'light enough for a phone');
+    assert.ok(position.count / 3 < 20000, 'light enough for a phone');
     assert.ok([normal, uv, uv1].every(a => a.count === position.count));
     assert.equal(lily.material.map.channel, 0); assert.equal(lily.material.bumpMap.channel, 1);
     // each face shows its front along its normals
@@ -294,11 +294,11 @@ test('the holographic finishes: plain gloss with one of four designs, a light go
   for (const finish of ['textured', 'glossy']) { p.set('finish', finish); await tick(20); assert.deepEqual([uHolo.value, await moves()], [0, false], finish); }
   // apart from the design, each one is the glossy finish
   const gloss = () => [petals.roughness, petals.clearcoat, petals.iridescence, petals.metalness, petals.bumpMap], plain = gloss();
-  for (const [i, finish] of ['holo-carbon', 'holo-stars', 'holo-swirl', 'holo-waves'].entries()) {
+  for (const [i, finish] of ['holo-shards', 'holo-stars', 'holo-swirl', 'holo-waves'].entries()) {
     p.set('finish', finish); await tick(5);
     assert.deepEqual([uHoloDesign.value, uHolo.value > 0, gloss()], [i, true, plain], finish);
   }
-  assert.deepEqual([...p.$('finish').options].map(o => o.textContent), ['Textured', 'Glossy', 'Holo carbon', 'Holo stars', 'Holo swirl', 'Holo waves']);
+  assert.deepEqual([...p.$('finish').options].map(o => o.textContent), ['Textured', 'Glossy', 'Holo shards', 'Holo stars', 'Holo swirl', 'Holo waves']);
   assert.ok(uHolo.value > 0 && await moves(), 'it moves by itself');
   // one turn takes about 14 seconds
   const angle = () => Math.atan2(uHoloLight.value.y, uHoloLight.value.x), a = angle(), t = performance.now(); await tick(400);

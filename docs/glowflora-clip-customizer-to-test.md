@@ -294,6 +294,8 @@ To test on a phone:
 
 ## Four holographic designs that show only at the right angle (Dec 28, late)
 
+The look of the designs is replaced. See the last section.
+
 Skyler: the finish was too intense. It must look like a plain gloss until you catch the right angle, and then the design of the plate shows.
 
 - **Finishes:** Textured, Glossy, Holo carbon, Holo stars, Holo swirl, Holo waves. All are in the same Finish tab and have the same price. An old link with `holographic` opens Holo waves.
@@ -305,3 +307,24 @@ Skyler: the finish was too intense. It must look like a plain gloss until you ca
 - **Estimates:** the size of each design, its colors and its strength are by eye. Compare them with prints from the real plates.
 
 To test on a phone: select each design, wait for one turn of the light, and turn the model slowly.
+
+## Smooth petals, and designs copied from the real plates (Dec 28, night)
+
+Skyler: the bent petals show repeating lines when a light moves across them. The holographic designs are not the same as the real plates. Skyler sent four videos of the plates.
+
+- **Cause of the lines:** the lily model bends evenly, but each bend starts and stops at once. The small copy for the site rounded the surface directions to 8 bits and had too few points where the petals leave the body. The soft boxes that the gloss reflects had hard edges.
+- **Petals:** `scripts/make-lily.mjs` now eases each bend over 3 mm at each end, and adds points until the drawn direction is within 0.4 degrees of the exact direction on the open petals. Fold creases stay sharp. Points move at most 0.2 mm. A flower has about 19,000 triangles (it was 9,800), and its file is about 220 KB when sent (it was 100 KB).
+- **Reflections:** the three soft boxes in `customizer/shared/stage.js` now fade toward their edges. This changes the gloss on all three customizers.
+- **Holo shards** (it was Holo carbon): pointed flakes, 2 to 7 mm. Each flake lights up in one color. An old link with `holo-carbon` opens it.
+- **Holo stars:** stars with four long and four short points, small stars and dots, 1 to 6 mm. Each star has one color.
+- **Holo swirl:** silver lines, like melted glass. No rainbow.
+- **Holo waves:** fine silver ripples, 3 to 4 mm apart. No rainbow.
+- **Light:** two lights, a quarter turn apart, go around together. From other angles the finish is plain gloss.
+- **Estimates:** sizes come from the ruler in the videos, by eye. Colors and strength are by eye.
+
+To test on a phone:
+
+1. Select Glossy. Turn the flower slowly. Look for lines across the bend of a petal.
+2. Select each design on a dark color. Compare it with the plate.
+3. Do the same on the Planter, with Pointed and with Rounded petals.
+4. Make sure that the model stays smooth.

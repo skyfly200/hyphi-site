@@ -51,7 +51,15 @@ function unpack(Type, text) { return new Type(Uint8Array.from(atob(text), (c) =>
 function geometryOf(data) {
   const index = unpack(Uint16Array, data.index), g = new THREE.BufferGeometry(), grain = new Float32Array(index.length * 2);
   g.setAttribute("position", new THREE.BufferAttribute(Float32Array.from(unpack(Int16Array, data.position), (v) => v / 200), 3));
-  g.setAttribute("normal", new THREE.BufferAttribute(Float32Array.from(unpack(Int8Array, data.normal), (v) => v / 127), 3));
+  // the normals are exact to a hundredth of a degree: gloss shows every step that is coarser
+  const two = unpack(Int16Array, data.normal), normal = new Float32Array((two.length / 2) * 3), n = new THREE.Vector3();
+  for (let i = 0; i < two.length / 2; i++) {
+    let x = two[i * 2] / 32767, y = two[i * 2 + 1] / 32767;
+    const z = 1 - Math.abs(x) - Math.abs(y);
+    if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
+    n.set(x, y, z).normalize().toArray(normal, i * 3);
+  }
+  g.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
   g.setAttribute("uv", new THREE.BufferAttribute(Float32Array.from(unpack(Uint16Array, data.sheet), (v) => v / 10000), 2));   // the place on the flat sheet
   g.setIndex(new THREE.BufferAttribute(index, 1));
   const flat = g.toNonIndexed(), p = flat.attributes.position, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), across = new THREE.Vector3(), up = new THREE.Vector3();

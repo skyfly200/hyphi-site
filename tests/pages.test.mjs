@@ -16,7 +16,9 @@ const attr = (t, name) => t.match(new RegExp(`(?:^|\\s)${name}(?:="([^"]*)")?(?=
 
 // The customizers are one full-screen tool, and the admin is one page with two states.
 const pages = html.filter(f => !/^(customizer|admin)\//.test(f));
-const PUBLIC = ['index.html', 'products/glow-flora-clip/index.html', 'products/glow-flora-home/index.html', 'products/smart-sprout/index.html', 'names/index.html', 'brand/index.html'];
+const PUBLIC = ['index.html', 'products/glow-flora-clip/index.html', 'products/glow-flora-home/index.html', 'products/smart-sprout/index.html', 'names/index.html', 'brand/index.html',
+  // The blog is public from the first post with a date. Drafts stay out of search.
+  ...pages.filter(f => f.startsWith('blog/') && !read(f).includes('content="noindex'))];
 
 test('the list of pages is not empty', () => {
   for (const f of [...PUBLIC, 'checkout/index.html', 'unsubscribe/index.html']) assert.ok(pages.includes(f), f);

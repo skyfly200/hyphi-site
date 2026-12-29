@@ -1,0 +1,44 @@
+/* Blog. Colors, fonts, menu and footer come from products/product.css. */
+.blog { --quiet: #b0b0c8; max-width: 744px; margin: 0 auto; padding: 8.5rem 2rem 5rem; font-weight: 400; font-size: 1.1rem; line-height: 1.7; }
+.blog h1 { font: 400 clamp(3rem, 9vw, 5rem)/.95 'Bebas Neue', sans-serif; letter-spacing: .04em; margin-bottom: 1.6rem; text-wrap: balance; }
+.blog h2 { font: 400 clamp(1.8rem, 5vw, 2.3rem)/1.1 'Bebas Neue', sans-serif; letter-spacing: .04em; margin: 2.8rem 0 .8rem; }
+.blog p + p, .blog article ul { margin-top: 1rem; }
+.blog p { text-wrap: pretty; }
+.blog img { display: block; width: 100%; height: auto; border-radius: var(--r); }
+.blog figure { margin: 2rem 0; }
+.blog .lead-picture { margin-top: 0; }
+.blog article ul { padding-left: 1.2rem; }
+.blog article li + li { margin-top: .5rem; }
+.blog article li::marker { color: var(--accent); }
+.blog strong { font-weight: 500; }
+.blog article a, .after a { text-decoration-color: var(--accent); text-underline-offset: .25em; }
+.blog a:hover { color: var(--accent); }
+.blog a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+
+.when, .intro, .credit, .summary { color: var(--quiet); }
+.when, .credit { font-size: .95rem; }
+article .when { margin-bottom: .8rem; }
+.blog .credit { margin-top: 2.5rem; }
+.after { display: flex; flex-wrap: wrap; gap: .6rem 2rem; margin-top: 2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+
+/* The list: a picture beside a title and one line. */
+.posts { list-style: none; margin-top: 3rem; }
+.posts li { position: relative; padding: 1.8rem 0; border-top: 1px solid var(--border); }
+.posts a { display: grid; grid-template-columns: 220px 1fr; gap: 1.6rem; text-decoration: none; }
+.posts img { aspect-ratio: 4 / 3; object-fit: cover; }
+.posts strong { display: block; font: 400 2rem/1.05 'Bebas Neue', sans-serif; letter-spacing: .04em; }
+.posts .summary { display: block; margin-top: .5rem; font-size: 1rem; line-height: 1.55; }
+.posts .when { margin: .7rem 0 0 calc(220px + 1.6rem); }
+
+/* A gap that waits for Skyler's words. Only drafts can have one. */
+.ask { padding: 1rem 1.2rem; border: 1px dashed var(--accent2); border-radius: var(--r); }
+
+/* Drafts stay hidden unless drafts.js says that this is a preview. */
+[data-draft], .show-drafts .not-out { display: none; }
+.show-drafts [data-draft] { display: block; }
+
+@media (max-width: 620px) {
+  .blog { padding: 8rem 1rem 3.5rem; font-size: 1.05rem; }
+  .posts a { grid-template-columns: 1fr; gap: 1rem; }
+  .posts .when { margin-left: 0; }
+}

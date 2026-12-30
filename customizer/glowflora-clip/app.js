@@ -1162,7 +1162,7 @@ const onCase = (part, list) => () => { const { group } = parts[part]; group.upda
 const slider = new THREE.Box3();
 const BACK_SAYS = {
   clip: ["A clip for bags, costumes, tents and gear. The back slides off, so you can swap it.", "Tap the clip to open it."],
-  magnet: ["Holds onto things made of steel. Its two magnets are shut inside.", "This back is a drawing: it opens once one is made and priced."],
+  magnet: ["A magnet in place of the clip, for things made of steel.", "This back is a drawing: it opens once one is made and priced."],
   blank: ["Nothing on it, for your own way to wear it.", "It is the slimmest one. It opens once it has a price."],
 };
 details = createDetails({ stage, items: [

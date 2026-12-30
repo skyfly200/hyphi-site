@@ -4,6 +4,7 @@
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
+import { createDetails } from "../shared/details.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
 import { SPROUT } from "../shared/sizes.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, coverColors, paintCover } from "../shared/cover.js";
@@ -427,6 +428,26 @@ createStepper({ stage, state, steps: STEPS, first: () => parts.board.ready ? nul
   busy("Loading the board");
   try { await loadBoard(); } catch (err) { showError("The main board did not load.", err, () => $("take-apart").click()); throw err; } finally { busy(""); }
 })() });
+
+// ---------------------------------------------------------------- details, on the model itself
+// Facts from the product page and the parts' own files.
+const FACES_OF = { tetra: 4, cube: 6, octa: 8, dodeca: 12, icosa: 20 };
+createDetails({ stage, items: [
+  { name: () => `Glowing ${SHAPES[state.solid].toLowerCase()}`, at: ["ornament"], from: [0.62, -0.95, 0.4],
+    text: () => (isLily() ? "A small folded lily that glows from the inside." : `Each of its ${FACES_OF[state.solid]} panels has an LED of its own.`),
+    more: () => [isLily() ? "It has one light, in a color from your seed." : "So every panel can have its own color.", "The light reacts to sound and motion."] },
+  { name: "Bendable stem", text: "Two aluminum wires inside hold it the way you bend it.", at: ["stem"], from: [0.62, -0.95, 0.25],
+    more: () => [`This one has the ${STEM_DESIGNS[state.design].toLowerCase()} design.`, "Pick another design and color under Stem."] },
+  { name: "Grown case", text: "The texture on it grows from your seed.", show: ["shell", "base", "usb"], from: [0.62, -0.95, 0.75],
+    at: () => { const all = stage.surface(["shell"], 160).map((p) => ({ p, w: stage.inWorld(p) })), box = new THREE.Box3().setFromPoints(all.map(({ w }) => w)), front = new THREE.Vector3(box.min.x * 0.45, box.min.y, (box.min.z + box.max.z) / 2); return all.sort((a, b) => a.w.distanceToSquared(front) - b.w.distanceToSquared(front)).filter((_, i) => i % 5 === 0).map(({ p }) => p); },        // its side wall, clear of the button
+    more: ["Inside are two microphones, a motion sensor and a rechargeable battery."] },
+  { name: "Power button", text: "Switches your Sprout on and off.", show: ["shell", "base", "usb"], from: [0.3, -0.7, 1],
+    at: () => { if (!button?.parent) return []; button.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(button), c = box.getCenter(new THREE.Vector3()); return [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([x, y]) => new THREE.Vector3(c.x + (x * (box.max.x - box.min.x)) / 2, c.y + (y * (box.max.y - box.min.y)) / 2, box.max.z)); } },
+  { name: "USB-C", text: "Charges by USB-C, behind a small cover.", show: ["shell", "base", "usb"], at: ["usb"], from: [1, -0.5, 0.35],
+    more: ["The battery holds 120 mAh."] },
+  { name: "Clip side", text: "It clips onto your clothes or your gear.", show: ["shell", "base", "usb"], at: ["base"], from: [0.6, -0.8, -0.7],
+    more: ["The bottom piece slides off to open the case."] },
+] });
 
 $("effect").onchange = () => { state.effect = $("effect").value; updateLights(performance.now()); };
 reduceMotion.addEventListener("change", () => updateLights(performance.now()));

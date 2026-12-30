@@ -10,6 +10,7 @@ import { hashState } from "./design-state.js";
 import { fillSelect, setupDock } from "./dock.js";
 import { workerClient, latestOnly } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
+import { blocks } from "./sight.js";
 import { lineup } from "../../products/lineup.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -339,16 +340,17 @@ export function createStage(o) {
     camera.setViewOffset(r.W, r.H, r.W / 2 - (r.x0 + r.x1) / 2, r.H / 2 - (r.y0 + r.y1) / 2, r.W, r.H);
     camera.updateProjectionMatrix();
   }
-  function resize() {
+  function resize(instant = true) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     applyViewOffset();
-    refit();
+    refit(instant);
     dirty = true;
   }
-  const watch = new ResizeObserver(resize);
+  // while the tags are open, a longer text makes the bar grow a little: then the product moves there, and does not jump
+  const watch = new ResizeObserver((all) => resize(!(all.length === 1 && all[0].target === $("dock") && $("dock").classList.contains("is-details"))));
   watch.observe(canvas);
   watch.observe($("dock"));
 
@@ -523,6 +525,45 @@ export function createStage(o) {
     }
     return b;
   }
+  /** places spread over the surface of these parts, about `many` for each mesh: { mesh, at }, with at in the frame of the mesh, so they move with it */
+  function surface(ids, many = 40) {
+    const out = [];
+    for (const id of ids) if (parts[id]?.ready && parts[id].group.visible) parts[id].group.traverseVisible((mesh) => {
+      const p = mesh.isMesh && mesh.material.opacity > 0.3 ? mesh.geometry.attributes.position : null;
+      if (!p?.count) return;
+      const { index, userData } = mesh.geometry, faces = Math.floor((index?.count ?? p.count) / 3), step = Math.max(1, faces / many), v = new THREE.Vector3(), seen = userData.surface;
+      if (seen?.version !== p.version || seen.many !== many) {
+        const spots = [];
+        for (let n = 0; n * step < faces; n++) {
+          const mid = new THREE.Vector3(), f = Math.min(faces - 1, Math.floor((n + ((n * 0.618) % 1)) * step));      // uneven steps, or a tube gives them all on one side
+          for (let k = 0; k < 3; k++) { const i = f * 3 + k; mid.add(v.fromBufferAttribute(p, index ? index.getX(i) : i)); }
+          spots.push(mid.divideScalar(3));
+        }
+        userData.surface = { version: p.version, many, spots };
+      }
+      for (const at of userData.surface.spots) out.push({ mesh, at });
+    });
+    return out;
+  }
+  /** a place from surface(), or a point, in the world */
+  const inWorld = (p) => (p.mesh ? p.at.clone().applyMatrix4(p.mesh.matrixWorld) : p.clone());
+  /** false once the mesh of this place is gone from the product, or hidden */
+  function stands({ mesh }) {
+    for (let q = mesh; q; q = q.parent) { if (!q.visible) return false; if (q === device) return true; }
+    return false;
+  }
+  /** where a point in the world is on the screen, in CSS pixels */
+  function toScreen(p) {
+    const v = p.clone().project(camera);
+    return { x: ((v.x + 1) / 2) * canvas.clientWidth, y: ((1 - v.y) / 2) * canvas.clientHeight };
+  }
+  /** true while nothing of the product stands between the eye and this point in the world */
+  function sees(p) {
+    const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    let clear = true;
+    device.traverseVisible((m) => { if (clear && m.isMesh && m.material.opacity > 0.3 && blocks(m, eye, p, 0.8)) clear = false; });
+    return clear;
+  }
   $("whole-view").onclick = () => look(null, VIEWS.iso);
   // a drag that only turns the product keeps it fitted; one that zooms or shifts it is the person's own view
   let before = null, settling = 0;
@@ -670,7 +711,7 @@ export function createStage(o) {
     shimmer.used.add(id);
     outline();
     // relabel once the action has settled (the clip takes a moment to open)
-    const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) b.textContent = keyLabel(k); };
+    const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) { b.textContent = keyLabel(k); b.hidden = !!o.hotspots[k].off?.(); } };
     requestAnimationFrame(relabel);
     setTimeout(relabel, 500);
   }
@@ -873,7 +914,7 @@ export function createStage(o) {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
     busy, busyText, showError, clearError,
-    applyExplode, refit, look, frameAt, view, setView, screenBox, freeRect, onDraw: (fn) => drawn.push(fn), resize, refreshInfo,
+    applyExplode, refit, look, frameAt, view, setView, screenBox, toScreen, surface, inWorld, stands, sees, freeRect, onDraw: (fn) => drawn.push(fn), resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests

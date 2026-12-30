@@ -48,6 +48,7 @@
         { "key": "topper", "kind": "option" },
         { "key": "case", "kind": "option" },
         { "key": "edge", "kind": "option" },
+        { "key": "back", "kind": "option" },
         { "key": "cover", "kind": "option" },
         { "key": "covercolor", "kind": "option" },
         { "key": "petals", "kind": "option" },

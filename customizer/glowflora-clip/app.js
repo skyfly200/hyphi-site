@@ -6,6 +6,7 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
+import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
 import { LILY, plainMap, sleeveGeometry } from "../shared/lily.js";
 import { PETALS, patterned } from "../shared/petals.js";
 import { POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -60,6 +61,7 @@ const CASE_FALLBACK = [
 ];
 // the texture on the edge of the back, one file each
 const EDGE_FALLBACK = [["smooth", "Smooth"], ["cellular", "Cellular"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["truchet", "Truchet"], ["moire", "Moire ripples"], ["contours", "Contours"]].map(([id, label]) => ({ id, label }));
+const BACK_FALLBACK = BACK_IDS.map((id) => ({ id, label: BACKS[id] }));
 const PETALS_FALLBACK = Object.entries(PETALS).map(([id, label]) => ({ id, label }));
 const POLYTOPE_K = 36 / 32;                                // on the Stem, a polytope is 36 mm from corner to corner: an estimate, just big enough for each light
 const isPolytope = () => Object.hasOwn(POLYTOPES, state.topper) && state.topper !== "tetra";      // the one with 4 sides is too low for the lights
@@ -90,16 +92,17 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", cover: "shrink", covercolor: "black", petals: "plain", len: String(STEM_DEFAULT),
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", back: "clip", cover: "shrink", covercolor: "black", petals: "plain", len: String(STEM_DEFAULT),
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor", petals: "petals" }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor", petals: "petals", back: "back" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
   tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } },
-  cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" }, petals: { default: "plain" } });          // links from before Dec 29 also held the petal tips
+  cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" }, petals: { default: "plain" },
+  back: { default: "clip", map: { clip: "c", magnet: "m", blank: "b", "clip-magnet": "cm", "clip-blank": "cb", "magnet-blank": "mb", "clip-magnet-blank": "cmb" } } });          // links from before Dec 29 also held the petal tips
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -119,6 +122,7 @@ function checkChoices() {
   let fixed = false;
   const fix = (key, value) => { if (state[key] !== value) { state[key] = value; fixed = true; } };
   fix("len", String(stemLen()));
+  fix("back", backsOf(state.back).join("-"));
   if (state.finish === "holographic") fix("finish", "holo-waves");      // from before each design had a name
   if (state.finish === "holo-carbon") fix("finish", "holo-shards");     // its name for one evening
   for (const o of catalogProduct?.options ?? []) {
@@ -262,7 +266,15 @@ const grainTex = (() => {
 // What each step of Take apart takes off, one part at a time. A part stays where it was moved. The holder with the stem core stays put.
 const STEPS = [[], ["calyx"], ["flower"], ["led"], ["stem"], ["clip"], ["tape"], ["back"], ["switch"], ["front"], ["holderFlap"], ["battery"]];
 const STEP_OF = stepsOf(STEPS);
-const explodeAt = outInOrder(STEPS, PART_INFO);     // each part moves out at its own step and stays there
+const inOrder = outInOrder(STEPS, PART_INFO);       // each part moves out at its own step and stays there
+const ON_BACK = ["back", "clip", "tape"];           // these go together when the back is swapped
+let backs = null;
+function explodeAt(id, t) {
+  const at = inOrder(id, t);
+  if (!backs || !ON_BACK.includes(id)) return at;
+  const by = backs.offset();
+  return { offset: at.offset.map((v, i) => v + by[i]), visible: id === "back" || backs.on === "clip" };
+}
 
 let holo = null;                                    // the light that shows the holographic finish
 const stage = createStage({
@@ -276,7 +288,7 @@ const stage = createStage({
   sides: { front: new THREE.Vector3(0.62, -0.95, 0.55) },     // the case and its logo, from lower down
   // work the clip and the switch on the model: hover shows what a click does, a click or tap does it
   hotspots: {
-    clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
+    clip: { off: () => backs?.on !== "clip", hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
     // the flower and the case work the switch too: the switch itself is only 10 mm wide
     switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); stage.refreshInfo(); } },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
@@ -334,6 +346,46 @@ function applySwitch() {
   holderNub.position.x = switchSlide.position.x;
   markDirty();
 }
+
+// ---------------------------------------------------------------- the backs: the picked ones, and the one on the case
+const padSpace = coverSpace();
+parts.back.group.add(padSpace);
+backs = createBacks({
+  material: backMat, fades: [backMat, steelMat, tapeMat], space: padSpace, moved: () => applyExplode(),
+  // from behind, with room below for the back that comes off
+  watch(out, home) { out(); stage.look(["front", "back", "switch"], [-0.8, 1, 0.42]); home(); return true; },
+  changed: () => { details?.refresh(); },
+});
+let details = null;
+/** the picked backs, and which one of them you see */
+function showBack(quiet) {
+  const picked = backsOf(state.back);
+  return backs.show(picked.includes(backs.on) && quiet ? backs.on : picked[0], quiet || state.explode > 0);
+}
+function drawBacks() {
+  const picked = backsOf(state.back), all = choices("back", BACK_FALLBACK);
+  $("backs").replaceChildren(...BACK_IDS.map((id) => {
+    const b = document.createElement("button"), choice = all.find((c) => c.id === id) ?? {};
+    b.type = "button"; b.className = "cz-chip cz-own-control";
+    b.textContent = `${BACKS[id]}${choice.soon ? " (soon)" : ""}`;
+    b.setAttribute("aria-pressed", String(picked.includes(id)));
+    b.onclick = () => {
+      const now = backsOf(state.back), has = now.includes(id), next = has ? now.filter((x) => x !== id) : [...now, id];
+      if (!next.length) return;                            // a Stem comes with one back at least
+      $("back").value = backsOf(next.join("-")).join("-");
+      $("back").onchange(null, has ? null : id);
+      $("backs").children[BACK_IDS.indexOf(id)].focus();
+    };
+    return b;
+  }));
+}
+// the picked mix, as the shop knows it; the three buttons above change it. look: the back to show, or null for one that is still picked
+$("back").onchange = (_, look = null) => {
+  state.back = $("back").value;
+  drawBacks();
+  if (look) backs.show(look, state.explode > 0); else if (!backsOf(state.back).includes(backs.on)) showBack();
+  writeHash(); stage.refreshInfo(); syncBuy();
+};
 
 // ---------------------------------------------------------------- battery holder, leads and coin cell
 // The red and black leads are wound around the 0.9 mm aluminium wire: close turns with a little of the wire showing between them.
@@ -505,10 +557,12 @@ const cellPivot = new THREE.Group();     // turns about CAD x at the hinge: the 
   parts.holder.ready = true;
 }
 // coin cell, in the holder
+let coin = null;
 {
   const cs = coverSpace();
   const cell = new THREE.Mesh(new THREE.CylinderGeometry(10, 10, 3.2, 64), cellMat);
   cell.rotation.x = Math.PI / 2;        // cylinder axis to CAD z
+  coin = cell;
   // it tips about its edge at the straight end, then slides out toward the round end
   cellPivot.position.set(0, 10, 2.2);
   cell.position.set(0, -10, 1.6);
@@ -1077,9 +1131,10 @@ function applyGlow() {
 
 // ---------------------------------------------------------------- UI
 function fillOptions() {
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["petals", PETALS_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["petals", PETALS_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["back", BACK_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), (id === "petals" && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback)), state[id]);      // only the lily has petals, and Stargazer has its own colors
   }
+  drawBacks();
   stage.refreshInfo();
 }
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
@@ -1118,14 +1173,43 @@ $("light").onchange = () => { state.light = $("light").value; cycleFrom = perfor
 setupShare($("share"), hash);
 
 // ---------------------------------------------------------------- details, on the model itself
-// Only facts from the product page, and only what is settled there.
-createDetails({ stage, items: [
-  { name: "Flower", text: () => (isPolytope() ? "A polytope, 3D printed flat and folded up." : "A GlowFlora lily, 3D printed and folded by hand in Boulder."), at: ["flower"], from: [0.5, -0.9, 0.7] },
-  { name: "Light", text: "Glows from inside the folded bloom. You pick the light.", at: ["led"], from: [0.35, -0.7, 1.1] },
-  { name: "Stem", text: "It is flexible. Tap it to bend it.", at: ["stem"], from: [0.62, -0.95, 0.35] },
-  { name: "Clip", text: "Clips onto bags, costumes, tents and gear.", at: ["clip"], from: [-0.7, 0.9, 0.35] },
-  { name: "Battery", text: "One CR2032 coin cell. The switch is built into its holder.", at: ["battery"], from: [0.3, -1, 0.2] },
+// Facts from the product page, the print files and the assembly steps, and only what is settled there.
+const LIGHT_SAYS = {
+  double: "The light is a warm LED filament, bent into a loop.", single: "The light is a warm LED filament that stands almost straight.",
+  rgb: "The light is one LED that fades through seven colors by itself.", stamens: "The light is three fairy lights on thin wires, like stamens.",
+};
+const labelOf = (id, fallback) => (choices(id, fallback).find((c) => c.id === state[id])?.label ?? "").toLowerCase();
+/** places in the frame of the case (x, y, z of the print files), on this part, in the world */
+const onCase = (part, list) => () => { const { group } = parts[part]; group.updateWorldMatrix(true, false); return list().map((p) => new THREE.Vector3(...p).applyMatrix4(COVER).applyMatrix4(group.matrixWorld)); };
+const slider = new THREE.Box3();
+const BACK_SAYS = {
+  clip: ["A clip for bags, costumes, tents and gear. The back slides off, so you can swap it.", "Tap the clip to open it."],
+  magnet: ["Holds onto things made of steel. Its two magnets are shut inside.", "This back is a drawing: it opens once one is made and priced."],
+  blank: ["Nothing on it, for your own way to wear it.", "It is the slimmest one. It opens once it has a price."],
+};
+details = createDetails({ stage, items: [
+  { name: () => (isPolytope() ? `Glowing ${labelOf("topper", TOPPER_FALLBACK)}` : "Glowing lily"), at: ["flower"], from: [0.5, -0.9, 0.7],
+    text: () => (isPolytope() ? "A simple shape that glows from the inside." : "A folded lily that glows from the inside."),
+    more: () => [LIGHT_SAYS[lightOf().id], isPolytope() ? "3D printed flat, then folded up." : "3D printed flat, then folded by hand in Boulder."] },
+  { name: "Posable stem", text: "Bend it the way you like. It stays there.", at: ["stem"], from: [0.62, -0.95, 0.35],
+    more: () => ["An aluminum wire inside holds the bend.", `This one is ${stemLen() / 10} cm long, in ${coverOf() === "nylon" ? "braided nylon" : "heat shrink"}.`] },
+  { name: "Switch", text: "Slide it to switch the light on or off.", from: [0.45, -0.85, 0.75], show: ["front", "back", "switch"],
+    at: onCase("switch", () => { if (switchSlide.children[0]) slider.setFromBufferAttribute(switchSlide.children[0].geometry.attributes.position); return [[switchSlide.position.x + (slider.min.x + slider.max.x) / 2, slider.max.y, 3.5]]; }),
+    more: ["No app and no setup."],
+    act: { label: () => (state.power ? "Switch it off" : "Switch it on"), run: () => { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); stage.refreshInfo(); } } },
+  { name: "Case", text: "Holds the battery and the switch.", from: [0.62, -0.95, 0.35], show: ["front", "back", "switch"],
+    at: () => [...onCase("front", () => [[-10.4, -5, -0.8], [10.4, -5, -0.8], [-10.8, 3, -0.8], [10.8, 3, -0.8], [0, -11.6, -0.8]])(), ...onCase("back", () => [[-10.4, 3, 8.6], [10.4, 3, 8.6], [0, 12, 8.6], [-15.2, 4, 4], [15.2, 4, 4]])()],
+    more: () => ["3D printed in PLA, a plastic made from plants.", `About 3 cm wide and 4 cm high${edgeOf() === "smooth" ? "" : `, with a ${labelOf("edge", EDGE_FALLBACK)} edge`}.`] },
+  { name: "Battery", text: "Runs on one CR2032 coin cell, inside the case.", from: [0.3, -1, 0.2], show: ["front", "back", "switch"], inside: true,
+    at: () => [coin.getWorldPosition(new THREE.Vector3())],
+    trace: () => { coin.updateWorldMatrix(true, false); return [Array.from({ length: 48 }, (_, i) => new THREE.Vector3(10 * Math.cos((i / 48) * 2 * Math.PI), 0, 10 * Math.sin((i / 48) * 2 * Math.PI)).applyMatrix4(coin.matrixWorld))]; },
+    more: ["The back comes off, so you can change the battery yourself.", "Keep coin cells away from children."] },
+  { name: "Swappable back", from: [-0.8, 1, 0.42], show: ["front", "back", "switch", "clip"], at: () => [backs.on === "clip" ? "clip" : "back"],
+    text: () => BACK_SAYS[backs.on][0], more: () => [BACK_SAYS[backs.on][1], "The arms of the back bend out, and it slides off the bottom."], trace: () => backs.magnets(),
+    act: { label: () => `Swap to ${BACKS[backs.next].toLowerCase()}`, run: () => backs.show(backs.next, state.explode > 0) } },
 ] });
+// a back you only looked at goes away again with the tags
+$("details").addEventListener("click", () => { if (!details.open && !backsOf(state.back).includes(backs.on)) showBack(true); });
 
 // a choice that is not sold yet can be looked at, but not ordered
 let sale = { on: false, text: "Add to cart" };
@@ -1150,7 +1234,7 @@ async function setupCart() {
     applyCase();
     applyFlower();
     applyCover();
-    if (fixed) { hash.settle(); buildStem(); showTopper(); loadEdge().catch(() => {}); }
+    if (fixed) { hash.settle(); showBack(true); buildStem(); showTopper(); loadEdge().catch(() => {}); }
     stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
@@ -1166,7 +1250,7 @@ async function setupCart() {
     syncBuy({ on: true, text: catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart" });
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, petals: isPolytope() ? "plain" : state.petals, case: state.case, edge: state.edge, cover: state.cover, covercolor: state.covercolor, light: state.light }, 1, hash.settings());
+      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, petals: isPolytope() ? "plain" : state.petals, case: state.case, edge: state.edge, back: state.back, cover: state.cover, covercolor: state.covercolor, light: state.light }, 1, hash.settings());
       reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
@@ -1181,6 +1265,7 @@ createStepper({ stage, state, steps: STEPS });
 readHash();
 checkChoices();
 writeHash();
+showBack(true);
 buildLight();
 fillOptions();
 syncLen();

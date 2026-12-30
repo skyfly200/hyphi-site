@@ -11,6 +11,7 @@ import { PETALS, patterned, hexOf } from "../shared/petals.js";
 import { POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
+import { createDetails } from "../shared/details.js";
 import { createStepper, stepsOf } from "../shared/stepper.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
@@ -666,6 +667,35 @@ $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash();
 setupShare($("share"), hash);
 
 createStepper({ stage, state, steps: STEPS });
+
+// ---------------------------------------------------------------- details, on the model itself
+// Facts from the product page and the base's own files. What the wheel and the infrared window do is not written down there, so neither has a tag.
+/** a place on the wall of the pot, in the world: az in degrees */
+const onPot = (list, part = "shell") => () => { const { group } = parts[part]; group.updateWorldMatrix(true, false); return list.map(([az, z, r = Rz(z) + 0.4]) => new THREE.Vector3(r * Math.cos(deg(az)), r * Math.sin(deg(az)), z).applyMatrix4(group.matrixWorld)); };
+const round = (z, part) => onPot([80, 100, 60, 120, 40, 140, 10, 170, -20, 200, -45, 225].map((az) => [az, z]), part);
+/** the outline of the battery: a box round it, seen from the long side */
+function cellOutline() {
+  const { group } = parts.battery;
+  group.updateWorldMatrix(true, true);
+  const cell = group.children[0], box = new THREE.Box3().setFromObject(cell), { min: a, max: b } = box, r = (b.z - a.z) / 2, mid = box.getCenter(new THREE.Vector3()), long = b.x - a.x > b.y - a.y ? "x" : "y", at = (s, u) => { const p = mid.clone(); p[long] = s; p.z += u * r; return p; };
+  return [[at(a[long], -1), at(b[long], -1), at(b[long], 1), at(a[long], 1)]];
+}
+createDetails({ stage, items: [
+  { name: () => (state.top === "lily" ? "Glowing lilies" : "Glowing shapes"), at: () => stage.surface(["blooms"], 60).map((p) => [stage.inWorld(p).z, p]).sort(([a], [b]) => b - a).map(([, p]) => p).slice(3), from: [0.62, -0.95, 0.5],
+    text: () => `${{ 3: "Three", 4: "Four", 5: "Five" }[state.blooms] ?? state.blooms} ${state.top === "lily" ? "folded lilies" : "shapes"}, each with its own light.`,
+    more: ["3D printed in PLA, a plastic made from plants.", "They can glow in one color, fade, chase or follow a beat."] },
+  { name: "Stems", text: "The side stems branch off one main stem, like a small bouquet.", at: ["stems"], from: [0.62, -0.95, 0.3],
+    more: () => [`Covered in ${state.cover === "nylon" ? "braided nylon" : "heat shrink"}, in a color you pick.`] },
+  { name: "Patterned pot", text: "Its pattern grows from your seed.", show: ["shell", "lid", "nut", "band"], at: round(58), from: [0.62, -0.95, 0.5],
+    more: ["The side and the top can each have their own pattern.", "About 12 cm wide."] },
+  { name: "Glow ring", text: "Twelve LEDs light the foot of the pot and the table round it.", show: ["shell", "band"], at: round(7, "band"), from: [0.62, -0.95, 0.12],
+    more: ["Each LED has its own color, so the light can move round the pot."] },
+  { name: "Battery inside", text: "One rechargeable 18650 cell. No outlet needed.", show: ["shell", "lid", "nut", "band"], inside: true, from: [0.62, -0.95, 0.4],
+    at: () => { const [ring] = parts.battery.ready ? cellOutline() : [[]]; return ring.length ? [ring[0].clone().add(ring[2]).multiplyScalar(0.5)] : []; }, trace: cellOutline,
+    more: ["An ESP32 beside it runs WLED, so you can set the lights over Wi-Fi."] },
+  { name: "USB-C", text: "Charge it here.", show: ["shell", "band"], at: onPot([[USB.az, USB.z, USB.r + 1], [USB.az - 8, USB.z], [USB.az, USB.z + 6]]), from: [0.35, 1, 0.3],
+    more: ["Open hardware and firmware, so you can change how it works."] },
+] });
 
 // the glow: one effect for the blooms and the ring, each in its own color
 $("effect").onchange = () => { for (const zone of Object.values(state.zones)) zone.effect = $("effect").value; updateLights(performance.now()); };

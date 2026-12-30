@@ -38,14 +38,16 @@ export function createStepper({ stage, state, steps, first }) {
   }
   /** move to step k, then go on with the next one */
   function goTo(k) {
-    const from = state.explode * 100, t0 = performance.now(), dur = reduceMotion.matches ? 0 : MOVE * Math.max(0.4, Math.min(1, Math.abs(k - from)));
+    // a step whose parts are not on this product takes no time
+    const none = steps[Math.max(k, Math.ceil(state.explode * 100 - 1e-3))].every((id) => !stage.parts[id].group.visible) && k > 0;
+    const from = state.explode * 100, t0 = performance.now(), dur = none || reduceMotion.matches ? 0 : MOVE * Math.max(0.4, Math.min(1, Math.abs(k - from)));
     stage.frameAt(k / 100);
     cancelAnimationFrame(anim);
     const run = (now) => {
       const u = dur ? Math.min(1, Math.max(0, (now - t0) / dur)) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       state.explode = (from + (k - from) * e) / 100;
       stage.applyExplode();
-      if (u < 1) anim = requestAnimationFrame(run); else timer = setTimeout(next, dur ? REST : 700);
+      if (u < 1) anim = requestAnimationFrame(run); else timer = setTimeout(next, none ? 0 : dur ? REST : 700);
     };
     run(t0);
   }

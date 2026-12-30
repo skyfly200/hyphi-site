@@ -47,7 +47,7 @@ function fieldValue(field, raw, product) {
     return c ? { value: c.id, label: o.label, text: c.label } : null;
   }
   if (field.kind === 'choice') {
-    const v = String(raw);
+    const given = String(raw), v = field.was && Object.hasOwn(field.was, given) ? field.was[given] : given;      // was: choices that got another name
     return Object.hasOwn(field.values, v) ? { value: v, label: field.label, text: field.values[v] } : null;
   }
   if (field.kind === 'number') {

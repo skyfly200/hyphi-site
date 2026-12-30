@@ -4,7 +4,10 @@
 import * as THREE from "three";
 import { plainMap } from "./lily.js";
 
-export const PETALS = { plain: "Plain", cells: "Cells", veins: "Leaf veins", ripples: "Ripples", loops: "Loops", triangles: "Triangles", stargazer: "Stargazer" };
+export const PETALS = { plain: "Plain", cells: "Cells", veins: "Leaf veins", streams: "Streams", drops: "Drops", triangles: "Triangles", stargazer: "Stargazer" };
+/** A link or a saved design from before Dec 30 can hold Ripples or Loops: Streams and Drops took their places. */
+const WERE = { ripples: "streams", loops: "drops" };
+export const petalsNow = (id) => (Object.hasOwn(WERE, id) ? WERE[id] : id);
 /** The colors of a flower: those of the Stem in the catalog. */
 export const PETAL_COLORS = { white: ["White", 0xf4efe6], pink: ["Pink", 0xf2a7b8], red: ["Red", 0xc8202f], green: ["Green", 0x4f9e86], violet: ["Violet", 0x7a55c0], gray: ["Gray", 0x6f6f73] };
 /** a color number as "#rrggbb" */

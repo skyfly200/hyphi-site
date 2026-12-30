@@ -28,7 +28,7 @@ def write(name, sides, quarter):
     (OUT / f"{name}.bin").write_bytes(data); print(name, len(sides), "sides", len(data), "bytes")
 
 # the five patterns with a border round each panel: 0 border and lines, 1 windows. Both layers of the print are the same
-for name in ["cells", "veins", "ripples", "loops", "triangles"]:
+for name in ["cells", "veins", "streams", "drops", "triangles"]:
     w = np.load(generative / f"patterns/bordered_{name}.npz")["window"].reshape(N, 2, N, 2).mean((1, 3)) >= 0.5
     off = max((w != w[::-1]).mean(), (w != w[:, ::-1]).mean())
     if off > 0.01: raise SystemExit(f"{name} is not the same in its four quarters: {off:.3f}")

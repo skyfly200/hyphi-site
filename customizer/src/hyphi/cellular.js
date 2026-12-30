@@ -3,6 +3,7 @@
 // next row comes from the rule number (Wolfram code, 0..255). Rows grow along +y (up a band).
 // Grooves run along the edges between live and dead cells, with the same groove and bevel
 // profile as the Truchet and moire patterns, so all Hyphi line patterns read as one family.
+// wrap = true joins the pattern across x = x0 / x1 (a band that goes all the way round): the cells get a little smaller, so the last one is whole.
 // Units are pattern units (mm / k), as in the upstream engine.
 import { roundTo } from "../seed.js";
 import { ss } from "../patterns.js";
@@ -18,9 +19,9 @@ export function patCellular(rng, G, M, bounds, prm) {
   setDefault(prm, "density", roundTo(rng.uniform(0.35, 0.5), 3));
   setDefault(prm, "groove_w", roundTo(rng.uniform(0.26, 0.32), 3));
   setDefault(prm, "bevel", roundTo(rng.uniform(0.14, 0.2), 3));
-  const c = prm.cell;
   const [bx0, by0, bx1, by1] = bounds;
-  const nx = Math.max(3, Math.ceil((bx1 - bx0) / c));
+  setDefault(prm, "wrap", false);
+  const nx = Math.max(3, Math.ceil((bx1 - bx0) / prm.cell)), c = prm.wrap ? (bx1 - bx0) / nx : prm.cell;
   const ny = Math.max(1, Math.ceil((by1 - by0) / c) + 1);
   const S = new Uint8Array(nx * ny);
   for (let i = 0; i < nx; i++) S[i] = rng.random() < prm.density ? 1 : 0;
@@ -32,7 +33,7 @@ export function patCellular(rng, G, M, bounds, prm) {
       S[j * nx + i] = (prm.rule >> ((l << 2) | (m << 1) | r)) & 1;   // wraps round the band
     }
   }
-  const at = (i, j) => (i < 0 || j < 0 || i >= nx || j >= ny) ? -1 : S[j * nx + ((i + nx) % nx)];
+  const at = (i, j) => ((!prm.wrap && (i < 0 || i >= nx)) || j < 0 || j >= ny) ? -1 : S[j * nx + ((i + nx) % nx)];
   const e0 = prm.groove_w / 2;
   const e1 = prm.groove_w / 2 + prm.bevel;
   const h = new Float64Array(G.n);

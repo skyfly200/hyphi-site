@@ -279,7 +279,7 @@ To test by hand on a phone: change the petals on each page, look into the flower
 ## The joint below the flower, and the holographic finish (Dec 28)
 
 - **Joint:** the closed point of the lily is 10 mm below the tip of the stem. The heat shrink of the stem goes up to the tip, so the base of the flower overlaps it. The second heat shrink goes from 12 mm below the tip to 1 mm above it. It is never thinner than the stem. This replaces the joint with 6.5 mm of bare wires. The light stays 22 mm up the lily.
-- **Planter:** the same joint, with a 3 mm stem radius. The code is `sleeveGeometry` in `customizer/shared/lily.js`.
+- **Planter:** the same joint, with a 3 mm stem radius. The code is `customizer/shared/joint.js`.
 - **Finish (replaced later on Dec 28, see the last section):** `customizer/shared/holo.js` adds the rainbow of a fine grating to the petals. The color changes with the light, the view and the angle of the surface. The groove distance (1500 nm) and the strength are estimates. Compare them with a real print.
 - **Light:** one light goes around the flower in 14 s. The camera does not move. The light stops while you touch or turn the model, and for 2.5 s after. It stays still with reduced motion. It runs only with the holographic finish on the Stem, and always on the Planter.
 - **Speed:** the light moves at most about 33 times each second.

@@ -6,9 +6,10 @@
 // from the same numbers as gfh_v2s_model.py, so the seeded pattern can be pressed into them.
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
-import { LILY, sleeveGeometry, plainMap } from "../shared/lily.js";
-import { PETALS, patterned, hexOf } from "../shared/petals.js";
-import { POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
+import { LILY, plainMap } from "../shared/lily.js";
+import { petalsNow, PETALS, patterned, hexOf } from "../shared/petals.js";
+import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
+import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createDetails } from "../shared/details.js";
@@ -39,7 +40,7 @@ const WELL_R = 9.3, WELL_EDGE = 0.6;            // the calyx well round the nut,
 const SEPAL = [2.4, 8];                         // sepal length, shortest and longest
 const R_KEEP = WELL_R + 0.5;                    // the top pattern starts here, so it runs over the sepals, up to the nut
 const CALYX_AMP = 2.2;                          // how high the sepals stand at the nut
-const SEAM_AZ = Math.PI / 2;                    // pattern seam, above the IR window
+const SEAM_AZ = Math.PI / 2;                    // where the two ends of the side pattern meet, above the IR window
 const deg = THREE.MathUtils.degToRad;
 const LED_R = 45.5, LED_N = 12, LED_AZ0 = 15;  // the 12 LEDs on the underside of the board
 // openings in the shell wall (az in degrees, z in mm): USB-C slot, thumb wheel window with its dish, IR window
@@ -121,6 +122,7 @@ function readHash() {
   if (!Object.hasOwn(COVERS, state.cover)) state.cover = "shrink";
   if (!Object.hasOwn(COVER_COLORS, state.covercolor)) state.covercolor = "green";
   if (!Object.hasOwn(TOPS, state.top)) state.top = "lily";
+  state.petals = petalsNow(state.petals);
   if (!Object.hasOwn(PETALS, state.petals)) state.petals = "plain";
 }
 /** Blooms and pot against the catalog, once it is here: a link may hold a choice newer than the lists in this file. */
@@ -176,7 +178,7 @@ const stage = createStage({
   partInfo: Object.fromEntries(PARTS.map((id) => [id, {}])),      // explodeAt says where they go
   state,
   floor: [260, 260, -0.2],
-  yaw: Math.PI,                    // port and pattern seam to the back
+  yaw: Math.PI,                    // port to the back
   explodeAt,
   animated: () => animated() || holo?.due(),
   tick: (t) => { holo?.step(); if (animated()) updateLights(t); },
@@ -225,7 +227,7 @@ async function loadStaticParts() {
 let maps = null;               // { side, top } height maps from the worker
 function sample(m, x, y) {
   if (!m) return 1;
-  const fx = (x - m.x0) / m.step, fy = (y - m.y0) / m.step;
+  const turn = m.nx - 1, far = (x - m.x0) / (m.stepX ?? m.step), fx = m.round ? ((far % turn) + turn) % turn : far, fy = (y - m.y0) / m.step;
   const i = Math.floor(fx), j = Math.floor(fy);
   if (i < 0 || j < 0 || i >= m.nx - 1 || j >= m.ny - 1) return 1;
   const tx = fx - i, ty = fy - j, k = j * m.nx + i;
@@ -238,7 +240,7 @@ function lathe(points, segs = 192) {
   g.rotateX(Math.PI / 2);      // lathe turns round y; the case turns round z
   return g;
 }
-/** grid surface: rows x cols of points from fn(i, j) -> [x, y, z], closed round when wrap */
+/** grid surface: rows x cols of points from fn(i, j) -> [x, y, z]. The last column is the first one again, so the light runs on over it. */
 function gridSurface(rows, cols, fn) {
   const pos = new Float32Array(rows * cols * 3);
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) pos.set(fn(i, j), (j * cols + i) * 3);
@@ -252,9 +254,15 @@ function gridSurface(rows, cols, fn) {
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeVertexNormals();
+  const at = g.attributes.normal, a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (let j = 0; j < rows; j++) {
+    const first = j * cols, last = first + cols - 1;
+    a.fromBufferAttribute(at, first).add(b.fromBufferAttribute(at, last)).normalize();
+    at.setXYZ(first, a.x, a.y, a.z); at.setXYZ(last, a.x, a.y, a.z);
+  }
   return g;
 }
-// side skin: rows from the shell edge to the rim, columns all the way round from the seam
+// side skin: rows from the shell edge to the rim, columns all the way round
 const SIDE_COLS = 1153, SIDE_ROWS = Math.round((RIM_TOP - S0) / 0.35) + 1;
 const TOP_SEGS = 1025, TOP_RINGS = Math.round((R_HF - WELL_R) / 0.35) + 1;
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -349,7 +357,7 @@ function faceJob(face) {
   const prm = (face === "side" ? o.prmSide : o.prmTop) ?? o.prm;
   const common = { pattern: o.pattern, prm, k, res: 0.35, edge: 1.8, fade: 1.4 };
   return face === "side"
-    ? { ...common, rRef: R_REF, z0: S0 - 0.5, z1: RIM_TOP, seamHalf: 3, blurMm: 0.6 }
+    ? { ...common, rRef: R_REF, z0: S0 - 0.5, z1: RIM_TOP, blurMm: 0.6 }
     : { ...common, rLid: R_HF, rCalyx: R_KEEP, keepout: 0, blurMm: 0.5 };
 }
 const growPattern = latestOnly(async (fresh) => {
@@ -375,27 +383,27 @@ const growPattern = latestOnly(async (fresh) => {
 const bloomLights = [];
 const bloomSprites = [];
 // the same folded lily as on the Stem, on a bigger sheet
-/** a lily over the end of a stem with radius r. It is drawn on a 100 mm sheet and made k times as big: its closed base comes down over the stem, as on the Stem. */
+/** The flower, or the polytope, on the end of a stem with radius r. It is drawn as on the Stem and made k times as big: the closed base of the lily comes down over the stem. */
 const pointOf = (r, k) => (-4 * r) / k;
+const CORNER = -1.5;                                       // the corner of a polytope, from the tip of the stem
 let polytope = null;                                       // the shape that is on the stems, or null for the lily
 function bloomMesh(r, k) {
-  if (polytope) {
-    const g = new THREE.Group(), frame = new THREE.Mesh(polytope.frame, polyFrame), glass = new THREE.Mesh(polytope.windows, polyWindow);
-    for (const m of [frame, glass]) m.position.z = -polytope.foot - 0.8;      // its open corner stands on the end of the stem
-    g.add(frame, glass, new THREE.Mesh(sleeveGeometry(polytope.collar, { r: r / k, point: -polytope.foot - 0.8, from: -6, to: polytope.collar.top - polytope.foot - 0.8, wall: 0.2 }), jointMat));
-    g.scale.setScalar(k);
-    return g;
-  }
-  const g = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat), point = pointOf(r, k);
-  lily.position.z = point;
-  const sleeve = sleeveGeometry(LILY, { r: r / k, point, from: point / 1.5, to: 3.5 / k, wall: 0.3 / k });      // over the seam
-  g.add(lily, new THREE.Mesh(sleeve, jointMat));
+  const g = new THREE.Group(), meshes = polytope ? [new THREE.Mesh(polytope.frame, polyFrame), new THREE.Mesh(polytope.windows, polyWindow)] : [new THREE.Mesh(LILY.geometry, petalMat)];
+  for (const m of meshes) m.position.z = polytope ? CORNER : pointOf(r, k);
+  g.add(...meshes);
   g.scale.setScalar(k);
   return g;
 }
+/** the joint under it, along the end of its stem (../shared/joint.js) */
+function bloomJoint(curve, r, k, foot) {
+  const long = curve.getLength(), thick = (a, z) => (r + (foot - r) * Math.max(0, (-z * k) / long)) / k;      // the stem gets thicker toward its foot
+  const g = jointGeometry({ stem: thick, low: -9, end: polytope ? cornerEnd([polytope.frame, polytope.windows], { hole: HOLE, up: CORNER }) : lilyEnd({ k: 1, z0: pointOf(r, k) }) });
+  layAlong(g, { position: g.attributes.position.clone(), normal: g.attributes.normal.clone() }, curve, k);
+  return new THREE.Mesh(g, jointMat);
+}
 /** a stem along a curve, r[0] thick at its foot and r[1] at its end */
 function stemMesh(curve, r) {
-  const N = 48, ring = 11, g = new THREE.TubeGeometry(curve, N, r[0], ring - 1, false), p = g.attributes.position, at = new THREE.Vector3(), v = new THREE.Vector3();
+  const N = 48, ring = 25, g = new THREE.TubeGeometry(curve, N, r[0], ring - 1, false), p = g.attributes.position, at = new THREE.Vector3(), v = new THREE.Vector3();
   for (let i = 0; i <= N; i++) {
     curve.getPointAt(i / N, at);
     const k = 1 + ((r[1] / r[0] - 1) * i) / N;
@@ -455,7 +463,7 @@ function buildBlooms() {
     b.position.copy(tip);
     // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-    parts.blooms.group.add(b);
+    parts.blooms.group.add(b, bloomJoint(curve, r[1], k, r[0]));
     // the light sits in the cone and shines up and out of the flower, not back through it
     const light = new THREE.SpotLight(0xffffff, 0, 90 * k, 1.4, 1, 1);
     light.position.copy(tip).addScaledVector(dir, (point + 28) * k);

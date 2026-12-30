@@ -307,16 +307,16 @@
               "why": "This pattern opens after a test print, once it is priced."
             },
             {
-              "id": "ripples",
-              "label": "Ripples",
+              "id": "streams",
+              "label": "Streams",
               "delta": 0,
               "soon": true,
               "preview": true,
               "why": "This pattern opens after a test print, once it is priced."
             },
             {
-              "id": "loops",
-              "label": "Loops",
+              "id": "drops",
+              "label": "Drops",
               "delta": 0,
               "soon": true,
               "preview": true,

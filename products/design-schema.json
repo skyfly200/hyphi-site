@@ -13,8 +13,8 @@
         { "key": "opattern", "kind": "choice", "label": "Window pattern", "role": "build", "values": { "auto": "Chosen by the seed", "none": "Clear windows", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire" } },
         { "key": "case", "kind": "choice", "label": "Case color", "role": "preview", "values": { "sage": "Sage", "bone": "Bone", "charcoal": "Charcoal", "violet": "Violet", "ember": "Ember" } },
         { "key": "stem", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "natural": "Natural white", "black": "Black", "mint": "Mint", "violet": "Violet", "green": "Dark green", "red": "Red" } },
-        { "key": "design", "kind": "choice", "label": "Stem design", "role": "build", "values": { "leaves": "Leaves", "column": "Twisted", "ribs": "Flowing ribs", "plain": "Plain", "shrink": "Heat shrink", "nylon": "Braided nylon" } },
-        { "key": "petals", "kind": "choice", "label": "Petal pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "ripples": "Ripples", "loops": "Loops", "triangles": "Triangles", "stargazer": "Stargazer" } },
+        { "key": "design", "kind": "choice", "label": "Stem design", "role": "build", "values": { "leaves": "Leaves", "column": "Diamond", "ribs": "Flowing ribs", "plain": "Plain" }, "was": { "shrink": "plain", "nylon": "plain" } },
+        { "key": "petals", "kind": "choice", "label": "Petal pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "streams": "Streams", "drops": "Drops", "triangles": "Triangles", "stargazer": "Stargazer" }, "was": { "ripples": "streams", "loops": "drops" } },
         { "key": "petalcolor", "kind": "choice", "label": "Petal color", "role": "preview", "values": { "white": "White", "pink": "Pink", "red": "Red", "green": "Green", "violet": "Violet", "gray": "Gray" } }
       ]
     },
@@ -36,7 +36,7 @@
         { "key": "cover", "kind": "choice", "label": "Stem cover", "role": "preview", "values": { "shrink": "Heat shrink", "nylon": "Braided nylon" } },
         { "key": "covercolor", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "black": "Black", "white": "White", "green": "Dark green", "red": "Red", "violet": "Violet" } },
         { "key": "top", "kind": "choice", "label": "Flower shape", "role": "preview", "values": { "lily": "Lily", "tetra": "Tetrahedron", "cube": "Cube", "octa": "Octahedron", "dodeca": "Dodecahedron", "icosa": "Icosahedron" } },
-        { "key": "petals", "kind": "choice", "label": "Petal pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "ripples": "Ripples", "loops": "Loops", "triangles": "Triangles", "stargazer": "Stargazer" } }
+        { "key": "petals", "kind": "choice", "label": "Petal pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "streams": "Streams", "drops": "Drops", "triangles": "Triangles", "stargazer": "Stargazer" }, "was": { "ripples": "streams", "loops": "drops" } }
       ]
     },
     "glow-flora-clip": {

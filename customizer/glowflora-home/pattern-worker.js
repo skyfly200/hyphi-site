@@ -4,11 +4,11 @@
 // seed gives the same pattern here as on the printed 14 mm base. Patterns come from the shared engine
 // (../src/patterns.js, unchanged) plus the Hyphi patterns in ../src/hyphi/ (cellular, ripples).
 //
-// Sides: the shell is unrolled into a strip, x = arc length at the reference radius, y = z. The strip ends meet at the
-// seam, above the IR window, where the pattern fades flat. Top: the lid disk, with the pattern fading out at the rim
+// Sides: the shell is unrolled into a strip, x = arc length at the reference radius, y = z. The two ends meet above the
+// IR window, and each pattern goes on over that join (../src/hyphi/around.js). Top: the lid disk, with the pattern fading out at the rim
 // and round the calyx. The maps go back in mm, with a light blur that rounds the groove edges like the print files.
 import { Rng, seedDigest, toHex } from "../src/seed.js";
-import { Grid, PATTERN_FUNCS, TAU, arange, convexSd, ss } from "../src/hyphi/patterns.js";
+import { AROUND, Grid, PATTERN_FUNCS, TAU, arange, convexSd, ss } from "../src/hyphi/patterns.js";
 
 const DOMAIN_SIDE = "glowflorahome.side.v1|";
 const DOMAIN_TOP = "glowflorahome.top.v1|";
@@ -20,17 +20,17 @@ function finish(h, fade) {
   }
   return h;
 }
-/** separable gaussian blur of a nx x ny map, sigma in cells, edges clamped */
-function blur(h, nx, ny, sigma) {
+/** separable gaussian blur of a nx x ny map, sigma in cells, edges clamped. round: the first and the last column are the same place */
+function blur(h, nx, ny, sigma, round = false) {
   if (sigma <= 0.3) return h;
   const r = Math.ceil(sigma * 3), w = [];
   let sum = 0;
   for (let k = -r; k <= r; k++) { const v = Math.exp(-(k * k) / (2 * sigma * sigma)); w.push(v); sum += v; }
   for (let k = 0; k < w.length; k++) w[k] /= sum;
-  const t = new Float32Array(h.length);
+  const t = new Float32Array(h.length), at = round ? (i) => (i + nx - 1) % (nx - 1) : (i) => Math.min(nx - 1, Math.max(0, i));
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     let s = 0;
-    for (let k = -r; k <= r; k++) s += w[k + r] * h[j * nx + Math.min(nx - 1, Math.max(0, i + k))];
+    for (let k = -r; k <= r; k++) s += w[k + r] * h[j * nx + at(i + k)];
     t[j * nx + i] = s;
   }
   const out = new Float32Array(h.length);
@@ -42,15 +42,15 @@ function blur(h, nx, ny, sigma) {
   return out;
 }
 
-/** side: k = mm per pattern unit, rRef = reference radius (mm), z0..z1 (mm), res, seamHalf, edge, fade (mm) */
-function side({ seed, pattern, prm: prm0, k, rRef, z0, z1, res, seamHalf, edge, fade: fadeMm, blurMm }) {
+/** side: k = mm per pattern unit, rRef = reference radius (mm), z0..z1 (mm), res, edge, fade (mm) */
+function side({ seed, pattern, prm: prm0, k, rRef, z0, z1, res, edge, fade: fadeMm, blurMm }) {
   const PER = (TAU * rRef) / k, ZMIN = z0 / k, ZMAX = z1 / k;
-  const RES = res / k, U = seamHalf / k, EDGE = edge / k, FADE = fadeMm / k;
+  const RES = res / k, COLS = Math.round(PER / RES), EDGE = edge / k, FADE = fadeMm / k;
   const digest = seedDigest(seed, DOMAIN_SIDE);
   const rng = new Rng(digest);
   const prm = { ...(prm0 || {}) };
-  const G = new Grid(arange(0, PER + 1e-9, RES), arange(ZMIN, ZMAX + 1e-9, RES));
-  const regionSd = (x, y) => Math.min(Math.min(y - (ZMIN + EDGE), ZMAX - EDGE - y), Math.min(x - U, PER - U - x));
+  const G = new Grid(Float64Array.from({ length: COLS + 1 }, (_, i) => (PER * i) / COLS), arange(ZMIN, ZMAX + 1e-9, RES));
+  const regionSd = (x, y) => Math.min(y - (ZMIN + EDGE), ZMAX - EDGE - y);
   const fade = new Float64Array(G.n), M = new Uint8Array(G.n);
   for (let i = 0; i < G.n; i++) {
     const f = ss(0, FADE, regionSd(G.X[i], G.Y[i]));
@@ -63,15 +63,15 @@ function side({ seed, pattern, prm: prm0, k, rRef, z0, z1, res, seamHalf, edge, 
     roots(rng_, nMain, nExtra) {
       // hyphae grow up from the shell edge and down from the lip, all the way round
       const out = [];
-      const span = PER - 2 * U;
-      for (let i = 0; i < nMain; i++) out.push([U + (span * (i + rng_.uniform(0.2, 0.8))) / nMain, ZMIN + EDGE + 0.4, Math.PI / 2 + rng_.uniform(-0.5, 0.5)]);
-      for (let i = 0; i < nExtra; i++) out.push([U + (span * (i + rng_.uniform(0.2, 0.8))) / nExtra, ZMAX - EDGE - 0.4, -Math.PI / 2 + rng_.uniform(-0.5, 0.5)]);
+      for (let i = 0; i < nMain; i++) out.push([(PER * (i + rng_.uniform(0.2, 0.8))) / nMain, ZMIN + EDGE + 0.4, Math.PI / 2 + rng_.uniform(-0.5, 0.5)]);
+      for (let i = 0; i < nExtra; i++) out.push([(PER * (i + rng_.uniform(0.2, 0.8))) / nExtra, ZMAX - EDGE - 0.4, -Math.PI / 2 + rng_.uniform(-0.5, 0.5)]);
       return out.filter((r) => free(r[0], r[1], 0.1));
     },
   };
-  const h = finish(PATTERN_FUNCS[pattern](rng, G, M, [0, ZMIN, PER, ZMAX], prm, ctx), fade);
-  const hb = blur(Float32Array.from(h), G.nx, G.ny, blurMm / res);
-  return { nx: G.nx, ny: G.ny, x0: 0, y0: ZMIN * k, step: res, h: hb, pattern, digest: toHex(digest), params: prm };
+  const h = finish(AROUND[pattern](rng, G, M, [0, ZMIN, PER, ZMAX], prm, ctx), fade);
+  for (let j = 0; j < G.ny; j++) h[(j + 1) * G.nx - 1] = h[j * G.nx];      // the same place, so the same height to the last digit
+  const hb = blur(Float32Array.from(h), G.nx, G.ny, blurMm / res, true);
+  return { nx: G.nx, ny: G.ny, x0: 0, y0: ZMIN * k, step: res, stepX: (PER * k) / COLS, round: true, h: hb, pattern, digest: toHex(digest), params: prm };
 }
 
 /** top: disk of radius rLid (mm), keep-out of radius rCalyx + keepout round the middle */
@@ -117,7 +117,7 @@ self.onmessage = (ev) => {
   const { id, type, ...a } = ev.data;
   try {
     if (type !== "grow") throw new Error(`unknown job ${type}`);
-    for (const f of [a.side, a.top]) if (f && !PATTERN_FUNCS[f.pattern]) throw new Error(`unknown pattern ${f.pattern}`);
+    for (const [f, known] of [[a.side, AROUND], [a.top, PATTERN_FUNCS]]) if (f && !Object.hasOwn(known, f.pattern)) throw new Error(`unknown pattern ${f.pattern}`);
     const s = a.side ? side({ ...a.side, seed: a.seed }) : null;
     self.postMessage({ id, type: "progress", step: "top", fraction: 0.6 });
     const t = a.top ? top({ ...a.top, seed: a.seed }) : null;

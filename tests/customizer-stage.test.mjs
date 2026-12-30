@@ -68,6 +68,9 @@ test('only a plain click works the model: no right click, drag back to the start
   assert.equal(on(), false, 'a tap still works after all that');
 });
 
+/** the joint of the Sprout: the mesh that ends level with what stands on the stem */
+const joint = (stem) => stem.group.children.find(m => m.geometry?.userData.rings);
+const jointBox = (stem) => { const g = joint(stem).geometry; g.computeBoundingBox(); return g.boundingBox.clone().applyMatrix4(joint(stem).matrixWorld); };
 test('the Sprout has its 30 mm stem, and an ornament of 32 mm that stands with one corner in the cup', async () => {
   const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() }), T = p.stage.THREE, v = new T.Vector3();
   await grown(p); await until(() => p.stage.parts.stem.ready, 'the stem', 20000);
@@ -77,21 +80,62 @@ test('the Sprout has its 30 mm stem, and an ornament of 32 mm that stands with o
     p.stage.scene.updateMatrixWorld(true);
     // the ornament fits in a ball round its middle; for the one with 4 sides, the ball is wider than its longest edge
     const all = []; ornament.group.traverse(m => { const at = m.isMesh && m.geometry.attributes.position; for (let i = 0; at && i < at.count; i++) all.push(v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).clone()); });
-    const box = new T.Box3().setFromPoints(all), cup = new T.Box3().setFromObject(stem.group), ball = solid === 'tetra' ? across / Math.sqrt(8 / 3) : across / 2;
+    const box = new T.Box3().setFromPoints(all), cup = jointBox(stem), ball = solid === 'tetra' ? across / Math.sqrt(8 / 3) : across / 2;
     const middle = ornament.group.children[0].getWorldPosition(new T.Vector3()), far = all.reduce((most, q) => Math.max(most, q.distanceTo(middle)), 0);
     assert.ok(Math.abs(far - ball) < 0.3, `${solid}: ${(2 * far).toFixed(1)} mm`);
     const into = cup.max.z - box.min.z;
     assert.ok(into > 0 && into < 8, `${solid}: ${into.toFixed(1)} mm into the cup`);
-    assert.ok(cup.max.z - cup.min.z > 35 && cup.max.z - cup.min.z < 55, `the stem is ${(cup.max.z - cup.min.z).toFixed(1)} mm with its collar and cup`);
+    const whole = new T.Box3().setFromObject(stem.group);
+    assert.ok(whole.max.z - whole.min.z > 35 && whole.max.z - whole.min.z < 55, `the stem is ${(whole.max.z - whole.min.z).toFixed(1)} mm with both ends`);
   }
   // the lily: one light, about as wide as the ornaments, with its closed point in the cup
   ornament.ready = false; p.set('solid', 'lily'); await until(() => ornament.ready && p.$('busy').hidden, 'the lily', 60000);
   p.stage.scene.updateMatrixWorld(true);
   const lily = new T.Box3(); ornament.group.traverse(m => { if (m.isMesh) lily.expandByObject(m, true); });
-  const size = lily.getSize(new T.Vector3()), into = new T.Box3().setFromObject(stem.group).max.z - lily.min.z;
+  const size = lily.getSize(new T.Vector3()), into = jointBox(stem).max.z - lily.min.z;
   assert.ok(size.x > 28 && size.x < 45 && size.z > 28 && size.z < 40, `the lily is ${size.x.toFixed(1)} mm wide and ${size.z.toFixed(1)} mm high`);
-  assert.ok(into > 0 && into < 8, `the lily stands ${into.toFixed(1)} mm in the cup`);
+  assert.ok(into > 5 && into < 10, `the joint goes ${into.toFixed(1)} mm up round the lily`);
   assert.equal(p.$('look-inside').hidden, true);
+  assert.deepEqual(p.errors, []);
+});
+
+test('on the Sprout, the stem goes over into the lily or the ornament with no step and no gap, for every stem design', async () => {
+  const p = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss', worker: await growing() }), T = p.stage.THREE, { ornament, stem } = p.stage.parts;
+  await grown(p); await until(() => stem.ready, 'the stem', 20000);
+  const ray = new T.Raycaster(), n = new T.Vector3(), at = new T.Vector3(), shown = (g) => { const all = []; g.traverseVisible(m => { if (m.isMesh) { m.material.side = T.DoubleSide; all.push(m); } }); return all; };
+  const designs = p.$('design').options.map(o => o.value);
+  assert.deepEqual(p.$('design').options.map(o => o.textContent), ['Leaves', 'Diamond', 'Flowing ribs', 'Plain'], 'no heat shrink and no nylon on the Sprout');
+  for (const solid of ['lily', 'dodeca', 'tetra']) {
+    if (p.$('solid').value !== solid) { ornament.ready = false; p.set('solid', solid); await until(() => ornament.ready && p.$('busy').hidden, solid, 60000); }
+    for (const design of designs) {
+      const had = joint(stem).geometry;
+      if (p.$('design').value !== design) { p.set('design', design); await until(() => joint(stem).geometry !== had, design, 20000); }
+      p.stage.scene.updateMatrixWorld(true);
+      const what = `${solid} on ${design}`, mesh = joint(stem), { rings, turns } = mesh.geometry.userData, spot = mesh.geometry.attributes.position, top = shown(ornament.group), body = shown(stem.group).filter(m => m !== mesh);
+      const gaps = [], steps = [];
+      for (let i = 0; i < turns; i += 5) {
+        const a = (i / turns) * Math.PI * 2, out = n.set(Math.cos(a), Math.sin(a), 0).clone();
+        // its lower edge is in the stem, or level with it
+        const low = i * rings, r = Math.hypot(spot.getX(low), spot.getY(low));
+        ray.set(mesh.localToWorld(at.set(0, 0, spot.getZ(low) + 0.02)).clone().addScaledVector(out, 8), out.clone().negate());
+        const stemAt = 8 - ray.intersectObjects(body)[0].distance;
+        steps.push(r - stemAt);
+        // it only gets wider on the way up, bit by bit
+        for (let j = 1; j < rings; j++) { const wide = Math.hypot(spot.getX(low + j), spot.getY(low + j)) - Math.hypot(spot.getX(low + j - 1), spot.getY(low + j - 1)); assert.ok(wide > -0.06 && wide < 0.6, `${what}: ${wide.toFixed(2)} mm wider at ${j}, side ${i}`); }
+        // its upper edge touches what stands on it
+        const rim = low + rings - 1, slope = at.fromBufferAttribute(mesh.geometry.attributes.normal, rim).transformDirection(mesh.matrixWorld).clone();
+        ray.set(mesh.localToWorld(at.fromBufferAttribute(spot, rim)).clone().addScaledVector(slope, 1), slope.negate());
+        const gap = ray.intersectObjects(top).map(h => h.distance - 1).sort((x, y) => Math.abs(x) - Math.abs(y))[0];
+        gaps.push(Math.abs(gap ?? 9));
+      }
+      // the seam of the stem and the folds of its design are grooves, and it goes over those
+      steps.sort((x, y) => x - y);
+      assert.ok(steps[Math.floor(steps.length * 0.6)] < 0.12, `${what}: ${steps.map(g => g.toFixed(2))} mm off the stem`);
+      // the fold between two petals of the lily is a groove, so a few places are further from it
+      gaps.sort((x, y) => x - y);
+      assert.ok(gaps[Math.floor(gaps.length * 0.75)] < 0.2, `${what}: ${gaps.map(g => g.toFixed(2))}`);
+    }
+  }
   assert.deepEqual(p.errors, []);
 });
 
@@ -358,9 +402,9 @@ test('the calyx covers the seam where the flower comes down over the stem, and n
       const what = `length ${len}, bend ${i}`;
       const mesh = p.stage.parts.stem.group.children[0], core = mesh.userData.core, on = core.getSpacedPoints(600), v = new THREE.Vector3();
       const tip = core.getPoint(1), up = core.getTangent(1), long = core.getLength();
-      const calyx = p.stage.parts.calyx.group.children[0].geometry.attributes.position;
+      const { attributes: { position: calyx }, userData: { rings: across, turns } } = p.stage.parts.calyx.group.children[0].geometry;
       const rings = [];                                  // [place along the stem from its tip, distance from its middle]
-      for (let k = 0; k < calyx.count; k++) {
+      for (let k = 0; k < across * (turns + 1); k++) {         // its outside
         v.fromBufferAttribute(calyx, k);
         const past = v.clone().sub(tip).dot(up);
         if (past > 0) { rings.push([past, v.clone().sub(tip).addScaledVector(up, -past).length()]); continue; }
@@ -373,11 +417,11 @@ test('the calyx covers the seam where the flower comes down over the stem, and n
       const from = Math.min(...rings.map(([a]) => a)), to = Math.max(...rings.map(([a]) => a));
       assert.ok(Math.abs(sleeveEnd) < 0.2, `${what}: the stem's own heat shrink runs up into the flower, to ${sleeveEnd.toFixed(1)}`);
       assert.ok(from < -11 && to > 0.8, `${what}: from the stem up over the flower's base, ${from.toFixed(1)} to ${to.toFixed(1)}`);
-      assert.ok(Math.min(...near(-11.5)) > 1.6 && Math.max(...near(-11.5)) < 1.95, `${what}: tight on the stem ${near(-11.5).slice(0, 3)}`);
+      assert.ok(Math.min(...near(-11.5)) > 1.42 && Math.max(...near(-11.5)) < 1.6, `${what}: tight on the stem ${near(-11.5).slice(0, 3)}`);
       let below = 0;
       for (let z = -11.5; z <= 0.8; z += 0.5) {
         const all = near(z), thin = Math.min(...all), wide = Math.max(...all);
-        assert.ok(thin > 1.6, `${what}: ${thin.toFixed(2)} at ${z}, never thinner than the stem`);
+        assert.ok(thin > 1.42, `${what}: ${thin.toFixed(2)} at ${z}, never thinner than the stem`);
         assert.ok(wide > below - 0.06, `${what}: never steps in, ${wide.toFixed(2)} after ${below.toFixed(2)} at ${z}`);
         below = wide;
       }

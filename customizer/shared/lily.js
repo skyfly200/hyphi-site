@@ -2,6 +2,7 @@
 // scripts/make-lily.mjs makes the data. The faces are one-sided and carry their own normals.
 import * as THREE from "three";
 import * as data from "./lily-fold.js";
+import { castOf } from "./light-cast.js";
 
 /** The one shape: petal tips cut straight, 2 mm deep, and a 10 mm hole in the center of the sheet (Skyler, Dec 29). */
 export const LILY = shapeOf(data);
@@ -12,6 +13,8 @@ function shapeOf(data) {
     height: data.height, across: data.across,              // mm
     geometry: geometryOf(data),
     folds: foldsOf(data.folds, data.curve),
+    /** where the light of these options falls in it: light-cast.js */
+    cast: (...lights) => castOf(data.cast, lights),
     /** The closed part: how far its outside is from the axis, at height z (up to 16 mm) and angle a. 0 where there is no flower. */
     radius(z, a) {
       if (z < 0) return 0;

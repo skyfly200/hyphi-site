@@ -117,18 +117,18 @@ test('every light stays clear of the inner petals, and the leads reach its conta
 test('the color LED goes through the seven colors of the real one, in its order and at its speed', async () => {
   const p = await openCustomizer('glowflora-clip'), now = performance.now, { reduceMotion } = await import('../customizer/shared/stage.js');
   await ready(p); await until(() => p.$('busy').hidden, 'the lily');
-  const { uLedColor } = p.stage.parts.flower.group.children[0].children[0].material.userData.through;
+  const inside = p.stage.parts.flower.group.children[0].children[0].material.emissive;
   /** which of the three chips are bright */
-  const chips = () => { const c = uLedColor.value.toArray(), top = Math.max(...c); return c.map((v, i) => (v > top * 0.35 ? 'RGB'[i] : '')).join(''); };
-  let from; const at = async (s) => { performance.now = () => from + s * 1000; await tick(25); return chips(); };
+  const chips = () => { const c = inside.toArray(), top = Math.max(...c); return c.map((v, i) => (v > top * 0.35 ? 'RGB'[i] : '')).join(''); };
+  let from; const at = async (s) => { performance.now = () => from + s * 1000; await tick(25); p.stage.scene.onBeforeRender(null, p.stage.scene, p.stage.camera); return chips(); };
   try {
     p.set('light', 'double'); from = now.call(performance) + 5000; await at(0);
     p.set('light', 'rgb');
     const seen = []; for (let i = 0; i < 8; i++) seen.push(await at(i * 5.83 + 1.5));
     assert.deepEqual(seen, ['R', 'G', 'B', 'RG', 'GB', 'RB', 'RGB', 'R']);
     // it holds a color, then fades into the next one, and it is never dark between two colors
-    await at(0.2); const red = uLedColor.value.toArray().join(); await at(2.8); assert.equal(uLedColor.value.toArray().join(), red);
-    for (let s = 3; s < 41; s += 0.7) { await at(s); assert.ok(Math.max(...uLedColor.value.toArray()) > 0.5, `dark at ${s}`); }
+    await at(0.2); const red = inside.toArray().join(); await at(2.8); assert.equal(inside.toArray().join(), red);
+    for (let s = 3; s < 41; s += 0.7) { await at(s); assert.ok(Math.max(...inside.toArray()) > 0.5, `dark at ${s}`); }
     reduceMotion.matches = true; reduceMotion.dispatchEvent?.({ type: 'change' });
     p.set('light', 'double'); p.set('light', 'rgb'); assert.equal(await at(9), 'R', 'reduced motion: it stays red');
   } finally { performance.now = now; reduceMotion.matches = false; }
@@ -317,14 +317,13 @@ test('the light shines up and out of the flower, its petals block it, and the gl
     assert.ok(side.size <= 9.01, `${id}: from the side it stays inside the petals`);
     assert.ok(down.size > 1.5 * side.size && down.sum > 1.1 * side.sum, `${id}: it only dazzles from straight above`);
   }
-  // the petals let a little of it through, near the light
-  const through = petals[0].material.userData.through;
-  assert.ok(through.uLedColor.value.r > 0 && through.uReach.value < 15);
+  // the petals glow from inside with it
+  assert.ok(petals[0].material.emissive.r > 0);
   power.click();
   const { group } = light(p);
   assert.equal(group.children.find(o => o.isSpotLight).intensity, 0);
-  assert.equal(through.uLedColor.value.getHex(), 0);
   scene.onBeforeRender(null, scene, p.stage.camera);
+  assert.equal(petals[0].material.emissive.getHex(), 0);
   group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
 });
 
@@ -414,6 +413,40 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
   assert.deepEqual(['tips', 'flower', 'plant'].map(id => again.$(id)?.value), [undefined, '120', 'open']);
   const old = await openCustomizer('glowflora-home', { hash: '#d=1.fern.x.x.20.10.3.black.gold.1.h.120.u' });
   assert.deepEqual([['blooms', 'flower', 'plant'].map(id => old.$(id).value), old.errors], [['3', '120', 'upright'], []]);
+});
+
+test('each light falls in its own way in the lily and in a polytope, with the same mean glow', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { CAST, panelOf, aimCast, castWindows } = await import('../customizer/shared/light-cast.js');
+  await ready(p); await until(() => p.$('busy').hidden, 'the lily');
+  const petals = p.stage.parts.flower.group.children[0].children[0].material, { uLilyCast, uLilyPick, uLilyLevel } = petals.userData.cast.uniforms, { data } = uLilyCast.value.image, seen = new Set();
+  let lamp; p.stage.parts.led.group.traverse(o => { if (o.isSpotLight) lamp = o; });
+  // every piece finds its place in the shader of three.js, once
+  const compiled = (m, lib) => { const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader }; m.onBeforeCompile(sh, p.stage.renderer); return sh; };
+  assert.equal(compiled(petals, T.ShaderLib.physical).fragmentShader.split('totalEmissiveRadiance *= diffuseColor.rgb * ( uLilyLevel').length, 2);
+  for (const [k, id] of ['double', 'single', 'rgb', 'stamens'].entries()) {
+    p.set('light', id); await tick(20);
+    assert.deepEqual([uLilyPick.value.toArray(), [lamp.position.z, lamp.angle]], [[0, 1, 2, 3].map(i => +(i === k)), CAST[id].spot]);
+    let sum = 0; for (let i = k; i < data.length; i += 4) sum += (data[i] / 255) ** 2;
+    const mean = (sum / (data.length / 4)) * uLilyLevel.value;
+    assert.ok(mean > 0.05 && mean < 0.2, `${id}: ${mean.toFixed(3)}`);
+    seen.add([...data].filter((_, i) => i % 4 === k).slice(5000, 5200).join());
+  }
+  assert.equal(seen.size, 4, 'no two alike');
+  // a polytope: the points of the light in its middle, and the mean over the windows stays 1
+  const ball = new T.IcosahedronGeometry(14, 2).translate(0, 0, 16), m = castWindows(new T.MeshStandardMaterial()), { uCastAt, uCastCount, uCastNorm, uCastFill } = m.userData.cast;
+  assert.equal(compiled(m, T.ShaderLib.standard).fragmentShader.split('totalEmissiveRadiance *= uCastNorm').length, 2);
+  for (const id of ['double', 'single', 'rgb', 'stamens', 'cone']) {
+    aimCast(m, CAST[id], ball, 1);
+    assert.deepEqual([uCastCount.value, uCastAt.value[0].z - 1], [CAST[id].at.length, CAST[id].at[0][2]]);
+    assert.ok(uCastNorm.value > 0 && uCastFill.value === 0.5, id);
+  }
+  // a panel of the Sprout: its LED is behind the middle and faces out
+  const { at: [at], axis: [axis] } = panelOf(new T.PlaneGeometry(10, 10).translate(0, 0, 20), 1.6);
+  assert.deepEqual([at, axis], [[0, 0, 18.4], [0, 0, 1]]);
+  // taken apart, the light is out of the flower, and the flower does not glow
+  p.$('explore').click(); for (let i = 0; i < 2; i++) p.$('apart-more').click();
+  await until(() => { p.stage.scene.updateMatrixWorld(true); p.stage.scene.onBeforeRender(null, p.stage.scene, p.stage.camera); return petals.emissive.getHex() === 0; }, 'dark', 15000);
+  assert.deepEqual(p.errors, []);
 });
 
 test('the see-through Stem: a hint of the charm stays, a new color keeps the view, and its shade fades with it', async () => {

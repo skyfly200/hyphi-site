@@ -10,7 +10,8 @@ import { createExplore, createLights } from "../shared/panels.js";
 import { SPROUT } from "../shared/sizes.js";
 import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
-import { plainIfItFails, foldLook, glowInside } from "../shared/lily-look.js";
+import { plainIfItFails, foldLook } from "../shared/lily-look.js";
+import { aimCast, castLily, castWindows, panelOf } from "../shared/light-cast.js";
 import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
 import { HOLE } from "../shared/polytope.js";
 import { PETALS, petalsNow, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
@@ -83,7 +84,8 @@ const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, rough
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
 // A folded lily in place of the ornament, on a small sheet. It has one light, not the LED on each face of the ornaments.
-const petalMat = foldLook(glowInside(new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds }), { led: [0, 0, 28], reach: 14 }));
+const petalMat = foldLook(castLily(new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds }), LILY.cast("cone")));
+petalMat.userData.cast.light("cone");
 const dress = patterned(petalMat, () => markDirty());
 const isLily = () => state.solid === "lily";
 const inOrder = outInOrder(STEPS, PART_INFO);
@@ -262,6 +264,7 @@ const growOrnament = latestOnly(async (fresh) => {
   }
 });
 
+const LED_GAP = 1.6;                                         // the LEDs of the folded board sit 1 mm behind the middle of their windows; the bloom is drawn 1.58 times as big
 function buildOrnament() {
   const g = parts.ornament.group;
   for (const h of g.children) for (const m of [...h.children]) if (m.material === petalMat) h.remove(m);      // keep its shape
@@ -274,10 +277,11 @@ function buildOrnament() {
     const M = new THREE.Matrix4().set(...f.fold.flat());
     holder.add(new THREE.Mesh(geometryOf(f.panel, M), frameMat));
     if (f.rib) holder.add(new THREE.Mesh(geometryOf(f.rib, M), frameMat));
-    const glass = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9ecef, emissive: 0x000000, roughness: 0.35, transparent: true, opacity: 0.9 }));
+    const glass = castWindows(cuttable(new THREE.MeshStandardMaterial({ color: 0xe9ecef, emissive: 0x000000, roughness: 0.35, transparent: true, opacity: 0.9 }))), pane = geometryOf(f.glass, M);
+    aimCast(glass, panelOf(pane, LED_GAP), pane);
     glass.userData.face = i;
     parts.ornament.materials.add(glass);
-    holder.add(new THREE.Mesh(geometryOf(f.glass, M), glass));
+    holder.add(new THREE.Mesh(pane, glass));
     if (f.led) {
       const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ...GLOW }));
       s.position.fromArray(f.led.position);
@@ -389,7 +393,7 @@ function updateLights(t) {
     m.emissive.copy(tmp).multiplyScalar(1.3 * k);
     avg.add(tmp);
   }
-  if (isLily()) { faceColour(0, 1, t, avg); petalMat.userData.glowInside.uLilyColor.value.copy(avg).multiplyScalar(1.5 * k); petalMat.emissive.copy(avg).multiplyScalar(0.04 * k); }
+  if (isLily()) { faceColour(0, 1, t, avg); petalMat.emissive.copy(avg).multiplyScalar(k); }
   for (const s of ledSprites) {
     s.material.color.copy(s.userData.glass?.emissive ?? avg).multiplyScalar(0.8 - 0.45 * cutOpen);
     s.visible = on;

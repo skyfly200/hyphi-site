@@ -10,7 +10,8 @@ import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { petalsNow, PETALS, patterned, inFlower, hexOf } from "../shared/petals.js";
-import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
+import { BRANCH_END, CALYX_SEAT, loadCalyx } from "../shared/calyx.js";
+import { cornerEnd, jointGeometry, layAlong } from "../shared/joint.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
@@ -419,21 +420,22 @@ const growPattern = latestOnly(async (fresh) => {
 const bloomLights = [];
 const bloomSprites = [];
 // the same folded lily as on the Stem, on a bigger sheet
-/** The flower, or the polytope, on the end of a stem with radius r. It is drawn as on the Stem and made k times as big: the closed base of the lily comes down over the stem. */
-const pointOf = (r, k) => (-4 * r) / k;
+/** The flower, or the polytope, on the end of a stem. It is drawn as on the Stem and made k times as big: the stem ends in the cup of the lily, just inside the flower. */
+const pointOf = (k) => -CALYX_SEAT[state.flower] / k;
 const CORNER = -1.5;                                       // the corner of a polytope, from the tip of the stem
 let polytope = null;                                       // the shape that is on the stems, or null for the lily
-function bloomMesh(r, k, i) {
+function bloomMesh(k, i) {
   const g = new THREE.Group(), meshes = polytope ? [new THREE.Mesh(polytope.frame, polyFrame), new THREE.Mesh(polytope.windows, polyWindow)] : [new THREE.Mesh(inFlower(LILY.geometry, i), petalMat)];
-  for (const m of meshes) m.position.z = polytope ? CORNER : pointOf(r, k);
+  for (const m of meshes) m.position.z = polytope ? CORNER : pointOf(k);
   g.add(...meshes);
   g.scale.setScalar(k);
   return g;
 }
-/** the joint under it, along the end of its stem (../shared/joint.js) */
+/** the drawn joint under a polytope, along the end of its stem (../shared/joint.js) */
 function bloomJoint(curve, r, k, foot) {
   const long = curve.getLength(), thick = (a, z) => (r + (foot - r) * Math.max(0, (-z * k) / long)) / k;      // the stem gets thicker toward its foot
-  const g = jointGeometry({ stem: thick, low: -9, end: polytope ? cornerEnd([polytope.panels, polytope.windows], { hole: HOLE, up: CORNER }) : lilyEnd({ k: 1, z0: pointOf(r, k) }) });
+  const end = cornerEnd([polytope.panels, polytope.windows], { hole: HOLE, up: CORNER });
+  const g = jointGeometry({ stem: thick, low: end.low, end });
   layAlong(g, { position: g.attributes.position.clone(), normal: g.attributes.normal.clone() }, curve, k);
   return new THREE.Mesh(g, jointMat);
 }
@@ -445,9 +447,17 @@ function stemMesh(curve, r) {
     const k = 1 + ((r[1] / r[0] - 1) * i) / N;
     for (let j = i * ring; j < (i + 1) * ring; j++) { v.fromBufferAttribute(p, j).sub(at).multiplyScalar(k).add(at); p.setXYZ(j, v.x, v.y, v.z); }
   }
-  return new THREE.Mesh(braidTube(g, curve.getLength(), r[0]), stemMat);
+  const m = new THREE.Mesh(braidTube(g, curve.getLength(), r[0]), stemMat);
+  m.userData.core = curve;
+  return m;
+}
+const cups = {};
+/** the cup of this flower size: it comes in as soon as it is loaded */
+function getCup(id = state.flower) {
+  if (!cups[id]) loadCalyx(id).then((shape) => { cups[id] = shape; buildBlooms(); }).catch((err) => showError("The cups under the flowers did not load.", err, () => getCup(id)));
 }
 function buildBlooms() {
+  getCup();
   for (const b of parts.blooms.group.children) for (const m of [...b.children]) if (m.material === petalMat || m.material === polyFrame || m.material === polyWindow) b.remove(m);   // shared by the blooms: keep its shape
   clear(parts.blooms.group);
   for (const c of [...parts.stems.group.children]) if (c.userData.branches) { clear(c); parts.stems.group.remove(c); }
@@ -460,6 +470,8 @@ function buildBlooms() {
   // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out. The sizes are in ../shared/sizes.js.
   const { from, sideR } = PLANTER, main = { ...PLANTER.main, turn: PLANTER.main.turn[n] ?? PLANTER.main.turn[5], long: PLANTER.main.long[n] ?? PLANTER.main.long[5] }, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
   petalMat.userData.holo.uHoloMm.value = Number(state.flower);
+  // A stem ends lower in its flower since it has a cup. So it is that much shorter, and the flowers stay where Skyler liked them.
+  const trim = (r) => (polytope ? 0 : 4 * r - CALYX_SEAT[state.flower]), endOf = (r) => (polytope ? r : [r[0], BRANCH_END]);
   const arc = (start, az, tilt0, tilt1, len) => {
     // a curve whose lean from vertical goes evenly from tilt0 to tilt1 along its length
     const pts = [start.clone()], dir = new THREE.Vector3(Math.cos(az), Math.sin(az), 0);
@@ -471,9 +483,9 @@ function buildBlooms() {
     }
     return new THREE.CatmullRomCurve3(pts);
   };
-  const stems = [{ curve: arc(new THREE.Vector3(0, 0, from), deg(main.turn), deg(main.lean[0]), deg(main.lean[1]), main.long), r: main.r }];
+  const stems = [{ curve: arc(new THREE.Vector3(0, 0, from), deg(main.turn), deg(main.lean[0]), deg(main.lean[1]), main.long - trim(main.r[1])), r: endOf(main.r) }];
   for (const [up, turn, lean0, lean1, long] of PLANTER.sides[n] ?? PLANTER.sides[5]) {
-    stems.push({ curve: arc(stems[0].curve.getPointAt(up), deg(main.turn + turn), deg(lean0), deg(lean1 + plant.lean), long + plant.reach), r: sideR });
+    stems.push({ curve: arc(stems[0].curve.getPointAt((up * main.long) / (main.long - trim(main.r[1]))), deg(main.turn + turn), deg(lean0), deg(lean1 + plant.lean), long + plant.reach - trim(sideR[1])), r: endOf(sideR) });
   }
   const nylon = state.cover === "nylon", wall = nylon ? NYLON_MORE : 0;
   /** a short piece of heat shrink that holds the end of a sleeve, from a to b (mm along it) */
@@ -494,12 +506,19 @@ function buildBlooms() {
   for (const { curve, r: bare } of stems) {
     const r = bare.map((v) => v + wall);
     branches.add(stemMesh(curve, r));
-    const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize(), point = pointOf(r[1], k);
-    const b = bloomMesh(r[1], k, bloomSprites.length);
+    const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize(), point = pointOf(k);
+    const b = bloomMesh(k, bloomSprites.length);
     b.position.copy(tip);
     // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-    parts.blooms.group.add(b, bloomJoint(curve, r[1], k, r[0]));
+    parts.blooms.group.add(b);
+    if (polytope) parts.blooms.group.add(bloomJoint(curve, r[1], k, r[0]));
+    else if (cups[state.flower]) {                         // its real size: the cup is made for this flower
+      const cup = new THREE.Mesh(cups[state.flower], jointMat);
+      cup.position.copy(tip).addScaledVector(dir, -CALYX_SEAT[state.flower]);
+      cup.quaternion.copy(b.quaternion);
+      parts.blooms.group.add(cup);
+    }
     // the light sits in the cone and shines up and out of the flower, not back through it
     const light = new THREE.SpotLight(0xffffff, 0, 90 * k, 1.4, 1, 1);
     light.position.copy(tip).addScaledVector(dir, (point + 28) * k);

@@ -1,19 +1,25 @@
-// The joint between a stem and what stands on it, the same on the Stem, the Planter and the Sprout (Skyler, Dec 29: "a perfect mesh between the stem and the topper").
+// The joint between a stem and what stands on it (Skyler, Dec 29: "a perfect mesh between the stem and the topper"): under a polytope, and on the Sprout.
+// Under the lily of the Stem and the Planter is the printed cup of ./calyx.js.
 // It starts level with the stem and ends level with the topper, with the same slope at both ends, so there is no step, ring or gap.
-// It has the color of the stem. Under a lily it can be a piece of heat shrink; under a polytope or on the Sprout it has to be printed. It is drawn: no print file has this shape yet.
+// It has the color of the stem. It has to be printed, and it is drawn: no print file has this shape yet.
 import * as THREE from "three";
 import { LILY } from "./lily.js";
 
 const THIN = 0.05;                                         // so it lies just over the two surfaces it meets
+const REACH = 4.5, FOOT = 2.5;                              // how far it goes up the flower and down the stem from there, mm
 const OVER_FOLDS = 0.1;                                    // over a lily it lies this much further out, for a 100 mm sheet: the sharp edges of the folds stand out between the places where it is measured
 
-/** The lily as a topper: made k times as big as its 100 mm sheet, with its closed point at height z0. top: where the joint ends, in mm of that sheet from the point. */
-export function lilyEnd({ k, z0, top = 15 }) {
+/** The lily as a topper: made k times as big as its 100 mm sheet, with its closed point at height z0, on a stem with radius stem. The joint is short: it starts
+ *  just below the place where the flower is as wide as the stem, and ends just above it (Skyler, Dec 30: it "shouldn't be so long"). low: where it starts. */
+export function lilyEnd({ k, z0, stem }) {
+  let level = 5;
+  while (level < 16 && LILY.radius(level, 0) * k < stem) level += 0.1;
+  const top = Math.min(level + REACH / k, 19);
   // the table of the lily ends 16 mm up, and it goes on opening evenly there
   const grow = (a) => (LILY.radius(16, a) - LILY.radius(11, a)) / 5, r = (h, a) => (h > 16 ? LILY.radius(16, a) + (h - 16) * grow(a) : LILY.radius(h, a));
   const least = 3.2;                                       // below this, the point is open
   return {
-    over: THIN + OVER_FOLDS * k,
+    over: THIN + OVER_FOLDS * k, low: z0 + level * k - FOOT,
     at: (a) => ({ r: r(top, a) * k, z: z0 + top * k, slope: grow(a) }),
     inside: (z, a) => { const h = (z - z0) / k; return h > least ? r(h, a) * k : 0; },
     floor: z0 + least * k,
@@ -46,7 +52,7 @@ export function cornerEnd(meshes, { hole, up = 0 }) {
   const height = (r, a) => near.reduce((top, { n, d }) => Math.max(top, (d - r * (n.x * Math.cos(a) + n.y * Math.sin(a))) / n.z), -Infinity);
   const wide = hole + 0.9;
   return {
-    corner: corner + up,
+    corner: corner + up, low: up + corner - 3.5,             // it starts just below the corner
     at: (a) => ({ r: wide, z: up + height(wide, a), slope: 1 / Math.max(0.05, height(wide + 0.5, a) * 2 - height(wide, a) * 2) }),
     cone: (r, a) => up + height(r, a),
   };

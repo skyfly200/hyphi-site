@@ -211,7 +211,7 @@ test('Explore takes one part off for each press, puts one back for each press, a
       more.click(); await until(() => p.$('busy').hidden && p.$('apart-text').textContent !== names, 'the step', 20000); await settled();
       out.push(away(p).filter(id => !was.includes(id)).sort().join('+'));
     }
-    if (name === 'glowflora-clip') assert.deepEqual(out, ['calyx', 'flower', 'led', 'stem', 'clip', 'tape', 'back', 'switch', 'front', '', ''], 'the flap of the battery holder opens in its place, then the battery shows');
+    if (name === 'glowflora-clip') assert.deepEqual(out, ['flower', 'led', 'calyx', 'stem', 'clip', 'tape', 'back', 'switch', 'front', '', ''], 'the flap of the battery holder opens in its place, then the battery shows');
     if (name === 'glowflora-home') assert.deepEqual(out.slice(0, 4), ['nut', 'lid', 'shell', 'collar']);
     if (name === 'smart-sprout') assert.deepEqual(out, ['ornament', 'stem', 'usb', 'clip', 'base', 'board']);
     assert.match(p.$('apart-text').textContent, /That is every part\.$/);
@@ -227,14 +227,14 @@ test('a press on the other button turns the move round at once, from wherever it
   const p = await openCustomizer('glowflora-clip'), more = p.$('apart-more'), less = p.$('apart-less');
   p.$('explore').click();
   more.click(); more.click(); more.click();
-  await until(() => away(p).includes('led'), 'the third part');
+  await until(() => away(p).includes('calyx'), 'the third part');
   await tick(60);                                        // in the middle of its move
-  const at = p.stage.parts.led.group.position.clone();
+  const at = p.stage.parts.calyx.group.position.clone();
   less.click();
-  assert.ok(p.stage.parts.led.group.position.distanceTo(at) < 2, 'no jump');
-  await until(() => !away(p).includes('led'), 'the third part back');
+  assert.ok(p.stage.parts.calyx.group.position.distanceTo(at) < 2, 'no jump');
+  await until(() => !away(p).includes('calyx'), 'the third part back');
   await tick(100);
-  assert.deepEqual(away(p).sort(), ['calyx', 'flower'], 'the others are still off');
+  assert.deepEqual(away(p).sort(), ['flower', 'led'], 'the others are still off');
   p.doc.querySelectorAll('#explore-panel button').find(b => b.getAttribute('aria-label') === 'Close Explore').click();
   await until(() => !away(p).length, 'together');
 });
@@ -457,45 +457,45 @@ test('a tap on or near the stem bends it from every pose, all the way round', as
   assert.equal(seen[5], seen[0], 'five taps go once round the bends');
 });
 
-test('the calyx covers the seam where the flower comes down over the stem, and nothing there is thinner than the stem, in every bend', async () => {
-  const p = await openCustomizer('glowflora-clip');
-  THREE = p.stage.THREE;
+test('the printed cup holds the flower on the Stem and on each branch of the Planter: the stem ends in it, straight, and the flower stands in it', async () => {
+  const { CALYX_SEAT } = await import('../customizer/shared/calyx.js'), { LILY } = await import('../customizer/shared/lily.js');
+  /** the stem goes in through the hole of the cup, and the closed base of the flower is inside its wall; k: how big the flower is */
+  const fits = (T, cup, core, seat, thick, lily, what) => {
+    const tip = core.getPointAt(1), up = core.getTangentAt(1).normalize(), v = new T.Vector3(), long = core.getLength(), way = new T.Vector3(0, 0, 1).applyQuaternion(cup.quaternion);
+    assert.ok(way.angleTo(up) < 0.01 && cup.position.clone().addScaledVector(way, seat).distanceTo(tip) < 0.05, `${what}: the stem ends ${seat} mm up the cup`);
+    const at = cup.geometry.attributes.position, all = Array.from({ length: at.count }, (_, i) => [Math.hypot(at.getX(i), at.getY(i)), at.getZ(i)]), foot = Math.min(...all.map(([, z]) => z)), hole = Math.min(...all.filter(([, z]) => z < foot + 2).map(([r]) => r));
+    for (let z = 0; z <= seat - foot; z += 0.25) { v.copy(core.getPointAt(1 - z / long)).sub(tip); v.addScaledVector(up, -v.dot(up)); assert.ok(v.length() + thick < hole + 0.06, `${what}: ${(v.length() + thick).toFixed(2)} mm in a hole of ${hole.toFixed(2)}`); }
+    assert.ok(lily.getWorldPosition(new T.Vector3()).distanceTo(cup.getWorldPosition(v)) < 0.05, `${what}: the cup and the flower share their closed point`);
+    const k = lily.getWorldScale(new T.Vector3()).x;
+    for (let a = 0; a < 6.28; a += 0.2) for (const z of [7, 8]) { const wall = Math.max(...all.filter(([, h]) => Math.abs(h - z * k) < 0.5).map(([r]) => r)); assert.ok(LILY.radius(z, a) * k < wall, `${what}: the flower is in the cup`); }
+  };
+  let p = await openCustomizer('glowflora-clip');
   await caseReady(p);
+  const { calyx, stem, flower } = p.stage.parts;
+  await until(() => calyx.group.children[0].visible, 'the cup', 20000);
   const bend = p.doc.querySelectorAll('.cz-keys button').find(b => /Bend the stem/.test(b.textContent));
-  const middle = (g, ring, i) => { const c = new THREE.Vector3(), v = new THREE.Vector3(); for (let k = 0; k < ring; k++) c.add(v.fromBufferAttribute(g.attributes.position, i + k)); return c.divideScalar(ring); };
-  for (const len of ['120', '40']) {
-    p.set('len', len, 'input'); await tick(60);
+  for (const cover of ['shrink', 'nylon']) for (const len of ['120', '40']) {
+    p.set('cover', cover); p.set('len', len, 'input'); await tick(60);
     for (let i = 0; i < 5; i++) {
       bend.click(); await tick(20);
-      const what = `length ${len}, bend ${i}`;
-      const mesh = p.stage.parts.stem.group.children[0], core = mesh.userData.core, on = core.getSpacedPoints(600), v = new THREE.Vector3();
-      const tip = core.getPoint(1), up = core.getTangent(1), long = core.getLength();
-      const { attributes: { position: calyx }, userData: { rings: across, turns } } = p.stage.parts.calyx.group.children[0].geometry;
-      const rings = [];                                  // [place along the stem from its tip, distance from its middle]
-      for (let k = 0; k < across * (turns + 1); k++) {         // its outside
-        v.fromBufferAttribute(calyx, k);
-        const past = v.clone().sub(tip).dot(up);
-        if (past > 0) { rings.push([past, v.clone().sub(tip).addScaledVector(up, -past).length()]); continue; }
-        let best = 1e9, at = 0;
-        on.forEach((q, n) => { const d = q.distanceTo(v); if (d < best) { best = d; at = n; } });
-        rings.push([(at / 600 - 1) * long, best]);
-      }
-      const near = (z, w = 0.4) => rings.filter(([a]) => Math.abs(a - z) < w).map(([, d]) => d);
-      const sleeveEnd = (() => { const g = mesh.geometry, n = g.attributes.position.count; const c = middle(g, 20, n - 21); return -c.distanceTo(tip); })();
-      const from = Math.min(...rings.map(([a]) => a)), to = Math.max(...rings.map(([a]) => a));
-      assert.ok(Math.abs(sleeveEnd) < 0.2, `${what}: the stem's own heat shrink runs up into the flower, to ${sleeveEnd.toFixed(1)}`);
-      assert.ok(from < -11 && to > 0.8, `${what}: from the stem up over the flower's base, ${from.toFixed(1)} to ${to.toFixed(1)}`);
-      assert.ok(Math.min(...near(-11.5)) > 1.42 && Math.max(...near(-11.5)) < 1.6, `${what}: tight on the stem ${near(-11.5).slice(0, 3)}`);
-      let below = 0;
-      for (let z = -11.5; z <= 0.8; z += 0.5) {
-        const all = near(z), thin = Math.min(...all), wide = Math.max(...all);
-        assert.ok(thin > 1.42, `${what}: ${thin.toFixed(2)} at ${z}, never thinner than the stem`);
-        assert.ok(wide > below - 0.06, `${what}: never steps in, ${wide.toFixed(2)} after ${below.toFixed(2)} at ${z}`);
-        below = wide;
-      }
-      assert.ok(Math.min(...near(0.8)) > Math.max(...near(-11.5)) + 0.1, `${what}: flares out over the flower`);
+      p.stage.scene.updateMatrixWorld(true);
+      fits(p.stage.THREE, calyx.group.children[0], stem.group.children[0].userData.core, CALYX_SEAT.stem, cover === 'nylon' ? 1.61 : 1.5, flower.group.children[0].children[0], `${cover} ${len}, bend ${i}`);
     }
   }
+  assert.deepEqual(p.errors, []);
+  p = await openCustomizer('glowflora-home');
+  const { blooms, stems } = p.stage.parts, T = p.stage.THREE;
+  for (const size of ['150', '120']) for (const n of ['3', '4', '5']) {
+    p.set('flower', size); p.set('blooms', n);
+    const cups = () => blooms.group.children.filter(m => m.isMesh && m.geometry.attributes.position.count > 1000);
+    await until(() => cups().length === Number(n), `${size}: a cup under each flower`, 20000);
+    p.stage.scene.updateMatrixWorld(true);
+    const lilies = []; blooms.group.traverse(m => { if (m.isMesh && m.material.aoMap) lilies.push(m); });
+    const cores = stems.group.children.find(c => c.userData.branches).children.map(m => m.userData.core).filter(Boolean);
+    assert.deepEqual([lilies.length, cores.length], [Number(n), Number(n)]);
+    cups().forEach((cup, i) => fits(T, cup, cores[i], CALYX_SEAT[size], 2.1, lilies[i], `${size}, ${n} flowers, ${i}`));
+  }
+  assert.deepEqual(p.errors, []);
 });
 
 test('a tap on the flower, on the case or close to it switches the light; one in empty space does nothing', async () => {
@@ -566,12 +566,12 @@ test('the lily has depth on all three products: round panels, fold shadows, and 
 
 test('the joint covers the sharp edges of the folds at the foot of the lily', async () => {
   const { LILY } = await import('../customizer/shared/lily.js'), { jointGeometry, lilyEnd } = await import('../customizer/shared/joint.js');
-  const spots = LILY.geometry.attributes.position, z0 = -10, g = jointGeometry({ stem: () => 1.5, low: -12, end: lilyEnd({ k: 1, z0 }) }), { rings, turns } = g.userData, joint = g.attributes.position;
+  const spots = LILY.geometry.attributes.position, z0 = -10, end = lilyEnd({ k: 1, z0, stem: 2.64 }), g = jointGeometry({ stem: () => 2.64, low: end.low, end }), top = end.at(0).z - z0, { rings, turns } = g.userData, joint = g.attributes.position;
   const out = (i, z) => { for (let j = (i % turns) * rings; ; j++) if (joint.getZ(j + 1) >= z) { const u = (z - joint.getZ(j)) / (joint.getZ(j + 1) - joint.getZ(j)); return Math.hypot(joint.getX(j), joint.getY(j)) * (1 - u) + Math.hypot(joint.getX(j + 1), joint.getY(j + 1)) * u; } };
   let seen = 0;
   for (let i = 0; i < spots.count; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) for (let t = 0; t <= 1; t += 0.02) {
     const [x, y, z] = ['getX', 'getY', 'getZ'].map((get) => spots[get](i + a) * (1 - t) + spots[get](i + b) * t);
-    if (z < 4 || z > 14.9) continue;
+    if (z < end.low - z0 + 0.5 || z > top - 0.1) continue;
     const turn = ((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * turns, n = Math.floor(turn);
     assert.ok(Math.hypot(x, y) < Math.min(out(n, z + z0), out(n + 1, z + z0)), `the lily is inside the joint at ${z.toFixed(1)} mm`);
     seen++;

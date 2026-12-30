@@ -11,7 +11,8 @@ import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
-import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
+import { CALYX_SEAT, loadCalyx } from "../shared/calyx.js";
+import { cornerEnd, jointGeometry, layAlong } from "../shared/joint.js";
 import { petalsNow, PETALS, patterned } from "../shared/petals.js";
 import { GROWN } from "../shared/petal-grow.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
@@ -253,8 +254,8 @@ const grainTex = (() => {
 })();
 
 // What each step of Take apart takes off, one part at a time. A part stays where it was moved. The holder with the stem core stays put.
-const STEPS = [[], ["calyx"], ["flower"], ["led"], ["stem"], ["clip"], ["tape"], ["back"], ["switch"], ["front"], ["holderFlap"], ["battery"]];
-const STEP_NAMES = ["", "the sleeve under the charm", "the charm", "the light", "the heat shrink", "the clip", "the tape", "the back", "the switch", "the front", "the battery door", "the battery"];
+const STEPS = [[], ["flower"], ["led"], ["calyx"], ["stem"], ["clip"], ["tape"], ["back"], ["switch"], ["front"], ["holderFlap"], ["battery"]];
+const STEP_NAMES = ["", "the charm", "the light", "the calyx, the cup of the charm", "the sleeve of the stem", "the clip", "the tape", "the back", "the switch", "the front", "the battery door", "the battery"];
 const STEP_OF = stepsOf(STEPS);
 const inOrder = outInOrder(STEPS, PART_INFO);       // each part moves out at its own step and stays there
 const ON_BACK = ["back", "clip", "tape"];           // these go together when the back is swapped
@@ -590,8 +591,8 @@ const toggleClip = clipHand(clip, state, markDirty);
 // The finished origami lily, on the 100 mm sheet that the shop prints. Its closed point takes the end of the stem. Its wires run on up
 // inside the cone, so the light sits in the mouth of the flower, where you can see it.
 const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
-const POINT = -11;                                       // and the closed point of the lily this far up the group: its base comes down over the stem
-const LIGHT_UP = 11;                                     // the light sits this far above the flower group: 22 mm up the lily
+const POINT = -CALYX_SEAT.stem - FLOWER_UP;               // and the closed point of the lily this far up the group: the stem ends in its cup, just inside the flower
+const LIGHT_UP = 22 + POINT;                                   // the light sits this far above the flower group: 22 mm up the lily
 const lightUp = () => (isPolytope() ? 0 : LIGHT_UP);     // a polytope is only 32 mm high, so its light starts at the stem
 const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat);
 lily.position.z = POINT;
@@ -851,24 +852,26 @@ function aimGlow(camera) {
   glowSprite.material.color.copy(glare).multiplyScalar(halos.length ? 0 : power);
   epoxyMat.emissiveIntensity = 1 + 1.4 * into;
 }
-// The calyx joins the stem to the flower without a step (../shared/joint.js). Under the lily it is a second piece of heat shrink: the base of the
-// flower comes down over the end of the stem's own heat shrink, and this piece shrinks onto both. A polytope needs a printed one. It bends with the stem.
+// The calyx holds the flower on the stem. Under the lily it is the printed cup (../shared/calyx.js), on the last, straight part of the stem.
+// A polytope has no cup yet: a drawn joint goes from the stem over to it with no step, and bends with the stem (../shared/joint.js).
 const calyxMesh = new THREE.Mesh(undefined, calyxMat);
-let calyxRest = null, calyxFits = "";
-/** the calyx on a stem this thick: it is wider on a stem with a nylon sleeve */
-function fitCalyx(r) {
+let cup = null, joint = null, calyxFits = "";
+const getCup = () => loadCalyx("stem").then((shape) => { cup = shape; calyxFits = ""; buildStem(); }).catch((err) => showError("The cup under the charm did not load.", err, getCup));
+/** the calyx on a stem this thick, whose end is at tip and points along turn */
+function fitCalyx(r, curve, tip, dir, turn) {
   const fits = `${r} ${shapeOn?.id}`;
-  if (fits === calyxFits) return;
-  calyxMesh.geometry.dispose();
-  calyxMesh.geometry = jointGeometry({ stem: () => r, ...(shapeOn ? { low: -9, end: shapeOn.end } : { low: -12, end: lilyEnd({ k: 1, z0: FLOWER_UP + POINT }) }) });
-  const { position, normal } = calyxMesh.geometry.attributes;
-  calyxRest = { position: position.clone(), normal: normal.clone() };
-  calyxFits = fits;
+  if (fits !== calyxFits) {
+    joint?.shape.dispose();
+    joint = shapeOn && { shape: jointGeometry({ stem: () => r, low: shapeOn.end.low, end: shapeOn.end }) };
+    if (joint) joint.rest = { position: joint.shape.attributes.position.clone(), normal: joint.shape.attributes.normal.clone() };
+    calyxFits = fits;
+  }
+  calyxMesh.visible = !!(joint || cup);
+  if (joint) { calyxMesh.geometry = joint.shape; calyxMesh.position.set(0, 0, 0); calyxMesh.quaternion.identity(); layAlong(joint.shape, joint.rest, curve); }
+  else if (cup) { calyxMesh.geometry = cup; calyxMesh.position.copy(tip).addScaledVector(dir, -CALYX_SEAT.stem); calyxMesh.quaternion.copy(turn); }
 }
-fitCalyx(STEM_R);
-// To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
-const bendCalyx = (curve) => layAlong(calyxMesh.geometry, calyxRest, curve);
+getCup();
 
 // ---------------------------------------------------------------- the posable stem
 // Each pose is the stem's angle from vertical along its length (s from 0 at the case to 1 at the flower).
@@ -900,16 +903,14 @@ function buildStem() {
   const curve = new THREE.CatmullRomCurve3(pts);
   if (stemMesh) { stemMesh.traverse((m) => m.geometry?.dispose()); parts.stem.group.remove(stemMesh); }
   const r = stemR();
-  // the heat shrink runs all the way up into the base of the flower, so there is no thin place between the two
   stemMesh = new THREE.Mesh(braidTube(new THREE.TubeGeometry(curve, 120, r, 20, false), stemLen(), r), stemMat);
   stemMesh.userData.core = curve;
   if (r > STEM_R) {                                      // a short piece of heat shrink holds the lower end of the sleeve; the calyx holds the upper end
     const low = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => curve.getPointAt(((i / 8) * 10) / stemLen())));
     stemMesh.add(new THREE.Mesh(new THREE.TubeGeometry(low, 16, r + 0.2, 20, false), calyxMat));
   }
-  fitCalyx(r);
   parts.stem.group.add(stemMesh);
-  // the aluminium wire and the twisted red and black leads, all the way up inside the heat shrink
+  // the aluminium wire and the twisted red and black leads, all the way up inside the cover
   // the holder comes with its leads, so the core is part of the holder; the heat shrink slides off it
   if (stemWires) { stemWires.traverse((m) => m.geometry?.dispose()); parts.holder.group.remove(stemWires); }
   stemWires = new THREE.Group();
@@ -924,8 +925,8 @@ function buildStem() {
   const tip = curve.getPoint(1);
   const dir = curve.getTangent(1).normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
-  // the flower and the LED ride on the end of the stem, and the calyx bends along it
-  bendCalyx(curve);
+  // the flower, its cup and the LED ride on the end of the stem
+  fitCalyx(r, curve, tip, dir, q);
   for (const id of ["flower", "led"]) {
     const g = parts[id].group.children[0];
     g.position.copy(tip);
@@ -1033,7 +1034,7 @@ $("petals").addEventListener("again", () => {
 });
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 $("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
-/** the cover of the stem; the calyx is a piece of heat shrink in the same color */
+/** the cover of the stem; the calyx has the same color */
 function applyCover() {
   const hex = parseInt((choices("covercolor", COVER_COLOR_FALLBACK).find((c) => c.id === state.covercolor)?.swatch ?? "#15151a").slice(1), 16);
   paintCover(stemMat, coverOf(), hex);

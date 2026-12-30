@@ -206,3 +206,14 @@ Cells, Leaf veins, Streams, Drops and Triangles are now made in the browser from
 - Stem: it has no seed. Push the pattern that is on: the flower gets a new drawing. The first one is the approved drawing.
 - Copy the link and open it in a private window: the flowers are the same.
 - Old links: the Stem opens the same flower as before. On the Planter and the Sprout, a design with one of these five patterns keeps its pattern and color, but its petals now come from its seed.
+
+## The calyx, the printed cup under the lily (Dec 30, draft)
+
+- Stem and Planter with the lily: the cup from hyphi/calyx (round 2) holds the flower. It is 12.4 mm long on the Stem, and has two larger sizes for the 120 mm and 150 mm flowers. It has the color of the stem.
+- The stem ends 3.5 mm above the closed point of the lily. Thus the flower of the Stem stands 6.5 mm higher than before. The branches of the Planter are shorter by the same difference, thus its flowers stay in their place.
+- Take apart on the Stem: charm, light, calyx, sleeve.
+- The lock bead is not drawn, because it is hidden in the flower.
+- Polytopes: no cup exists yet. A short drawn joint takes its place.
+- Sprout: its stem is too wide for this cup. The lily stands 6.5 mm lower, in a short drawn joint. It needs its own cup.
+- To change a size: make the model again with `scripts/make-calyx.mjs`, then set its seat in `customizer/shared/calyx.js`.
+- The cup is not printed or tested.

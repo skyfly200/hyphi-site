@@ -243,7 +243,7 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
   chip('Solid').click(); await tick(700);
   assert.deepEqual([layer.hidden, back.transparent, back.opacity, back.depthWrite, parts.clip.group.visible], [true, false, 1, true, true], 'as before, with the picked back');
   for (let i = 0; i < 3; i++) { p.$('apart-more').click(); await tick(500); }
-  await tick(900);
+  await tick(2000);
   assert.equal(layer.hidden, false); tidy(tags, 'three parts off');
   p.$('explore').click(); await tick(1200);
   assert.deepEqual([layer.hidden, p.$('details-bar').hidden, back.opacity], [true, true, 1]);
@@ -354,8 +354,8 @@ test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the
         bend(p); await tick(10);
         p.stage.scene.updateMatrixWorld(true);
         calyx.material.side = lily.material.side = T.DoubleSide;
-        // looking in from all sides at the closed point: the calyx is always the first thing there, and the lily just above it
-        for (const [z, first] of [[-9, 'calyx'], [-5, 'calyx'], [-1, 'calyx'], [2, 'calyx'], [6, 'lily']]) for (let k = 0; k < 16; k++) {
+        // looking in from all sides: the cup is always the first thing round the base of the flower, and the lily just above it
+        for (const [z, first] of [[-4.5, 'calyx'], [-2, 'calyx'], [1, 'calyx'], [4, 'calyx'], [8.5, 'lily']]) for (let k = 0; k < 16; k++) {
           const at = k * Math.PI / 8 + 0.01;
           n.set(Math.cos(at), Math.sin(at), 0).transformDirection(group.matrixWorld);
           ray.set(group.localToWorld(v.set(0, 0, z)).addScaledVector(n, 12), n.negate());

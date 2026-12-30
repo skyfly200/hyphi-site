@@ -135,7 +135,7 @@ sleeve.position.set(STEM_X, STEM_Y, LID_TOP);
 parts.stem.group.add(sleeve);
 // The joint between the stem and what stands on it: ../shared/joint.js. It takes the place of the cup in models/stem.glb, starts level with the stem and ends
 // level with the ornament or the lily. Drawn, not printed. All heights are above the case, as for the sleeve.
-const JOINT_LOW = 29, TO = 38, LILY_POINT = SPROUT.corner - 1.5;   // where it starts, where the widest part of the sleeve ends, and where the closed point of the lily is
+const JOINT_LOW = 33.2, TO = 38, LILY_POINT = SPROUT.corner - 8;   // where it starts, where the widest part of the sleeve ends, and where the closed point of the lily is
 const calyxMat = cuttable(new THREE.MeshStandardMaterial({ roughness: 0.5 }));
 calyxMat.userData.stemBody = true;
 parts.stem.materials.add(calyxMat);
@@ -151,7 +151,7 @@ function fitEnd(ornament) {
   };
   if (ornament !== undefined) {
     ornament?.updateMatrix();
-    calyx.userData.end = ornament ? cornerEnd(ornament.children.filter((m) => m.isMesh).map((m) => ({ geometry: m.geometry, matrix: ornament.matrix })), { hole: HOLE, up: SPROUT.corner }) : lilyEnd({ k: SPROUT.lily / 100, z0: LILY_POINT, top: 19 });
+    calyx.userData.end = ornament ? cornerEnd(ornament.children.filter((m) => m.isMesh).map((m) => ({ geometry: m.geometry, matrix: ornament.matrix })), { hole: HOLE, up: SPROUT.corner }) : lilyEnd({ k: SPROUT.lily / 100, z0: LILY_POINT, stem: 2.64 });
   }
   if (!calyx.userData.end) return;
   calyx.geometry.dispose();
@@ -361,7 +361,7 @@ function lilyHolder() {
   ledSprites.push(halo);
   g.add(new THREE.Mesh(LILY.geometry, petalMat), halo);
   g.scale.setScalar(SPROUT.lily / 100);
-  g.position.z = -1.5;
+  g.position.z = LILY_POINT - SPROUT.corner;
   return g;
 }
 /** the middle of each window of the ornament, from its own middle when it stands alone, and its light now */

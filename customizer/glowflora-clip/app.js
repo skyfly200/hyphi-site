@@ -14,7 +14,7 @@ import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { petalsNow, PETALS, patterned } from "../shared/petals.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
-import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, paintCover } from "../shared/cover.js";
+import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { outInOrder, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
@@ -73,7 +73,7 @@ const isPolytope = () => Object.hasOwn(POLYTOPES, state.topper) && state.topper 
 const COVER_FALLBACK = Object.entries(COVERS).map(([id, label]) => ({ id, label }));
 const COVER_COLOR_FALLBACK = Object.entries(COVER_COLORS).map(([id, [label, hex]]) => ({ id, label, swatch: `#${hex.toString(16).padStart(6, "0")}` }));
 const coverOf = () => (Object.hasOwn(COVERS, state.cover) ? state.cover : "shrink");
-const stemR = () => STEM_R + (coverOf() === "nylon" ? NYLON_WALL : 0);
+const stemR = () => STEM_R + (coverOf() === "nylon" ? NYLON_MORE : 0);
 const edgeOf = () => (EDGE_FALLBACK.some((e) => e.id === state.edge) ? state.edge : "smooth");
 const caseOf = () => choices("case", CASE_FALLBACK).find((c) => c.id === state.case) ?? CASE_FALLBACK[0];
 const stemLen = () => Math.min(STEM_MAX, Math.max(STEM_MIN, Math.round(Number(state.len) / STEM_STEP) * STEM_STEP || STEM_DEFAULT));

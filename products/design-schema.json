@@ -34,7 +34,7 @@
         { "key": "flower", "kind": "choice", "label": "Charm size", "role": "build", "values": { "150": "Large, 150 mm sheet", "120": "Medium, 120 mm sheet" } },
         { "key": "plant", "kind": "choice", "label": "Stem shape", "role": "build", "values": { "standard": "Standard", "open": "Open", "upright": "Upright" } },
         { "key": "cover", "kind": "choice", "label": "Stem cover", "role": "preview", "values": { "shrink": "Heat shrink", "nylon": "Braided nylon" } },
-        { "key": "covercolor", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "black": "Black", "white": "White", "green": "Dark green", "red": "Red", "violet": "Violet" } },
+        { "key": "covercolor", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "black": "Black", "white": "White", "gray": "Gray", "green": "Dark green", "blue": "Blue", "violet": "Violet", "red": "Red", "orange": "Orange", "yellow": "Yellow" } },
         { "key": "top", "kind": "choice", "label": "Flower shape", "role": "preview", "values": { "lily": "Lily", "tetra": "Tetrahedron", "cube": "Cube", "octa": "Octahedron", "dodeca": "Dodecahedron", "icosa": "Icosahedron" } },
         { "key": "petals", "kind": "choice", "label": "Petal pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "streams": "Streams", "drops": "Drops", "triangles": "Triangles", "stargazer": "Stargazer" }, "was": { "ripples": "streams", "loops": "drops" } }
       ]

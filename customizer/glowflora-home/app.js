@@ -12,7 +12,7 @@ import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { petalsNow, PETALS, patterned, hexOf } from "../shared/petals.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
-import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, coverColors, paintCover } from "../shared/cover.js";
+import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createDetails } from "../shared/details.js";
 import { stepsOf } from "../shared/stepper.js";
@@ -475,8 +475,8 @@ function buildBlooms() {
   for (const [up, turn, lean0, lean1, long] of PLANTER.sides[n] ?? PLANTER.sides[5]) {
     stems.push({ curve: arc(stems[0].curve.getPointAt(up), deg(main.turn + turn), deg(lean0), deg(lean1 + plant.lean), long + plant.reach), r: sideR });
   }
-  const nylon = state.cover === "nylon", wall = nylon ? NYLON_WALL : 0;
-  /** heat shrink over a stem with a sleeve, from a to b (mm along it) */
+  const nylon = state.cover === "nylon", wall = nylon ? NYLON_MORE : 0;
+  /** a short piece of heat shrink that holds the end of a sleeve, from a to b (mm along it) */
   const hold = (curve, r, a, b) => {
     const L = curve.getLength(), pts = Array.from({ length: 7 }, (_, i) => curve.getPointAt(Math.min(1, Math.max(0, (a + ((b - a) * i) / 6) / L))));
     branches.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, r + 0.25, 16, false), jointMat));

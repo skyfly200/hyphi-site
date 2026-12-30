@@ -1,13 +1,17 @@
-// What covers a stem: heat shrink, or a braided nylon sleeve over it. Used by the Stem, the Planter and the Sprout.
-// The sleeve is 1/8 inch braid with a wall of 0.6 mm (hyphi/stem-fairy-light/tips_v1/notes2.md): 16 flat strands each way, two over and two under.
-// The colors are our picks, not a stock list. Nobody has made a stem with the sleeve yet.
+// What covers a stem: heat shrink, or a braided nylon sleeve in its place, straight over the wires (Skyler, Dec 29). Used by the Stem and the Planter.
+// The wall of the sleeve is that of Techflex Nylon Multi, 3/32 and 1/8 inch: 0.020 inch, give or take 0.015 (its data sheet, NMN). Heat shrink of these
+// sizes is about as thick: 0.48 mm once it is shrunk (NTE thin wall). So a stem is about as thick in nylon as in heat shrink. The braid is drawn with
+// 16 flat strands each way, two over and two under: an estimate. Nobody has made a stem with the sleeve yet.
+// Each color is one that shops sell in both: heat shrink from 3/32 to 3/16 inch (NTE), and nylon multifilament or paracord sleeve. The shades are by eye.
 import * as THREE from "three";
 
 export const COVERS = { shrink: "Heat shrink", nylon: "Braided nylon" };
-export const COVER_COLORS = { black: ["Black", 0x15151a], white: ["White", 0xe6e3da], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xa3202c], violet: ["Violet", 0x783cc2] };
+export const COVER_COLORS = { black: ["Black", 0x15151a], white: ["White", 0xe6e3da], gray: ["Gray", 0x74777d], green: ["Dark green", 0x2c3a2e], blue: ["Blue", 0x1c4fa6], violet: ["Violet", 0x783cc2], red: ["Red", 0xa3202c], orange: ["Orange", 0xd9621a], yellow: ["Yellow", 0xe0b51c] };
 /** entries for fillSelect */
 export const coverColors = (colors = COVER_COLORS) => Object.entries(colors).map(([id, [label, hex]]) => [id, label, false, `#${hex.toString(16).padStart(6, "0")}`]);
-export const NYLON_WALL = 0.6;
+const NYLON_WALL = 0.51, SHRINK_WALL = 0.4;               // mm; the stems are drawn with heat shrink this thick over their wires
+/** how much further out a stem goes in nylon than in heat shrink */
+export const NYLON_MORE = NYLON_WALL - SHRINK_WALL;
 
 const TILE = 4, SIZE = 256;                                // strands each way in one picture, and its size
 const AROUND = 4;                                          // pictures round the stem

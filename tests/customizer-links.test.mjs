@@ -261,7 +261,7 @@ test('the stems: each cover and color has its look, a nylon sleeve makes the ste
   assert.deepEqual([p.$('cover').value, p.$('covercolor').value, p.$('add-cart').disabled], ['shrink', 'black', false]);
   const stem = () => p.stage.parts.stem.group.children.find(m => m.isMesh), thin = width(stem());
   p.set('cover', 'nylon'); await tick(20);
-  assert.ok(Math.abs(width(stem()) - thin - 1.2) < 0.05, 'a wall of 0.6 mm');
+  assert.ok(Math.abs(width(stem()) - thin - 0.22) < 0.02, 'nylon straight over the wires is about as thick as heat shrink');
   assert.ok(stem().material.map && stem().material.normalMap);
   assert.equal(p.$('add-cart').disabled, true, 'it has no price yet');
   p.set('covercolor', 'violet'); p.set('cover', 'shrink'); await tick(20);
@@ -271,7 +271,10 @@ test('the stems: each cover and color has its look, a nylon sleeve makes the ste
   assert.equal(p.$('add-cart').disabled, false);
   assert.deepEqual(p.errors, []);
 
+  const colors = p.$('covercolor').options.map(o => o.value);
   p = await openCustomizer('glowflora-home', { hash: '#d=1.moss.a.a.45.10.4.black.white.1.p.150.s' });
+  assert.deepEqual(p.$('covercolor').options.map(o => o.value), colors, 'the same colors on both');
+  assert.equal(colors.length, 9);
   assert.deepEqual([p.$('cover').value, p.$('covercolor').value], ['shrink', 'green']);
   p.set('cover', 'nylon'); p.set('covercolor', 'white');
   p = await openCustomizer('glowflora-home', { hash: location.hash });

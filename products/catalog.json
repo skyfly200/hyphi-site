@@ -161,7 +161,7 @@
           "label": "Stem cover",
           "type": "choice",
           "customizerOnly": true,
-          "_note": "Skyler asked for both (Dec 29). The braided sleeve goes over the heat shrink. No Stem has been made with it and it has no price, so it can be viewed and not ordered.",
+          "_note": "Skyler asked for both (Dec 29). The braided sleeve takes the place of the heat shrink, straight over the wires. No Stem has been made with it and it has no price, so it can be viewed and not ordered.",
           "choices": [
             {
               "id": "shrink",
@@ -184,7 +184,7 @@
           "label": "Stem color",
           "type": "choice",
           "customizerOnly": true,
-          "_note": "Black is the color of every Stem so far. The other colors are our picks; none is in stock or has a price, so they can be viewed and not ordered.",
+          "_note": "Black is the color of every Stem so far. Shops sell the other colors in heat shrink and in nylon sleeve of this size (Dec 29); none is in stock here or has a price, so they can be viewed and not ordered.",
           "choices": [
             {
               "id": "black",
@@ -203,9 +203,36 @@
               "why": "This stem color opens once it is in stock and priced."
             },
             {
+              "id": "gray",
+              "label": "Gray",
+              "swatch": "#74777d",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
               "id": "green",
               "label": "Dark green",
               "swatch": "#2c3a2e",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
+              "id": "blue",
+              "label": "Blue",
+              "swatch": "#1c4fa6",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
+              "id": "violet",
+              "label": "Violet",
+              "swatch": "#783cc2",
               "delta": 0,
               "soon": true,
               "preview": true,
@@ -221,9 +248,18 @@
               "why": "This stem color opens once it is in stock and priced."
             },
             {
-              "id": "violet",
-              "label": "Violet",
-              "swatch": "#783cc2",
+              "id": "orange",
+              "label": "Orange",
+              "swatch": "#d9621a",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This stem color opens once it is in stock and priced."
+            },
+            {
+              "id": "yellow",
+              "label": "Yellow",
+              "swatch": "#e0b51c",
               "delta": 0,
               "soon": true,
               "preview": true,

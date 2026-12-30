@@ -104,7 +104,7 @@ Skyler: the settings decide which pattern is on the top and which is on the side
 
 Skyler: color options for the heat shrink or the nylon cover on the Stem, the Planter and the Sprout, and a stem design choice on the Sprout.
 
-- `customizer/shared/cover.js` holds the covers and the colors for the three products. The nylon is a braided sleeve with a wall of 0.6 mm: 16 strands each way, two over and two under.
+- `customizer/shared/cover.js` holds the covers and the colors for the Stem and the Planter. The nylon is a braided sleeve (its wall: see the last section): 16 strands each way, two over and two under.
 - Short pieces of heat shrink hold the ends of the sleeve. On the Planter they also cover the joints of the branches.
 - The Sprout has four printed stem designs: Leaves, Diamond (before: Twisted), Flowing ribs and Plain (models of 2026-12-29, not printed). Heat shrink and nylon are for the Stem and the Planter only.
 - On the Stem, only black heat shrink can be ordered. The other covers and colors have no price and nobody has made one. The colors are our picks.
@@ -175,3 +175,15 @@ Skyler picked "Both" of the two ideas.
 ## The joint below the lily
 
 The sharp edges of the folds showed as thin light lines through the joint, by up to 0.06 mm. The joint is now 0.15 mm outside the lily (0.11 mm on the Sprout). This is on the Planter, the Stem and the Sprout.
+
+## A slimmer nylon sleeve and more stem colors (Dec 29, late, draft)
+
+Skyler: the nylon is "probably thicker than it really would need to be"; no heat shrink and nylon together; more colors for both. This is on the Stem and the Planter.
+
+- **Nylon:** the sleeve goes straight over the wires. It is not on top of heat shrink. Only short pieces of heat shrink hold its ends.
+- **Wall:** 0.51 mm (0.020 inch, plus or minus 0.015). The source is the Techflex data sheet for Nylon Multi, sizes 3/32 and 1/8 inch: https://www.cableorganizer.com/cdn/shop/files/NMN-Nylon_Multi.pdf
+- **Heat shrink:** 0.48 mm after it is shrunk, for 3/32 and 1/8 inch. The source is NTE: https://blog.nteinc.com/hs_tubing/thin_wall.php
+- So a Stem is 3.2 mm wide in nylon and 3.0 mm in heat shrink. Before, nylon was 4.2 mm.
+- **Estimates:** the wires together are 2.2 mm wide, from our drawing. Nobody measured them. The look of the braid and the shades of the colors are by eye.
+- **Colors (9, the same for both):** black, white, gray, dark green, blue, violet, red, orange, yellow. NTE sells heat shrink of these sizes in black, blue, red, green, yellow, white, clear, brown, gray, orange and violet. The Techflex sheet has nylon in black. White, gray, blue, orange, red, purple and yellow are special orders there. Shops sell paracord sleeve in small lengths in these colors and in green, for example https://mainframecustom.com/product-tag/lc-coreless-paracord . That page does not say what the sleeve is made of.
+- The new colors have no price and are not in stock. On the Stem they can be viewed, not ordered.

@@ -167,7 +167,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   .cz-group:not([hidden]) { max-height: min(34vh, 15rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
   .cz-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
   .cz-wide { flex: 1 1 14rem; }
-  .cz-colors { flex: 0 1 auto; }                              /* beside the dropdowns when there is room */
+  .cz-colors { flex: 1 0 auto; max-width: 100%; }              /* beside the dropdowns when there is room, or a line of its own */
 }
 .cz-row { display: flex; align-items: center; gap: .4rem; max-width: 26rem; margin: 0 auto; }
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }

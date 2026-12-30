@@ -1,9 +1,0 @@
-<!DOCTYPE html>
-<meta charset="utf-8"><meta name="robots" content="noindex"><title>Width check (temporary)</title>
-<style>body{margin:0;background:#000;display:flex;gap:20px}iframe{border:0;width:390px;height:800px}iframe:not([title=before]):not([title=after]){display:none!important}</style>
-<script>
-// Temporary, for the draft only: a customizer at the width of a phone, beside the draft before this change. ?p=glowflora-home#design
-const p = ["glowflora-clip", "glowflora-home", "smart-sprout", "spire"].find((x) => x === new URLSearchParams(location.search).get("p")) ?? "glowflora-clip";
-for (const from of ["https://6b35852079abff44f438e107--hyphi.netlify.app", ""]) { const f = document.createElement("iframe"); f.src = `${from}/customizer/${p}/${location.hash}`; f.title = from ? "before" : "after"; document.body?.append(f) ?? addEventListener("DOMContentLoaded", () => document.body.append(f)); }
-</script>
-<body></body>

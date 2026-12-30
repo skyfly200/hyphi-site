@@ -361,8 +361,9 @@ function drawBacks() {
   $("backs").replaceChildren(...BACK_IDS.map((id) => {
     const b = document.createElement("button"), choice = all.find((c) => c.id === id) ?? {};
     b.type = "button"; b.className = "cz-chip cz-own-control";
-    b.textContent = BACKS[id];
-    if (choice.soon) { b.classList.add("is-soon"); b.setAttribute("aria-label", `${BACKS[id]} (soon)`); b.title = "Coming soon"; }      // as in ../shared/dock.js
+    b.textContent = BACKS[id].replace(/ back$/, "");      // the title says "Backs", so all three fit beside each other on a phone
+    b.setAttribute("aria-label", BACKS[id] + (choice.soon ? " (soon)" : ""));
+    if (choice.soon) { b.classList.add("is-soon"); b.title = "Coming soon"; }      // as in ../shared/dock.js
     b.setAttribute("aria-pressed", String(picked.includes(id)));
     b.onclick = () => {
       const now = backsOf(state.back), has = now.includes(id), next = has ? now.filter((x) => x !== id) : [...now, id];

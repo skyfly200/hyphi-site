@@ -104,7 +104,9 @@ export function makeField(sel) {
   field.append(title, sel);
   const count = () => [...sel.options].filter((o) => !o.disabled).length;
   if (!dots) {
-    const own = { draw() { field.hidden = count() < 2; }, sync() {}, get count() { return count(); } };      // one choice is no choice
+    // a choice with a long name gets the whole line, so the name is never cut on a phone
+    const long = () => [...sel.options].some((o) => !o.disabled && o.textContent.length > 17);
+    const own = { draw() { field.hidden = count() < 2; field.classList.toggle("cz-wide", long()); }, sync() {}, get count() { return count(); } };      // one choice is no choice
     fieldOf.set(sel, own);
     own.draw();
     return own;

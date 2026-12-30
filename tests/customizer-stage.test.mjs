@@ -401,7 +401,11 @@ test('each choice has its own title: a dropdown, or for colors a row of dots wit
     for (const g of groups) for (const sel of g.querySelectorAll('select')) {
       const field = sel.parentElement, dots = field.querySelectorAll('.cz-chip'), all = sel.options.filter(o => !o.disabled);
       assert.ok(sel.getAttribute('aria-label'), sel.id);
-      if (!dots.length) { assert.equal(sel.hidden, false, `${page} ${sel.id}`); continue; }
+      if (!dots.length) {
+        assert.equal(sel.hidden, false, `${page} ${sel.id}`);
+        assert.equal(field.classList.contains('cz-wide'), all.some(o => o.textContent.length > 17), `${page} ${sel.id}: a long name gets the whole line`);
+        continue;
+      }
       assert.deepEqual(dots.map(d => d.getAttribute('aria-label')), all.map(o => o.textContent), `${page} ${sel.id}`);
       dots.at(-1).click();
       assert.equal(sel.value, all.at(-1).value);

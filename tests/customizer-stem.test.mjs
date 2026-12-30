@@ -258,8 +258,8 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
 test('Backs: pick one or more; the arms bend out, the back slides off the bottom, and the next one slides on', async () => {
   const p = await openCustomizer('glowflora-clip'), { parts } = p.stage;
   await ready(p); await tick(300);
-  const chips = () => p.$('backs').children, picked = () => chips().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent), hides = () => [parts.clip.group.visible, parts.tape.group.visible, parts.back.group.visible];
-  assert.deepEqual(chips().map(b => b.textContent), ['Clip back', 'Magnet back', 'Blank back']);
+  const chips = () => p.$('backs').children, picked = () => chips().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label').replace(' (soon)', '')), hides = () => [parts.clip.group.visible, parts.tape.group.visible, parts.back.group.visible];
+  assert.deepEqual(chips().map(b => b.textContent), ['Clip', 'Magnet', 'Blank']);
   assert.deepEqual(chips().map(b => b.classList.contains('is-soon')), [false, true, true]);
   assert.deepEqual([picked(), hides()], [['Clip back'], [true, true, true]]);
   chips()[0].click(); assert.deepEqual(picked(), ['Clip back'], 'one back at least');
@@ -281,7 +281,7 @@ test('Backs: pick one or more; the arms bend out, the back slides off the bottom
   assert.deepEqual([hides(), parts.back.group.position.z], [[false, false, true], home.z]);
   // a link brings the backs along
   const again = await openCustomizer('glowflora-clip', { hash: location.hash }); await ready(again).catch(() => {});
-  assert.deepEqual(again.$('backs').children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.textContent), ['Blank back']);
+  assert.deepEqual(again.$('backs').children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label')), ['Blank back (soon)']);
   assert.equal(again.stage.parts.clip.group.visible, false);
   assert.deepEqual([...p.errors, ...again.errors], []);
 });

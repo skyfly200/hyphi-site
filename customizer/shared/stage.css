@@ -17,7 +17,7 @@ body.cz { overscroll-behavior: none; }
 iframe { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
 
 /* nav floats over the stage */
-.cz nav { padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
+.cz nav { justify-content: flex-start; padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
 .cz nav > * { pointer-events: auto; }
 .cz nav .cart-btn { margin-left: auto; min-height: 44px; }
 
@@ -54,20 +54,21 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #0a0a0f !important; font-weight: 500 !important; }
 .cz-primary:disabled { background: transparent !important; color: #9a9ab4 !important; border-color: var(--border) !important; }
 
-/* over the product: its name with the other products behind it, and the one or two things to do with the model */
+/* over the product: the few things to do with the model */
 .cz-hero {
   position: absolute; z-index: 22; top: 4.6rem; left: 1.25rem; right: 1.25rem; pointer-events: none;
-  display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  display: flex; align-items: center; justify-content: flex-end; gap: .5rem;
 }
 .cz-hero > * { pointer-events: auto; }
-.cz-switch { position: relative; }
+/* The name of the product comes right after the name in the logo, in the same letters and on the same line: "Hyphi Stem". It opens the other products. */
+.cz-switch { position: relative; font-size: 1.5rem; }
 .cz-title { margin: 0; font: inherit; }
 .cz-title button {
-  display: inline-flex; align-items: center; gap: .3rem; padding: 0 .25rem 0 0; border: 0; background: none;
-  font-family: 'DM Sans', sans-serif; font-weight: 500; font-size: 2rem; letter-spacing: -.01em; line-height: 1.1;
+  display: inline-flex; align-items: center; gap: .15rem; min-height: 44px; padding: 0 .3rem 0 .25rem; border: 0; background: none;
+  font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 1em; letter-spacing: .12em; line-height: 1; text-transform: uppercase; white-space: nowrap;
 }
 .cz-title button:hover { color: #fff; }
-.cz-title svg { display: block; width: 24px; height: 24px; color: var(--muted); transition: transform .2s; }
+.cz-title svg { display: block; width: 20px; height: 20px; color: var(--muted); transition: transform .2s; }
 .cz-title button[aria-expanded="true"] svg { transform: rotate(180deg); }
 .cz-menu {
   position: absolute; top: 100%; left: 0; margin-top: .4rem; min-width: 15rem; list-style: none; padding: .35rem;
@@ -88,11 +89,9 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-act svg { display: block; width: 22px; height: 22px; }
 .cz-act[aria-expanded="true"] { color: var(--mint) !important; }
 .cz-act[aria-expanded="true"] span:first-child { border-color: var(--mint); color: var(--mint); background: rgba(61, 255, 192, .18); }
-#whole-view { position: absolute; top: calc(100% + .4rem); right: 0; display: inline-flex; align-items: center; gap: .4rem; padding: 0 .9rem 0 .7rem; border-radius: 999px; background: var(--glass); border: 1px solid var(--hair); backdrop-filter: blur(12px); font-size: .82rem; white-space: nowrap; }
-#whole-view[hidden] { display: none; }
-#whole-view svg { display: block; width: 18px; height: 18px; }
+#whole-view[hidden] { display: none; }              /* Recenter: only after the view has moved. It comes in at the left, so the others stay where they are */
 /* only with someone else's link open: the way back to your own design */
-.cz-own { position: absolute; top: 100%; left: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--focus) !important; }
+.cz-own { position: absolute; top: 0; left: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--focus) !important; }
 .cz-own:hover { text-decoration: underline; }
 
 /* the one bar: tabs, the choices of the open tab, the price. Always open. */
@@ -109,25 +108,25 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-tabs button:focus-visible, .cz-chip:focus-visible { outline-offset: -2px; }
 .cz-tabs button[hidden], .cz-group[hidden] { display: none; }
 .cz-group { border: 0; min-width: 0; margin: 0 -.4rem; padding: .3rem .4rem .75rem; }
-/* each choice under its own title: dropdowns side by side, colors in a row of their own */
-.cz-group:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem .7rem; }
-.cz-group > .cz-row, .cz-group > .cz-check { flex: 1 1 100%; }
-.cz-field { flex: 1 1 9rem; min-width: 0; max-width: 26rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; }
+/* one column: each choice on a line of its own, its title at the left and what you pick at the right, all the same width */
+.cz-group:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.cz-group > .cz-row, .cz-field { width: 100%; max-width: 32rem; }
+.cz-field { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; column-gap: .5rem; }
 .cz-field[hidden] { display: none; }
-.cz-wide, .cz-colors { flex-basis: 100%; }
-.cz-name { font-size: .8rem; line-height: 1.3; color: var(--muted); }
-.cz-field:not(.cz-colors) > .cz-name { flex: 1 0 auto; }
+.cz-name { grid-area: 1 / 1; font-size: .85rem; line-height: 1.25; color: var(--muted); }
 .cz-field > select {
-  flex: 1 0 100%; width: 100%; min-width: 0; height: 44px; padding: 0 1.6rem 0 .65rem; font-size: .9rem; letter-spacing: 0; text-overflow: ellipsis; color-scheme: dark; cursor: pointer; appearance: none; -webkit-appearance: none;
+  grid-column: 2; width: 100%; min-width: 0; height: 44px; padding: 0 1.6rem 0 .65rem; font-size: .9rem; text-overflow: ellipsis; color-scheme: dark; cursor: pointer; appearance: none; -webkit-appearance: none;
   background: var(--row) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23a3a5b3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .35rem center / 18px;
 }
 .cz-field > select:hover { background-color: var(--row-hover); }
 .cz-field > select option { background: #1c1d23; color: var(--text); }
 .cz-field > select[hidden], .cz-field > button[hidden] { display: none; }
-.cz-field > button { order: 0; margin: -.35rem 0; min-height: 0; padding: .35rem .25rem; border: 0; background: none; font-size: .8rem; line-height: 1.3; color: var(--mint); text-decoration: underline; }   /* on the line of the title */
-.cz-field > select, .cz-field > .cz-row, .cz-field > .cz-chips { order: 1; }
-.cz-field > .cz-row, .cz-field > .cz-chips { flex: 1 0 100%; min-width: 0; }
-.cz-now { font-size: .9rem; line-height: 1.3; }
+.cz-field > button { grid-area: 1 / 1; justify-self: end; min-height: 44px; padding: 0 .1rem; border: 0; background: none; font-size: .8rem; color: var(--mint); text-decoration: underline; }   /* beside the title */
+.cz-field > .cz-row, .cz-field > .cz-chips { grid-column: 2; min-width: 0; width: 100%; max-width: none; margin: 0; }
+.cz-now { grid-area: 2 / 1; font-size: .8rem; line-height: 1.25; }                          /* the name of the picked color, under the title */
+.cz-colors > .cz-name { align-self: end; }
+.cz-colors > .cz-now { align-self: start; }
+.cz-colors > .cz-chips { grid-row: 1 / 3; }
 .cz-panel > .cz-field { margin: 0 auto .5rem; }
 .cz-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* the tab says it */
 .cz-chips[hidden] { display: none; }
@@ -140,13 +139,15 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-chip.is-soon { border: 1px dashed rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .72); }
 .cz-chip[aria-checked="true"] { border-color: var(--mint); }
 /* more than one can be picked: a small box in front, with a tick */
+.cz-multi { gap: .3rem; }
+.cz-multi .cz-chip { flex: 1 1 auto; justify-content: center; gap: .4rem; padding: 0 .35rem; font-size: .85rem; }
 .cz-multi .cz-chip::before { content: ''; flex: none; width: 16px; height: 16px; border: 1px solid var(--field); border-radius: 4px; }
 .cz-multi .cz-chip[aria-pressed="true"] { border-color: var(--mint); }
 .cz-multi .cz-chip[aria-pressed="true"]::before { border-color: var(--mint); background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230a0a0f' stroke-width='2'/%3E%3C/svg%3E"); }
 /* colors: only dots. The picked one has a ring, and its name is beside the title */
-.cz-dots { flex-wrap: wrap; gap: 0; margin: -.1rem 0 -.2rem -.35rem; overflow: visible; }
-.cz-dots .cz-chip { width: 40px; min-height: 44px; padding: 0; justify-content: center; background: none; border: 0; border-radius: 12px; }
-.cz-dots .cz-dot { width: 28px; height: 28px; }
+.cz-dots { flex-wrap: wrap; gap: 0; overflow: visible; }
+.cz-dots .cz-chip { flex: 1 1 26px; min-width: 26px; max-width: 40px; min-height: 44px; padding: 0; justify-content: center; background: none; border: 0; border-radius: 12px; }
+.cz-dots .cz-dot { width: min(28px, 100% - 7px); height: auto; aspect-ratio: 1; }          /* smaller when many stand in one row on a phone */
 .cz-dots .cz-chip.is-soon { border: 0; }
 .cz-dots .cz-chip.is-soon .cz-dot { outline: 1px dashed rgba(255, 255, 255, .45); outline-offset: 2px; }
 .cz-dots .cz-chip[aria-checked="true"] .cz-dot { outline: 2px solid var(--mint); outline-offset: 2px; }
@@ -162,14 +163,12 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 }
 /* a wide screen has room for more lines */
 @media (min-width: 721px) and (min-height: 521px) {
-  .cz-dock { width: min(860px, calc(100vw - 2rem)); }
+  .cz-dock { width: min(600px, calc(100vw - 2rem)); }
   .cz-tabs { flex-wrap: wrap; justify-content: center; }
   .cz-group:not([hidden]) { max-height: min(34vh, 15rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
   .cz-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
-  .cz-wide { flex: 1 1 14rem; }
-  .cz-colors { flex: 1 0 auto; max-width: 100%; }              /* beside the dropdowns when there is room, or a line of its own */
 }
-.cz-row { display: flex; align-items: center; gap: .4rem; max-width: 26rem; margin: 0 auto; }
+.cz-row { display: flex; align-items: center; gap: .4rem; max-width: 32rem; margin: 0 auto; }
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }
 .cz-seed button { min-width: 44px; padding: 0 .7rem; }
 .cz-seed input[type="number"] { width: 3.4rem; padding: 0 .3rem; text-align: center; appearance: textfield; -moz-appearance: textfield; }
@@ -200,7 +199,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-apart strong { display: block; font-weight: 500; }
 .cz-apart p { min-height: 2.6em; font-size: .85rem; line-height: 1.3; color: var(--muted); display: grid; place-items: center; }
 .cz-slide { margin-top: .3rem; }
-.cz-slide span { flex: none; min-width: 5.2rem; font-size: .9rem; color: var(--muted); }
+.cz-slide span { flex: none; width: 7.5rem; font-size: .85rem; color: var(--muted); }
 .cz-slide input[type="range"] { accent-color: var(--mint); }
 .cz-panel-note { padding: .4rem .25rem .6rem; font-size: .9rem; line-height: 1.45; color: var(--muted); text-align: center; }
 /* on or off: a knob that slides */
@@ -263,7 +262,6 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 @media (max-width: 720px) {
   .cz nav { padding: .6rem .75rem; }
   .cz-hero { top: 3.8rem; left: 1rem; right: .75rem; }
-  .cz-title button { font-size: 1.7rem; }
   .cz-dock {
     left: 0; right: 0; bottom: 0; transform: none; width: auto; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
     padding: .2rem .75rem calc(.6rem + env(safe-area-inset-bottom));
@@ -278,14 +276,14 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   .cz-tabs button { padding: 0 .48rem; }
   .cz-tabs button[aria-selected="true"]::after { left: .48rem; right: .48rem; }
 }
-/* the narrowest phones: the three buttons still fit beside the name */
+/* the narrowest phones: the three buttons stay clear of the edge */
 @media (max-width: 350px) {
   .cz-acts { gap: 0; }
   .cz-act { width: 50px; }
 }
 /* a phone on its side: one row on top, and the bar beside the product */
 @media (max-height: 520px) and (min-width: 600px) {
-  .cz-hero { top: .6rem; left: 9.5rem; right: 9rem; }
+  .cz-hero { top: .6rem; left: 17rem; right: 9rem; }
   .cz-dock { left: auto; right: .5rem; bottom: .5rem; transform: none; width: 340px; border-width: 1px; border-radius: 18px; padding: .2rem .75rem .6rem; }
 }
 @media (prefers-reduced-motion: reduce) {

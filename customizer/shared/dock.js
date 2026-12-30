@@ -1,8 +1,8 @@
 // The one bar of a customizer: tabs, the choices of the open tab, and the price with "Add to cart".
 // It is always open. Each group in the page's HTML is a tab:
 //   <fieldset class="cz-group" data-view="flower calyx"><legend>Charm</legend><select id="topper" data-title="Shape"></select></fieldset>
-// data-view names the parts the camera shows for that tab; without it the whole product shows. Each select gets its title above it, so it is clear what
-// it changes. With data-dots, for colors, the choices are a row of dots under the title and the name of the picked one: you see the colors themselves.
+// data-view names the parts the camera shows for that tab; without it the whole product shows. Each select gets its title beside it, so it is clear what
+// it changes. With data-dots, for colors, the choices are a row of dots, with the name of the picked one under the title: you see the colors themselves.
 // The select stays in the page as the value the scripts read and set.
 const fieldOf = new WeakMap();
 
@@ -95,7 +95,7 @@ export function makeChips(sel, name, fill, dots = false) {
   return chips;
 }
 
-/** Puts a title above a select, and shows it as a dropdown, or as dots with data-dots. */
+/** Puts a title beside a select, and shows it as a dropdown, or as dots with data-dots. */
 export function makeField(sel) {
   const dots = sel.dataset.dots !== undefined, field = document.createElement("div"), title = document.createElement(dots ? "span" : "label");
   field.className = "cz-field"; title.className = "cz-name"; if (!dots) title.htmlFor = sel.id;
@@ -104,9 +104,7 @@ export function makeField(sel) {
   field.append(title, sel);
   const count = () => [...sel.options].filter((o) => !o.disabled).length;
   if (!dots) {
-    // a choice with a long name gets the whole line, so the name is never cut on a phone
-    const long = () => [...sel.options].some((o) => !o.disabled && o.textContent.length > 17);
-    const own = { draw() { field.hidden = count() < 2; field.classList.toggle("cz-wide", long()); }, sync() {}, get count() { return count(); } };      // one choice is no choice
+    const own = { draw() { field.hidden = count() < 2; }, sync() {}, get count() { return count(); } };      // one choice is no choice
     fieldOf.set(sel, own);
     own.draw();
     return own;

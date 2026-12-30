@@ -25,7 +25,7 @@ const ICONS = {
   flowerOff: `<path d="${PETALS}"/><path d="M4 20 20 4"/>`,
   apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
   together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',
-  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  reset: '<path d="M5 12a7 7 0 1 0 2.3-5.2"/><path d="M7 3.2v4h4"/>',
   cut: '<path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" fill-opacity=".35"/><path d="M12 4a8 8 0 0 1 0 16" stroke-dasharray="2.4 2.6"/><path d="M12 2v20"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
@@ -228,7 +228,7 @@ function createRenderer(canvas) {
  * @param {boolean} [o.shadows]   the page has a light whose shadows matter
  * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
  * @param {number} [o.yaw]          turn of the whole product about z, in radians
- * @param {THREE.Vector3} [o.side]   the side the product is seen from at the start and in "Whole view"
+ * @param {THREE.Vector3} [o.side]   the side the product is seen from at the start and with "Recenter"
  * @param {Record<string, THREE.Vector3>} [o.sides]   first part of a tab -> the side to see that tab from; other tabs use o.side
  * @param {() => boolean} o.animated true while a light effect moves
  * @param {(t) => void} o.tick       called each frame while animated
@@ -419,7 +419,7 @@ export function createStage(o) {
   // ---------------------------------------------------------------- camera
   // The view always fits what it shows into the free part of the screen, as large as it goes and in the middle: the whole
   // product, or the parts the open tab is about. It fits again when the product, the screen or the side you look from
-  // changes. Only a zoom or a shift by hand is left alone, until "Whole view", a tab or Take apart.
+  // changes. Only a zoom or a shift by hand is left alone, until "Recenter", a tab or Take apart.
   const VIEWS = { iso: o.side ?? new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
   const OUT = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((d) => d.some(Boolean)).map((d) => { const n = Math.hypot(...d); return d.map((v) => v / n); });
   let shows = null;            // the parts in view, or null for the whole product

@@ -403,7 +403,6 @@ test('each choice has its own title: a dropdown, or for colors a row of dots wit
       assert.ok(sel.getAttribute('aria-label'), sel.id);
       if (!dots.length) {
         assert.equal(sel.hidden, false, `${page} ${sel.id}`);
-        assert.equal(field.classList.contains('cz-wide'), all.some(o => o.textContent.length > 17), `${page} ${sel.id}: a long name gets the whole line`);
         continue;
       }
       assert.deepEqual(dots.map(d => d.getAttribute('aria-label')), all.map(o => o.textContent), `${page} ${sel.id}`);
@@ -641,4 +640,12 @@ test('two panels of an ornament meet with no slit between them, on all five shap
     assert.ok(slits([new T.Mesh(shape.panels, side)], facesOf(shape.panels, sides))[0] > 0, 'the print itself has slits');
   }
   assert.deepEqual(p.errors, []);
+});
+
+test('the name of the product stands in the logo line, right after Hyphi, and opens the other products', () => {
+  for (const [page, name] of Object.entries({ 'glowflora-clip': 'Stem', 'glowflora-home': 'Planter', 'smart-sprout': 'Sprout', spire: 'Spire' })) {
+    const html = readFileSync(new URL(`../customizer/${page}/index.html`, import.meta.url), 'utf8'), nav = /<nav>[^]*?<\/nav>/.exec(html)[0];
+    assert.match(nav, new RegExp(`nav-wordmark">Hyphi</span>\\s*</a>\\s*<div class="cz-switch">\\s*<h1[^>]*><button[^>]*id="product-switch"[^>]*><span class="sr-only">Hyphi </span>${name}<`), page);
+    assert.equal(html.match(/id="product-switch"/g).length, 1);
+  }
 });

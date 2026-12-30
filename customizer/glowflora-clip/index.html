@@ -26,6 +26,12 @@
     <img src="/products/hyphi-mark.svg" alt="">
     <span class="nav-wordmark">Hyphi</span>
   </a>
+  <div class="cz-switch">
+    <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Stem<span data-icon="down"></span></button></h1>
+    <ul class="cz-menu" id="product-menu" hidden>
+        <li><a href="/customizer/glowflora-clip/" aria-current="page"><span class="sr-only">Hyphi </span>Stem</a></li>
+    </ul>
+  </div>
 </nav>
 
 <main class="cz-stage is-loading" id="stage">
@@ -33,17 +39,11 @@
   <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Stem. Tap the stem to bend it, the flower or the case for the light, and the clip to open it. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
 
   <header class="cz-hero" id="hero">
-    <div class="cz-switch">
-      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Stem<span data-icon="down"></span></button></h1>
-      <ul class="cz-menu" id="product-menu" hidden>
-          <li><a href="/customizer/glowflora-clip/" aria-current="page"><span class="sr-only">Hyphi </span>Stem</a></li>
-      </ul>
-    </div>
     <div class="cz-acts">
+      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="reset"></span><span>Recenter</span></button>
       <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
       <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
       <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
-      <button type="button" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
@@ -64,7 +64,7 @@
     </fieldset>
     <fieldset class="cz-group" data-view="stem calyx">
       <legend>Stem</legend>
-      <div class="cz-field cz-wide">
+      <div class="cz-field">
         <label class="cz-name" for="len">Length</label>
         <div class="cz-row cz-length">
           <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
@@ -78,7 +78,7 @@
       <legend>Case</legend>
       <select id="case" data-title="Color" aria-label="Case color"></select>
       <select id="edge" data-title="Edge" aria-label="Case edge"></select>
-      <div class="cz-field cz-wide">
+      <div class="cz-field">
         <span class="cz-name" aria-hidden="true">Backs: pick one or more</span>
         <div class="cz-chips cz-multi" id="backs" role="group" aria-label="Backs: pick one or more"></div>
       </div>

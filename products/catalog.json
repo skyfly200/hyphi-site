@@ -132,12 +132,12 @@
           "choices": [
             { "id": "smooth",   "label": "Smooth",        "delta": 0, "default": true },
             { "id": "cellular", "label": "Cellular",      "delta": 0, "soon": true, "preview": true, "why": "This edge is test printed. It opens once it has a price." },
-            { "id": "voronoi",  "label": "Voronoi",       "delta": 0, "soon": true, "preview": true, "why": "This edge waits for a test print on the new case." },
-            { "id": "pebbles",  "label": "Pebbles",       "delta": 0, "soon": true, "preview": true, "why": "This edge waits for a test print on the new case." },
-            { "id": "hyphae",   "label": "Hyphae",        "delta": 0, "soon": true, "preview": true, "why": "This edge waits for a test print on the new case." },
-            { "id": "truchet",  "label": "Truchet",       "delta": 0, "soon": true, "preview": true, "why": "This edge waits for its first test print." },
-            { "id": "moire",    "label": "Moire ripples", "delta": 0, "soon": true, "preview": true, "why": "This edge waits for its first test print." },
-            { "id": "contours", "label": "Contours",      "delta": 0, "soon": true, "preview": true, "why": "This edge waits for its first test print." }
+            { "id": "voronoi",  "label": "Voronoi",       "delta": 0, "soon": true, "preview": true },
+            { "id": "pebbles",  "label": "Pebbles",       "delta": 0, "soon": true, "preview": true },
+            { "id": "hyphae",   "label": "Hyphae",        "delta": 0, "soon": true, "preview": true },
+            { "id": "truchet",  "label": "Truchet",       "delta": 0, "soon": true, "preview": true },
+            { "id": "moire",    "label": "Moire ripples", "delta": 0, "soon": true, "preview": true },
+            { "id": "contours", "label": "Contours",      "delta": 0, "soon": true, "preview": true }
           ]
         },
         {

@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
 import { LILY, plainMap } from "../shared/lily.js";
+import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { petalsNow, PETALS, patterned } from "../shared/petals.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -242,7 +243,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds })), LILY.geometry);
+const petalMat = foldLook(holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds })), LILY.geometry));
 
 // small noise map for the textured print finish
 const grainTex = (() => {
@@ -301,6 +302,7 @@ const stage = createStage({
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
+plainIfItFails(stage);
 holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => holoDesign() >= 0 && flowerGroup.visible);
 const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, chipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
 for (const [id, ms] of Object.entries(PART_MATS)) for (const m of ms) parts[id].materials.add(m);

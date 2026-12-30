@@ -557,12 +557,6 @@ test('the lily has depth on all three products: round panels, fold shadows, and 
     // it glows from inside
     p.stage.scene.updateMatrixWorld(true); p.stage.scene.onBeforeRender?.(null, p.stage.scene, p.stage.camera);
     assert.ok(sh.fragmentShader.includes('uLilyLevel * lilyCast * lilyCast') && sh.uniforms.uLilyLevel.value > 0 && Math.max(...m.emissive.toArray()) > 0, `${page}: lit`);
-    // a gap between the panels, as wide as the hinge of the print: in mm, so finer on the bigger sheet of the Planter
-    const { uLilyHinge, uGap, uLilySheet } = sh.uniforms, strip = uLilyHinge.value.image;
-    assert.equal(sh.fragmentShader.split('float lilyIn = 1.0 - smoothstep(').length, 2);
-    assert.deepEqual([uGap.value, uLilySheet.value], [1, page === 'glowflora-home' ? 1.5 : 1], page);
-    let within = 0; for (let i = 0; i < strip.data.length; i += 4) within += strip.data[i] * 3 < strip.data[i + 1];
-    assert.ok(Math.abs(within / (strip.width * strip.height) - 0.24) < 0.02, 'the strips cover about a quarter of the 100 mm sheet');
     // which way the faces turn: not at all in most of the open petals, and clearly beside the folds
     const { data } = m.aoMap.image, turn = [];
     for (let i = 0; i < data.length; i += 4) turn.push(Math.hypot(data[i + 2] - 128, data[i + 3] - 128));

@@ -499,13 +499,6 @@ Skyler said that the clip did not look like the real one, and that the Sprout ha
 - **Not used:** The better clip of the later Blender file `V4.1_14mm.blend`. The file is 194 MB, too large for our Drive tool to read.
 - **Code:** `customizer/shared/clip.js`.
 
-## A gap between the lily's panels (Dec 29, late, draft)
+## The gaps on the lily's panels are out again (Dec 29, late, draft)
 
-Skyler: "Make a small gap between folded panels to match fold width".
-
-- Each hinge of the print sheet now shows as a gap between its two panels. It is as wide as the hinge: 0.8 or 1.2 mm.
-- The gap is 0.2 mm deep. It is darker with the light off and brighter with the light on, because the plastic is thinner there.
-- The Planter's larger flowers have the same widths in mm. On the Sprout's 60 mm lily the gaps are as much smaller as the flower is, because full widths would cover 38% of it.
-- The gap is in the shading only. The shape, the triangles and the print files did not change.
-- The depth, the shade and the glow of the gap are set by eye.
-- **Code:** `hinge` in `lily-fold.js`, `foldLook` in `lily-look.js`.
+Skyler: "That's not what I meant. I meant gaps in the other direction". So the gaps on the face of the lily are gone. The curved panels, the shadows of the folds and the light stay as they were. The space between the layers that lie on each other comes with the next lily model.

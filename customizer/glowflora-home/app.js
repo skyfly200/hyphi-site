@@ -171,7 +171,7 @@ const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.4
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x00429a, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
 const jointMat = stemMat.clone();                          // the heat shrink under the flowers, and on the joints of a braided sleeve
-const petalMat = foldLook(holographic(castLily(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.cast("cone")), LILY.geometry), { curve: 0.65, hinge: LILY.hinge });
+const petalMat = foldLook(holographic(castLily(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.cast("cone")), LILY.geometry), { curve: 0.65 });
 petalMat.userData.cast.light("cone");
 petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
 petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
@@ -460,7 +460,6 @@ function buildBlooms() {
   // Each branch only bends outward from where it joins (no S bend back up), so its bloom faces out. The sizes are in ../shared/sizes.js.
   const { from, sideR } = PLANTER, main = { ...PLANTER.main, turn: PLANTER.main.turn[n] ?? PLANTER.main.turn[5], long: PLANTER.main.long[n] ?? PLANTER.main.long[5] }, plant = PLANTER.stems[state.plant], k = Number(state.flower) / 100;
   petalMat.userData.holo.uHoloMm.value = Number(state.flower);
-  petalMat.userData.foldLook.uLilySheet.value = k;          // the gaps between the panels keep their real width on a bigger sheet
   const arc = (start, az, tilt0, tilt1, len) => {
     // a curve whose lean from vertical goes evenly from tilt0 to tilt1 along its length
     const pts = [start.clone()], dir = new THREE.Vector3(Math.cos(az), Math.sin(az), 0);

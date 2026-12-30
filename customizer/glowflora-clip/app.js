@@ -226,7 +226,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = foldLook(holographic(castLily(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds }), LILY.cast("double", "single", "rgb", "stamens")), LILY.geometry), { hinge: LILY.hinge });
+const petalMat = foldLook(holographic(castLily(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds }), LILY.cast("double", "single", "rgb", "stamens")), LILY.geometry));
 
 // small noise map for the textured print finish
 const grainTex = (() => {

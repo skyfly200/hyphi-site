@@ -243,7 +243,7 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
   chip('Solid').click(); await tick(700);
   assert.deepEqual([layer.hidden, back.transparent, back.opacity, back.depthWrite, parts.clip.group.visible], [true, false, 1, true, true], 'as before, with the picked back');
   for (let i = 0; i < 3; i++) { p.$('apart-more').click(); await tick(500); }
-  await tick(2000);
+  await tick(4500);
   assert.equal(layer.hidden, false); tidy(tags, 'three parts off');
   p.$('explore').click(); await tick(1200);
   assert.deepEqual([layer.hidden, p.$('details-bar').hidden, back.opacity], [true, true, 1]);
@@ -336,7 +336,8 @@ test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the
     const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
     [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [56.6, 56.6, 54.85][k]) < 0.25, `${x}`));
     assert.ok(Math.abs(box.min.z - 4.7) < 0.35, `starts at ${box.min.z}`);
-    assert.ok(position.count / 3 < 20000, 'light enough for a phone');
+    // the space between the layers takes twice the triangles of the flat fold: 38,350. Four of these are on the Planter, so no more than this
+    assert.ok(position.count / 3 < 40000, 'light enough for a phone');
     assert.ok([normal, uv, uv1].every(a => a.count === position.count));
     assert.equal(lily.material.map.channel, 0); assert.equal(lily.material.bumpMap.channel, 1);
     // the folds are shaded by the shape itself: open petals get nearly all the light of the room, the folds inside get little

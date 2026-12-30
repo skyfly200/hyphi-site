@@ -217,3 +217,13 @@ Cells, Leaf veins, Streams, Drops and Triangles are now made in the browser from
 - Sprout: its stem is too wide for this cup. The lily stands 6.5 mm lower, in a short drawn joint. It needs its own cup.
 - To change a size: make the model again with `scripts/make-calyx.mjs`, then set its seat in `customizer/shared/calyx.js`.
 - The cup is not printed or tested.
+
+## The lily with space between its layers (Dec 30, draft)
+
+- **Model:** site lily v7 from the lily project, in `customizer/shared/lily-fold.js`. The layers are 0.8 mm apart in the middle of a panel and 0.4 mm apart at a fold. All three customizers use it.
+- **Do not make the file again** with `scripts/make-lily.mjs` alone. The model needs more steps, which are in the notes of the lily project (`site-lily-v7/HAND-OVER.md`).
+- **`lily-look.js` is not changed.** The copy of the lily project has optional grooves between the panels, which are off. Skyler did not want them.
+- **Collar:** the outline has a step of 0.3 to 0.5 mm at the collar, on two sides of the flower. It shows as a small corner at normal zoom.
+- **Light:** less light comes through the body, because there are more layers in its way. The petals and the inside of the flower keep their light.
+- **Speed:** the flower has 38,350 triangles (it was about 13,900 before). The page draws 48% more triangles for each picture on the Stem, 10% more on the Planter and 4% more on the Sprout. The file is 909 KB when sent (it was 543 KB). On our computer it takes about 0.1 s more to unpack.
+- **To test on a phone:** turn the Planter with your finger. It must move without steps.

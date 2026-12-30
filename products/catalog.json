@@ -36,7 +36,37 @@
           "choices": [
             { "id": "white", "label": "White", "swatch": "#f4efe6", "delta": 0 },
             { "id": "red",   "label": "Red",   "swatch": "#c8202f", "delta": 0 },
-            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 }
+            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 },
+            {
+              "id": "gray",
+              "label": "Gray",
+              "swatch": "#6f6f73",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "This flower color opens after a test print."
+            },
+            {
+              "id": "green",
+              "label": "Green",
+              "swatch": "#4f9e86",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "This flower color opens after a test print."
+            },
+            {
+              "id": "violet",
+              "label": "Violet",
+              "swatch": "#7a55c0",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "This flower color opens after a test print."
+            }
           ]
         },
         {
@@ -192,7 +222,106 @@
           "_note": "Prices: Skyler, Dec 23. Take \"soon\" off a top after its test print passes.",
           "choices": [
             { "id": "lily",  "label": "Folded lily",   "delta": 0 },
-            { "id": "morel", "label": "Printed morel", "delta": 500, "soon": true, "hidden": true }
+            { "id": "morel", "label": "Printed morel", "delta": 500, "soon": true, "hidden": true },
+            {
+              "id": "cube",
+              "label": "Cube",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "The polytopes open once one is made on a Stem and priced."
+            },
+            {
+              "id": "octa",
+              "label": "Octahedron",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "The polytopes open once one is made on a Stem and priced."
+            },
+            {
+              "id": "dodeca",
+              "label": "Dodecahedron",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "The polytopes open once one is made on a Stem and priced."
+            },
+            {
+              "id": "icosa",
+              "label": "Icosahedron",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true,
+              "why": "The polytopes open once one is made on a Stem and priced."
+            }
+          ]
+        },
+        {
+          "id": "petals",
+          "label": "Petal pattern",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "The bordered patterns of hyphi/origami-generative and Stargazer 2 of hyphi/lily-petal-patterns (Skyler, Dec 29). The morel pattern is dropped. No price is set, so all but Plain can be viewed and not ordered.",
+          "choices": [
+            {
+              "id": "plain",
+              "label": "Plain",
+              "delta": 0,
+              "default": true
+            },
+            {
+              "id": "cells",
+              "label": "Cells",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "The first print cracked at the folds. This opens when a stronger one holds."
+            },
+            {
+              "id": "veins",
+              "label": "Leaf veins",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This pattern opens after a test print, once it is priced."
+            },
+            {
+              "id": "ripples",
+              "label": "Ripples",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This pattern opens after a test print, once it is priced."
+            },
+            {
+              "id": "loops",
+              "label": "Loops",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This pattern opens after a test print, once it is priced."
+            },
+            {
+              "id": "triangles",
+              "label": "Triangles",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This pattern opens after a test print, once it is priced."
+            },
+            {
+              "id": "stargazer",
+              "label": "Stargazer",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "why": "This pattern opens after a test print, once it is priced."
+            }
           ]
         },
         {
@@ -268,7 +397,8 @@
             { "id": "cube",   "label": "Cube",         "meta": "6 faces · 6 LEDs · 23 mm edge", "delta": 0 },
             { "id": "octa",   "label": "Octahedron",   "meta": "8 faces · 8 LEDs · 28 mm edge", "delta": 0 },
             { "id": "dodeca", "label": "Dodecahedron", "meta": "12 faces · 12 LEDs · 14 mm edge", "delta": 0, "default": true },
-            { "id": "icosa",  "label": "Icosahedron",  "meta": "20 faces · 20 LEDs · 21 mm edge",  "delta": 0 }
+            { "id": "icosa",  "label": "Icosahedron",  "meta": "20 faces · 20 LEDs · 21 mm edge",  "delta": 0 },
+            { "id": "lily",   "label": "Lily",         "meta": "1 LED", "delta": 0, "soon": true, "preview": true, "customizerOnly": true, "why": "The lily opens once one is made on a Sprout and priced." }
           ]
         }
       ]

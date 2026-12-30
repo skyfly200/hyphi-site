@@ -108,3 +108,23 @@ Skyler: color options for the heat shrink or the nylon cover on the Stem, the Pl
 - Short pieces of heat shrink hold the ends of the sleeve. On the Planter they also cover the joints of the branches.
 - The Sprout has six stem designs: Leaves, Twisted, Flowing ribs and Plain (models of 2026-12-29, not printed), and heat shrink or nylon over the plain sleeve (drawn only).
 - On the Stem, only black heat shrink can be ordered. The other covers and colors have no price and nobody has made one. The colors are our picks.
+
+## 2026-12-29: patterned flowers, a flower on the Sprout, and polytopes
+
+Skyler: patterned multicolor flowers on the Stem, the Sprout and the Planter, flowers on the Sprout, and polytopes on the Stem and the Planter.
+
+- `customizer/shared/petals.js` puts a printed pattern on the folded lily: Cells, Leaf veins, Ripples, Loops, Triangles and Stargazer. `scripts/make-petals.py` makes the small files in `customizer/shared/petals/` from the print designs. The morel pattern is not used.
+- The five patterns with a border have the flower color on the lines and white windows. A light flower has gray windows. Stargazer has its own five colors on the two sides of the sheet. All colors are estimates.
+- `customizer/shared/polytope.js` puts a fold-up ornament of the Sprout on a stem. `scripts/make-polytopes.mjs` makes the models.
+- Stem: a polytope is 36 mm from corner to corner. This is an estimate: it is the size that holds each light. The tetrahedron is too low for the lights, so the Stem does not have it.
+- Planter: a polytope grows with the flower size, to 48 mm for the large size and 38 mm for the medium size. These are estimates. The polytopes do not touch each other on any plant.
+- The open corner of a polytope is a round hole of 7 mm. The customizer shows a collar in it on the thinner stems. The collar is drawn, not designed.
+- Sprout: the lily is folded from a sheet of 60 mm, about 33 mm high. This is an estimate. It has one light. The board with one LED on each face does not fit it.
+- Nothing here adds to a price. On the Stem and the Sprout, each new choice shows "(soon)" and can't be ordered. The Planter is coming soon.
+
+To check:
+
+- [ ] A real print and fold of each pattern. The first print of Cells cracked at the folds.
+- [ ] A lily from a 60 mm sheet: can you fold it, and does it stay in the cup?
+- [ ] A collar for the 7 mm hole, on the Stem and on the Planter.
+- [ ] The patterns on a phone: sharp from near and from far, and quick to change.

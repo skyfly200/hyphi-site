@@ -7,6 +7,8 @@
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { LILY, plainMap, sleeveGeometry } from "../shared/lily.js";
+import { PETALS, patterned } from "../shared/petals.js";
+import { POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
@@ -58,6 +60,9 @@ const CASE_FALLBACK = [
 ];
 // the texture on the edge of the back, one file each
 const EDGE_FALLBACK = [["smooth", "Smooth"], ["cellular", "Cellular"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["truchet", "Truchet"], ["moire", "Moire ripples"], ["contours", "Contours"]].map(([id, label]) => ({ id, label }));
+const PETALS_FALLBACK = Object.entries(PETALS).map(([id, label]) => ({ id, label }));
+const POLYTOPE_K = 36 / 32;                                // on the Stem, a polytope is 36 mm from corner to corner: an estimate, just big enough for each light
+const isPolytope = () => Object.hasOwn(POLYTOPES, state.topper) && state.topper !== "tetra";      // the one with 4 sides is too low for the lights
 const COVER_FALLBACK = Object.entries(COVERS).map(([id, label]) => ({ id, label }));
 const COVER_COLOR_FALLBACK = Object.entries(COVER_COLORS).map(([id, [label, hex]]) => ({ id, label, swatch: `#${hex.toString(16).padStart(6, "0")}` }));
 const coverOf = () => (Object.hasOwn(COVERS, state.cover) ? state.cover : "shrink");
@@ -85,16 +90,16 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", cover: "shrink", covercolor: "black", len: String(STEM_DEFAULT),
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", cover: "shrink", covercolor: "black", petals: "plain", len: String(STEM_DEFAULT),
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor" }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor", petals: "petals" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
   tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } },
-  cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" } });          // links from before Dec 29 also held the petal tips
+  cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" }, petals: { default: "plain" } });          // links from before Dec 29 also held the petal tips
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
@@ -169,8 +174,8 @@ function oneSided(m) {
   return m;
 }
 /** Thin plastic near the light: a little of it comes through, most where the light points, and fades within a few millimetres. */
-function glowThrough(m) {
-  const u = m.userData.through = { uLed: { value: new THREE.Vector3() }, uLedAxis: { value: new THREE.Vector3(0, 0, 1) }, uLedColor: { value: new THREE.Color(0) }, uReach: { value: 9 } };
+function glowThrough(m, like) {
+  const u = m.userData.through = like?.userData.through ?? { uLed: { value: new THREE.Vector3() }, uLedAxis: { value: new THREE.Vector3(0, 0, 1) }, uLedColor: { value: new THREE.Color(0) }, uReach: { value: 9 } };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uLed;\nuniform vec3 uLedAxis;\nuniform vec3 uLedColor;\nuniform float uReach;")
@@ -600,9 +605,31 @@ function toggleClip() {
 const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
 const POINT = -11;                                       // and the closed point of the lily this far up the group: its base comes down over the stem
 const LIGHT_UP = 11;                                     // the light sits this far above the flower group: 22 mm up the lily
+const lightUp = () => (isPolytope() ? 0 : LIGHT_UP);     // a polytope is only 32 mm high, so its light starts at the stem
 const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat);
 lily.position.z = POINT;
 flowerGroup.add(lily);
+const dress = patterned(petalMat, () => markDirty());
+// a polytope in place of the lily: its frame has the color of the flower, and its white windows take the light
+const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = glowThrough(new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 }), petalMat);
+const polytope = new THREE.Group();
+flowerGroup.add(polytope);
+for (const m of [polyFrame, polyWindow]) parts.flower.materials.add(m);
+let shapeOn = null;                                        // the polytope that is on the stem
+/** the lily, or the polytope you picked */
+async function applyTopper() {
+  const id = state.topper, shape = isPolytope() ? await loadPolytope(id, POLYTOPE_K) : null;
+  if (id !== state.topper) return;                         // another one was picked meanwhile
+  polytope.clear();
+  shapeOn = shape && { id, ...shape };
+  if (shape) polytope.position.z = -FLOWER_UP - shape.foot - 0.8;      // the corner stands on the end of the stem, in the calyx
+  if (shape) polytope.add(new THREE.Mesh(shape.frame, polyFrame), new THREE.Mesh(shape.windows, polyWindow));
+  polytope.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
+  lily.visible = !shape;
+  buildLight();
+  buildStem();
+  applyGlow();
+}
 parts.flower.group.add(flowerGroup);
 // The light top in the heart of the flower. It is rebuilt when the light type changes.
 const ledGroup = new THREE.Group();
@@ -777,7 +804,7 @@ function buildLight() {
   }
   lightBody.traverse((o) => { o.renderOrder = 1; });          // after the see-through petals, so the light stays clear behind them
   lamp.position.z = LAMP[L.id].lamp;
-  petalMat.userData.through.uReach.value = LAMP[L.id].reach;
+  petalMat.userData.through.uReach.value = isPolytope() ? 26 : LAMP[L.id].reach;
   joinLight();
   markDirty();
 }
@@ -815,6 +842,7 @@ function fadeFlower(v) {
   gone = v;
   if (petalMat.transparent !== v > 0) { petalMat.transparent = v > 0; petalMat.depthWrite = !v; petalMat.needsUpdate = true; }
   petalMat.opacity = 1 - v;
+  for (const m of [polyFrame, polyWindow]) { if (m.transparent !== v > 0) { m.transparent = v > 0; m.depthWrite = !v; m.needsUpdate = true; } m.opacity = 1 - v; }
   flowerGroup.visible = v < 1;
   lamp.shadow.intensity = PETAL_SHADE * (1 - v);
   markDirty();
@@ -845,9 +873,10 @@ function aimGlow(camera) {
   ledAt.setFromMatrixPosition(ledGroup.matrixWorld);
   toEye.setFromMatrixPosition(camera.matrixWorld).sub(ledAt).normalize();
   const into = Math.max(0, toEye.dot(ledAxis)) ** 8;       // 1 straight down into the light, under a third from 30 degrees off
-  const off = Math.max(gone, clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - LIGHT_UP / 25));      // the flower is taken off, or faded out
+  const off = Math.max(gone, clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - lightUp() / 25));      // the flower is taken off, or faded out
+  const shut = isPolytope() ? off : 1;                       // a polytope is closed: its light only shows through its windows
   const mix = (k) => { const a = side[k] + (bare[k] - side[k]) * off; return a + (down[k] - a) * into; };
-  const size = mix(0), power = mix(1), halos = lightBody.children.filter((o) => o.isSprite);
+  const size = mix(0), power = mix(1) * shut, halos = lightBody.children.filter((o) => o.isSprite);
   // glare is in the eye and not on the petals: looking in, it lies over them; from the side, it stays inside and they cover it
   glowSprite.userData.at = new THREE.Vector3(0, 0, heart + (tip - heart) * into);
   const eye = ledGroup.worldToLocal(toEye.setFromMatrixPosition(camera.matrixWorld));
@@ -867,15 +896,16 @@ function aimGlow(camera) {
 // the stem under it: each ring sits square on the stem's curve (bendCalyx).
 const CALYX = { from: -12, to: 1, wall: 0.2 };          // along the stem, 0 at its tip
 const calyxMesh = new THREE.Mesh(undefined, calyxMat);
-let calyxRest = null, calyxR = 0;
+let calyxRest = null, calyxFits = "";
 /** the calyx on a stem this thick: it is wider on a stem with a nylon sleeve */
 function fitCalyx(r) {
-  if (r === calyxR) return;
+  const fits = `${r} ${shapeOn?.id}`, at = shapeOn ? -shapeOn.foot - 0.8 : FLOWER_UP + POINT;
+  if (fits === calyxFits) return;
   calyxMesh.geometry.dispose();
-  calyxMesh.geometry = sleeveGeometry(LILY, { ...CALYX, r, point: FLOWER_UP + POINT });
+  calyxMesh.geometry = sleeveGeometry(shapeOn?.collar ?? LILY, { ...CALYX, to: shapeOn ? at + shapeOn.collar.top : CALYX.to, r, point: at });
   const { position, normal } = calyxMesh.geometry.attributes;
   calyxRest = { position: position.clone(), normal: normal.clone() };
-  calyxR = r;
+  calyxFits = fits;
 }
 fitCalyx(STEM_R);
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
@@ -967,7 +997,7 @@ function buildStem() {
     g.quaternion.copy(q);
   }
   flowerGroup.position.addScaledVector(dir, FLOWER_UP);
-  ledGroup.position.addScaledVector(dir, FLOWER_UP + LIGHT_UP);
+  ledGroup.position.addScaledVector(dir, FLOWER_UP + lightUp());
   joinLight();
   // take apart along the stem's end, not straight up
   // the light and the flower come well apart, so the light shows clear of the petals
@@ -989,7 +1019,8 @@ const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state
 /** which holographic design the finish has, or -1 */
 const holoDesign = () => HOLO.indexOf(state.finish.replace(/^holo-/, ""));
 function applyFlower() {
-  petalMat.color.set(swatch());
+  dress(state.petals, swatch()).catch((err) => showError("That pattern did not load.", err, applyFlower));
+  polyFrame.color.set(swatch());
   const f = state.finish;
   // a holographic plate prints plain gloss; its design only shows where the light catches it
   petalMat.roughness = f === "textured" ? 0.88 : 0.3;
@@ -1035,7 +1066,7 @@ function paintGlow(t = performance.now()) {
   lit(epoxyMat.emissive, color, 0.8);
   lit(petalMat.userData.through.uLedColor.value, color, 1.5 * strength);
   lit(glare, color, 1);
-  lamp.intensity = on ? 36 * strength : 0;
+  lamp.intensity = on && !isPolytope() ? 36 * strength : 0;
   lamp.color.copy(color);
   markDirty();
 }
@@ -1046,14 +1077,16 @@ function applyGlow() {
 
 // ---------------------------------------------------------------- UI
 function fillOptions() {
-  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
-    fillSelect($(id), choiceEntries(choices(id, fallback)), state[id]);
+  for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["petals", PETALS_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
+    fillSelect($(id), (id === "petals" && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback)), state[id]);      // only the lily has petals, and Stargazer has its own colors
   }
   stage.refreshInfo();
 }
-$("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); };
+$("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); stage.refreshInfo(); };
-$("topper").onchange = () => { state.topper = $("topper").value; writeHash(); stage.refreshInfo(); };
+const showTopper = () => applyTopper().catch((err) => showError("That top did not load.", err, showTopper));
+$("topper").onchange = () => { state.topper = $("topper").value; fillOptions(); showTopper(); writeHash(); syncBuy(); };
+$("petals").onchange = () => { state.petals = $("petals").value; fillOptions(); applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 $("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
 /** the cover of the stem; the calyx is a piece of heat shrink in the same color */
@@ -1087,7 +1120,7 @@ setupShare($("share"), hash);
 // ---------------------------------------------------------------- details, on the model itself
 // Only facts from the product page, and only what is settled there.
 createDetails({ stage, items: [
-  { name: "Flower", text: "A GlowFlora lily, 3D printed and folded by hand in Boulder.", at: ["flower"], from: [0.5, -0.9, 0.7] },
+  { name: "Flower", text: () => (isPolytope() ? "A polytope, 3D printed flat and folded up." : "A GlowFlora lily, 3D printed and folded by hand in Boulder."), at: ["flower"], from: [0.5, -0.9, 0.7] },
   { name: "Light", text: "Glows from inside the folded bloom. You pick the light.", at: ["led"], from: [0.35, -0.7, 1.1] },
   { name: "Stem", text: "It is flexible. Tap it to bend it.", at: ["stem"], from: [0.62, -0.95, 0.35] },
   { name: "Clip", text: "Clips onto bags, costumes, tents and gear.", at: ["clip"], from: [-0.7, 0.9, 0.35] },
@@ -1117,7 +1150,7 @@ async function setupCart() {
     applyCase();
     applyFlower();
     applyCover();
-    if (fixed) { hash.settle(); buildStem(); loadEdge().catch(() => {}); }
+    if (fixed) { hash.settle(); buildStem(); showTopper(); loadEdge().catch(() => {}); }
     stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
@@ -1133,7 +1166,7 @@ async function setupCart() {
     syncBuy({ on: true, text: catalogProduct.status === "preorder" ? "Pre-order" : "Add to cart" });
     $("add-cart").onclick = () => {
       if (!window.HyphiCart) { reason.textContent = "The cart did not load. Refresh the page and try again."; return; }
-      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, case: state.case, edge: state.edge, cover: state.cover, covercolor: state.covercolor, light: state.light }, 1, hash.settings());
+      const { added, max } = window.HyphiCart.add("glow-flora-clip", { color: state.color, finish: state.finish, topper: state.topper, petals: isPolytope() ? "plain" : state.petals, case: state.case, edge: state.edge, cover: state.cover, covercolor: state.covercolor, light: state.light }, 1, hash.settings());
       reason.textContent = added ? "" : `Your cart already holds ${max}, the most you can order at once.`;
       document.querySelector(".cart-btn")?.click();
     };
@@ -1159,6 +1192,7 @@ applyClipOpen();
 setupCart();
 stage.start();
 buildStem();
+if (isPolytope()) showTopper();
 busy("Loading the case");
 loadCase()
   .then(() => { applyExplode(); refit(); })

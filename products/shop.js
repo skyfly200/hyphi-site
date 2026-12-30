@@ -265,7 +265,7 @@
     let preview;
 
     // a hidden choice is not announced yet, and an option with one choice left has nothing to pick
-    const optionRows = (product.options ?? []).filter(o => !o.customizerOnly).map(o => ({ ...o, choices: o.choices.filter(c => !c.hidden) })).filter(o => o.choices.length > 1).map(o => {
+    const optionRows = (product.options ?? []).filter(o => !o.customizerOnly).map(o => ({ ...o, choices: o.choices.filter(c => !c.hidden && !c.customizerOnly) })).filter(o => o.choices.length > 1).map(o => {
       const legend = el('legend', {}, o.label, ' ', el('span', { class: 'buy-chosen' }));
       const row = el('div', { class: `choices choices-${o.type || 'choice'}` });
       o.choices.forEach(c => {

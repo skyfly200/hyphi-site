@@ -40,7 +40,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
   function show(i) {
     now = i;
     const { name, text: about, from, show: parts = null } = items[i], title = document.createElement("strong"), line = document.createElement("span");
-    title.textContent = `${name} `; line.textContent = about;
+    title.textContent = `${name} `; line.textContent = typeof about === "function" ? about() : about;
     text.replaceChildren(title, line);
     tags.forEach(({ b }, k) => b.setAttribute("aria-pressed", String(k === i)));
     setOff(back, i === 0);

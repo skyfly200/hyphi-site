@@ -3,17 +3,19 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
 import { SPROUT } from "../shared/sizes.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, coverColors, paintCover } from "../shared/cover.js";
+import { LILY, plainMap } from "../shared/lily.js";
+import { PETALS, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
 import { createInside, cuttable } from "./inside.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
-const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron" };
+const SHAPES = { tetra: "Tetrahedron", cube: "Cube", octa: "Octahedron", dodeca: "Dodecahedron", icosa: "Icosahedron", lily: "Lily" };
 const SHAPE_FALLBACK = [
   ["tetra", "Tetrahedron", "4 faces · 4 LEDs"], ["cube", "Cube", "6 faces · 6 LEDs"], ["octa", "Octahedron", "8 faces · 8 LEDs"],
-  ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"],
+  ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"], ["lily", "Lily", "1 LED"],
 ];
 const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
 const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa], green: COVER_COLORS.green, red: COVER_COLORS.red };
@@ -45,15 +47,15 @@ const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["base"], ["board"]];
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", design: "leaves",
+  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", design: "leaves", petals: "plain", petalColour: "white",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
   explode: 0,
 };
-const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look", design: "design" }, "smart-sprout");
+const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look", design: "design", petals: "petals", petalcolor: "petalColour" }, "smart-sprout");
 // short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>.<look>&m=c"; old long links still open
 const PATTERN_CODES = { auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
 hash.useCompact({ pattern: { map: PATTERN_CODES }, opattern: { map: PATTERN_CODES }, look: { default: "1" },
-  design: { default: "leaves", map: { leaves: "l", column: "c", ribs: "r", plain: "p", shrink: "s", nylon: "n" } } });
+  design: { default: "leaves", map: { leaves: "l", column: "c", ribs: "r", plain: "p", shrink: "s", nylon: "n" } }, petals: { default: "plain" }, petalcolor: { default: "white" } });
 function readHash() {
   hash.read();
   // a link can hold anything: keep only what this page offers
@@ -63,6 +65,8 @@ function readHash() {
   if (!Object.hasOwn(CASE_COLOURS, state.caseColour)) state.caseColour = "sage";
   if (!Object.hasOwn(STEM_COLOURS, state.stemColour)) state.stemColour = "natural";
   if (!Object.hasOwn(STEM_DESIGNS, state.design)) state.design = "leaves";
+  if (!Object.hasOwn(PETALS, state.petals)) state.petals = "plain";
+  if (!Object.hasOwn(PETAL_COLORS, state.petalColour)) state.petalColour = "white";
 }
 const writeHash = hash.write;
 
@@ -71,6 +75,10 @@ const caseMat = cuttable(new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sa
 const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000 }));
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
+// A folded lily in place of the ornament, on a small sheet. It has one light, not the LED on each face of the ornaments.
+const petalMat = new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds });
+const dress = patterned(petalMat, () => markDirty());
+const isLily = () => state.solid === "lily";
 const inOrder = outInOrder(STEPS, PART_INFO);
 let cutOpen = 0;                                             // 1 while you look inside
 const stage = createStage({
@@ -89,6 +97,7 @@ const { scene, parts, busy, busyText, showError, clearError, applyExplode, refit
 const markDirty = stage.markDirty;
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
+parts.ornament.materials.add(petalMat);
 const call = workerClient(new URL("./worker.js", import.meta.url), (e) => showError("The 3D engine could not start in this browser.", e));
 const STEP_WORDS = { "texture maps": "Growing the texture", "cutting the top": "Cutting the top pattern" };
 
@@ -234,10 +243,10 @@ scene.add(caseLight);
 const growOrnament = latestOnly(async (fresh) => {
   busy("Growing the bloom");
   try {
-    const r = await call("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: SHAPES[state.solid], pattern: state.opattern });
+    const r = await call("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: isLily() ? SHAPES.octa : SHAPES[state.solid], pattern: isLily() ? "none" : state.opattern });
     if (!fresh()) return;
     clearError(growOrnament);
-    ornFaces = r.faces;
+    ornFaces = isLily() ? r.faces.slice(0, 1) : r.faces;    // the lily has one light, in the first color of the seed
     buildOrnament();
     stage.refreshInfo();
   } catch (err) {
@@ -249,12 +258,13 @@ const growOrnament = latestOnly(async (fresh) => {
 
 function buildOrnament() {
   const g = parts.ornament.group;
+  for (const h of g.children) for (const m of [...h.children]) if (m.material === petalMat) h.remove(m);      // keep its shape
   clear(g);
   for (const s of ledSprites) s.material.dispose();
   ledSprites.length = 0;
-  for (const m of [...parts.ornament.materials]) if (m !== frameMat) { parts.ornament.materials.delete(m); m.dispose(); }
-  const holder = new THREE.Group();
-  ornFaces.forEach((f, i) => {
+  for (const m of [...parts.ornament.materials]) if (m !== frameMat && m !== petalMat) { parts.ornament.materials.delete(m); m.dispose(); }
+  const holder = isLily() ? lilyHolder() : new THREE.Group();
+  if (!isLily()) ornFaces.forEach((f, i) => {
     const M = new THREE.Matrix4().set(...f.fold.flat());
     holder.add(new THREE.Mesh(geometryOf(f.panel, M), frameMat));
     if (f.rib) holder.add(new THREE.Mesh(geometryOf(f.rib, M), frameMat));
@@ -271,8 +281,22 @@ function buildOrnament() {
       ledSprites.push(s);
     }
   });
-  // The bloom is drawn round its middle, with one corner straight down: the corner with the opening for the stem, except on the one with 12 sides.
-  // That corner stands in the cup, and the bloom is as big as it is printed.
+  if (!isLily()) standOnCorner(holder);
+  g.add(holder);
+  g.position.copy(parts.ornament.home);
+  holder.add(ornLight);
+  ornLight.position.set(0, 0, isLily() ? 32 : 0);
+  parts.ornament.home.set(STEM_X, STEM_Y, LID_TOP + SPROUT.corner);
+  parts.ornament.ready = true;
+  applyExplode();
+  updateLights(performance.now());
+  inside.sync();
+  refit();
+  markDirty();
+}
+/** The bloom is drawn round its middle, with one corner straight down: the corner with the opening for the stem, except on the one with 12 sides.
+ *  That corner stands in the cup, and the bloom is as big as it is printed. */
+function standOnCorner(holder) {
   const v = new THREE.Vector3();
   let far = 0;
   holder.updateMatrixWorld(true);
@@ -290,17 +314,17 @@ function buildOrnament() {
     ways.slice(0, 6).forEach((w, i) => frameWalls.uWalls.value[i].copy(w));
     frameWalls.uDeep.value = 17.9;
   }
-  g.add(holder);
-  g.position.copy(parts.ornament.home);
-  holder.add(ornLight);
-  ornLight.position.set(0, 0, 0);
-  parts.ornament.home.set(STEM_X, STEM_Y, LID_TOP + SPROUT.corner);
-  parts.ornament.ready = true;
-  applyExplode();
-  updateLights(performance.now());
-  inside.sync();
-  refit();
-  markDirty();
+}
+/** the lily with its closed point in the cup of the stem */
+function lilyHolder() {
+  const g = new THREE.Group(), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ...GLOW }));
+  halo.position.z = 32;
+  halo.scale.setScalar(26);
+  ledSprites.push(halo);
+  g.add(new THREE.Mesh(LILY.geometry, petalMat), halo);
+  g.scale.setScalar(SPROUT.lily / 100);
+  g.position.z = -1.5;
+  return g;
 }
 /** the middle of each window of the ornament, from its own middle when it stands alone, and its light now */
 function windows(holder) {
@@ -357,13 +381,14 @@ function updateLights(t) {
     m.emissive.copy(tmp).multiplyScalar(1.3 * k);
     avg.add(tmp);
   }
+  if (isLily()) { faceColour(0, 1, t, avg); petalMat.emissive.copy(avg).multiplyScalar(0.3 * k); }
   for (const s of ledSprites) {
-    s.material.color.copy(s.userData.glass.emissive).multiplyScalar(0.8 - 0.45 * cutOpen);
+    s.material.color.copy(s.userData.glass?.emissive ?? avg).multiplyScalar(0.8 - 0.45 * cutOpen);
     s.visible = on;
   }
-  if (n) avg.multiplyScalar(1 / n);
+  if (n && !isLily()) avg.multiplyScalar(1 / n);
   ornLight.color.copy(avg);
-  ornLight.intensity = on ? 900 * k * (1 - 0.96 * cutOpen) : 0;
+  ornLight.intensity = on ? (isLily() ? 130 : 900) * k * (1 - 0.96 * cutOpen) : 0;
   const glow = on && state.caseGlow;
   faceColour(0, 1, t, tmp);
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);
@@ -382,7 +407,14 @@ const seedValue = () => cleanSeed(state.seed) || "hyphi";
 const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
-$("solid").onchange = () => { state.solid = $("solid").value; writeHash(); stage.refreshInfo(); growOrnament(); };
+/** the pattern and the color of the petals: only for the lily, and Stargazer has its own colors */
+function fillPetals() {
+  fillSelect($("petals"), isLily() ? Object.entries(PETALS) : [], state.petals);
+  fillSelect($("petal-colour"), isLily() && state.petals !== "stargazer" ? coverColors(PETAL_COLORS) : [], state.petalColour);
+}
+function paintPetals() { dress(state.petals, hexOf(PETAL_COLORS[state.petalColour][1])).catch((err) => showError("That pattern did not load.", err, paintPetals)); }
+for (const [id, key] of [["petals", "petals"], ["petal-colour", "petalColour"]]) $(id).onchange = () => { state[key] = $(id).value; fillPetals(); paintPetals(); writeHash(); stage.refreshInfo(); };
+$("solid").onchange = () => { state.solid = $("solid").value; fillPetals(); writeHash(); stage.refreshInfo(); growOrnament(); };
 // one pattern for the case and the windows; a link or a saved design can still hold two
 $("pattern").onchange = () => { state.pattern = state.opattern = $("pattern").value; writeHash(); growCase(); growOrnament(); };
 $("design").onchange = () => { state.design = $("design").value; loadStem().catch((err) => showError("That stem did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); };
@@ -407,8 +439,7 @@ async function setupCart() {
     const catalog = await res.json();
     catalogProduct = catalog.products.find((p) => p.slug === "smart-sprout") ?? null;
     const o = catalogProduct?.options?.find((x) => x.id === "solid");
-    if (o) fillSelect($("solid"), o.choices.map((c) => [c.id, c.label]), state.solid);
-   
+    if (o) fillSelect($("solid"), choiceEntries(o.choices), state.solid);
     stage.refreshInfo();
     const buyable = catalog.enabled && ["available", "preorder"].includes(catalogProduct?.status);
     if (!buyable) {
@@ -439,6 +470,8 @@ if (!state.seed) state.seed = randomSeed();
 const looks = lookStepper(state, MAX_LOOK, regrow);
 writeHash();
 fillSelect($("solid"), SHAPE_FALLBACK.map(([v, l]) => [v, l]), state.solid);
+fillPetals();
+paintPetals();
 fillSelect($("case-colour"), Object.entries(CASE_COLOURS).map(([k, [l, c]]) => [k, l, false, `#${c.toString(16).padStart(6, "0")}`]), state.caseColour);
 fillSelect($("pattern"), [["auto", "Surprise"], ...["voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"].map((p) => [p, PATTERN_NAMES[p]])], state.pattern);
 fillSelect($("design"), Object.entries(STEM_DESIGNS), state.design);

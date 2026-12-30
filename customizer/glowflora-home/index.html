@@ -61,7 +61,8 @@
       <label class="cz-check"><input type="checkbox" id="seed-picks"> Let the seed pick the patterns too</label>
     </fieldset>
     <fieldset class="cz-group" data-view="shell lid base band">
-      <legend>Pattern</legend>
+      <legend>Pot</legend>
+      <select id="pot" aria-label="Pot"></select>
       <select id="face" aria-label="Where the pattern goes"></select>
       <select id="pattern" aria-label="Pattern"></select>
     </fieldset>
@@ -70,15 +71,17 @@
       <select id="blooms" aria-label="Blooms"></select>
       <select id="flower" aria-label="Flower size"></select>
     </fieldset>
+    <fieldset class="cz-group" data-view="blooms">
+      <legend>Flower</legend>
+      <select id="top" aria-label="Flower shape"></select>
+      <select id="petals" aria-label="Petal pattern"></select>
+      <select id="paper" aria-label="Flower color"></select>
+    </fieldset>
     <fieldset class="cz-group" data-view="stems blooms">
       <legend>Stem</legend>
       <select id="plant" aria-label="Stem shape"></select>
       <select id="cover" aria-label="Stem cover"></select>
       <select id="covercolor" aria-label="Stem color"></select>
-    </fieldset>
-    <fieldset class="cz-group" data-view="shell lid base band">
-      <legend>Pot</legend>
-      <select id="pot" aria-label="Pot"></select>
     </fieldset>
     <fieldset class="cz-group">
       <legend>Glow</legend>

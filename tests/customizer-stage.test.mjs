@@ -84,6 +84,14 @@ test('the Sprout has its 30 mm stem, and an ornament of 32 mm that stands with o
     assert.ok(into > 0 && into < 8, `${solid}: ${into.toFixed(1)} mm into the cup`);
     assert.ok(cup.max.z - cup.min.z > 35 && cup.max.z - cup.min.z < 55, `the stem is ${(cup.max.z - cup.min.z).toFixed(1)} mm with its collar and cup`);
   }
+  // the lily: one light, about as wide as the ornaments, with its closed point in the cup
+  ornament.ready = false; p.set('solid', 'lily'); await until(() => ornament.ready && p.$('busy').hidden, 'the lily', 60000);
+  p.stage.scene.updateMatrixWorld(true);
+  const lily = new T.Box3(); ornament.group.traverse(m => { if (m.isMesh) lily.expandByObject(m, true); });
+  const size = lily.getSize(new T.Vector3()), into = new T.Box3().setFromObject(stem.group).max.z - lily.min.z;
+  assert.ok(size.x > 28 && size.x < 45 && size.z > 28 && size.z < 40, `the lily is ${size.x.toFixed(1)} mm wide and ${size.z.toFixed(1)} mm high`);
+  assert.ok(into > 0 && into < 8, `the lily stands ${into.toFixed(1)} mm in the cup`);
+  assert.equal(p.$('look-inside').hidden, true);
   assert.deepEqual(p.errors, []);
 });
 
@@ -257,10 +265,10 @@ test('the Stem starts from a little above, the Case tab looks from lower down, a
 test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
   const p = await openCustomizer('glowflora-clip');
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
-  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Light', 'Stem', 'Case']);
+  assert.deepEqual(tabs().map(b => b.textContent), ['Color', 'Finish', 'Flower', 'Light', 'Stem', 'Case']);
   const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
   assert.deepEqual(open(), ['Color']);
-  tabs()[4].click();
+  tabs().at(-1).click();
   assert.deepEqual(open(), ['Case']);
   const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips')[0].querySelectorAll('.cz-chip');   // the first row: the color
   assert.ok(chips.length > 1);

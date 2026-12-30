@@ -428,6 +428,27 @@ Skyler: cut the petal tips straight, 60 % of the depth of the rounded ones, and 
 - **On the stems:** the flower now starts 4.7 mm above its closed point. The second heat shrink covers that opening on the Stem and on the Planter.
 - **Not changed:** the print queue still has the old sheet file, with pointed corners and no hole (`print/recipes.mjs`). The new sheet (v9) is not sliced and not test printed. Change the file after its test print is good.
 
+## Explore, Share, Lights and the Charm tab (Dec 29, late, draft)
+
+Skyler picked this layout from a mock-up.
+
+- **Three buttons over the product:** Explore, Share and Lights. An open panel takes the place of the tabs. Only one panel is open at a time.
+- **Explore** replaces Look inside, See-through and Take apart. It has the choices Solid, See-through and, on the 12-sided Sprout, Cut open. The buttons + and − take one part off or put it back. When the panel closes, the product is whole and solid again.
+- **See-through** fades the case and the charm on each product. The battery, the board, the switch and the wires stay solid. The Planter shows its real board. `scripts/make-planter-board.py` makes that model from the board file. The page loads it only when a person opens Explore.
+- **Lights** has the switch, the effect, the brightness and the speed. A tap on the product still switches the light.
+- **Tabs:** The Color, Finish and Flower tabs are now one tab, Charm. The shape comes first. Stem: Charm, Light, Stem, Case. Planter: Seed, Pot, Charm, Stem. Sprout: Seed, Charm, Stem, Case. Spire: Shape, Star 1, Star 2, Size.
+- **Words:** An order line reads "Charm", "Charm color" and "Charm finish". The lily keeps its name. Old orders keep the words they had.
+- **Links:** No key changed, so old links and saved designs open as before.
+- **Code:** `customizer/shared/panels.js` makes both panels. `customizer/shared/stepper.js` moves the parts.
+
+The earlier sections about Look inside, See-through and Take apart describe the old buttons.
+
+To test on a phone:
+
+1. Open each customizer. Press Explore, See-through, and then + a few times. Press − once. Close the panel.
+2. On the Sprout, pick the Dodecahedron. Press Explore and Cut open. Go through the five tags.
+3. Press Lights. Use the switch and the sliders.
+4. Press Share. Paste the link in a new tab. The same design must open.
 ## Tags that follow their parts, and backs you can swap (Dec 29)
 
 - **Tags:** Details is now on the Stem, the Planter, the Sprout and the Spire. Each tag stays beside its part while you turn the model or take it apart. Its short line ends in a dot on the part. Tags do not cover each other. A tag whose part is behind the product fades and has no line. A tag whose part is not on the screen is not shown.
@@ -435,6 +456,7 @@ Skyler: cut the petal tips straight, 60 % of the depth of the rounded ones, and 
 - **Stem tags:** Charm (flower and light together), Posable stem, Switch, Case, Battery, Swappable back.
 - **Backs (Case tab):** Clip, Magnet and Blank. You can pick more than one. The model shows the swap: the two side arms bend out 1.45 mm, the back slides 3 mm down, comes off and goes away below. The next one comes on the same way back. This is how case V8 opens. With reduced motion, the back changes at once.
 - **Not for sale yet:** the magnet back is only a drawing. The blank back is the printed V8 back without the clip. No price is set for either, or for more than one back.
+- **In Explore:** the same tags show when the product is see-through or in parts. The view does not turn. Tap a tag to read its line, and tap it again to close the line. There are no tags on the whole, solid product. Cut open keeps its own five tags.
 - **Speed:** `customizer/shared/sight.js` finds what is in front of a tag. It takes a few milliseconds for each picture on a computer. It is not measured on a phone.
 
 To test on a phone:

@@ -52,6 +52,8 @@ class Element extends Target {
     Object.assign(this, { tagName: tag.toUpperCase(), children: [], attrs: {}, parentElement: null, own: '', hidden: false, disabled: false, clientWidth: 1300, clientHeight: 850 });
     const vars = {};
     this.style = { setProperty: (k, v) => { vars[k] = v; }, removeProperty: (k) => { delete vars[k]; }, getPropertyValue: (k) => vars[k] ?? '' };
+    // a picture is there a moment after it gets its address
+    if (tag === 'img') Object.defineProperty(this, 'src', { get: () => this.attrs.src, set: (v) => { this.attrs.src = v; Object.assign(this, { width: 1, height: 1, complete: true }); realTimeout(() => this.dispatchEvent({ type: 'load' }), 1); } });
     this.dataset = new Proxy({}, {
       get: (_, k) => this.attrs[kebab(String(k))],
       set: (_, k, v) => { this.attrs[kebab(k)] = String(v); return true; },

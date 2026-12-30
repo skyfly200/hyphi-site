@@ -21,7 +21,7 @@
       "name": "Hyphi Stem",
       "status": "available",
       "price": 3000,
-      "_priceNote": "The base price is a Stem with the folded lily and one light. The light and the flower top add to it, by the hand work, print time and filament each one takes (Skyler, Dec 23).",
+      "_priceNote": "The base price is a Stem with the folded lily and one light. The light and the charm add to it, by the hand work, print time and filament each one takes (Skyler, Dec 23).",
       "maxQty": 10,
       "image": "/products/glow-flora-clip/images/01.jpg",
       "customizer": "/customizer/glowflora-clip/",
@@ -30,7 +30,7 @@
       "options": [
         {
           "id": "color",
-          "label": "Flower color",
+          "label": "Charm color",
           "type": "swatch",
           "_todo": "Each new filament color must pass a hinge crack test before it is added (Skyler, Dec 12).",
           "choices": [
@@ -45,7 +45,7 @@
               "soon": true,
               "preview": true,
               "customizerOnly": true,
-              "why": "This flower color opens after a test print."
+              "why": "This color opens after a test print."
             },
             {
               "id": "green",
@@ -55,7 +55,7 @@
               "soon": true,
               "preview": true,
               "customizerOnly": true,
-              "why": "This flower color opens after a test print."
+              "why": "This color opens after a test print."
             },
             {
               "id": "violet",
@@ -65,13 +65,13 @@
               "soon": true,
               "preview": true,
               "customizerOnly": true,
-              "why": "This flower color opens after a test print."
+              "why": "This color opens after a test print."
             }
           ]
         },
         {
           "id": "finish",
-          "label": "Flower finish",
+          "label": "Charm finish",
           "type": "choice",
           "_readme": "All finishes cost the same (Skyler, Dec 12). The four holographic designs are the ones Skyler named on Dec 28; each comes from its own print plate. The last one is from before that and stays only so that old designs and orders still have a name.",
           "choices": [
@@ -233,7 +233,7 @@
         },
         {
           "id": "topper",
-          "label": "Flower top",
+          "label": "Charm",
           "type": "choice",
           "_note": "Prices: Skyler, Dec 23. Take \"soon\" off a top after its test print passes.",
           "choices": [
@@ -404,7 +404,7 @@
       "options": [
         {
           "id": "solid",
-          "label": "Bloom shape",
+          "label": "Charm",
           "type": "choice",
           "preview": "solid",
           "note": "From the V2 LED flex layouts. One LED per face; edge length sized to fit the stem.",

@@ -63,13 +63,15 @@ export function createBacks({ material, fades, space, moved, watch, changed }) {
   space.add(pad);
   const magnets = [-1, 1].map((s) => Array.from({ length: 36 }, (_, i) => new THREE.Vector3(s * MAGNET.x + MAGNET.r * Math.cos((i / 36) * 2 * Math.PI), MAGNET.r * Math.sin((i / 36) * 2 * Math.PI), MAGNET.z)));
 
+  for (const m of fades) m.userData.whole = { opacity: 1, transparent: false, depthWrite: true };
   function put(v) {
     at = v;
     const { arms: bent, shows } = pose(v);
     arms.value = bent;
     for (const m of fades) {
-      if (m.transparent !== shows < 1) { m.transparent = shows < 1; m.needsUpdate = true; }
-      m.opacity = shows;
+      const left = m.userData.left ?? 1;                    // less than 1 while Explore has it see-through (../shared/panels.js)
+      if (m.transparent !== shows * left < 1) { m.transparent = shows * left < 1; m.needsUpdate = true; }
+      m.opacity = shows * left;
     }
     moved();
   }

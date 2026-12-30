@@ -34,7 +34,9 @@ function slides(row) {
   return mark;
 }
 
-function makeChips(sel, name) {
+/** Draws a select as a row of buttons. fill(sel) can give it its options first. */
+export function makeChips(sel, name, fill) {
+  fill?.(sel);
   const row = document.createElement("div");
   row.className = "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", sel.getAttribute("aria-label") || name);
   sel.hidden = true;
@@ -66,7 +68,10 @@ function makeChips(sel, name) {
         dot.className = "cz-dot"; dot.style.background = o.dataset.swatch;
         b.append(dot);
       }
-      b.append(o.textContent);
+      // "(soon)" on every second choice is a lot to read: a dashed edge says it, and the line under the price when it is picked
+      const text = o.textContent, soon = text.endsWith(" (soon)");
+      b.append(soon ? text.slice(0, -7) : text);
+      if (soon) { b.classList.add("is-soon"); b.setAttribute("aria-label", text); b.title = "Coming soon"; }
       b.onclick = () => pick(b);
       return b;
     });

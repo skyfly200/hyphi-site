@@ -5,6 +5,8 @@
 // in a dot on the part itself, at a place that you can see, and it moves to where it covers neither the product nor another tag. When its
 // part is behind the rest, it fades and lets go of its line. A thing inside the product (the battery) has a dashed outline in place of a dot.
 //
+// In Explore the same tags float over the see-through or taken-apart model: float(). There the view stays yours, and a tap on a tag says what it is.
+//
 // The page needs a button (#details, or its own) that opens and closes it. The line in the bar is made here.
 import { $, isOff, reduceMotion, setOff, svg } from "./stage.js";
 
@@ -54,8 +56,9 @@ function cross(a, b, c, d) {
  * @param {Item[]} items   at most six
  * @param {HTMLElement} [button]   what opens and closes it, in place of #details; then the page sets its words in opened
  * @param {(open: boolean) => void} [opened]
+ * @param {() => void} [closed]   the tags went away, from Details or from Explore
  */
-export function createDetails({ stage, items, button = $("details"), opened }) {
+export function createDetails({ stage, items, button = $("details"), opened, closed }) {
   barOf();
   const bar = $("details-bar"), dock = $("dock"), back = $("detail-back"), next = $("detail-next"), text = $("detail-text"), acts = $("detail-acts");
   const layer = document.createElement("div"), lines = document.createElementNS(SVG, "svg"), canvas = $("canvas");
@@ -69,7 +72,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
   const tags = items.map((item, i) => {
     const b = document.createElement("button"), pill = document.createElement("span");
     const [under, line, dot] = ["line", "line", "circle"].map((kind) => document.createElementNS(SVG, kind));
-    b.type = "button"; b.className = "cz-tag"; b.onclick = () => { looked = -1; show(i); };       // pressed again, it turns the model to it again
+    b.type = "button"; b.className = "cz-tag"; b.onclick = () => { looked = -1; if (floating && now === i) hush(); else show(i); };       // pressed again, it turns the model to it again
     b.append(pill);
     under.setAttribute("class", "cz-under");
     dot.setAttribute("r", item.inside ? "4" : "3.5");
@@ -81,7 +84,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
   });
   canvas.after(layer);
 
-  let now = -1, before = null, wide = false;
+  let up = false, floating = false, now = -1, before = null, wide = false;      // up: the tags show. floating: in Explore. now: the open tag, or -1
   function show(i, more = false) {
     now = i;
     wide = more;
@@ -97,7 +100,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     tags.forEach((t, k) => t.b.setAttribute("aria-pressed", String(k === i)));
     setOff(back, i === 0);
     setOff(next, i === items.length - 1);
-    turnTo(i);
+    if (floating) { bar.hidden = false; label(); } else turnTo(i);
   }
   let looked = -1;
   /** turn to a feature once: "More" and the page's own button leave the view as you turned it */
@@ -113,24 +116,44 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     stale = true;
     stage.markDirty();
   }
+  /** in Explore: no tag is open */
+  function hush() {
+    now = -1;
+    bar.hidden = true;
+    for (const t of tags) t.b.setAttribute("aria-pressed", "false");
+    stage.markDirty();
+  }
+  const fresh = () => { for (const t of tags) Object.assign(t, { spot: null, side: null, here: null, off: null, aim: null, slip: null, seen: true, away: false, lost: false }); };
+  function float(on) {
+    if (on === floating || (on && up)) return;
+    if (on) { if (openOne) openOne(false); openOne = float; } else openOne = null;
+    up = floating = on;
+    layer.hidden = !on;
+    dock.classList.toggle("is-floating", on);
+    fresh();
+    hush();
+    if (on) label(); else closed?.();
+  }
   function toggle(open) {
     if (open) { if (openOne) openOne(false); openOne = toggle; before = stage.view(); } else openOne = null;
+    up = open;
     layer.hidden = bar.hidden = !open;
     dock.classList.toggle("is-details", open);
     button.setAttribute("aria-expanded", String(open));
     if (opened) opened(open); else button.textContent = open ? "Close" : "Details";
-    for (const t of tags) Object.assign(t, { spot: null, side: null, here: null, off: null, aim: null, slip: null, seen: true, away: false, lost: false });
+    fresh();
     looked = -1;
     if (open) {
       back.onclick = () => { if (!isOff(back)) show(now - 1); };
       next.onclick = () => { if (!isOff(next)) show(now + 1); };
       show(0);
-    } else { now = -1; stage.setView(before); }
+    } else { now = -1; stage.setView(before); closed?.(); }
   }
   button.setAttribute("aria-controls", "details-bar");
-  button.onclick = () => toggle(now < 0);
+  button.onclick = () => toggle(!up || floating);
   addEventListener("keydown", (e) => {
-    if (now < 0) return;
+    if (!up) return;
+    if (e.key === "Escape" && floating) return;              // it closes Explore
     if (e.key === "Escape") { toggle(false); button.focus(); return; }
     if (!bar.contains(document.activeElement) && !layer.contains(document.activeElement)) return;
     const to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: items.length - 1 }[e.key];
@@ -244,7 +267,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
   }
 
   stage.onDraw(() => {
-    if (now < 0) return;
+    if (!up) return;
     const t0 = performance.now(), is = scene();
     camera.updateMatrixWorld();
     stage.device.updateMatrixWorld();
@@ -286,8 +309,8 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
       t.dot.style.opacity = t.seen ? "1" : "0";
       t.dot.setAttribute("cx", t.here.x.toFixed(1)); t.dot.setAttribute("cy", t.here.y.toFixed(1));
     }
-    outline.setAttribute("d", (items[now].trace?.() ?? []).map((ring) => `M${ring.map(stage.toScreen).map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}Z`).join(""));
+    outline.setAttribute("d", (items[now]?.trace?.() ?? []).map((ring) => `M${ring.map(stage.toScreen).map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}Z`).join(""));
     if (moving) stage.markDirty();
   });
-  return { toggle: (open) => { if (open !== now >= 0) toggle(open); }, refresh: () => { if (now >= 0) show(now, wide); }, get open() { return now >= 0; } };
+  return { toggle: (open) => { if (open !== (up && !floating)) toggle(open); }, float, refresh: () => { if (now >= 0) show(now, wide); else if (up) label(); }, get open() { return up && !floating; } };
 }

@@ -76,7 +76,7 @@ test('the seed is on the receipt line; long settings stay out of Stripe metadata
   const open = { ...catalog, products: catalog.products.map(p => ({ ...p, status: 'preorder' })) };
   const items = [{ slug: 'smart-sprout', qty: 1, options: { solid: 'icosa' }, design: { ...sprout, seed: '🍄'.repeat(100) } }];
   const [line] = attachDesigns({ schema, catalog: open }, priceCart(open, items), items);
-  assert.match(line.description, /^Bloom shape: Icosahedron · Seed: 🍄/u);
+  assert.match(line.description, /^Charm: Icosahedron · Seed: 🍄/u);
   for (const v of Object.values(checkoutParams(open, [line], 'https://hyphi.test').metadata)) assert.ok(v.length <= 500);
 });
 

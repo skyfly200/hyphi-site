@@ -1,4 +1,4 @@
-// The cutaway: one press cuts the ornament, the stem and the case in half and shows what is inside, with a tag on each thing. It uses the tags and
+// The cutaway ("Cut open" in the Explore panel): it cuts the ornament, the stem and the case in half and shows what is inside, with a tag on each thing. It uses the tags and
 // the line in the bar that the Stem has for its details, so there is no panel. It changes only the view, not the design.
 //
 // Where each thing comes from:
@@ -9,7 +9,7 @@
 //                                   button is only there for the one with 12 sides
 //   the battery, and the last bend of the tail to its connector     drawn here: there is no model of them. The space under the main board is real
 import * as THREE from "three";
-import { $, reduceMotion, svg, loadGlb } from "../shared/stage.js";
+import { reduceMotion, loadGlb } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 
 const TIME = 450;                                            // ms for the cut
@@ -57,12 +57,13 @@ function tailEnd() {
  * @param {(v: number) => void} o.opened   how far it is cut now, 0 to 1
  * @param {() => boolean} o.fits        true while the ornament is the one the board is made for
  * @param {() => Promise} o.need        loads the main board, if it is not there yet
+ * @param {() => void} o.closed         it was closed from here, with Escape or because another ornament came
  * @param {() => THREE.Vector3[]} o.battery   where the battery is in the world, for its tag
  */
-export function createInside({ stage, at, materials, faces, opened, fits, need, battery }) {
-  const button = $("look-inside"), [icon, word] = button.children, group = new THREE.Group(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+export function createInside({ stage, at, materials, faces, opened, fits, need, closed, battery }) {
+  const group = new THREE.Group(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const leds = [], spots = { board: [], tail: [], wires: [] };
-  let open = false, run = 0, loaded = null;
+  let open = false, seen = false, run = 0, loaded = null;
   group.visible = false;
   group.position.copy(at);
   stage.parts.stem.group.add(group);
@@ -111,7 +112,7 @@ export function createInside({ stage, at, materials, faces, opened, fits, need, 
       if (list) { m.userData.side = m.side; m.side = THREE.DoubleSide; } else m.side = m.userData.side ?? m.side;
       m.needsUpdate = true;
     }
-    group.visible = v > 0;
+    group.visible = v > 0 || (seen && fits());
     opened(v);
     light();
     stage.markDirty();
@@ -139,7 +140,7 @@ export function createInside({ stage, at, materials, faces, opened, fits, need, 
     step();
   }
   const details = createDetails({
-    stage, button,
+    stage, button: document.createElement("button"),        // the Explore panel opens it
     items: [
       { name: "Flex PCB", text: "One custom board, folded into 12 panels with an LED on each.", at: world("board"), from: FRONT },
       { name: "Wires", text: "Two aluminum wires hold the stem the way you bend it.", at: world("wires"), from: FRONT },
@@ -149,22 +150,23 @@ export function createInside({ stage, at, materials, faces, opened, fits, need, 
     ],
     opened(is) {
       open = is;
-      icon.innerHTML = svg(is ? "close" : "cut");
-      button.title = word.textContent = is ? "Close" : "Look inside";
       slide(is ? 1 : 0);
     },
   });
-  button.onclick = async () => {
-    if (!open) {
-      try { stage.busy("Opening the Sprout"); await Promise.all([loaded ??= load(), need()]); } catch (err) { loaded = null; stage.showError("The inside did not load.", err, () => button.onclick()); return; } finally { stage.busy(""); }
-    }
-    details.toggle(!open);
-  };
-  // Take apart shows the whole parts
-  $("take-apart").addEventListener("click", () => { if (open) details.toggle(false); }, true);
+  const get = () => (loaded ??= load().catch((err) => { loaded = null; throw err; }));
   return {
-    light,
-    /** after a new ornament: the button is there for the one the board is made for, and a cut goes through the new parts too */
-    sync() { button.hidden = !fits(); if (open && !fits()) details.toggle(false); else if (open) cut(1); },
+    light, fits, load: get,
+    /** cut it open, or close it; what is inside comes first. wanted(): still so, after the wait */
+    async open(on, wanted) {
+      if (on && !open) {
+        stage.busy("Opening the Sprout");
+        try { await Promise.all([get(), need()]); } catch (err) { stage.showError("The inside did not load.", err); throw err; } finally { stage.busy(""); }
+      }
+      if (!on || wanted()) details.toggle(on);
+    },
+    /** the board in the ornament, for the see-through view. Only the one the board is made for has it */
+    show(on) { seen = on; group.visible = open || (seen && fits()); light(); },
+    /** after a new ornament: a cut goes through the new parts too */
+    sync() { if (open && !fits()) { details.toggle(false); closed(); } else if (open) cut(1); else if (seen) group.visible = fits(); },
   };
 }

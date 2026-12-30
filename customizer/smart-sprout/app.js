@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
-import { createStepper, outInOrder } from "../shared/stepper.js";
+import { outInOrder } from "../shared/stepper.js";
+import { createExplore, createLights } from "../shared/panels.js";
 import { SPROUT } from "../shared/sizes.js";
 import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
@@ -86,13 +87,14 @@ const petalMat = foldLook(glowInside(new THREE.MeshStandardMaterial({ roughness:
 const dress = patterned(petalMat, () => markDirty());
 const isLily = () => state.solid === "lily";
 const inOrder = outInOrder(STEPS, PART_INFO);
+let through = 0;                                             // 1 while the charm and the case are see-through
 let cutOpen = 0;                                             // 1 while you look inside
 const stage = createStage({
   // click the bloom on the model to switch the lights on and off
   hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
   partInfo: PART_INFO,
   // the main board is only drawn when you can see into the case
-  explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 }),
+  explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 || through > 0 }),
   state,
   floor: [130, 70, -4.8],
   animated: () => animated(),
@@ -295,7 +297,7 @@ function buildOrnament() {
   parts.ornament.ready = true;
   applyExplode();
   updateLights(performance.now());
-  inside.sync();
+  (inside.sync(), explore.refresh());
   refit();
   markDirty();
 }
@@ -344,6 +346,7 @@ const inside = createInside({
   opened: (v) => { cutOpen = v; applyExplode(); updateLights(performance.now()); },
   fits: () => state.solid === "dodeca",
   need: loadBoard,
+  closed: () => explore.left(),
   battery: () => { const m = parts.board.group.getObjectByName("battery"); m.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(m); return [box.min.clone().setY(box.min.y), box.max.clone().setY(box.min.y)]; },
 });
 
@@ -403,7 +406,8 @@ function updateLights(t) {
   inside.light();
   markDirty();
 }
-const animated = () => state.power && !reduceMotion.matches && ["breathe", "rainbow", "chase", "sparkle"].includes(state.effect);
+const MOVING = ["breathe", "rainbow", "chase", "sparkle"];
+const animated = () => state.power && !reduceMotion.matches && MOVING.includes(state.effect);
 
 // ---------------------------------------------------------------- UI
 let catalogProduct = null;
@@ -427,16 +431,32 @@ $("stem-colour").onchange = () => { state.stemColour = $("stem-colour").value; p
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
 setupShare($("share"), hash);
 
-// Take apart shows the main board: if it is not there yet, get it first
-createStepper({ stage, state, steps: STEPS, first: () => parts.board.ready ? null : (async () => {
+// the main board is only fetched when you can see it, or a while after the page has opened
+async function needBoard() {
+  if (parts.board.ready) return;
   busy("Loading the board");
-  try { await loadBoard(); } catch (err) { showError("The main board did not load.", err, () => $("take-apart").click()); throw err; } finally { busy(""); }
-})() });
+  try { await loadBoard(); } catch (err) { showError("The main board did not load.", err, () => needBoard().catch(() => {})); throw err; } finally { busy(""); }
+}
+const explore = createExplore({
+  stage, state, steps: STEPS, names: ["", "the charm", "the stem", "the USB cover", "the bottom", "the board"], tags: () => details,
+  first: () => (parts.board.ready ? null : needBoard()),
+  shell: () => ["ornament", "shell", "base"].flatMap((id) => [...parts[id].materials]),
+  inside: async () => { await needBoard(); if (inside.fits()) await inside.load(); },
+  faded(v) { through = v; inside.show(v > 0); applyExplode(); },
+  cut: inside,
+});
+createLights({
+  stage, on: () => state.power, flip: () => { state.power = !state.power; updateLights(performance.now()); },
+  sliders: [
+    { label: "Brightness", get: () => state.brightness, set: (v) => { state.brightness = v; updateLights(performance.now()); } },
+    { label: "Speed", get: () => state.speed, set: (v) => { state.speed = v; updateLights(performance.now()); }, shown: () => MOVING.includes(state.effect) },
+  ],
+});
 
 // ---------------------------------------------------------------- details, on the model itself
 // Facts from the product page and the parts' own files.
 const FACES_OF = { tetra: 4, cube: 6, octa: 8, dodeca: 12, icosa: 20 };
-createDetails({ stage, items: [
+const details = createDetails({ stage, items: [
   { name: "Charm", at: ["ornament"], from: [0.62, -0.95, 0.4],
     text: () => (isLily() ? "A small folded lily that glows from the inside." : `A glowing ${SHAPES[state.solid].toLowerCase()}. Each of its ${FACES_OF[state.solid]} panels has its own LED.`),
     more: () => [isLily() ? "It has one light, in a color from your seed." : "So every panel can have its own color.", "The light reacts to sound and motion."] },

@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import { $, fillSelect, hashState, loadGlb, glowTexture, GLOW, setupShare, createStage } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
-import { createStepper, outInOrder } from "../shared/stepper.js";
+import { outInOrder } from "../shared/stepper.js";
+import { createExplore, createLights } from "../shared/panels.js";
 import { SHAPES, RANGE, STEEP, INSIDE, startOf, shapeOf, oldSecond, radiusAt, width, steepest, columnMesh, printFile } from "./column.js";
 
 // ---------------------------------------------------------------- layout, from slim.py and swap.py of the tube light
@@ -173,9 +174,10 @@ for (const k of Object.keys(SHOWN)) {
 }
 $("shape").onchange = () => { Object.assign(state, startOf($("shape").value)); syncAll(); hash.write(); redraw(false); };
 $("light").onchange = () => { state.light = $("light").value; state.power = true; hash.write(); paintLight(); };
-createStepper({ stage, state, steps: STEPS });
+createExplore({ stage, state, steps: STEPS, names: ["", "the column"], tags: () => details, shell: () => [wall] });
+createLights({ stage, on: () => state.power, flip: () => { state.power = !state.power; paintLight(); } });
 // The Spire is still changing, and its light most of all, so these say only what is settled.
-createDetails({ stage, items: [
+const details = createDetails({ stage, items: [
   { name: "Column", text: "One thin wall, twisted from two stars that you set yourself.", at: ["column"], from: [0.45, -0.95, 0.3], more: () => [`This one is about ${Math.round(state.height / 10)} cm high and ${(width(state) / 10).toFixed(1)} cm wide.`, "It is made to be 3D printed in one piece."] },
   { name: "Light", text: "The light stands inside and shines through the wall.", inside: true, from: [0.45, -0.95, 0.3],
     at: () => { parts.lights.group.updateWorldMatrix(true, false); return [new THREE.Vector3(0, 0, SOCKET.floor + STALK * 0.55).applyMatrix4(parts.lights.group.matrixWorld)]; },

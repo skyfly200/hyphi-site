@@ -15,7 +15,7 @@ To set or change a product's new name everywhere people see it, run one command.
 node scripts/set-name.mjs glow-flora-home "Hyphi Example"
 ```
 
-Product codes, page addresses and the Bluetooth name keep the old words on purpose: carts, orders, saved designs, links and the Hub app use them.
+Product codes, page addresses and the name a light sends to the Hub app keep the old words on purpose: carts, orders, saved designs, links and the Hub app use them.
 
 `names/names.js` also adds one line under each product page's title: "Now called ..." while the title has the old name, and "Formerly ..." once the title has the new one. Run `npm test` after a change.
 

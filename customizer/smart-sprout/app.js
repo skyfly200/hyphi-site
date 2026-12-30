@@ -444,7 +444,7 @@ const animated = () => state.power && !reduceMotion.matches && MOVING.includes(s
 let catalogProduct = null;
 const seedValue = () => cleanSeed(state.seed) || "hyphi";
 
-const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); };
+const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); paintPetals(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
 /** the pattern and the color of the petals: only for the lily, and Stargazer has its own colors */
@@ -452,7 +452,7 @@ function fillPetals() {
   fillSelect($("petals"), isLily() ? Object.entries(PETALS) : [], state.petals);
   fillSelect($("petal-colour"), isLily() && state.petals !== "stargazer" ? coverColors(PETAL_COLORS) : [], state.petalColour);
 }
-function paintPetals() { dress(state.petals, hexOf(PETAL_COLORS[state.petalColour][1])).catch((err) => showError("That pattern did not load.", err, paintPetals)); }
+function paintPetals() { dress(state.petals, hexOf(PETAL_COLORS[state.petalColour][1]), [lookSeed(seedValue(), state.look)]).catch((err) => showError("That pattern did not load.", err, paintPetals)); }
 for (const [id, key] of [["petals", "petals"], ["petal-colour", "petalColour"]]) $(id).onchange = () => { state[key] = $(id).value; fillPetals(); paintPetals(); writeHash(); stage.refreshInfo(); };
 $("solid").onchange = () => { state.solid = $("solid").value; fillPetals(); writeHash(); stage.refreshInfo(); growOrnament(); };
 // one pattern for the case and the windows; a link or a saved design can still hold two

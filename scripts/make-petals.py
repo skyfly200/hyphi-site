@@ -6,6 +6,8 @@ A .bin file is a small picture of the flat sheet with 10 dots for each millimetr
 number of dots in a row, then runs: a byte with the color number, and the length in 1 or more bytes (7 bits each, lowest first).
 quarter: only the lower left quarter is in the file, and the other three are its mirror images.
 sides: 2 when the two sides of the sheet differ: first the side that lies on the plate, then the other side.
+petals/panels.bin has the same form: the panels of the sheet, from which customizer/shared/petal-grow.js grows a pattern (1 petal, 2 body,
+3 the rest, 0 borders). Its maker is in the design files, origami-generative/site-petals-seeded-2026-12-30.
 """
 import re, struct, sys, zipfile
 from pathlib import Path

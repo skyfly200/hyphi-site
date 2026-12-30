@@ -13,6 +13,8 @@ import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { petalsNow, PETALS, patterned } from "../shared/petals.js";
+import { GROWN } from "../shared/petal-grow.js";
+import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
@@ -97,22 +99,23 @@ const PART_INFO = {
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", back: "clip", cover: "shrink", covercolor: "black", petals: "plain", len: String(STEM_DEFAULT),
+  color: "white", finish: "textured", pose: "curve", bend: "0.35", light: "double", topper: "lily", case: "white", edge: "smooth", back: "clip", cover: "shrink", covercolor: "black", petals: "plain", look: "1", len: String(STEM_DEFAULT),
   power: true, clipOpen: 0, explode: 0,
 };
 // The link and the saved design hold the product: colour, finish, light and flower top. The stem pose is only a preview, so it
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
-const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor", petals: "petals", back: "back" }, "glow-flora-clip");
+const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor", petals: "petals", back: "back", look: "look" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
   case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
   tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } },
   cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" }, petals: { default: "plain" },
-  back: { default: "clip", map: { clip: "c", magnet: "m", blank: "b", "clip-magnet": "cm", "clip-blank": "cb", "magnet-blank": "mb", "clip-magnet-blank": "cmb" } } });          // links from before Dec 29 also held the petal tips
+  back: { default: "clip", map: { clip: "c", magnet: "m", blank: "b", "clip-magnet": "cm", "clip-blank": "cb", "magnet-blank": "mb", "clip-magnet-blank": "cmb" } }, look: { default: "1" } });          // links from before Dec 29 also held the petal tips
 let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
   hash.read();
   state.petals = petalsNow(state.petals);
+  if (!/^[1-9]\d{0,3}$/.test(state.look)) state.look = "1";
   // an old long link can still carry a pose and bend: show them, but they are not saved again
   const old = hash.legacy();
   if (old.has("pose")) state.pose = old.get("pose");
@@ -951,7 +954,8 @@ const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state
 /** which holographic design the finish has, or -1 */
 const holoDesign = () => HOLO.indexOf(state.finish.replace(/^holo-/, ""));
 function applyFlower() {
-  dress(state.petals, swatch()).catch((err) => showError("That pattern did not load.", err, applyFlower));
+  // look 1 is the approved drawing; every other one grows from its number
+  dress(state.petals, swatch(), state.look === "1" ? null : [lookSeed("hyphi", state.look)]).catch((err) => showError("That pattern did not load.", err, applyFlower));
   polyFrame.color.set(swatch());
   const f = state.finish;
   // a holographic plate prints plain gloss; its design only shows where the light catches it
@@ -1021,6 +1025,12 @@ $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); 
 const showTopper = () => applyTopper().catch((err) => showError("That top did not load.", err, showTopper));
 $("topper").onchange = () => { state.topper = $("topper").value; fillOptions(); showTopper(); writeHash(); syncBuy(); };
 $("petals").onchange = () => { state.petals = $("petals").value; fillOptions(); applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
+// the pattern that is on, picked again: another flower with it
+$("petals").addEventListener("again", () => {
+  if (!GROWN.includes(state.petals)) return;
+  state.look = String((Number(state.look) % MAX_LOOK) + 1);
+  applyFlower(); writeHash(); stage.refreshInfo();
+});
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 $("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
 /** the cover of the stem; the calyx is a piece of heat shrink in the same color */

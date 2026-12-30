@@ -52,7 +52,8 @@
         { "key": "cover", "kind": "option" },
         { "key": "covercolor", "kind": "option" },
         { "key": "petals", "kind": "option" },
-        { "key": "len", "kind": "number", "label": "Stem length", "role": "build", "min": 40, "max": 120, "decimals": 0, "unit": " cm", "scale": 0.1, "default": 120, "receipt": true }
+        { "key": "len", "kind": "number", "label": "Stem length", "role": "build", "min": 40, "max": 120, "decimals": 0, "unit": " cm", "scale": 0.1, "default": 120, "receipt": true },
+        { "key": "look", "kind": "number", "label": "Petal look", "role": "preview", "min": 2, "max": 9999, "decimals": 0 }
       ]
     }
   }

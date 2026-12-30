@@ -196,3 +196,13 @@ Skyler: "There are some small gaps between the panels on the sprout here".
 - **Fix:** a thin bar in the color of the frame fills each edge, 0.006 mm below the faces. The corners also come to a point. This is on the five shapes of the Sprout, the Stem and the Planter.
 - **Print files (not changed):** the folded print files of 2026-12-28 (32 mm) have the same slits, 0.3 to 0.8 mm wide. The edges that fold have a film behind the slit. Light goes straight through on the other edges: 4 of 6, 9 of 12, 7 of 12, 19 of 30 and 12 of 30 (4, 6, 8, 12 and 20 sides).
 - **Code:** `customizer/shared/seams.js`.
+
+## Lily patterns that grow from the seed (Dec 30, draft)
+
+Cells, Leaf veins, Streams, Drops and Triangles are now made in the browser from the seed of the design. Stargazer stays a drawing.
+
+- Planter: each flower gets its own drawing of the same kind. Push New: all of them change.
+- Sprout (Lily charm): push New: the petals change with the case.
+- Stem: it has no seed. Push the pattern that is on: the flower gets a new drawing. The first one is the approved drawing.
+- Copy the link and open it in a private window: the flowers are the same.
+- Old links: the Stem opens the same flower as before. On the Planter and the Sprout, a design with one of these five patterns keeps its pattern and color, but its petals now come from its seed.

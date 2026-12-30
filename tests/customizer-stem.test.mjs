@@ -267,7 +267,7 @@ test('Backs: pick one or more; the arms bend out, the back slides off the bottom
   const home = parts.back.group.position.clone(), low = [], arms = [];
   const material = [...parts.back.materials][0], sh = { uniforms: {}, vertexShader: '', fragmentShader: '' }; material.onBeforeCompile(sh);
   chips()[1].click();
-  assert.deepEqual([picked(), p.$('add-cart').disabled, p.$('add-cart').textContent, /cm$/.test(location.hash.replace(/&m=.*/, ''))], [['Clip back', 'Magnet back'], true, 'Coming soon', true]);
+  assert.deepEqual([picked(), p.$('add-cart').disabled, p.$('add-cart').textContent, /\.cm(\.|$)/.test(location.hash.replace(/&m=.*/, ''))], [['Clip back', 'Magnet back'], true, 'Coming soon', true]);
   assert.match(p.$('cart-reason').textContent, /priced/);
   for (let i = 0; i < 260 && (i < 60 || low.at(-1) !== 0 || arms.at(-1) || parts.clip.group.visible); i++) { await tick(20); low.push(Number((parts.back.group.position.z - home.z).toFixed(3))); arms.push(sh.uniforms.uArms.value); if (parts.clip.group.visible) assert.deepEqual(parts.clip.group.position.toArray().map(v => v.toFixed(2)), parts.back.group.position.toArray().map(v => v.toFixed(2)), 'the clip goes with its back'); }
   assert.ok(Math.max(...arms) > 1.4 && Math.max(...arms) < 1.5, 'the arms bend 1.45 mm, more than the 1.3 mm of the catch');

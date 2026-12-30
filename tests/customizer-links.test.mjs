@@ -1,6 +1,8 @@
 // Links, saved designs and the catalog, through the real customizer pages.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { newDisk, openCustomizer, readJson, tick, until } from './helpers/page.mjs';
 import { seedDigest } from '../customizer/src/seed.js';
 
@@ -320,8 +322,9 @@ test('the patterned flowers: each picture covers the whole sheet, is worn on all
       await until(() => petal.map.image.width > 1 && petal.userData.seen !== petal.map, `${name} ${n}`, 20000);
       petal.userData.seen = petal.map;
       const { width, height, data } = petal.map.image, inks = new Set(new Uint32Array(data.buffer));
-      assert.deepEqual([width / height, height, data.length], [n === 'stargazer' ? 2 : 1, 1000, width * height * 4]);
-      assert.equal(inks.size, n === 'stargazer' ? 5 : 2, `${name} ${n}: ${inks.size} colors`);
+      // Stargazer is a drawing of the two sides; each flower with another pattern has its own quarter of a sheet, with soft edges
+      assert.deepEqual([width, height, data.length], n === 'stargazer' ? [2000, 1000, 8e6] : [500, 500 * (name === 'glowflora-home' ? 4 : 1), width * height * 4]);
+      assert.ok(n === 'stargazer' ? inks.size === 5 : inks.size > 2 && inks.size <= 17, `${name} ${n}: ${inks.size} colors`);
       assert.ok([...inks].every(v => v >>> 24 === 255), 'no empty places');
       assert.equal(petal.color.getHexString(), 'ffffff');
       assert.equal(p.$(color).options.length > 1, n !== 'stargazer', `${name} ${n}: Stargazer has its own colors`);
@@ -330,6 +333,51 @@ test('the patterned flowers: each picture covers the whole sheet, is worn on all
     assert.equal(petal.color.getHexString(), plain);
     assert.deepEqual(p.errors, []);
   }
+});
+
+test('the petal patterns grow from the seed: the same one again from the same seed, another one from another seed, and all can be printed', async () => {
+  const { growPetals, GROWN } = await import('../customizer/shared/petal-grow.js');
+  const { PETALS } = await import('../customizer/shared/petals.js');
+  assert.deepEqual([...GROWN].sort(), Object.keys(PETALS).filter(n => !['plain', 'stargazer'].includes(n)).sort());
+  const b = readFileSync(new URL('../customizer/shared/petals/panels.bin', import.meta.url)), n = b[4] | (b[5] << 8), cells = new Uint8Array(n * n);
+  for (let i = 6, at = 0; i < b.length;) { const v = b[i++]; let run = 0, k = 0, x; do { x = b[i++]; run += (x & 127) * 2 ** k; k += 7; } while (x & 128); cells.fill(v, at, at += run); }
+  const share = a => a.reduce((sum, v) => sum + v, 0) / a.length;
+  for (const pattern of GROWN) {
+    const seeds = ['moss', 'fern', 'creek', '0x12ab', 'a', 'b'], all = seeds.map(seed => growPetals(pattern, seed, { n, cells }).cells);
+    assert.deepEqual(growPetals(pattern, 'moss', { n, cells }).cells, all[0], pattern);
+    for (const [i, a] of all.entries()) {
+      assert.ok(a.every((v, k) => v === 0 || (v === 1 && cells[k])), `${pattern}: the border of each panel stays closed`);
+      assert.ok(share(a) > 0.09 && share(a) < 0.42, `${pattern} ${seeds[i]}: ${(share(a) * 100).toFixed()}% open`);
+      for (let y = 0; y < n; y += 7) for (let x = 0; x < y; x += 7) assert.equal(a[y * n + x], a[x * n + y], 'the two halves of a petal match');
+      for (const c of all.slice(0, i)) assert.ok(share(a.map((v, k) => v ^ c[k])) > 0.1 * share(a), `${pattern}: ${seeds[i]} looks like another seed`);
+    }
+  }
+});
+
+test('the seed of a piece grows its petals: each flower of the Planter its own, and on the Stem the pattern picked again', async () => {
+  const worn = p => Object.values(p.stage.parts).flatMap(part => [...(part.materials ?? [])]).find(m => m.map && m.aoMap)?.map;
+  // which dots are border or line: the first one always is
+  const flower = (map, i = 0) => { const { width, data } = map.image, dots = new Uint32Array(data.buffer), size = width * width; return createHash('sha256').update(Uint8Array.from(dots.subarray(i * size, (i + 1) * size), v => v === dots[0])).digest('hex'); };
+  const ready = async (p, was) => { await until(() => worn(p) !== was && worn(p)?.image.width > 1, 'the pattern', 20000); return worn(p); };
+  const again = await ready(await openCustomizer('glowflora-home', { hash: '#seed=moss&petals=cells' }));
+  const home = await openCustomizer('glowflora-home', { hash: '#seed=moss&petals=cells' }), first = await ready(home);
+  assert.equal(new Set([0, 1, 2, 3].map(i => flower(first, i))).size, 4, 'no two flowers are the same');
+  assert.deepEqual([0, 1, 2, 3].map(i => flower(first, i)), [0, 1, 2, 3].map(i => flower(again, i)), 'a link opens the same flowers');
+  const at = new Set(); home.stage.parts.blooms.group.traverse(o => { if (o.material?.map && o.material.aoMap) at.add(o.geometry.attributes.flower?.array[0] ?? 0); });
+  assert.deepEqual([...at].sort(), [0, 1, 2, 3]);
+  home.$('seed-random').click();
+  assert.notEqual(flower(await ready(home, first)), flower(first));
+  const sprout = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss&petals=cells' });
+  assert.equal(flower(await ready(sprout)), flower(first), 'the same seed, the same flower');
+  // the Stem has no seed: its first flower is the approved drawing, and an old link still opens that one
+  const stem = await openCustomizer('glowflora-clip', { hash: '#petals=veins' }), drawing = await ready(stem);
+  const chip = stem.doc.querySelectorAll('.cz-chip').find(c => c.dataset.value === 'veins' && c.getAttribute('aria-checked') === 'true');
+  chip.click();
+  const second = await ready(stem, drawing), link = location.hash;
+  assert.notEqual(flower(second), flower(drawing));
+  const shared = await openCustomizer('glowflora-clip', { hash: link });
+  assert.equal(flower(await ready(shared)), flower(second), 'the link holds the flower');
+  for (const p of [home, sprout, stem, shared]) assert.deepEqual(p.errors, []);
 });
 
 test('the polytopes: closed onto the stem, on the Stem and on every plant without touching each other', async () => {

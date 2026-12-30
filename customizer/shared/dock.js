@@ -51,11 +51,11 @@ export function makeChips(sel, name, fill) {
     }
     if (buttons.length && !buttons.some((b) => b.tabIndex === 0)) buttons[0].tabIndex = 0;
   };
-  const pick = (b) => {
+  const pick = (b, again = false) => {
     if (sel.value !== b.dataset.value) {
       sel.value = b.dataset.value;
       for (const type of ["input", "change"]) sel.dispatchEvent(new Event(type, { bubbles: true }));
-    }
+    } else if (again) sel.dispatchEvent(new Event("again"));      // the choice that is on: some rows have more of it
     sync();
     b.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
@@ -72,7 +72,7 @@ export function makeChips(sel, name, fill) {
       const text = o.textContent, soon = text.endsWith(" (soon)");
       b.append(soon ? text.slice(0, -7) : text);
       if (soon) { b.classList.add("is-soon"); b.setAttribute("aria-label", text); b.title = "Coming soon"; }
-      b.onclick = () => pick(b);
+      b.onclick = () => pick(b, true);
       return b;
     });
     row.replaceChildren(...buttons);

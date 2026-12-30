@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
-import { petalsNow, PETALS, patterned, hexOf } from "../shared/petals.js";
+import { petalsNow, PETALS, patterned, inFlower, hexOf } from "../shared/petals.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, coverColors, paintCover } from "../shared/cover.js";
@@ -423,8 +423,8 @@ const bloomSprites = [];
 const pointOf = (r, k) => (-4 * r) / k;
 const CORNER = -1.5;                                       // the corner of a polytope, from the tip of the stem
 let polytope = null;                                       // the shape that is on the stems, or null for the lily
-function bloomMesh(r, k) {
-  const g = new THREE.Group(), meshes = polytope ? [new THREE.Mesh(polytope.frame, polyFrame), new THREE.Mesh(polytope.windows, polyWindow)] : [new THREE.Mesh(LILY.geometry, petalMat)];
+function bloomMesh(r, k, i) {
+  const g = new THREE.Group(), meshes = polytope ? [new THREE.Mesh(polytope.frame, polyFrame), new THREE.Mesh(polytope.windows, polyWindow)] : [new THREE.Mesh(inFlower(LILY.geometry, i), petalMat)];
   for (const m of meshes) m.position.z = polytope ? CORNER : pointOf(r, k);
   g.add(...meshes);
   g.scale.setScalar(k);
@@ -495,7 +495,7 @@ function buildBlooms() {
     const r = bare.map((v) => v + wall);
     branches.add(stemMesh(curve, r));
     const tip = curve.getPointAt(1), dir = curve.getTangentAt(1).normalize(), point = pointOf(r[1], k);
-    const b = bloomMesh(r[1], k);
+    const b = bloomMesh(r[1], k, bloomSprites.length);
     b.position.copy(tip);
     // the bloom faces along the end of its stem, so the side blooms face out
     b.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
@@ -640,7 +640,7 @@ function fillOptions() {
   fillSelect($("pot"), choiceEntries(optionChoices("pot") ?? Object.entries(POT_FALLBACK).map(([id, [label]]) => ({ id, label }))), state.pot);
 }
 
-const regrow = () => { syncSize(); syncPattern(); writeHash(); stage.refreshInfo(); growPattern(); };
+const regrow = () => { syncSize(); syncPattern(); writeHash(); stage.refreshInfo(); growPattern(); applyFlower(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
 // The pattern of the side and of the top: the same one, or one each. The seed only shapes them, unless its box says that it picks them too.
@@ -671,7 +671,7 @@ $("pattern").onchange = () => {
   if (face !== "side") state.topPattern = to;
   regrow();
 };
-$("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
+$("blooms").onchange = () => { state.blooms = $("blooms").value; writeHash(); stage.refreshInfo(); buildBlooms(); applyFlower(); refit(false); };
 /** the cover of the stems; the pieces of heat shrink have the same color */
 function applyCover() {
   const hex = COVER_COLORS[state.covercolor][1];
@@ -689,10 +689,12 @@ function fillFlower() {
   fillSelect($("petals"), lily ? Object.entries(PETALS) : [], state.petals);
   fillSelect($("paper"), lily && state.petals === "stargazer" ? [] : Object.entries(PAPERS).map(([id, [label, hex]]) => [id, label, false, hexOf(hex)]), state.paper);      // Stargazer has its own colors
 }
+/** each flower grows from the seed and its own number, so they are of one kind and no two are the same */
+const flowerSeeds = () => Array.from({ length: Number(state.blooms) }, (_, i) => (i ? lookSeed(growSeed(), i + 1) : growSeed()));
 function applyFlower() {
   const color = hexOf(PAPERS[state.paper][1]);
   polyFrame.color.set(color);
-  dress(state.petals, color).catch((err) => showError("That pattern did not load.", err, applyFlower));
+  dress(state.petals, color, flowerSeeds()).catch((err) => showError("That pattern did not load.", err, applyFlower));
   markDirty();
 }
 const showTop = async () => {

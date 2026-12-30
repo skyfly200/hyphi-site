@@ -187,3 +187,12 @@ Skyler: the nylon is "probably thicker than it really would need to be"; no heat
 - **Estimates:** the wires together are 2.2 mm wide, from our drawing. Nobody measured them. The look of the braid and the shades of the colors are by eye.
 - **Colors (9, the same for both):** black, white, gray, dark green, blue, violet, red, orange, yellow. NTE sells heat shrink of these sizes in black, blue, red, green, yellow, white, clear, brown, gray, orange and violet. The Techflex sheet has nylon in black. White, gray, blue, orange, red, purple and yellow are special orders there. Shops sell paracord sleeve in small lengths in these colors and in green, for example https://mainframecustom.com/product-tag/lc-coreless-paracord . That page does not say what the sleeve is made of.
 - The new colors have no price and are not in stock. On the Stem they can be viewed, not ordered.
+
+## Ornament edges closed (Dec 30, draft)
+
+Skyler: "There are some small gaps between the panels on the sprout here".
+
+- **Cause:** an ornament prints flat and folds. Each folded panel stops 0.1 to 0.35 mm before its edge. Light showed through the slit.
+- **Fix:** a thin bar in the color of the frame fills each edge, 0.006 mm below the faces. The corners also come to a point. This is on the five shapes of the Sprout, the Stem and the Planter.
+- **Print files (not changed):** the folded print files of 2026-12-28 (32 mm) have the same slits, 0.3 to 0.8 mm wide. The edges that fold have a film behind the slit. Light goes straight through on the other edges: 4 of 6, 9 of 12, 7 of 12, 19 of 30 and 12 of 30 (4, 6, 8, 12 and 20 sides).
+- **Code:** `customizer/shared/seams.js`.

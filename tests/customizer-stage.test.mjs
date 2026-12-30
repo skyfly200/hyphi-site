@@ -82,7 +82,7 @@ test('the Sprout has its 30 mm stem, and an ornament of 32 mm that stands with o
     if (p.$('solid').value !== solid) { ornament.ready = false; p.set('solid', solid); await until(() => ornament.ready && p.$('busy').hidden, solid, 60000); }
     p.stage.scene.updateMatrixWorld(true);
     // the ornament fits in a ball round its middle; for the one with 4 sides, the ball is wider than its longest edge
-    const all = []; ornament.group.traverse(m => { const at = m.isMesh && m.geometry.attributes.position; for (let i = 0; at && i < at.count; i++) all.push(v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).clone()); });
+    const all = []; ornament.group.traverse(m => { const at = m.isMesh && m.name !== 'edges' && m.geometry.attributes.position; for (let i = 0; at && i < at.count; i++) all.push(v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).clone()); });
     const box = new T.Box3().setFromPoints(all), cup = jointBox(stem), ball = solid === 'tetra' ? across / Math.sqrt(8 / 3) : across / 2;
     const middle = ornament.group.children[0].getWorldPosition(new T.Vector3()), far = all.reduce((most, q) => Math.max(most, q.distanceTo(middle)), 0);
     assert.ok(Math.abs(far - ball) < 0.3, `${solid}: ${(2 * far).toFixed(1)} mm`);
@@ -577,4 +577,43 @@ test('the joint covers the sharp edges of the folds at the foot of the lily', as
     seen++;
   }
   assert.ok(seen > 200, `${seen} places looked at`);
+});
+
+test('two panels of an ornament meet with no slit between them, on all five shapes', async () => {
+  const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() }), T = p.stage.THREE, { ornament } = p.stage.parts, { loadPolytope } = await import('../customizer/shared/polytope.js'), { facesOf } = await import('../customizer/shared/seams.js');
+  await grown(p);
+  const ray = new T.Raycaster(), side = new T.MeshBasicMaterial({ side: T.DoubleSide });
+  /** along each edge: is there anything right under it? */
+  const slits = (meshes, planes) => {
+    let open = 0, seen = 0;
+    for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) {
+      const a = planes[i], b = planes[j], along = a.n.clone().cross(b.n), size = along.lengthSq();
+      if (size < 1e-3) continue;
+      const at = b.n.clone().cross(along).multiplyScalar(a.d).add(along.clone().cross(a.n).multiplyScalar(b.d)).divideScalar(size), out = a.n.clone().add(b.n).normalize();      // a point on both planes
+      along.normalize();
+      let from = -Infinity, to = Infinity;
+      for (const f of planes) { if (f === a || f === b) continue; const k = f.n.dot(along), t = (f.d - f.n.dot(at)) / k; if (Math.abs(k) < 1e-6) continue; if (k > 0) to = Math.min(to, t); else from = Math.max(from, t); }
+      if (to - from < 5) continue;                          // these two do not meet
+      for (const u of [0.45, 0.5, 0.55]) {                  // near the middle: one corner is open for the stem
+        ray.set(at.clone().addScaledVector(along, from + (to - from) * u).addScaledVector(out, 2), out.clone().negate());
+        const hit = ray.intersectObjects(meshes, false)[0];
+        seen++; if (!hit || hit.distance > 2.1) open++;
+      }
+    }
+    return [open, seen];
+  };
+  const edges = { tetra: 6, cube: 12, octa: 12, dodeca: 30, icosa: 30 };
+  for (const [solid, sides] of Object.entries({ dodeca: 12, tetra: 4, cube: 6, octa: 8, icosa: 20 })) {
+    if (p.$('solid').value !== solid) { ornament.ready = false; p.set('solid', solid); await until(() => ornament.ready && p.$('busy').hidden, solid, 60000); }
+    const holder = ornament.group.children[0], frame = holder.children.filter(m => m.isMesh && m.material.name !== 'glass' && !m.material.transparent), merged = [];
+    for (const m of frame) merged.push(...m.geometry.attributes.position.array);
+    const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(merged, 3));
+    const [open, seen] = slits([new T.Mesh(g, side)], facesOf(g, sides));
+    assert.ok(seen >= edges[solid] * 3, `${solid}: ${seen}`);
+    assert.equal(open, 0, `the Sprout, ${solid}`);
+    const shape = await loadPolytope(solid);
+    assert.equal(slits([new T.Mesh(shape.frame, side)], facesOf(shape.panels, sides))[0], 0, `the Stem and the Planter, ${solid}`);
+    assert.ok(slits([new T.Mesh(shape.panels, side)], facesOf(shape.panels, sides))[0] > 0, 'the print itself has slits');
+  }
+  assert.deepEqual(p.errors, []);
 });

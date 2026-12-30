@@ -14,6 +14,7 @@ import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { aimCast, castLily, castWindows, panelOf } from "../shared/light-cast.js";
 import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
+import { edgeBars } from "../shared/seams.js";
 import { HOLE } from "../shared/polytope.js";
 import { PETALS, petalsNow, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
 import { createInside, cuttable } from "./inside.js";
@@ -312,6 +313,13 @@ function buildOrnament() {
   });
   if (!isLily()) standOnCorner(holder);
   fitEnd(isLily() ? null : holder);
+  if (!isLily()) {
+    // the outside of each panel is its flat side, z = 0 before it folds. A panel ends up to 0.54 from its edge, before the scale
+    const planes = ornFaces.map((f) => { const M = new THREE.Matrix4().set(...f.fold.flat()), n = new THREE.Vector3().setFromMatrixColumn(M, 2), d = n.dot(new THREE.Vector3().setFromMatrixPosition(M)); return d < 0 ? { n: n.negate(), d: -d } : { n, d }; });
+    const edges = new THREE.Mesh(edgeBars(planes, holder.children.filter((m) => m.material === frameMat).map((m) => m.geometry), { half: 0.57, hole: 3.5 }), frameMat);
+    edges.name = "edges";
+    holder.add(edges);
+  }
   g.add(holder);
   g.position.copy(parts.ornament.home);
   holder.add(ornLight);

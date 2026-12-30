@@ -606,7 +606,7 @@ async function applyTopper() {
   const id = state.topper, shape = isPolytope() ? await loadPolytope(id, POLYTOPE_K) : null;
   if (id !== state.topper) return;                         // another one was picked meanwhile
   polytope.clear();
-  shapeOn = shape && { id, windows: shape.windows, end: cornerEnd([shape.frame, shape.windows], { hole: HOLE * POLYTOPE_K, up: CORNER }) };
+  shapeOn = shape && { id, windows: shape.windows, end: cornerEnd([shape.panels, shape.windows], { hole: HOLE * POLYTOPE_K, up: CORNER }) };
   polytope.position.z = CORNER - FLOWER_UP;
   if (shape) polytope.add(new THREE.Mesh(shape.frame, polyFrame), new THREE.Mesh(shape.windows, polyWindow));
   polytope.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });

@@ -433,7 +433,7 @@ function bloomMesh(r, k) {
 /** the joint under it, along the end of its stem (../shared/joint.js) */
 function bloomJoint(curve, r, k, foot) {
   const long = curve.getLength(), thick = (a, z) => (r + (foot - r) * Math.max(0, (-z * k) / long)) / k;      // the stem gets thicker toward its foot
-  const g = jointGeometry({ stem: thick, low: -9, end: polytope ? cornerEnd([polytope.frame, polytope.windows], { hole: HOLE, up: CORNER }) : lilyEnd({ k: 1, z0: pointOf(r, k) }) });
+  const g = jointGeometry({ stem: thick, low: -9, end: polytope ? cornerEnd([polytope.panels, polytope.windows], { hole: HOLE, up: CORNER }) : lilyEnd({ k: 1, z0: pointOf(r, k) }) });
   layAlong(g, { position: g.attributes.position.clone(), normal: g.attributes.normal.clone() }, curve, k);
   return new THREE.Mesh(g, jointMat);
 }

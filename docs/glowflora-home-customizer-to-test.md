@@ -106,14 +106,14 @@ Skyler: color options for the heat shrink or the nylon cover on the Stem, the Pl
 
 - `customizer/shared/cover.js` holds the covers and the colors for the three products. The nylon is a braided sleeve with a wall of 0.6 mm: 16 strands each way, two over and two under.
 - Short pieces of heat shrink hold the ends of the sleeve. On the Planter they also cover the joints of the branches.
-- The Sprout has six stem designs: Leaves, Twisted, Flowing ribs and Plain (models of 2026-12-29, not printed), and heat shrink or nylon over the plain sleeve (drawn only).
+- The Sprout has four printed stem designs: Leaves, Diamond (before: Twisted), Flowing ribs and Plain (models of 2026-12-29, not printed). Heat shrink and nylon are for the Stem and the Planter only.
 - On the Stem, only black heat shrink can be ordered. The other covers and colors have no price and nobody has made one. The colors are our picks.
 
 ## 2026-12-29: patterned flowers, a flower on the Sprout, and polytopes
 
 Skyler: patterned multicolor flowers on the Stem, the Sprout and the Planter, flowers on the Sprout, and polytopes on the Stem and the Planter.
 
-- `customizer/shared/petals.js` puts a printed pattern on the folded lily: Cells, Leaf veins, Ripples, Loops, Triangles and Stargazer. `scripts/make-petals.py` makes the small files in `customizer/shared/petals/` from the print designs. The morel pattern is not used.
+- `customizer/shared/petals.js` puts a printed pattern on the folded lily: Cells, Leaf veins, Streams, Drops, Triangles and Stargazer. `scripts/make-petals.py` makes the small files in `customizer/shared/petals/` from the print designs. The morel pattern is not used.
 - The five patterns with a border have the flower color on the lines and white windows. A light flower has gray windows. Stargazer has its own five colors on the two sides of the sheet. All colors are estimates.
 - `customizer/shared/polytope.js` puts a fold-up ornament of the Sprout on a stem. `scripts/make-polytopes.mjs` makes the models.
 - Stem: a polytope is 36 mm from corner to corner. This is an estimate: it is the size that holds each light. The tetrahedron is too low for the lights, so the Stem does not have it.
@@ -128,3 +128,20 @@ To check:
 - [ ] A lily from a 60 mm sheet: can you fold it, and does it stay in the cup?
 - [ ] A collar for the 7 mm hole, on the Stem and on the Planter.
 - [ ] The patterns on a phone: sharp from near and from far, and quick to change.
+
+## Joints, sides and lists (Dec 29, evening)
+
+- **Side patterns of the Planter:** each of them goes all the way round. The plain line was not in the case design. It came from the drawing method: a strip of 6 mm stayed flat where the two ends of the pattern meet. The print files that exist still have that line. Make them again before you print one.
+- **Joint below the lily or the shape:** one form for the three products, in `customizer/shared/joint.js`. It starts level with the stem and ends level with what stands on it, with the same slope at both ends.
+  - Stem and Planter with a lily: a second piece of heat shrink, as before. It must shrink onto a wide base, about 10 mm on the Stem. Nobody has tried that size.
+  - Stem and Planter with a polytope: a printed calyx is necessary, because the end follows the faces of the shape. There is no print file.
+  - Sprout: a printed calyx in the color of the stem. It takes the place of the cup of stem version 8, so that file must change. Put the calyx on the stem, put the wires through it, then glue the lily or the ornament in it. The sizes are estimates.
+- **Sides of the Sprout case:** the plain sides in `customizer/assets/v4.2` had dents of up to 0.28 mm from an older pattern. Each new pattern came on top of them. `customizer/smart-sprout/skin.js` now starts from a clean outside and presses the pattern straight into the surface, also on the rounded edges. The top did not change. The print files of the case (version 3, Voronoi and Pebbles) do not have the double pattern. The printable export of the engine still uses the old sides.
+- **Petal patterns:** Streams and Drops took the places of Ripples and Loops. Old links and saved designs open the new ones.
+- **Lists on a computer:** from 721 px wide, the tabs and the choices go on in more lines. Where a row still slides, the mouse wheel and the arrow keys move it, it has a thin scroll bar, and its edge fades.
+
+To check:
+1. Turn the Planter with each side pattern, and look at the side above the IR window.
+2. Look at the joint on each product, with the lily and with a shape.
+3. Look at the sides of the Sprout with each pattern.
+4. On a computer, open the Stem's Flower tab and pick the last choice with a mouse.

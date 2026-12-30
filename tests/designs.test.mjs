@@ -42,6 +42,14 @@ test('unknown keys and bad values are dropped, never stored', () => {
   for (const raw of [null, 'x', [], 5]) assert.deepEqual(cleanDesign(ctx, 'smart-sprout', raw).settings, {});
 });
 
+test('a choice that got another name is kept under its new name', () => {
+  const kept = (slug, raw) => cleanDesign(ctx, slug, raw).settings;
+  assert.deepEqual(kept('smart-sprout', { solid: 'lily', design: 'nylon', petals: 'loops' }), { solid: 'lily', design: 'plain', petals: 'drops' });
+  assert.equal(kept('glow-flora-home', { petals: 'ripples' }).petals, 'streams');
+  assert.equal(kept('smart-sprout', { design: 'constructor' }).design, undefined);
+  assert.equal(cleanDesign(ctx, 'smart-sprout', { design: 'column' }).details[0].text, 'Diamond');
+});
+
 test('numbers are rounded, seeds are trimmed, a bad hex seed has no fingerprint', () => {
   const d = cleanDesign(ctx, 'glow-flora-home', { size: '3.14159', depth: 0, seed: '  fern\u0000 ' });
   assert.deepEqual(d.settings, { seed: 'fern', size: 3.1, depth: 0 });

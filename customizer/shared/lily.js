@@ -21,29 +21,6 @@ function shapeOf(data) {
     },
   };
 }
-/** Heat shrink over the seam where the closed base of the lily comes down over a stem. r: the stem's radius. point, from and to: the height of
- *  the lily's closed point and of the two ends, from the tip of the stem. It is tight on the stem and gets wider over the flower, never thinner. */
-export function sleeveGeometry(lily, { r: stem, point, from, to, wall }) {
-  const turns = 32, pos = [], idx = [];
-  const zs = [from];
-  for (let z = from + 0.05; z < to; z += 0.25) zs.push(z);
-  zs.push(to);
-  const ring = zs.length + 2;
-  for (let k = 0; k <= turns; k++) {
-    // over the lily it is square like the lily, so it lies on the flat sides too
-    const a = (k / turns) * Math.PI * 2, under = (z) => Math.max(stem, lily.radius(z - point, a));
-    // the sleeve can't follow a sharp step: it spans it over about a millimetre, and never cuts into what is inside
-    const over = (z) => { let sum = 0, n = 0; for (let d = -1; d <= 1.001; d += 0.125) { sum += under(z + d); n++; } return Math.max(sum / n, under(z) + 0.04) + wall; };
-    const prof = [[under(from) + 0.04, from], ...zs.map((z) => [over(z), z]), [under(to + 0.05) - 0.05, to + 0.05]];      // the cut edges, down onto what is inside
-    for (const [r, z] of prof) pos.push(r * Math.cos(a), r * Math.sin(a), z);
-    if (k < turns) for (let i = 0; i < ring - 1; i++) { const p = k * ring + i, q = p + ring; idx.push(p, q, p + 1, q, q + 1, p + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
 /** The light and shadow of the folds, worked out on the shape by scripts/make-lily.mjs. Red: how much of the room's light gets to a place.
  *  Green: how much of the light in the flower comes through to it. Left half: the side of the sheet that is out; right half: the other side. */
 function foldsOf({ size, data }) {

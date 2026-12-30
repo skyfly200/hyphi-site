@@ -238,6 +238,14 @@ test('the Stem: each edge texture has its model, only the smooth one is sold, an
   assert.deepEqual(p.errors, []);
 });
 
+test('a link from before Streams and Drops opens the pattern that took the place of Ripples and Loops', async () => {
+  for (const [page, before] of [['glowflora-clip', '#topper=lily&petals='], ['glowflora-home', '#blooms=4&petals='], ['smart-sprout', '#solid=lily&seed=moss&petals=']]) for (const [was, now] of [['ripples', 'streams'], ['loops', 'drops'], ['cells', 'cells']]) {
+    const p = await openCustomizer(page, { hash: before + was });
+    assert.equal(p.$('petals').value, now, `${page} ${was}`);
+    assert.deepEqual(p.errors, []);
+  }
+});
+
 test('the stems: each cover and color has its look, a nylon sleeve makes the stem thicker, and old links open as before', async () => {
   const width = (m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return b.max.y - b.min.y; };
   let p = await openCustomizer('glowflora-clip', { hash: '#d=1.red.glossy.d.lily.w.80.p' });
@@ -268,8 +276,11 @@ test('the stems: each cover and color has its look, a nylon sleeve makes the ste
     const set = p.stage.parts.stem.group.children.find(g => g.isGroup && g.children.some(c => c.isMesh || c.children.length));
     assert.ok(set, id);
   }
-  p = await openCustomizer('smart-sprout', { hash: location.hash });
-  assert.equal(p.$('design').value, 'nylon');
+  // the Sprout has no covers any more: a link with one opens the plain printed stem
+  for (const code of ['s', 'n']) {
+    p = await openCustomizer('smart-sprout', { hash: `#d=1.cube.moss.a.a.sage.black.1.${code}` });
+    assert.equal(p.$('design').value, 'plain', code);
+  }
   assert.deepEqual(p.errors, []);
 });
 

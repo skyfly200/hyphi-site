@@ -6,4 +6,5 @@ import { PATTERN_FUNCS as UPSTREAM } from "../patterns.js";
 import { patCellular } from "./cellular.js";
 import { patRipples } from "./ripples.js";
 export { patCellular, patRipples };
+export { AROUND } from "./around.js";
 export const PATTERN_FUNCS = { ...UPSTREAM, cellular: patCellular, ripples: patRipples };

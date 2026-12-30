@@ -242,7 +242,7 @@ test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the
         p.stage.scene.updateMatrixWorld(true);
         calyx.material.side = lily.material.side = T.DoubleSide;
         // looking in from all sides at the closed point: the calyx is always the first thing there, and the lily just above it
-        for (const [z, first] of [[-9, 'calyx'], [-5, 'calyx'], [-1, 'calyx'], [2, 'lily']]) for (let k = 0; k < 16; k++) {
+        for (const [z, first] of [[-9, 'calyx'], [-5, 'calyx'], [-1, 'calyx'], [2, 'calyx'], [6, 'lily']]) for (let k = 0; k < 16; k++) {
           const at = k * Math.PI / 8 + 0.01;
           n.set(Math.cos(at), Math.sin(at), 0).transformDirection(group.matrixWorld);
           ray.set(group.localToWorld(v.set(0, 0, z)).addScaledVector(n, 12), n.negate());

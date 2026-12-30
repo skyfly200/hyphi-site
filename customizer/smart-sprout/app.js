@@ -6,9 +6,11 @@ import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
 import { createStepper, outInOrder } from "../shared/stepper.js";
 import { SPROUT } from "../shared/sizes.js";
-import { COVERS, COVER_COLORS, NYLON_WALL, coverColors, paintCover } from "../shared/cover.js";
+import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
-import { PETALS, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
+import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
+import { HOLE } from "../shared/polytope.js";
+import { PETALS, petalsNow, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
 import { createInside, cuttable } from "./inside.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 // ---------------------------------------------------------------- data
@@ -18,9 +20,9 @@ const SHAPE_FALLBACK = [
   ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"], ["lily", "Lily", "1 LED"],
 ];
 const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
-const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa], green: COVER_COLORS.green, red: COVER_COLORS.red };
-// The four printed sleeves, and the two covers of the other products over the plain sleeve. The covers are drawn, not tried on a Sprout.
-const STEM_DESIGNS = { leaves: "Leaves", column: "Twisted", ribs: "Flowing ribs", plain: "Plain", ...COVERS };
+const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xa3202c] };
+// The four printed sleeves. Heat shrink and nylon are for the Stem and the Planter (Skyler, Dec 29); a link from before that opens the plain sleeve.
+const STEM_DESIGNS = { leaves: "Leaves", column: "Diamond", ribs: "Flowing ribs", plain: "Plain" };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
 const EFFECTS = [["seed", "Seed colors"], ["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"]];
 const CASE_PATTERNS = ["auto", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire", "reaction"];
@@ -64,7 +66,9 @@ function readHash() {
   if (!WINDOW_PATTERNS.includes(state.opattern)) state.opattern = "auto";
   if (!Object.hasOwn(CASE_COLOURS, state.caseColour)) state.caseColour = "sage";
   if (!Object.hasOwn(STEM_COLOURS, state.stemColour)) state.stemColour = "natural";
+  if (["shrink", "nylon"].includes(state.design)) state.design = "plain";
   if (!Object.hasOwn(STEM_DESIGNS, state.design)) state.design = "leaves";
+  state.petals = petalsNow(state.petals);
   if (!Object.hasOwn(PETALS, state.petals)) state.petals = "plain";
   if (!Object.hasOwn(PETAL_COLORS, state.petalColour)) state.petalColour = "white";
 }
@@ -111,53 +115,52 @@ const own = (root, part, fn) => root.traverse((o) => {
 });
 let button = null;
 // The stem between its two ends. Its materials stay the same ones when another design comes in, so the cut of "Look inside" stays in them.
-const sleeveMat = cuttable(new THREE.MeshStandardMaterial({ roughness: 0.5 })), coverMat = cuttable(new THREE.MeshStandardMaterial()), bandMat = cuttable(new THREE.MeshStandardMaterial());
-for (const m of [sleeveMat, coverMat, bandMat]) parts.stem.materials.add(m);
+const sleeveMat = cuttable(new THREE.MeshStandardMaterial({ roughness: 0.5 }));
+parts.stem.materials.add(sleeveMat);
 const sleeve = new THREE.Group(), sleeves = new Map();
 sleeve.position.set(STEM_X, STEM_Y, LID_TOP);
 parts.stem.group.add(sleeve);
-/** a cover over the plain sleeve, from z0 to z1: round with a flat back, and wider at both ends, like the sleeve. wall: how thick */
-function coverGeometry(z0, z1, wall) {
-  const rows = 40, turns = 32, pos = [], uv = [], idx = [], along = 4 / (2 * Math.PI * (2.2 + wall));
-  for (let j = 0; j <= rows; j++) {
-    const z = z0 + ((z1 - z0) * j) / rows, end = Math.min(z - FROM, TO - z), r = 2.2 + 0.4 * (1 - THREE.MathUtils.smoothstep(end, 0, 4)) + wall;
-    for (let i = 0; i <= turns; i++) {
-      const a = (i / turns) * Math.PI * 2;
-      pos.push(Math.max(r * Math.cos(a), -(2.03 + wall)), r * Math.sin(a), z);
-      uv.push(z * along, (i / turns) * 4);
-      if (j < rows && i < turns) { const p = j * (turns + 1) + i, q = p + turns + 1; idx.push(p, p + 1, q, p + 1, q + 1, q); }
-    }
+// The joint between the stem and what stands on it: ../shared/joint.js. It takes the place of the cup in models/stem.glb, starts level with the stem and ends
+// level with the ornament or the lily. Drawn, not printed. All heights are above the case, as for the sleeve.
+const JOINT_LOW = 29, TO = 38, LILY_POINT = SPROUT.corner - 1.5;   // where it starts, where the widest part of the sleeve ends, and where the closed point of the lily is
+const calyxMat = cuttable(new THREE.MeshStandardMaterial({ roughness: 0.5 }));
+calyxMat.userData.stemBody = true;
+parts.stem.materials.add(calyxMat);
+const calyx = new THREE.Mesh(undefined, calyxMat);
+calyx.position.copy(sleeve.position);
+/** the joint for this stem and what is on it now. ornament: the group of the ornament, or null */
+function fitEnd(ornament) {
+  // every sleeve is round with a flat back. It is 2 mm thick from its middle, more where its design stands out, and 2.6 mm at its end
+  const stem = (a, z) => {
+    const up = Math.max(0, (z - JOINT_LOW) / (TO - JOINT_LOW)), r = 2.02 + (up < 1 ? 0.62 * up ** 1.5 : 0.62 + 0.2325 * (1 - Math.exp(4 - 4 * up)));
+    const c = -Math.cos(a), flat = c > 0.01 ? 2.03 / c : 99;
+    return -Math.log(Math.exp(-14 * r) + Math.exp(-14 * flat)) / 14;
+  };
+  if (ornament !== undefined) {
+    ornament?.updateMatrix();
+    calyx.userData.end = ornament ? cornerEnd(ornament.children.filter((m) => m.isMesh).map((m) => ({ geometry: m.geometry, matrix: ornament.matrix })), { hole: HOLE, up: SPROUT.corner }) : lilyEnd({ k: SPROUT.lily / 100, z0: LILY_POINT, top: 19 });
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
+  if (!calyx.userData.end) return;
+  calyx.geometry.dispose();
+  calyx.geometry = jointGeometry({ stem, low: JOINT_LOW, end: calyx.userData.end, hole: 1.4 });
+  parts.stem.group.add(calyx);
 }
-const FROM = 4.8, TO = 38;                                 // the stem shows between its base and its holder: models/stem.glb
 async function loadStem() {
-  const id = state.design, file = Object.hasOwn(COVERS, id) ? "plain" : id;
-  if (!sleeves.has(file)) sleeves.set(file, glb(`stem_${file}`).then((root) => { root.traverse((o) => { if (o.isMesh) o.material = sleeveMat; }); return root; }).catch((err) => { sleeves.delete(file); throw err; }));
-  const root = await sleeves.get(file);
+  const id = state.design;
+  if (!sleeves.has(id)) sleeves.set(id, glb(`stem_${id}`).then((root) => { root.traverse((o) => { if (o.isMesh) o.material = sleeveMat; }); return root; }).catch((err) => { sleeves.delete(id); throw err; }));
+  const root = await sleeves.get(id);
   if (id !== state.design) return;                         // another one was picked meanwhile
   for (const m of sleeve.children) if (m.isMesh) m.geometry.dispose();
   sleeve.clear();
   sleeve.add(root);
-  if (file !== id) {
-    const wall = id === "nylon" ? NYLON_WALL : 0.3;
-    sleeve.add(new THREE.Mesh(coverGeometry(FROM, TO, wall), coverMat));
-    if (id === "nylon") for (const [a, b] of [[FROM, FROM + 4], [TO - 4, TO]]) sleeve.add(new THREE.Mesh(coverGeometry(a, b, wall + 0.2), bandMat));      // heat shrink holds both ends
-  }
+  fitEnd();
   paintStem();
 }
-/** the color of the stem and of its holder */
+/** the color of the stem and of its joint */
 function paintStem() {
   const hex = STEM_COLOURS[state.stemColour][1];
   for (const m of parts.stem.materials) if (m.userData.stemBody) m.color.setHex(hex);
   sleeveMat.color.setHex(hex);
-  paintCover(coverMat, state.design, hex);
-  paintCover(bandMat, "shrink", hex);
   markDirty();
 }
 async function loadStaticParts() {
@@ -165,6 +168,7 @@ async function loadStaticParts() {
   // stem: axis +z, base at z 0
   stem.position.set(STEM_X, STEM_Y, LID_TOP);
   parts.stem.group.add(stem);
+  stem.traverse((o) => { if (/holder/.test(o.name)) o.visible = false; });      // the joint is there instead
   base.position.set(0, 0, BASE_Z);
   parts.base.group.add(base);
   parts.usb.group.add(usb);                                 // these two are in the frame of the case already
@@ -214,11 +218,8 @@ const growCase = latestOnly(async (fresh) => {
     for (const p of r.parts) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(p.positions, 3));
-      geo.setIndex(new THREE.BufferAttribute(p.indices, 1));
-      const flat = geo.toNonIndexed();
-      flat.computeVertexNormals();
-      geo.dispose();
-      const mesh = new THREE.Mesh(flat, caseMat);
+      geo.setAttribute("normal", new THREE.BufferAttribute(p.normals, 3));
+      const mesh = new THREE.Mesh(geo, caseMat);
       mesh.renderOrder = 2;
       parts.shell.group.add(mesh);
     }
@@ -282,6 +283,7 @@ function buildOrnament() {
     }
   });
   if (!isLily()) standOnCorner(holder);
+  fitEnd(isLily() ? null : holder);
   g.add(holder);
   g.position.copy(parts.ornament.home);
   holder.add(ornLight);

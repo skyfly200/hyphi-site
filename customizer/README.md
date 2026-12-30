@@ -20,6 +20,7 @@ Full-page 3D product customizers. First product: Smart Sprout, at `/customizer/s
 | `stem_leaves.glb`, `stem_column.glb`, `stem_ribs.glb`, `stem_plain.glb` | The sleeve between them, one file for each stem design. Same script and file | As the stem. The page loads only the one you pick. |
 | `inside.glb` | The LED board, folded for the 32 mm ornament with 12 sides, and the two wires. Same script and file | As the stem. Only for the cutaway view (`inside.js`). The sizes are targets: the board is not drawn at this size yet. |
 | `case-cut.bin` | The openings and the inside of the case, version 3 (2026-12-28), with `scripts/make-sprout-case.mjs` | Frame of the case. `smart-sprout/worker.js` cuts the patterned skin with it. |
+| `case-skin.bin` | The plain outside of the case, with no pattern, with `scripts/make-sprout-skin.mjs` | Frame of the case. `smart-sprout/skin.js` presses the pattern of the seed into it. |
 | `button.glb` | The power button with the lit logo, from the model of the product pictures, with `scripts/make-sprout-cover.mjs` | Frame of the case. The strap is drawn, folded into the anchor hole. |
 | `slide_base.glb` | `SmartSprout_Case_V4.1_14mm_Slide_Base.stl` | As is. |
 | `usb_cover.glb` | `SmartSprout_USB_Cover_V4.2_TPU.stl`, 6k faces, with `scripts/make-sprout-cover.mjs` | Frame of the case. The strap is drawn, folded into the anchor hole. |

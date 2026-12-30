@@ -1,6 +1,6 @@
 // The one bar of a customizer: tabs, the choices of the open tab in a single row, and the price with "Add to cart".
-// It is always open and always the same height. There is nothing to drag, fold or scroll down, so the model keeps the
-// rest of the screen. Each group in the page's HTML is a tab:
+// It is always open. On a phone each list is one row that slides, so the bar keeps its height. On a wide screen the lists go on in more lines, up to a
+// limit, so a mouse reaches every choice. Each group in the page's HTML is a tab:
 //   <fieldset class="cz-group" data-view="flower calyx"><legend>Color</legend><select id="color"></select></fieldset>
 // data-view names the parts the camera shows for that tab; without it the whole product shows. A select is drawn as a
 // row of buttons, and stays in the page as the value the scripts read and set.
@@ -17,11 +17,29 @@ export function fillSelect(sel, entries, value) {
   chipsOf.get(sel)?.draw();
 }
 
+/** A row that can be wider than the bar: the wheel of a mouse moves it, and its edge fades where there is more. */
+function slides(row) {
+  const mark = () => {
+    const rest = row.scrollWidth - row.clientWidth - row.scrollLeft;
+    row.classList.toggle("more-before", row.scrollLeft > 2);
+    row.classList.toggle("more-after", rest > 2);
+  };
+  row.addEventListener("wheel", (e) => {
+    if (row.scrollWidth <= row.clientWidth + 1 || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    row.scrollLeft += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+  }, { passive: false });
+  row.addEventListener("scroll", mark, { passive: true });
+  if (globalThis.ResizeObserver) new ResizeObserver(mark).observe(row);
+  return mark;
+}
+
 function makeChips(sel, name) {
   const row = document.createElement("div");
   row.className = "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", sel.getAttribute("aria-label") || name);
   sel.hidden = true;
   sel.after(row);
+  const mark = slides(row);
   let buttons = [];
   const sync = () => {
     for (const b of buttons) {
@@ -55,6 +73,7 @@ function makeChips(sel, name) {
     row.replaceChildren(...buttons);
     row.hidden = buttons.length < 2;                       // one choice is no choice
     sync();
+    mark();
   };
   row.addEventListener("keydown", (e) => {
     const i = buttons.indexOf(document.activeElement), by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -100,6 +119,7 @@ export function setupDock(dock, onView) {
     t.click();
   });
   groups[0].before(bar);
+  slides(bar);
   /** Marks the picked choices, and hides a tab with nothing to choose. */
   function sync() {
     for (const { t, chips, only } of tabs) {

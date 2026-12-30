@@ -6,9 +6,10 @@
 // Units are mm, z up. The front of the light faces -y.
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
-import { LILY, plainMap, sleeveGeometry } from "../shared/lily.js";
-import { PETALS, patterned } from "../shared/petals.js";
-import { POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
+import { LILY, plainMap } from "../shared/lily.js";
+import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
+import { petalsNow, PETALS, patterned } from "../shared/petals.js";
+import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
@@ -104,6 +105,7 @@ let catalogProduct = null;
 const choices = (id, fallback) => catalogProduct?.options?.find((x) => x.id === id)?.choices ?? fallback;
 function readHash() {
   hash.read();
+  state.petals = petalsNow(state.petals);
   // an old long link can still carry a pose and bend: show them, but they are not saved again
   const old = hash.legacy();
   if (old.has("pose")) state.pose = old.get("pose");
@@ -615,14 +617,15 @@ const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow
 const polytope = new THREE.Group();
 flowerGroup.add(polytope);
 for (const m of [polyFrame, polyWindow]) parts.flower.materials.add(m);
+const CORNER = -1.5;                                        // the corner of a polytope, from the tip of the stem
 let shapeOn = null;                                        // the polytope that is on the stem
 /** the lily, or the polytope you picked */
 async function applyTopper() {
   const id = state.topper, shape = isPolytope() ? await loadPolytope(id, POLYTOPE_K) : null;
   if (id !== state.topper) return;                         // another one was picked meanwhile
   polytope.clear();
-  shapeOn = shape && { id, ...shape };
-  if (shape) polytope.position.z = -FLOWER_UP - shape.foot - 0.8;      // the corner stands on the end of the stem, in the calyx
+  shapeOn = shape && { id, end: cornerEnd([shape.frame, shape.windows], { hole: HOLE * POLYTOPE_K, up: CORNER }) };
+  polytope.position.z = CORNER - FLOWER_UP;
   if (shape) polytope.add(new THREE.Mesh(shape.frame, polyFrame), new THREE.Mesh(shape.windows, polyWindow));
   polytope.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
   lily.visible = !shape;
@@ -891,18 +894,16 @@ function aimGlow(camera) {
   glowSprite.material.color.copy(glare).multiplyScalar(halos.length ? 0 : power);
   epoxyMat.emissiveIntensity = 1 + 1.4 * into;
 }
-// The calyx is, for now, a second piece of heat shrink. The base of the flower comes down over the end of the stem's own heat shrink, and
-// this piece goes over the seam and shrinks onto both. So it is tight on the stem, and only gets wider, up over the flower. It bends with
-// the stem under it: each ring sits square on the stem's curve (bendCalyx).
-const CALYX = { from: -12, to: 1, wall: 0.2 };          // along the stem, 0 at its tip
+// The calyx joins the stem to the flower without a step (../shared/joint.js). Under the lily it is a second piece of heat shrink: the base of the
+// flower comes down over the end of the stem's own heat shrink, and this piece shrinks onto both. A polytope needs a printed one. It bends with the stem.
 const calyxMesh = new THREE.Mesh(undefined, calyxMat);
 let calyxRest = null, calyxFits = "";
 /** the calyx on a stem this thick: it is wider on a stem with a nylon sleeve */
 function fitCalyx(r) {
-  const fits = `${r} ${shapeOn?.id}`, at = shapeOn ? -shapeOn.foot - 0.8 : FLOWER_UP + POINT;
+  const fits = `${r} ${shapeOn?.id}`;
   if (fits === calyxFits) return;
   calyxMesh.geometry.dispose();
-  calyxMesh.geometry = sleeveGeometry(shapeOn?.collar ?? LILY, { ...CALYX, to: shapeOn ? at + shapeOn.collar.top : CALYX.to, r, point: at });
+  calyxMesh.geometry = jointGeometry({ stem: () => r, ...(shapeOn ? { low: -9, end: shapeOn.end } : { low: -12, end: lilyEnd({ k: 1, z0: FLOWER_UP + POINT }) }) });
   const { position, normal } = calyxMesh.geometry.attributes;
   calyxRest = { position: position.clone(), normal: normal.clone() };
   calyxFits = fits;
@@ -910,30 +911,7 @@ function fitCalyx(r) {
 fitCalyx(STEM_R);
 // To swap in the printed calyx later: load its GLB here in place of calyxMesh (same origin: the tip of the stem, +z up the flower).
 parts.calyx.group.add(calyxMesh);
-const Z_UP = new THREE.Vector3(0, 0, 1);
-/** lay the calyx along the last 14 mm of the stem; above the tip it goes straight on, up the flower's point */
-function bendCalyx(curve) {
-  const { position, normal } = calyxMesh.geometry.attributes, length = curve.getLength();
-  const v = new THREE.Vector3(), at = new THREE.Vector3(), q = new THREE.Quaternion(), rings = new Map();
-  for (let i = 0; i < position.count; i++) {
-    v.fromBufferAttribute(calyxRest.position, i);
-    const z = v.z, key = z.toFixed(4);
-    if (!rings.has(key)) {
-      const u = Math.min(1, 1 + z / length), dir = curve.getTangentAt(u).normalize();
-      at.copy(curve.getPointAt(u)).addScaledVector(dir, Math.max(0, z));
-      rings.set(key, [at.clone(), q.setFromUnitVectors(Z_UP, dir).clone()]);
-    }
-    const [centre, turn] = rings.get(key);
-    v.z = 0;
-    v.applyQuaternion(turn).add(centre);
-    position.setXYZ(i, v.x, v.y, v.z);
-    v.fromBufferAttribute(calyxRest.normal, i).applyQuaternion(turn);
-    normal.setXYZ(i, v.x, v.y, v.z);
-  }
-  position.needsUpdate = normal.needsUpdate = true;
-  calyxMesh.geometry.computeBoundingBox();
-  calyxMesh.geometry.computeBoundingSphere();
-}
+const bendCalyx = (curve) => layAlong(calyxMesh.geometry, calyxRest, curve);
 
 // ---------------------------------------------------------------- the posable stem
 // Each pose is the stem's angle from vertical along its length (s from 0 at the case to 1 at the flower).

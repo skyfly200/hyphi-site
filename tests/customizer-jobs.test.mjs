@@ -71,7 +71,7 @@ test('Sprout: one dropped download, then Try again grows it and takes the messag
     copies.has(w) || copies.set(w, runWorker('customizer/smart-sprout/worker.js').then((ask) => {
       const net = globalThis.fetch;
       globalThis.fetch = async (url, init) => {
-        if (drop && /shellBase\.pos/.test(url?.url ?? String(url))) { drop = false; throw new TypeError('Failed to fetch'); }
+        if (drop && /case-skin\.bin/.test(url?.url ?? String(url))) { drop = false; throw new TypeError('Failed to fetch'); }
         return net(url, init);
       };
       return ask;

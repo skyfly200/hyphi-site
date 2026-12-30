@@ -92,7 +92,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-own { position: absolute; top: 100%; left: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--focus) !important; }
 .cz-own:hover { text-decoration: underline; }
 
-/* the one bar: tabs, the choices of the open tab, the price. Always open, always the same height. */
+/* the one bar: tabs, the choices of the open tab, the price. Always open; on a phone always the same height. */
 .cz-dock {
   position: absolute; z-index: 30; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(620px, calc(100vw - 2rem));
   padding: .35rem 1rem .75rem; background: var(--glass); border: 1px solid var(--hair); border-radius: 20px; backdrop-filter: blur(18px);
@@ -116,6 +116,22 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 }
 .cz-chip[aria-checked="true"] { border-color: var(--mint); }
 .cz-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); }
+/* a row that slides fades at the side where there is more */
+.more-after { mask-image: linear-gradient(to right, #000 calc(100% - 2.2rem), transparent); }
+.more-before { mask-image: linear-gradient(to left, #000 calc(100% - 2.2rem), transparent); }
+.more-before.more-after { mask-image: linear-gradient(to right, transparent, #000 2.2rem, #000 calc(100% - 2.2rem), transparent); }
+/* with a mouse there is no swipe: a thin bar shows that the row moves */
+@media (hover: hover) and (pointer: fine) {
+  .cz-tabs, .cz-chips { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
+  .cz-tabs::-webkit-scrollbar, .cz-chips::-webkit-scrollbar { display: block; height: 6px; }
+}
+/* a wide screen has room for more lines */
+@media (min-width: 721px) and (min-height: 521px) {
+  .cz-dock { width: min(860px, calc(100vw - 2rem)); }
+  .cz-tabs { flex-wrap: wrap; justify-content: center; }
+  .cz-group:not([hidden]) { max-height: min(34vh, 15rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
+  .cz-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
+}
 .cz-row { display: flex; align-items: center; gap: .4rem; max-width: 26rem; margin: 0 auto; }
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }
 .cz-seed button { min-width: 44px; padding: 0 .7rem; }

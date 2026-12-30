@@ -243,7 +243,7 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
   chip('Solid').click(); await tick(700);
   assert.deepEqual([layer.hidden, back.transparent, back.opacity, back.depthWrite, parts.clip.group.visible], [true, false, 1, true, true], 'as before, with the picked back');
   for (let i = 0; i < 3; i++) { p.$('apart-more').click(); await tick(500); }
-  await tick(4500);
+  await tick(6500); // a tag that has to pass another one is still sliding at 4.5 s on a slow computer
   assert.equal(layer.hidden, false); tidy(tags, 'three parts off');
   p.$('explore').click(); await tick(1200);
   assert.deepEqual([layer.hidden, p.$('details-bar').hidden, back.opacity], [true, true, 1]);

@@ -108,7 +108,7 @@ test('every light stays clear of the inner petals, and the leads reach its conta
     }
   }
   // taken apart, the light has no solder, glue or lead on it
-  p.$('take-apart').click();
+  p.$('explore').click(); for (let i = 0; i < 3; i++) p.$('apart-more').click();
   await until(() => p.stage.parts.led.group.position.distanceTo(p.stage.parts.led.home) > 6, 'the light off', 15000);
   p.stage.scene.onBeforeRender(null, p.stage.scene, p.stage.camera);
   assert.equal(light(p).joints.visible, false);
@@ -141,14 +141,14 @@ test('Details: five tags on the model, one line in the bar, and back to the same
   p.doc.querySelectorAll('.cz-tabs button').find(b => b.textContent === 'Case').click(); await tick(800);
   const at = () => [...camera.position.toArray(), ...controls.target.toArray()].map(v => v.toFixed(2)).join(), was = at(), link = location.hash;
   const tags = p.doc.querySelectorAll('.cz-tag'), said = () => p.$('detail-text').textContent;
-  assert.deepEqual(tags.map(t => t.textContent), ['Flower', 'Light', 'Stem', 'Clip', 'Battery']);
+  assert.deepEqual(tags.map(t => t.textContent), ['Charm', 'Light', 'Stem', 'Clip', 'Battery']);
   assert.equal(p.doc.querySelector('.cz-tags').hidden, true);
   p.$('details').click(); await tick(800);
   assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').textContent, p.$('details').getAttribute('aria-expanded')], [false, false, 'Close', 'true']);
-  assert.match(said(), /^Flower /);
+  assert.match(said(), /^Charm /);
   assert.equal(p.$('whole-view').hidden, true, 'the whole product shows');
   p.$('detail-back').click();
-  assert.match(said(), /^Flower /, 'nothing before the first');
+  assert.match(said(), /^Charm /, 'nothing before the first');
   const seen = [at()];
   for (const name of ['Light', 'Stem', 'Clip', 'Battery', 'Battery']) {
     p.$('detail-next').click(); await tick(750);
@@ -302,28 +302,24 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
   assert.deepEqual([['blooms', 'flower', 'plant'].map(id => old.$(id).value), old.errors], [['3', '120', 'upright'], []]);
 });
 
-test('one button makes the flower see-through, then hides it, then brings it back', async () => {
-  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, b = p.$('see-inside');
-  const group = p.stage.parts.flower.group.children[0], [lily] = group.children, word = () => b.children[1].textContent;
+test('the see-through Stem: a hint of the charm stays, a new color keeps the view, and its shade fades with it', async () => {
+  const p = await openCustomizer('glowflora-clip'), group = p.stage.parts.flower.group.children[0], [lily] = group.children;
+  await ready(p); await until(() => p.$('busy').hidden, 'the lily');
   let lampLight; p.stage.parts.led.group.traverse(o => { if (o.isSpotLight) lampLight = o; });
-  const shade = lampLight.shadow.intensity;
-  const solid = () => { assert.equal(group.visible, true); assert.equal(lily.material.opacity, 1); assert.equal(lily.material.transparent, false); assert.equal(lily.material.depthWrite, true); assert.equal(lampLight.shadow.intensity, shade); assert.equal(word(), 'See-through'); };
+  const shade = lampLight.shadow.intensity, chip = (name) => p.$('explore-panel').querySelectorAll('.cz-chip').find(b => b.textContent === name);
+  const solid = () => assert.deepEqual([group.visible, lily.material.opacity, lily.material.transparent, lily.material.depthWrite, lampLight.shadow.intensity], [true, 1, false, true, shade]);
   solid();
-  b.click(); await tick(700);
-  assert.equal(word(), 'Hide flower'); assert.equal(group.visible, true);
-  assert.ok(lily.material.transparent && lily.material.opacity > 0.1 && lily.material.opacity < 0.3, 'a hint of the flower stays');
-  // a new color keeps the view
+  p.$('explore').click(); chip('See-through').click(); await tick(700);
+  assert.ok(group.visible && lily.material.transparent && lily.material.opacity > 0.1 && lily.material.opacity < 0.3, 'a hint of the charm stays');
+  assert.ok(lampLight.shadow.intensity < shade * 0.5, 'and hardly any shade of it');
   p.set('color', [...p.$('color').options].filter(o => !o.disabled)[1].value); await tick(20);
   assert.ok(lily.material.opacity < 0.3);
-  b.click(); await tick(700);
-  assert.equal(word(), 'Show flower'); assert.equal(group.visible, false);
   assert.equal(light(p).group.visible, true, 'the light stays');
-  b.click(); await tick(700); solid();
-  // two quick presses end hidden, and Take apart and Details show every part
-  for (const id of ['take-apart', 'details']) {
-    b.click(); b.click(); await tick(700); assert.equal(group.visible, false, id);
-    p.$(id).click(); await tick(700); solid();
-  }
+  // two quick presses end where the last one says, and Details shows every part
+  chip('Solid').click(); chip('See-through').click(); await tick(700); assert.ok(lily.material.opacity < 0.3);
+  p.$('details').click(); await tick(700); solid();
+  assert.equal(p.$('explore-panel').hidden, true);
+  assert.deepEqual(p.errors, []);
 });
 
 test('the holographic finishes: plain gloss with one of four designs, a light goes slowly round it, and waits while the model is touched', async () => {

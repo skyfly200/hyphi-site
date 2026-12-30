@@ -101,7 +101,7 @@ test('the quantity buttons keep the focus and say the new amount', async () => {
 test('the product page shows the stem length that goes in the cart', async () => {
   const p = await openPage(`products/${STEM}`, { disk: newDisk({ 'hyphi-designs-v1': { [STEM]: { current: { settings: { color: 'pink', len: '60' }, touched: true } } } }) });
   await runShop();
-  assert.match(p.doc.querySelector('.buy-summary').textContent, /Flower color: Pink .* Stem length: 6 cm/);
+  assert.match(p.doc.querySelector('.buy-summary').textContent, /Charm color: Pink .* Stem length: 6 cm/);
   p.doc.querySelector('[data-add-to-cart]').click();
   assert.equal(p.cart()[0].design.len, '60');
   assert.match(lines(p)[0][1], /Stem length: 6 cm/);

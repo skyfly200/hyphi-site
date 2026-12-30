@@ -427,3 +427,25 @@ Skyler: cut the petal tips straight, 60 % of the depth of the rounded ones, and 
 - **No Petals choice:** it is not in the Stem, the Planter, the shop catalog or the saved designs. Old links with it still open, with the rest of the design.
 - **On the stems:** the flower now starts 4.7 mm above its closed point. The second heat shrink covers that opening on the Stem and on the Planter.
 - **Not changed:** the print queue still has the old sheet file, with pointed corners and no hole (`print/recipes.mjs`). The new sheet (v9) is not sliced and not test printed. Change the file after its test print is good.
+
+## Explore, Share, Lights and the Charm tab (Dec 29, late, draft)
+
+Skyler picked this layout from a mock-up.
+
+- **Three buttons over the product:** Explore, Share and Lights. An open panel takes the place of the tabs. Only one panel is open at a time.
+- **Explore** replaces Look inside, See-through and Take apart. It has the choices Solid, See-through and, on the 12-sided Sprout, Cut open. The buttons + and − take one part off or put it back. When the panel closes, the product is whole and solid again.
+- **See-through** fades the case and the charm on each product. The battery, the board, the switch and the wires stay solid. The Planter shows its real board. `scripts/make-planter-board.py` makes that model from the board file. The page loads it only when a person opens Explore.
+- **Lights** has the switch, the effect, the brightness and the speed. A tap on the product still switches the light.
+- **Tabs:** The Color, Finish and Flower tabs are now one tab, Charm. The shape comes first. Stem: Charm, Light, Stem, Case. Planter: Seed, Pot, Charm, Stem. Sprout: Seed, Charm, Stem, Case. Spire: Shape, Star 1, Star 2, Size.
+- **Words:** An order line reads "Charm", "Charm color" and "Charm finish". The lily keeps its name. Old orders keep the words they had.
+- **Links:** No key changed, so old links and saved designs open as before.
+- **Code:** `customizer/shared/panels.js` makes both panels. `customizer/shared/stepper.js` moves the parts.
+
+The earlier sections about Look inside, See-through and Take apart describe the old buttons.
+
+To test on a phone:
+
+1. Open each customizer. Press Explore, See-through, and then + a few times. Press − once. Close the panel.
+2. On the Sprout, pick the Dodecahedron. Press Explore and Cut open. Go through the five tags.
+3. Press Lights. Use the switch and the sliders.
+4. Press Share. Paste the link in a new tab. The same design must open.

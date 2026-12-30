@@ -47,8 +47,10 @@
       </ul>
     </div>
     <div class="cz-acts">
-      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
-      <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
+      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
+      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
+      <button type="button" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
@@ -77,15 +79,12 @@
       <div class="cz-row"><span aria-hidden="true">Height</span><input type="range" id="height" aria-label="Height of the column"><output id="height-out" for="height"></output></div>
       <div class="cz-row"><span aria-hidden="true">Width</span><input type="range" id="extra" aria-label="Width of the column"><output id="extra-out" for="extra"></output></div>
     </fieldset>
-    <fieldset class="cz-group">
-      <legend>Light</legend>
-      <select id="light" aria-label="Light"></select>
-    </fieldset>
+    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="lights-panel" hidden><select id="light" aria-label="Color of the light"></select></div>
     <div class="cz-buy">
       <span class="sr-only">Size with the base, an estimate:</span>
       <span class="cz-price" id="price"></span>
       <button type="button" id="print-file">Print file</button>
-      <button type="button" id="share"></button>
     </div>
     <p class="cz-hint" id="note" role="status"></p>
   </section>

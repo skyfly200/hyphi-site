@@ -34,7 +34,9 @@ function slides(row) {
   return mark;
 }
 
-function makeChips(sel, name) {
+/** Draws a select as a row of buttons. fill(sel) can give it its options first. */
+export function makeChips(sel, name, fill) {
+  fill?.(sel);
   const row = document.createElement("div");
   row.className = "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", sel.getAttribute("aria-label") || name);
   sel.hidden = true;

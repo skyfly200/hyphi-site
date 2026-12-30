@@ -27,6 +27,11 @@ const ICONS = {
   fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
   cut: '<path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" fill-opacity=".35"/><path d="M12 4a8 8 0 0 1 0 16" stroke-dasharray="2.4 2.6"/><path d="M12 2v20"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  share: '<circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.2 10.8l7-4M8.2 13.2l7 4"/>',
+  sun: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  minus: '<path d="M6 12h12"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   next: '<path d="M9 6l6 6-6 6"/>',
@@ -158,16 +163,17 @@ function unpack(m) {
 }
 /** Copy link button: keeps the design in the URL. */
 export function setupShare(button, hash) {
-  const say = (icon, text) => { button.innerHTML = svg(icon); button.title = text; button.setAttribute("aria-label", text); };
-  say("link", "Copy link");
+  const [icon, word] = button.children;
+  const say = (name, text, is) => { icon.innerHTML = svg(name); word.textContent = text; button.title = is; button.setAttribute("aria-label", is); };
+  say("share", "Share", "Share: copy the link to this design");
   button.onclick = async () => {
     hash.write();
     hash.shared();
     let done = true;
     try { await navigator.clipboard.writeText(location.href); } catch { done = false; }
-    say(done ? "check" : "link", done ? "Link copied" : "Copy the address bar");
+    if (done) say("check", "Copied", "Link copied"); else say("share", "Not copied", "The link was not copied. Copy it from the address bar");
     announce(button.title);
-    setTimeout(() => say("link", "Copy link"), 2500);
+    setTimeout(() => say("share", "Share", "Share: copy the link to this design"), 2500);
   };
 }
 
@@ -339,16 +345,17 @@ export function createStage(o) {
     camera.setViewOffset(r.W, r.H, r.W / 2 - (r.x0 + r.x1) / 2, r.H / 2 - (r.y0 + r.y1) / 2, r.W, r.H);
     camera.updateProjectionMatrix();
   }
-  function resize() {
+  function resize(instant = true) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     applyViewOffset();
-    refit();
+    refit(instant);
     dirty = true;
   }
-  const watch = new ResizeObserver(resize);
+  // when only the bar changes its height, for another tab or a panel, the product moves to its new place and does not jump
+  const watch = new ResizeObserver((all) => resize(!(started && all.length === 1 && all[0].target === $("dock"))));
   watch.observe(canvas);
   watch.observe($("dock"));
 
@@ -579,14 +586,14 @@ export function createStage(o) {
   });
 
   // ---------------------------------------------------------------- work the product itself
-  const ray = new THREE.Raycaster();
+  const ray = new THREE.Raycaster(), solid = (m) => m.opacity > 0.3 || m.userData.ghost;      // what a tap hits; see-through parts of Explore count too
   let downAt = null;
   /** the part under a point on the canvas, or null */
   function partAt(x, y) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
     const shown = (obj) => { for (let q = obj; q; q = q.parent) if (!q.visible) return false; return true; };
-    const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3 && shown(h.object));
+    const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && solid(h.object.material) && shown(h.object));
     let obj = hit?.object;
     while (obj && !obj.userData.part) obj = obj.parent;
     return obj?.userData.part ?? null;
@@ -603,7 +610,7 @@ export function createStage(o) {
       if (!p?.ready || !p.group.visible) continue;
       const found = [];
       p.group.traverseVisible((m) => {
-        const at = m.isMesh && m.material.opacity > 0.3 ? m.geometry.attributes.position : null;
+        const at = m.isMesh && solid(m.material) ? m.geometry.attributes.position : null;
         if (!at) return;
         for (let i = 0, step = Math.max(1, Math.floor(at.count / 150)); i < at.count; i += step) {
           v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).project(camera);
@@ -823,7 +830,9 @@ export function createStage(o) {
     if ($("status").textContent !== (d.status ?? "")) $("status").textContent = d.status ?? "";   // read out when it changes
     $("price").textContent = d.price ?? "";
     syncDock();
+    told.forEach((fn) => fn());
   }
+  const told = [];           // run after the light, the price or a choice changed
   document.addEventListener("input", refreshInfo);
   document.addEventListener("change", refreshInfo);
   document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = svg(el.dataset.icon)));
@@ -873,7 +882,7 @@ export function createStage(o) {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
     busy, busyText, showError, clearError,
-    applyExplode, refit, look, frameAt, view, setView, screenBox, freeRect, onDraw: (fn) => drawn.push(fn), resize, refreshInfo,
+    applyExplode, refit, look, frameAt, view, setView, screenBox, freeRect, onDraw: (fn) => drawn.push(fn), onInfo: (fn) => { told.push(fn); fn(); }, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests

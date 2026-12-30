@@ -13,8 +13,9 @@ import { petalsNow, PETALS, patterned } from "../shared/petals.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
-import { createStepper, outInOrder, stepsOf } from "../shared/stepper.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, createStage, svg } from "../shared/stage.js";
+import { outInOrder, stepsOf } from "../shared/stepper.js";
+import { createExplore, createLights } from "../shared/panels.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -138,7 +139,7 @@ const backMat = caseMat.clone();
 const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.5 });
 const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
 const contactMat = new THREE.MeshStandardMaterial({ color: 0xc8895a, roughness: 0.32, metalness: 0.9 });
-const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.22, metalness: 0.95 });
+const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.34, metalness: 0.65 });
 const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
 const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 });
 const holderMat = new THREE.MeshStandardMaterial({ color: 0x141417, roughness: 0.6 });
@@ -264,6 +265,7 @@ const grainTex = (() => {
 
 // What each step of Take apart takes off, one part at a time. A part stays where it was moved. The holder with the stem core stays put.
 const STEPS = [[], ["calyx"], ["flower"], ["led"], ["stem"], ["clip"], ["tape"], ["back"], ["switch"], ["front"], ["holderFlap"], ["battery"]];
+const STEP_NAMES = ["", "the sleeve under the charm", "the charm", "the light", "the heat shrink", "the clip", "the tape", "the back", "the switch", "the front", "the battery door", "the battery"];
 const STEP_OF = stepsOf(STEPS);
 const explodeAt = outInOrder(STEPS, PART_INFO);     // each part moves out at its own step and stays there
 
@@ -281,7 +283,7 @@ const stage = createStage({
   hotspots: {
     clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
     // the flower and the case work the switch too: the switch itself is only 10 mm wide
-    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); stage.refreshInfo(); } },
+    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { flipLight(); stage.refreshInfo(); } },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
     stem: { also: ["calyx"], hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
@@ -290,6 +292,8 @@ const stage = createStage({
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
+function flipLight() { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); }
+const lightName = () => choices("light", LIGHTS).find((c) => c.id === state.light)?.label ?? lightOf().label;
 plainIfItFails(stage);
 holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => holoDesign() >= 0 && flowerGroup.visible);
 const PART_MATS = { flower: [petalMat], led: [ledMat, tipMat, chipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, ledGlueMat], calyx: [calyxMat], stem: [stemMat], front: [caseMat, inlayMat], back: [backMat], switch: [switchMat], holder: [holderMat, nubMat, redMat, blackMat, alMat, glueMat, stemAlMat, stemRedMat, stemBlackMat], holderFlap: [flapMat], contacts: [contactMat], battery: [cellMat], clip: [steelMat], tape: [tapeMat] };
@@ -837,37 +841,9 @@ const PETAL_SHADE = 0.75;                                    // thin petals let 
 lamp.shadow.intensity = PETAL_SHADE;
 ledGroup.add(lamp, lamp.target);
 flowerGroup.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
+let gone = 0;                                                // how far the charm has faded, for the see-through view: 0 to 1
 const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, ...GLOW }));
 ledGroup.add(glowSprite);
-// See inside: one button fades the flower to see-through, then hides it, then brings it back. It changes only the view, not the design.
-const SEE = [{ gone: 0, next: ["flowerThrough", "See-through"] }, { gone: 0.72, next: ["flowerOff", "Hide flower"] }, { gone: 1, next: ["flower", "Show flower"] }];
-const SEE_TIME = 450;                                        // ms for one change
-let gone = 0, seeing = 0, seeRun = 0;                        // gone: how far the flower has faded, 0 to 1
-function fadeFlower(v) {
-  gone = v;
-  if (petalMat.transparent !== v > 0) { petalMat.transparent = v > 0; petalMat.depthWrite = !v; petalMat.needsUpdate = true; }
-  petalMat.opacity = 1 - v;
-  for (const m of [polyFrame, polyWindow]) { if (m.transparent !== v > 0) { m.transparent = v > 0; m.depthWrite = !v; m.needsUpdate = true; } m.opacity = 1 - v; }
-  flowerGroup.visible = v < 1;
-  lamp.shadow.intensity = PETAL_SHADE * (1 - v);
-  markDirty();
-}
-function see(k) {
-  const from = gone, to = SEE[k].gone, t0 = performance.now(), run = ++seeRun, [icon, word] = $("see-inside").children;
-  seeing = k;
-  icon.innerHTML = svg(SEE[k].next[0]);
-  $("see-inside").title = word.textContent = SEE[k].next[1];
-  const step = () => {
-    if (run !== seeRun) return;
-    const u = reduceMotion.matches ? 1 : clamp01((performance.now() - t0) / SEE_TIME);
-    fadeFlower(u < 1 ? from + (to - from) * ease(u) : to);
-    if (u < 1) requestAnimationFrame(step);
-  };
-  step();
-}
-$("see-inside").onclick = () => see((seeing + 1) % SEE.length);
-// Take apart and Details show every part, so the flower comes back for them
-for (const id of ["take-apart", "details"]) $(id).addEventListener("click", () => { if (seeing) see(0); });
 /** just before each picture: the light's place for the petals, and the glare, which depends on where you look from */
 const ledAt = new THREE.Vector3(), ledAxis = new THREE.Vector3(), toEye = new THREE.Vector3(), flowerAt = new THREE.Vector3();
 function aimGlow(camera) {
@@ -1100,7 +1076,7 @@ setupShare($("share"), hash);
 // ---------------------------------------------------------------- details, on the model itself
 // Only facts from the product page, and only what is settled there.
 createDetails({ stage, items: [
-  { name: "Flower", text: () => (isPolytope() ? "A polytope, 3D printed flat and folded up." : "A GlowFlora lily, 3D printed and folded by hand in Boulder."), at: ["flower"], from: [0.5, -0.9, 0.7] },
+  { name: "Charm", text: () => (isPolytope() ? "A polytope, 3D printed flat and folded up." : "A GlowFlora lily, 3D printed and folded by hand in Boulder."), at: ["flower"], from: [0.5, -0.9, 0.7] },
   { name: "Light", text: "Glows from inside the folded bloom. You pick the light.", at: ["led"], from: [0.35, -0.7, 1.1] },
   { name: "Stem", text: "It is flexible. Tap it to bend it.", at: ["stem"], from: [0.62, -0.95, 0.35] },
   { name: "Clip", text: "Clips onto bags, costumes, tents and gear.", at: ["clip"], from: [-0.7, 0.9, 0.35] },
@@ -1155,7 +1131,13 @@ async function setupCart() {
   }
 }
 
-createStepper({ stage, state, steps: STEPS });
+// see-through: the charm and the case fade, so you see the light, the battery, its holder, the switch and the wires
+createExplore({
+  stage, state, steps: STEPS, names: STEP_NAMES,
+  shell: () => [petalMat, polyFrame, polyWindow, caseMat, inlayMat, backMat, flapMat, [holderMat, 0.3]],
+  faded(v) { gone = v; lamp.shadow.intensity = PETAL_SHADE * (1 - v); },
+});
+createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lightName()}. The switch is on the case.` });
 
 // ---------------------------------------------------------------- start
 readHash();

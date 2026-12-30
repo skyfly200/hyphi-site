@@ -13,7 +13,8 @@ import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js"
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_WALL, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
-import { createStepper, stepsOf } from "../shared/stepper.js";
+import { stepsOf } from "../shared/stepper.js";
+import { createExplore, createLights } from "../shared/panels.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
@@ -84,6 +85,7 @@ const PARTS = ["blooms", "stems", "nut", "lid", "collar", "shell", "frame", "boa
 // the stems and stay under the blooms. The frame, stems and blooms are one piece by then, as are the board and its battery:
 // when that piece lifts off, what hangs on its stems goes up with it. LIFT: how far each step lifts its parts, in mm.
 const STEPS = [[], ["nut"], ["lid"], ["shell"], ["collar"], ["frame", "stems", "blooms"], ["board", "battery"], ["band"]];
+const STEP_NAMES = ["", "the nut", "the lid", "the shell", "the collar", "the frame with the stems", "the board and the battery", "the glow band"];
 const LIFT = [0, 74, 68, 58, 30, 65, 40, 22];
 const STEP_OF = stepsOf(STEPS);
 /** where a part is at take-apart position t (the step number / 100) */
@@ -162,7 +164,7 @@ POT.lid.vertexColors = true;                 // the shade in the grooves of its 
 const frameBase = new THREE.MeshStandardMaterial({ color: 0x55585e, roughness: 0.6 });
 const FRAME = { frame: frameBase.clone(), collar: frameBase.clone() };
 const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.45, transparent: true, opacity: 0.88 });
-const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
+const boardMat = new THREE.MeshStandardMaterial({ color: 0x00429a, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
 const jointMat = stemMat.clone();                          // the heat shrink under the flowers, and on the joints of a braided sleeve
 const petalMat = foldLook(glowInside(holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.geometry), { led: [0, 0, 28], reach: 14 }), { curve: 0.65 });
@@ -203,6 +205,38 @@ const SPECIAL = {
 };
 for (const [k, m] of Object.entries(SPECIAL)) parts[k === "ref_battery_18650" ? "battery" : "board"].materials.add(m);
 
+// The main board, from the real board file (scripts/make-planter-board.py). Its plate is drawn here, with the slot for the battery, the slot under the
+// controller and the three screw holes. Its print and copper, two pictures, and the parts on it come when they can first be seen.
+const BOARD_TOP = 18.7, BOARD_R = 50;
+const plate = (() => {
+  const shape = new THREE.Shape().absarc(0, 0, BOARD_R, 0, Math.PI * 2);
+  for (const [x0, y0, x1, y1] of [[-33.1, 6.1, 33.6, 26.4], [-5.8, -43.8, 5.7, -23.8]]) shape.holes.push(new THREE.Path().moveTo(x0, y0).lineTo(x0, y1).lineTo(x1, y1).lineTo(x1, y0).closePath());
+  for (const [x, y] of [[0, 35.5], [-22.6, -22.6], [22.6, -22.6]]) shape.holes.push(new THREE.Path().absarc(x, y, 1.6, 0, Math.PI * 2, true));
+  const flat = new THREE.ShapeGeometry(shape, 48), at = flat.attributes.position, uv = flat.attributes.uv;
+  for (let i = 0; i < at.count; i++) uv.setXY(i, 0.5 + at.getX(i) / (2 * BOARD_R), 0.5 + at.getY(i) / (2 * BOARD_R));
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 1.7, bevelEnabled: false, curveSegments: 48 }).translate(0, 0, BOARD_TOP - 1.7), boardMat);
+  body.userData.face = (map, up) => {
+    const m = new THREE.Mesh(flat, new THREE.MeshStandardMaterial({ map, roughness: 0.45, side: up ? THREE.FrontSide : THREE.BackSide }));
+    m.position.z = up ? BOARD_TOP + 0.02 : BOARD_TOP - 1.72;
+    return m;
+  };
+  return body;
+})();
+let boardThere = null;
+/** the print and the parts of the board. Without them the plate still shows, so a failure stops nothing */
+const needBoard = () => (boardThere ??= (async () => {
+  busy("Loading the board");
+  try {
+    const url = (name) => new URL(`./models/${name}`, import.meta.url).href, pictures = new THREE.TextureLoader();
+    const [on, top, under] = await Promise.all([loadGlb(url("board.glb")), pictures.loadAsync(url("board-top.png")), pictures.loadAsync(url("board-under.png"))]);
+    for (const t of [top, under]) { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; }
+    on.traverse((m) => { if (m.isMesh) m.material.flatShading = true; });
+    on.position.z = BOARD_TOP;
+    parts.board.group.add(on, plate.userData.face(top, true), plate.userData.face(under, false));
+    markDirty();
+  } catch (err) { console.warn("The board did not load.", err); boardThere = null; } finally { busy(""); }
+})());
+
 async function loadStaticParts() {
   const jobs = Object.entries(PART_FILES).flatMap(([part, files]) => files.map((f) => [part, f]));
   const scenes = await Promise.all(jobs.map(([, f]) => loadGlb(new URL(`./models/${f}.glb`, import.meta.url).href)));
@@ -214,11 +248,7 @@ async function loadStaticParts() {
     });
     parts[part].group.add(root);
   });
-  // the board itself is not in the CAD set: a plain 100 mm disk stands in for it
-  const disk = new THREE.Mesh(new THREE.CylinderGeometry(50, 50, 1.7, 96), boardMat);
-  disk.rotation.x = Math.PI / 2;
-  disk.position.z = 17 + 0.85;
-  parts.board.group.add(disk);
+  parts.board.group.add(plate);
   for (const part of Object.keys(PART_FILES)) parts[part].ready = true;
   updateLights(performance.now());
   markDirty();
@@ -676,7 +706,18 @@ for (const id of ["petals", "paper"]) $(id).onchange = () => { state[id] = $(id)
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
 
-createStepper({ stage, state, steps: STEPS });
+// see-through: the charms and the pot fade, so you see the frame, the board with its LEDs, and the battery
+createExplore({
+  stage, state, steps: STEPS, names: STEP_NAMES, first: needBoard, inside: needBoard,
+  shell: () => [petalMat, polyFrame, polyWindow, ...Object.values(POT), FRAME.collar, bandMat, [FRAME.frame, 0.3]],
+});
+createLights({
+  stage, on: () => state.power, flip: () => { state.power = !state.power; updateLights(performance.now()); },
+  sliders: [
+    { label: "Brightness", get: () => state.zones.f.bright, set: (v) => { state.zones.f.bright = v; state.zones.r.bright = v * 0.875; updateLights(performance.now()); } },
+    { label: "Speed", get: () => state.speed, set: (v) => { state.speed = v; updateLights(performance.now()); }, shown: () => MOVING.includes(state.zones.f.effect) && state.zones.f.effect !== "music" },
+  ],
+});
 
 // the glow: one effect for the blooms and the ring, each in its own color
 $("effect").onchange = () => { for (const zone of Object.values(state.zones)) zone.effect = $("effect").value; updateLights(performance.now()); };

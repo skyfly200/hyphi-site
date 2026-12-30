@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Customize Hyphi Sprout in 3D · Hyphi</title>
-  <meta name="description" content="Grow your own Hyphi Sprout: pick a bloom shape, seed the case and ornament patterns and try the lights, all in 3D.">
+  <meta name="description" content="Grow your own Hyphi Sprout: pick a charm, seed the case and ornament patterns and try the lights, all in 3D.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -40,9 +40,10 @@
       </ul>
     </div>
     <div class="cz-acts">
-      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
-      <button type="button" class="cz-act" id="look-inside" title="Look inside" aria-expanded="false" aria-controls="details-bar" hidden><span data-icon="cut"></span><span>Look inside</span></button>
-      <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
+      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
+      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
+      <button type="button" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
@@ -61,18 +62,10 @@
       </div>
     </fieldset>
     <fieldset class="cz-group" data-view="ornament">
-      <legend>Shape</legend>
-      <select id="solid" aria-label="Shape"></select>
+      <legend>Charm</legend>
+      <select id="solid" aria-label="Charm shape"></select>
       <select id="petals" aria-label="Petal pattern"></select>
       <select id="petal-colour" aria-label="Petal color"></select>
-    </fieldset>
-    <fieldset class="cz-group">
-      <legend>Pattern</legend>
-      <select id="pattern" aria-label="Pattern"></select>
-    </fieldset>
-    <fieldset class="cz-group" data-view="shell">
-      <legend>Color</legend>
-      <select id="case-colour" aria-label="Color"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="stem">
       <legend>Stem</legend>
@@ -80,9 +73,12 @@
       <select id="stem-colour" aria-label="Stem color"></select>
     </fieldset>
     <fieldset class="cz-group">
-      <legend>Glow</legend>
-      <select id="effect" aria-label="Glow"></select>
+      <legend>Case</legend>
+      <select id="pattern" aria-label="Pattern"></select>
+      <select id="case-colour" aria-label="Case color"></select>
     </fieldset>
+    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="lights-panel" hidden><select id="effect" aria-label="Light mode"></select></div>
     <div class="cz-details" id="details-bar" role="group" aria-label="Inside the Sprout" hidden>
       <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>
       <p id="detail-text" role="status"></p>
@@ -91,7 +87,6 @@
     <div class="cz-buy">
       <span class="cz-price" id="price"></span>
       <a href="/products/smart-sprout/" id="back-link">Details</a>
-      <button type="button" id="share"></button>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>

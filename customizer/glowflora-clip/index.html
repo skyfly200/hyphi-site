@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Customize Hyphi Stem in 3D · Hyphi</title>
-  <meta name="description" content="Pick the flower color and finish of your Hyphi Stem, bend the stem and switch it on, all in 3D.">
+  <meta name="description" content="Pick the charm, its color and finish of your Hyphi Stem, bend the stem and switch it on, all in 3D.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -40,9 +40,10 @@
       </ul>
     </div>
     <div class="cz-acts">
-      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
-      <button type="button" class="cz-act" id="see-inside"><span data-icon="flowerThrough"></span><span>See-through</span></button>
-      <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
+      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
+      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
+      <button type="button" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
@@ -51,17 +52,11 @@
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group" data-view="flower">
-      <legend>Color</legend>
-      <select id="color" aria-label="Color"></select>
-    </fieldset>
-    <fieldset class="cz-group" data-view="flower">
-      <legend>Finish</legend>
-      <select id="finish" aria-label="Finish"></select>
-    </fieldset>
-    <fieldset class="cz-group" data-view="flower">
-      <legend>Flower</legend>
-      <select id="topper" aria-label="Flower"></select>
+      <legend>Charm</legend>
+      <select id="topper" aria-label="Charm shape"></select>
       <select id="petals" aria-label="Petal pattern"></select>
+      <select id="color" aria-label="Charm color"></select>
+      <select id="finish" aria-label="Charm finish"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="flower">
       <legend>Light</legend>
@@ -81,6 +76,8 @@
       <select id="case" aria-label="Case color"></select>
       <select id="edge" aria-label="Case edge"></select>
     </fieldset>
+    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="lights-panel" hidden></div>
     <div class="cz-details" id="details-bar" role="group" aria-label="Details" hidden>
       <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>
       <p id="detail-text" role="status"></p>
@@ -89,7 +86,6 @@
     <div class="cz-buy">
       <span class="cz-price" id="price"></span>
       <button type="button" id="details" aria-expanded="false" aria-controls="details-bar">Details</button>
-      <button type="button" id="share"></button>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>

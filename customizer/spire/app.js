@@ -4,7 +4,8 @@
 // size here is an ESTIMATE from those drawings. Units are mm, z up, table at 0.
 import * as THREE from "three";
 import { $, fillSelect, hashState, loadGlb, glowTexture, GLOW, setupShare, createStage } from "../shared/stage.js";
-import { createStepper, outInOrder } from "../shared/stepper.js";
+import { outInOrder } from "../shared/stepper.js";
+import { createExplore, createLights } from "../shared/panels.js";
 import { SHAPES, RANGE, STEEP, INSIDE, startOf, shapeOf, oldSecond, radiusAt, width, steepest, columnMesh, printFile } from "./column.js";
 
 // ---------------------------------------------------------------- layout, from slim.py and swap.py of the tube light
@@ -172,7 +173,8 @@ for (const k of Object.keys(SHOWN)) {
 }
 $("shape").onchange = () => { Object.assign(state, startOf($("shape").value)); syncAll(); hash.write(); redraw(false); };
 $("light").onchange = () => { state.light = $("light").value; state.power = true; hash.write(); paintLight(); };
-createStepper({ stage, state, steps: STEPS });
+createExplore({ stage, state, steps: STEPS, names: ["", "the column"], shell: () => [wall] });
+createLights({ stage, on: () => state.power, flip: () => { state.power = !state.power; paintLight(); } });
 setupShare($("share"), { write: hash.write, shared() {} });     // the shop's database has no Spire, so nothing is sent there
 $("print-file").onclick = () => {
   const a = document.createElement("a");

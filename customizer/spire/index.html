@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../shared/stage.css">
   <style>
     /* a quiet button, as Details on the other pages */
-    #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+    #details { margin-right: 0; } #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
     .cz-row > span:first-child { flex: none; width: 3.4rem; font-size: .9rem; color: var(--muted); }
     .cz-row input { min-height: 40px; }
     #print-file:hover { color: var(--text); }
@@ -84,6 +84,7 @@
     <div class="cz-buy">
       <span class="sr-only">Size with the base, an estimate:</span>
       <span class="cz-price" id="price"></span>
+      <button type="button" id="details" aria-expanded="false">Details</button>
       <button type="button" id="print-file">Print file</button>
     </div>
     <p class="cz-hint" id="note" role="status"></p>

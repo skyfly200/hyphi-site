@@ -464,3 +464,26 @@ Skyler asked for the light of each option to fall inside the charms as the real 
 - **Code:** `customizer/shared/light-cast.js`. The maps come from `bake_cast.py` of the lily model, which is not in this repository.
 
 This change is one commit, so `git revert` takes it back.
+
+## Tags that follow their parts, and backs you can swap (Dec 29)
+
+- **Tags:** Details is now on the Stem, the Planter, the Sprout and the Spire. Each tag stays beside its part while you turn the model or take it apart. Its short line ends in a dot on the part. Tags do not cover each other. A tag whose part is behind the product fades and has no line. A tag whose part is not on the screen is not shown.
+- **Text:** each tag has one line in the bar. "More" adds one to three short sentences. The text has only facts from the product pages, the print files and the assembly steps. The battery shows as a dashed outline, because it is inside.
+- **Stem tags:** Charm (flower and light together), Posable stem, Switch, Case, Battery, Swappable back.
+- **Backs (Case tab):** Clip, Magnet and Blank. You can pick more than one. The model shows the swap: the two side arms bend out 1.45 mm, the back slides 3 mm down, comes off and goes away below. The next one comes on the same way back. This is how case V8 opens. With reduced motion, the back changes at once.
+- **Not for sale yet:** the magnet back is only a drawing. The blank back is the printed V8 back without the clip. No price is set for either, or for more than one back.
+- **In Explore:** the same tags show when the product is see-through or in parts. The view does not turn. Tap a tag to read its line, and tap it again to close the line. There are no tags on the whole, solid product. Cut open keeps its own five tags.
+- **Speed:** `customizer/shared/sight.js` finds what is in front of a tag. It takes a few milliseconds for each picture on a computer. It is not measured on a phone.
+
+To test on a phone:
+
+1. Open the Stem and press Details. Turn the model with a finger and look at the tags.
+2. Go to Swappable back. Press Swap to magnet back and look at the arms.
+3. Open the Case tab. Pick two backs. Make sure that the button says Coming soon.
+4. Do step 1 on the Planter, the Sprout and the Spire.
+
+Before the magnet back can be sold (read Dec 29 on the official pages; not legal advice):
+
+- The magnets must not come loose. Shut them inside the plastic, and test the back with drops and pulls. Swallowed magnets can pull together through the gut and cause death (CPSC). The federal magnet rule (16 CFR 1262) is for products for jewelry, entertainment or stress relief with magnets that are loose or can come off. A magnet of that kind that fits in the small parts cylinder must have a flux index less than 50.
+- Tell people to keep it at least 6 inches (15 cm) from a pacemaker or another implant (FDA). This is important, because a magnet back is worn on the chest.
+- The coin cell rule (16 CFR 1263) is for each back, not only for the clip back. To open the back, a person must use a tool or two hand movements at the same time. The battery must not come out in the use and abuse tests. The box, the manual and, if practicable, the light need the warnings.

@@ -51,9 +51,10 @@ const GHOST = 0.16, FADE = 450;                              // how much of a se
  * @param {() => (THREE.Material | [THREE.Material, number])[]} o.shell    what turns see-through: the case and the charm. A number: how much of it is left
  * @param {(v: number) => void} [o.faded]     how far they are see-through now, 0 to 1
  * @param {() => Promise} [o.inside]          gets what is inside, before it shows
+ * @param {() => {float: (on: boolean) => void}} [o.tags]   the tags of details.js: they float over the parts that you see through or take off
  * @param {{fits: () => boolean, open: (on: boolean) => Promise | void}} [o.cut]   the page can cut the product open
  */
-export function createExplore({ stage, state, steps, names, first, shell, faded, inside, cut }) {
+export function createExplore({ stage, state, steps, names, first, shell, faded, inside, tags, cut }) {
   const was = new Map();                                     // material -> how it was before it turned see-through
   let fade = 0, run = 0, mode = "solid";
   function setFade(v) {
@@ -61,16 +62,19 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
     for (const one of shell()) {
       const [m, left] = Array.isArray(one) ? one : [one, GHOST];
       if (v > 0 && !was.has(m)) {
-        was.set(m, { left, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
+        const { opacity, transparent, depthWrite } = m.userData.whole ?? m;      // whole: how it is when the page is not fading it itself
+        was.set(m, { left, opacity, transparent, depthWrite });
         Object.assign(m, { transparent: true, depthWrite: false, needsUpdate: true });
         m.userData.ghost = true;                             // a tap still works it
       }
     }
     for (const [m, { left, opacity, transparent, depthWrite }] of was) {
-      m.opacity = opacity * (1 - (1 - left) * v);
+      m.userData.left = 1 - (1 - left) * v;
+      m.opacity = opacity * m.userData.left;
       if (v > 0) continue;
       Object.assign(m, { transparent, depthWrite, needsUpdate: true });
       delete m.userData.ghost;
+      delete m.userData.left;
       was.delete(m);
     }
     faded?.(v);
@@ -103,7 +107,8 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
     more.setAttribute("aria-label", next == null ? "Take a part off" : `Take off ${names[next]}`);
     said.textContent = k === 0 ? `Whole. Press + to take off ${names[next]}.` : next == null ? "That is every part." : `${start(names[k])}. Next: ${names[next]}.`;
   }
-  const stepper = createStepper({ stage, state, steps, onGoal: sync });
+  const stepper = createStepper({ stage, state, steps, onGoal: (k) => { sync(k); showTags(); } });
+  const showTags = () => tags?.().float(panel.open && mode !== "cut" && (mode === "through" || stepper.goal > 0));
   more.onclick = async () => {
     if (isOff(more)) return;
     const wait = first?.();
@@ -118,6 +123,7 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
     const me = ++asked, from = mode;
     pick.value = mode = to;
     chips?.sync();
+    showTags();
     if (from === "cut" && to !== "cut") cut.open(false);
     row.hidden = to === "cut";                               // cut open, the bar tells what is inside
     if (to === "cut") stepper.home();
@@ -128,7 +134,7 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
     } catch { if (me === asked) set("solid"); }              // the page has said what went wrong
   }
   pick.onchange = () => set(pick.value);
-  const panel = createPanel("explore", "Explore", (open) => { if (!open) { set("solid"); stepper.home(); } });
+  const panel = createPanel("explore", "Explore", (open) => { if (!open) { set("solid"); stepper.home(); showTags(); } });
   panel.box.append(pick, row);
   const chips = makeChips(pick, "How you see it", (sel) => sel.replaceChildren(...modes.map(([v, label]) => { const o = new Option(label, v, false, v === "solid"); return o; })));
   sync();

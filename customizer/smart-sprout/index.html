@@ -79,14 +79,9 @@
     </fieldset>
     <div class="cz-panel" id="explore-panel" hidden></div>
     <div class="cz-panel" id="lights-panel" hidden><select id="effect" aria-label="Light mode"></select></div>
-    <div class="cz-details" id="details-bar" role="group" aria-label="Inside the Sprout" hidden>
-      <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>
-      <p id="detail-text" role="status"></p>
-      <button type="button" id="detail-next" aria-label="Next"><span data-icon="next"></span></button>
-    </div>
     <div class="cz-buy">
       <span class="cz-price" id="price"></span>
-      <a href="/products/smart-sprout/" id="back-link">Details</a>
+      <button type="button" id="details" aria-expanded="false">Details</button>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>

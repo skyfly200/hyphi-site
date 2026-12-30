@@ -45,3 +45,9 @@ A preview. Spire is not in the catalog, so the page has no price and no cart. It
 - `models/base.glb`: the base of the tube light design, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.
 
 All sizes are estimates from the tube light drawings: nothing is printed or measured. Change `INSIDE` in `column.js` when the real tubes and lights are measured.
+
+## Details, the tags on the model (Dec 29)
+
+- `shared/details.js`: the tags, their lines and the bar text. A page calls `createDetails({ stage, items })`. An item has a name, one line of text, more text, and the parts it is about. It can also have a dashed outline (`trace`) for a thing inside, and a button (`act`).
+- `shared/sight.js`: finds if a mesh is between the camera and a place on the model.
+- `glowflora-clip/backs.js`: the three backs of the Stem and how they swap.

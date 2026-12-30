@@ -141,6 +141,22 @@
           ]
         },
         {
+          "id": "back",
+          "label": "Back",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "Skyler, Dec 29: the back can be swapped, and people can pick more than one (clip, magnet, blank). One choice here for each mix, so that the price code stays the same. Skyler has set no price for a magnet back, a blank back or an extra back, so all but the clip can be viewed and not ordered. The blank back is the printed V8 back without the clip. The magnet back is only a drawing (customizer/glowflora-clip/backs.js).",
+          "choices": [
+            { "id": "clip", "label": "Clip back", "delta": 0, "default": true },
+            { "id": "magnet", "label": "Magnet back", "delta": 0, "soon": true, "preview": true, "why": "The magnet back opens once one is made, checked and priced." },
+            { "id": "blank", "label": "Blank back", "delta": 0, "soon": true, "preview": true, "why": "The blank back opens once it is priced." },
+            { "id": "clip-magnet", "label": "Clip and magnet backs", "delta": 0, "soon": true, "preview": true, "why": "More than one back opens once the extra backs are priced." },
+            { "id": "clip-blank", "label": "Clip and blank backs", "delta": 0, "soon": true, "preview": true, "why": "More than one back opens once the extra backs are priced." },
+            { "id": "magnet-blank", "label": "Magnet and blank backs", "delta": 0, "soon": true, "preview": true, "why": "More than one back opens once the extra backs are priced." },
+            { "id": "clip-magnet-blank", "label": "Clip, magnet and blank backs", "delta": 0, "soon": true, "preview": true, "why": "More than one back opens once the extra backs are priced." }
+          ]
+        },
+        {
           "id": "cover",
           "label": "Stem cover",
           "type": "choice",

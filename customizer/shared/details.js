@@ -76,7 +76,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     if (item.inside) dot.setAttribute("class", "cz-hollow");
     lines.append(under, line, dot);
     layer.append(b);
-    // at: the place on the part, in the frame of the part. here: where the dot is, off: from the dot to the middle of the tag, aim: where off goes. px
+    // spot: the place on the part. at: where that is on the screen, here: where the dot is, which glides there, off: from the dot to the middle of the tag, aim: where off goes. px
     return { item, b, pill, under, line, dot, wide: 0, spots: [], spot: null, seen: true, here: null, off: null, aim: null };
   });
   canvas.after(layer);
@@ -119,7 +119,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     dock.classList.toggle("is-details", open);
     button.setAttribute("aria-expanded", String(open));
     if (opened) opened(open); else button.textContent = open ? "Close" : "Details";
-    for (const t of tags) Object.assign(t, { spot: null, here: null, off: null, aim: null, slip: null, seen: true, away: false, lost: false });
+    for (const t of tags) Object.assign(t, { spot: null, side: null, here: null, off: null, aim: null, slip: null, seen: true, away: false, lost: false });
     looked = -1;
     if (open) {
       back.onclick = () => { if (!isOff(back)) show(now - 1); };
@@ -169,13 +169,18 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     t.away = order.length < at.length * 0.3;                 // most of it is off the screen: no tag
     t.spot = keep(order[0]?.i ?? 0);                         // or it fades beside the part it belongs to
   }
+  /** the place on its outline that is closest to the tag. It is only picked again when the tags are placed, so the dot does not slip away under them */
+  function sideOf(t, ring) {
+    const mid = { x: ring.reduce((n, p) => n + p.x, 0) / ring.length, y: ring.reduce((n, p) => n + p.y, 0) / ring.length }, to = t.aim ? { x: mid.x + t.aim.x * 3, y: mid.y + t.aim.y * 3 } : { x: mid.x - 500, y: mid.y };
+    const far = ring.map((p) => Math.hypot(p.x - to.x, p.y - to.y));
+    t.side = far.indexOf(Math.min(...far));
+  }
   function dotOf(t) {
     if (t.item.inside) {
-      // the side of the outline that is closest to the tag
       const ring = t.item.trace()[0]?.map(stage.toScreen);
       if (!ring?.length) return null;
-      const mid = { x: ring.reduce((n, p) => n + p.x, 0) / ring.length, y: ring.reduce((n, p) => n + p.y, 0) / ring.length }, to = t.aim ? { x: mid.x + t.aim.x * 3, y: mid.y + t.aim.y * 3 } : { x: mid.x - 500, y: mid.y };
-      return ring.reduce((a, b) => (Math.hypot(b.x - to.x, b.y - to.y) < Math.hypot(a.x - to.x, a.y - to.y) ? b : a));
+      if (t.side == null || !ring[t.side]) sideOf(t, ring);
+      return ring[t.side];
     }
     if (t.spot == null) return null;
     if (t.spot.mesh) return stage.stands(t.spot) ? spotNow(t.spot) : (toCheck = tags.length, t.here);      // its mesh was just made again: hold on
@@ -188,6 +193,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     const dx = t.here.x - x, dy = t.here.y - y, k = Math.min(1, Math.min(t.wide / 2 / Math.max(1e-3, Math.abs(dx)), PILL / 2 / Math.max(1e-3, Math.abs(dy))));
     return { x: x + dx * k, y: y + dy * k };
   }
+  /** where each tag goes. It counts with where the dots will be, not with a dot that is still on its way (here) */
   function place() {
     const free = stage.freeRect(), all = stage.surface(Object.keys(stage.parts), 60).map(spotNow);
     if (!all.length) return;
@@ -206,19 +212,19 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     const mid = { x: all.reduce((n, a) => n + a.x, 0) / all.length, y: all.reduce((n, a) => n + a.y, 0) / all.length };
     const done = [];
     // the open one first, so it has the best place, and the faded ones last
-    for (const t of tags.filter((t) => t.here && !t.away).sort((a, b) => (items[now] === b.item) - (items[now] === a.item) || b.seen - a.seen || a.here.y - b.here.y)) {
+    for (const t of tags.filter((t) => t.at && !t.away).sort((a, b) => (items[now] === b.item) - (items[now] === a.item) || b.seen - a.seen || a.at.y - b.at.y)) {
       let best = null, least = Infinity;
       for (const a of AROUND) for (const r of OUT) {
-        const dx = Math.cos(a) * r + Math.cos(a) * (t.wide / 2), dy = Math.sin(a) * r + Math.sin(a) * (PILL / 2), x = t.here.x + dx, y = t.here.y + dy, box = boxAt(t, x, y);
+        const dx = Math.cos(a) * r + Math.cos(a) * (t.wide / 2), dy = Math.sin(a) * r + Math.sin(a) * (PILL / 2), x = t.at.x + dx, y = t.at.y + dy, box = boxAt(t, x, y);
         const off = Math.max(0, free.x0 + EDGE - box.x0) + Math.max(0, box.x1 - free.x1 + EDGE) + Math.max(0, free.y0 + 6 - box.y0) + Math.max(0, box.y1 - free.y1 + 6);
-        let cost = off * 60 + r * 0.8;
-        const from = { x: t.here.x - mid.x, y: t.here.y - mid.y }, n = Math.hypot(from.x, from.y) || 1;
+        let cost = off * 60 + r * 0.8 + Math.max(0, r - 80) * 1.4;      // a long line is hard to follow
+        const from = { x: t.at.x - mid.x, y: t.at.y - mid.y }, n = Math.hypot(from.x, from.y) || 1;
         cost -= ((from.x * dx + from.y * dy) / n / Math.hypot(dx, dy)) * 14 + Math.abs(Math.cos(a)) * 10;      // away from the middle of the product, and to the side more than up or down
         for (const d of done) {
           if (overlap(box, d.box, 12) > 0) cost += 900;
-          if (cross({ x, y }, t.here, d, d.t.here)) cost += 160;
-          if (overlap({ x0: Math.min(x, t.here.x), x1: Math.max(x, t.here.x), y0: Math.min(y, t.here.y), y1: Math.max(y, t.here.y) }, d.box) > 0 && through(d.box, { x, y }, t.here)) cost += 260;
-          if (d.t.here.x > box.x0 - 4 && d.t.here.x < box.x1 + 4 && d.t.here.y > box.y0 - 4 && d.t.here.y < box.y1 + 4) cost += 200;
+          if (cross({ x, y }, t.at, d, d.t.at)) cost += 500;
+          if (overlap({ x0: Math.min(x, t.at.x), x1: Math.max(x, t.at.x), y0: Math.min(y, t.at.y), y1: Math.max(y, t.at.y) }, d.box) > 0 && through(d.box, { x, y }, t.at)) cost += 260;
+          if (d.t.at.x > box.x0 - 4 && d.t.at.x < box.x1 + 4 && d.t.at.y > box.y0 - 4 && d.t.at.y < box.y1 + 4) cost += 200;
         }
         const over = covered(box);
         cost += Math.min(over, 10) * (t.seen ? 14 : 40);
@@ -228,7 +234,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
       t.aim = { x: best.x, y: best.y };
       t.lost = !t.seen && best.over > 1;                     // behind the product and no room beside it: it would only be in the way
       if (t.lost) continue;
-      done.push({ t, x: t.here.x + best.x, y: t.here.y + best.y, box: best.box });
+      done.push({ t, x: t.at.x + best.x, y: t.at.y + best.y, box: best.box });
     }
   }
   /** true when the line a-b runs through a box */
@@ -258,7 +264,7 @@ export function createDetails({ stage, items, button = $("details"), opened }) {
     if (stale && (t0 - placed > 110 || !tags.some((t) => t.off))) {
       place();
       // the dot of a thing inside goes to the side where its tag is, so then they are placed once more
-      if (tags.some((t) => t.item.inside)) { for (const t of tags) if (t.item.inside && t.aim) t.here = dotOf(t); place(); }
+      if (tags.some((t) => t.item.inside)) { for (const t of tags) if (t.item.inside && t.aim) { t.side = null; t.at = t.here = dotOf(t); } place(); }
       placed = t0; stale = false;
     }
     const k = reduceMotion.matches ? 1 : 1 - Math.exp(-Math.min(60, t0 - drew) / 90);

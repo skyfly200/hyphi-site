@@ -69,7 +69,7 @@ test('the stamens: three fairy lights, each a one-sided LED across two wires in 
   assert.equal(p.$('add-cart').textContent, 'Coming soon');
   p.set('light', 'rgb');
   assert.deepEqual([p.$('add-cart').disabled, p.$('add-cart').textContent, p.$('price').textContent], [false, 'Add to cart', '$30.00']);
-  assert.ok(p.doc.querySelectorAll('.cz-chip').some(c => c.textContent === 'Fairy light stamens +$10 (soon)'));
+  assert.ok(p.doc.querySelectorAll('.cz-chip').some(c => c.textContent === 'Fairy light stamens +$10' && c.getAttribute('aria-label').endsWith('(soon)')));
   assert.ok(!p.doc.querySelectorAll('.cz-chip').some(c => /morel/i.test(c.textContent)), 'the model has no morel to show');
 });
 

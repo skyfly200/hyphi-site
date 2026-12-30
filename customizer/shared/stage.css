@@ -117,6 +117,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   flex: none; display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; white-space: nowrap;
   background: var(--row); border-color: transparent;
 }
+.cz-chip.is-soon { border: 1px dashed rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .72); }
 .cz-chip[aria-checked="true"] { border-color: var(--mint); }
 .cz-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); }
 /* a row that slides fades at the side where there is more */
@@ -134,6 +135,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   .cz-tabs { flex-wrap: wrap; justify-content: center; }
   .cz-group:not([hidden]) { max-height: min(34vh, 15rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
   .cz-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
+  .cz-chip { min-height: 2.25rem; padding-block: .3rem; }    /* a mouse needs less room than a thumb, so the Charm tab stays short */
 }
 .cz-row { display: flex; align-items: center; gap: .4rem; max-width: 26rem; margin: 0 auto; }
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }

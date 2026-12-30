@@ -11,7 +11,7 @@ function shapeOf(data) {
   return {
     height: data.height, across: data.across,              // mm
     geometry: geometryOf(data),
-    folds: foldsOf(data.folds),
+    folds: foldsOf(data.folds, data.curve),
     /** The closed part: how far its outside is from the axis, at height z (up to 16 mm) and angle a. 0 where there is no flower. */
     radius(z, a) {
       if (z < 0) return 0;
@@ -22,10 +22,11 @@ function shapeOf(data) {
   };
 }
 /** The light and shadow of the folds, worked out on the shape by scripts/make-lily.mjs. Red: how much of the room's light gets to a place.
- *  Green: how much of the light in the flower comes through to it. Left half: the side of the sheet that is out; right half: the other side. */
-function foldsOf({ size, data }) {
-  const two = unpack(Uint8Array, data), rgba = new Uint8Array(size * size * 2 * 4);
-  for (let i = 0; i < size * size * 2; i++) rgba.set([two[i * 2] * 255 / 252, two[i * 2 + 1] * 255 / 252, 0, 255], i * 4);
+ *  Green: how much of the light in the flower comes through to it. Blue and alpha: which way the face turns there, because each panel between
+ *  the folds is a little round (128: not at all). Left half: the side of the sheet that is out; right half: the other side. */
+function foldsOf({ size, data }, curve) {
+  const two = unpack(Uint8Array, data), turn = unpack(Uint8Array, curve.data), rgba = new Uint8Array(size * size * 2 * 4);
+  for (let i = 0; i < size * size * 2; i++) rgba.set([two[i * 2] * 255 / 252, two[i * 2 + 1] * 255 / 252, turn[i * 2], turn[i * 2 + 1]], i * 4);
   const map = new THREE.DataTexture(rgba, size * 2, size);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.channel = 2;

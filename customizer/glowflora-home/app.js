@@ -7,6 +7,7 @@
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
 import { LILY, plainMap } from "../shared/lily.js";
+import { plainIfItFails, foldLook, glowInside } from "../shared/lily-look.js";
 import { petalsNow, PETALS, patterned, hexOf } from "../shared/petals.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -164,7 +165,7 @@ const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.4
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
 const jointMat = stemMat.clone();                          // the heat shrink under the flowers, and on the joints of a braided sleeve
-const petalMat = holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.geometry);
+const petalMat = foldLook(glowInside(holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.geometry), { led: [0, 0, 28], reach: 14 }), { curve: 0.65 });
 petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
 petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
 const dress = patterned(petalMat, () => markDirty());
@@ -184,6 +185,7 @@ const stage = createStage({
   describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { parts, busy, busyText, showError, clearError, applyExplode, refit, markDirty } = stage;
+plainIfItFails(stage);
 holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => state.blooms > 0);
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
 for (const [id, m] of [...Object.entries(POT), ...Object.entries(FRAME), ["band", bandMat], ["board", boardMat], ["stems", stemMat], ["stems", jointMat], ["blooms", petalMat], ["blooms", polyFrame], ["blooms", polyWindow], ["blooms", jointMat]]) parts[id].materials.add(m);
@@ -559,7 +561,8 @@ function updateLights(t) {
     avgF.add(tmp);
   });
   if (bloomLights.length) avgF.multiplyScalar(1 / bloomLights.length);
-  petalMat.emissive.copy(avgF).multiplyScalar(0.35 * kf);
+  petalMat.userData.glowInside.uLilyColor.value.copy(avgF).multiplyScalar(2 * kf);
+  petalMat.emissive.copy(avgF).multiplyScalar(0.04 * kf);        // so that no petal is black
   polyWindow.emissive.copy(avgF).multiplyScalar(0.9 * kf);
   // base ring
   const kr = on ? state.zones.r.bright : 0;

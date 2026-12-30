@@ -145,3 +145,18 @@ To check:
 2. Look at the joint on each product, with the lily and with a shape.
 3. Look at the sides of the Sprout with each pattern.
 4. On a computer, open the Stem's Flower tab and pick the last choice with a mouse.
+
+## The lily's depth (Dec 29, night)
+
+Skyler: the fold panels of the lily "all look totally flat". The shape did not change. Its shading did, on the Stem, the Planter and the Sprout (`customizer/shared/lily-look.js`):
+
+- Each panel between the folds looks a little round. `lily-fold.js` has a new map for it, `curve`.
+- The folds also shade direct light. Before, they shaded only the soft light of the room.
+- On the Planter and the Sprout, the light in the flower comes through the folds, less where layers overlap. Before, every petal had one even glow.
+- Skyler, Dec 29, on the curve in a drawing: "Strong enough". The strengths are set by eye, with drawings from the page's own 3D code. They are not measured on a real flower.
+- If a device cannot build the new shader, the petals go back to their plain look.
+
+To do:
+
+- [ ] Look at the lily from the side on your phone, with the light on and off.
+- [ ] Turn it: does it move smoothly?

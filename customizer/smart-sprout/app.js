@@ -8,6 +8,7 @@ import { createStepper, outInOrder } from "../shared/stepper.js";
 import { SPROUT } from "../shared/sizes.js";
 import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
+import { plainIfItFails, foldLook, glowInside } from "../shared/lily-look.js";
 import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
 import { HOLE } from "../shared/polytope.js";
 import { PETALS, petalsNow, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
@@ -80,7 +81,7 @@ const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, rough
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
 // A folded lily in place of the ornament, on a small sheet. It has one light, not the LED on each face of the ornaments.
-const petalMat = new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds });
+const petalMat = foldLook(glowInside(new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds }), { led: [0, 0, 28], reach: 14 }));
 const dress = patterned(petalMat, () => markDirty());
 const isLily = () => state.solid === "lily";
 const inOrder = outInOrder(STEPS, PART_INFO);
@@ -99,6 +100,7 @@ const stage = createStage({
 });
 const { scene, parts, busy, busyText, showError, clearError, applyExplode, refit } = stage;
 const markDirty = stage.markDirty;
+plainIfItFails(stage);
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
 parts.ornament.materials.add(petalMat);
@@ -383,7 +385,7 @@ function updateLights(t) {
     m.emissive.copy(tmp).multiplyScalar(1.3 * k);
     avg.add(tmp);
   }
-  if (isLily()) { faceColour(0, 1, t, avg); petalMat.emissive.copy(avg).multiplyScalar(0.3 * k); }
+  if (isLily()) { faceColour(0, 1, t, avg); petalMat.userData.glowInside.uLilyColor.value.copy(avg).multiplyScalar(1.5 * k); petalMat.emissive.copy(avg).multiplyScalar(0.04 * k); }
   for (const s of ledSprites) {
     s.material.color.copy(s.userData.glass?.emissive ?? avg).multiplyScalar(0.8 - 0.45 * cutOpen);
     s.visible = on;

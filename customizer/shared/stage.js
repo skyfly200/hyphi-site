@@ -209,7 +209,7 @@ function createRenderer(canvas) {
     return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   } catch {
     const none = () => {};
-    return { missing: true, shadowMap: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
+    return { missing: true, shadowMap: {}, debug: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
   }
 }
 

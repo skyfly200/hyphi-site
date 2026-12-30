@@ -474,3 +474,23 @@ test('each customizer shows the Hyphi loader until its picture is ready, and nev
   await caseReady(p);
   assert.equal(p.$('stage').classList.contains('is-loading'), false, 'the page shows once the case is there');
 });
+
+test('the lily has depth on all three products: round panels, fold shadows, and light through the folds', async () => {
+  for (const [page, part, set] of [['glowflora-clip', 'flower', []], ['glowflora-home', 'blooms', []], ['smart-sprout', 'ornament', [['solid', 'lily']]]]) {
+    const p = await openCustomizer(page, page === 'smart-sprout' ? { worker: await growing() } : {}), T = p.stage.THREE;
+    for (const [id, value] of set) p.set(id, value);
+    let m;
+    await until(() => { p.stage.parts[part].group.traverse((o) => { if (o.material?.userData?.foldLook) m = o.material; }); return m; }, `${page}: the lily`, 60000);
+    // every piece finds its place in the shader of three.js, once
+    const lib = m.isMeshPhysicalMaterial ? T.ShaderLib.physical : T.ShaderLib.standard, sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader };
+    m.onBeforeCompile(sh, p.stage.renderer);
+    for (const piece of ['uniform float uPanelCurve;', 'vec2 lilyTurn', 'reflectedLight.directDiffuse *= lilyShade', 'lilyOther ).r']) assert.equal(sh.fragmentShader.split(piece).length, 2, `${page}: ${piece}`);
+    assert.ok(sh.uniforms.uPanelCurve.value > 0.4 && sh.uniforms.uFoldShade.value > 0.5, page);
+    // the light in the flower: its own lamp on the Stem, one light in each flower's own millimetres on the other two
+    if (page !== 'glowflora-clip') { assert.ok(sh.fragmentShader.includes('uLilyColor * diffuseColor.rgb') && sh.vertexShader.includes('vLilyAt = position;'), page); assert.ok(Math.max(...sh.uniforms.uLilyColor.value.toArray()) > 0, `${page}: lit`); }
+    // which way the faces turn: not at all in most of the open petals, and clearly beside the folds
+    const { data } = m.aoMap.image, turn = [];
+    for (let i = 0; i < data.length; i += 4) turn.push(Math.hypot(data[i + 2] - 128, data[i + 3] - 128));
+    assert.ok(turn.filter((x) => x < 3).length > turn.length / 5 && turn.filter((x) => x > 40).length > turn.length / 50, `${page}: ${turn.filter((x) => x < 3).length / turn.length}, ${turn.filter((x) => x > 40).length / turn.length}`);
+  }
+});

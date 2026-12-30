@@ -153,13 +153,13 @@ test('Details: six tags that say what each part does, one line in the bar with a
   const tags = p.doc.querySelectorAll('.cz-tag'), said = () => p.$('detail-text').textContent, act = (name) => p.$('detail-acts').children.find(b => b.textContent === name);
   assert.equal(p.doc.querySelector('.cz-tags').hidden, true);
   p.$('details').click(); await tick(900);
-  const names = ['Glowing lily', 'Posable stem', 'Switch', 'Case', 'Battery', 'Swappable back'];
+  const names = ['Charm', 'Posable stem', 'Switch', 'Case', 'Battery', 'Swappable back'];
   assert.deepEqual(tags.map(t => t.textContent), names);
   assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').textContent, p.$('details').getAttribute('aria-expanded')], [false, false, 'Close', 'true']);
-  assert.match(said(), /^Glowing lily /);
+  assert.match(said(), /^Charm A folded lily/);
   assert.equal(p.$('whole-view').hidden, true, 'the whole product shows');
   p.$('detail-back').click();
-  assert.match(said(), /^Glowing lily /, 'nothing before the first');
+  assert.match(said(), /^Charm A folded lily/, 'nothing before the first');
   const seen = [at()];
   for (const name of [...names.slice(1), names[5]]) {
     p.$('detail-next').click(); await tick(1100);
@@ -187,7 +187,7 @@ test('Details: six tags that say what each part does, one line in the bar with a
   assert.equal(location.hash, link, 'the same design');
   // the tags follow the picked options
   p.set('topper', 'cube'); await until(() => p.stage.parts.flower.group.children[0].children[1].children.length, 'the cube');
-  p.$('details').click(); await tick(100); assert.equal(tags[0].textContent, 'Glowing cube');
+  p.$('details').click(); await tick(100); assert.match(said(), /^Charm A simple cube /);
   assert.deepEqual(p.errors, []);
 });
 

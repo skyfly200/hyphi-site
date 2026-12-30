@@ -1166,8 +1166,8 @@ const BACK_SAYS = {
   blank: ["Nothing on it, for your own way to wear it.", "It is the slimmest one. It opens once it has a price."],
 };
 details = createDetails({ stage, items: [
-  { name: () => (isPolytope() ? `Glowing ${labelOf("topper", TOPPER_FALLBACK)}` : "Glowing lily"), at: ["flower"], from: [0.5, -0.9, 0.7],
-    text: () => (isPolytope() ? "A simple shape that glows from the inside." : "A folded lily that glows from the inside."),
+  { name: "Charm", at: ["flower"], from: [0.5, -0.9, 0.7],
+    text: () => (isPolytope() ? `A simple ${labelOf("topper", TOPPER_FALLBACK)} that glows from the inside.` : "A folded lily that glows from the inside."),
     more: () => [LIGHT_SAYS[lightOf().id], isPolytope() ? "3D printed flat, then folded up." : "3D printed flat, then folded by hand in Boulder."] },
   { name: "Posable stem", text: "Bend it the way you like. It stays there.", at: ["stem"], from: [0.62, -0.95, 0.35],
     more: () => ["An aluminum wire inside holds the bend.", `This one is ${stemLen() / 10} cm long, in ${coverOf() === "nylon" ? "braided nylon" : "heat shrink"}.`] },

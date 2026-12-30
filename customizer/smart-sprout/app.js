@@ -435,8 +435,8 @@ createStepper({ stage, state, steps: STEPS, first: () => parts.board.ready ? nul
 // Facts from the product page and the parts' own files.
 const FACES_OF = { tetra: 4, cube: 6, octa: 8, dodeca: 12, icosa: 20 };
 createDetails({ stage, items: [
-  { name: () => `Glowing ${SHAPES[state.solid].toLowerCase()}`, at: ["ornament"], from: [0.62, -0.95, 0.4],
-    text: () => (isLily() ? "A small folded lily that glows from the inside." : `Each of its ${FACES_OF[state.solid]} panels has an LED of its own.`),
+  { name: "Charm", at: ["ornament"], from: [0.62, -0.95, 0.4],
+    text: () => (isLily() ? "A small folded lily that glows from the inside." : `A glowing ${SHAPES[state.solid].toLowerCase()}. Each of its ${FACES_OF[state.solid]} panels has its own LED.`),
     more: () => [isLily() ? "It has one light, in a color from your seed." : "So every panel can have its own color.", "The light reacts to sound and motion."] },
   { name: "Bendable stem", text: "Two aluminum wires inside hold it the way you bend it.", at: ["stem"], from: [0.62, -0.95, 0.25],
     more: () => [`This one has the ${STEM_DESIGNS[state.design].toLowerCase()} design.`, "Pick another design and color under Stem."] },

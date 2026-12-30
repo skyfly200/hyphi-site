@@ -432,7 +432,7 @@ Skyler: cut the petal tips straight, 60 % of the depth of the rounded ones, and 
 
 - **Tags:** Details is now on the Stem, the Planter, the Sprout and the Spire. Each tag stays beside its part while you turn the model or take it apart. Its short line ends in a dot on the part. Tags do not cover each other. A tag whose part is behind the product fades and has no line. A tag whose part is not on the screen is not shown.
 - **Text:** each tag has one line in the bar. "More" adds one to three short sentences. The text has only facts from the product pages, the print files and the assembly steps. The battery shows as a dashed outline, because it is inside.
-- **Stem tags:** Glowing lily (flower and light together), Posable stem, Switch, Case, Battery, Swappable back.
+- **Stem tags:** Charm (flower and light together), Posable stem, Switch, Case, Battery, Swappable back.
 - **Backs (Case tab):** Clip, Magnet and Blank. You can pick more than one. The model shows the swap: the two side arms bend out 1.45 mm, the back slides 3 mm down, comes off and goes away below. The next one comes on the same way back. This is how case V8 opens. With reduced motion, the back changes at once.
 - **Not for sale yet:** the magnet back is only a drawing. The blank back is the printed V8 back without the clip. No price is set for either, or for more than one back.
 - **Speed:** `customizer/shared/sight.js` finds what is in front of a tag. It takes a few milliseconds for each picture on a computer. It is not measured on a phone.

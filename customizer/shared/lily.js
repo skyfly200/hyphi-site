@@ -13,6 +13,7 @@ function shapeOf(data) {
     height: data.height, across: data.across,              // mm
     geometry: geometryOf(data),
     folds: foldsOf(data.folds, data.curve),
+    hinge: hingeOf(data.hinge),
     /** where the light of these options falls in it: light-cast.js */
     cast: (...lights) => castOf(data.cast, lights),
     /** The closed part: how far its outside is from the axis, at height z (up to 16 mm) and angle a. 0 where there is no flower. */
@@ -33,6 +34,15 @@ function foldsOf({ size, data }, curve) {
   const map = new THREE.DataTexture(rgba, size * 2, size);
   map.magFilter = map.minFilter = THREE.LinearFilter;
   map.channel = 2;
+  map.needsUpdate = true;
+  return map;
+}
+/** The hinge strips between the panels, on the flat sheet. Red: how far the middle of the nearest one is; green: how wide it is; blue: how far it is folded. */
+function hingeOf({ size, data }) {
+  const three = unpack(Uint8Array, data), rgba = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) rgba.set([three[i * 3], three[i * 3 + 1], three[i * 3 + 2], 255], i * 4);
+  const map = new THREE.DataTexture(rgba, size, size);
+  map.magFilter = map.minFilter = THREE.LinearFilter;
   map.needsUpdate = true;
   return map;
 }

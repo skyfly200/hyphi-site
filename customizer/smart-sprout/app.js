@@ -88,7 +88,7 @@ const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, rough
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
 // A folded lily in place of the ornament, on a small sheet. It has one light, not the LED on each face of the ornaments.
-const petalMat = foldLook(castLily(new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds }), LILY.cast("cone")));
+const petalMat = foldLook(castLily(new THREE.MeshStandardMaterial({ roughness: 0.55, map: plainMap(), aoMap: LILY.folds }), LILY.cast("cone")), { hinge: LILY.hinge });                 // its gaps are as much smaller as the lily is
 petalMat.userData.cast.light("cone");
 const dress = patterned(petalMat, () => markDirty());
 const isLily = () => state.solid === "lily";

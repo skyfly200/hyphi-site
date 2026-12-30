@@ -95,7 +95,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-own { position: absolute; top: 100%; left: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--focus) !important; }
 .cz-own:hover { text-decoration: underline; }
 
-/* the one bar: tabs, the choices of the open tab, the price. Always open; on a phone always the same height. */
+/* the one bar: tabs, the choices of the open tab, the price. Always open. */
 .cz-dock {
   position: absolute; z-index: 30; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(620px, calc(100vw - 2rem));
   padding: .35rem 1rem .75rem; background: var(--glass); border: 1px solid var(--hair); border-radius: 20px; backdrop-filter: blur(18px);
@@ -108,11 +108,30 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 6px; height: 2px; border-radius: 1px; background: var(--mint); }
 .cz-tabs button:focus-visible, .cz-chip:focus-visible { outline-offset: -2px; }
 .cz-tabs button[hidden], .cz-group[hidden] { display: none; }
-.cz-group { border: 0; min-width: 0; padding: .3rem 0 .6rem; }
+.cz-group { border: 0; min-width: 0; padding: .3rem 0 .75rem; }
+/* each choice under its own title: dropdowns side by side, colors in a row of their own */
+.cz-group:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: center; gap: .55rem .7rem; }
+.cz-group > .cz-row, .cz-group > .cz-check { flex: 1 1 100%; }
+.cz-field { flex: 1 1 9rem; min-width: 0; max-width: 26rem; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .4rem; }
+.cz-field[hidden] { display: none; }
+.cz-wide, .cz-colors { flex-basis: 100%; }
+.cz-name { font-size: .8rem; line-height: 1.3; color: var(--muted); }
+.cz-field > .cz-name:has(+ select), .cz-wide > .cz-name { flex: 1 0 100%; }
+.cz-field > select {
+  flex: 1; width: 0; min-width: 0; height: 44px; padding: 0 1.9rem 0 .75rem; text-overflow: ellipsis; color-scheme: dark; cursor: pointer; appearance: none; -webkit-appearance: none;
+  background: var(--row) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23a3a5b3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .5rem center / 20px;
+}
+.cz-field > select:hover { background-color: var(--row-hover); }
+.cz-field > select option { background: #1c1d23; color: var(--text); }
+.cz-field > select[hidden], .cz-field > button[hidden] { display: none; }
+.cz-field > button { flex: none; min-width: 44px; padding: 0 .7rem; }
+.cz-field > .cz-row, .cz-field > .cz-chips { flex: 1 0 100%; min-width: 0; }
+.cz-now { font-size: .9rem; line-height: 1.3; }
+.cz-panel > .cz-field { margin: 0 auto .5rem; }
 .cz-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* the tab says it */
 .cz-chips[hidden] { display: none; }
 .cz-chips { display: flex; justify-content: safe center; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
-.cz-chips ~ .cz-chips { margin-top: .4rem; }
+.cz-field > .cz-chips { justify-content: flex-start; }
 .cz-chip {
   flex: none; display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; white-space: nowrap;
   background: var(--row); border-color: transparent;
@@ -123,6 +142,13 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-multi .cz-chip::before { content: ''; flex: none; width: 16px; height: 16px; border: 1px solid var(--field); border-radius: 4px; }
 .cz-multi .cz-chip[aria-pressed="true"] { border-color: var(--mint); }
 .cz-multi .cz-chip[aria-pressed="true"]::before { border-color: var(--mint); background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230a0a0f' stroke-width='2'/%3E%3C/svg%3E"); }
+/* colors: only dots. The picked one has a ring, and its name is beside the title */
+.cz-dots { flex-wrap: wrap; gap: 0; margin: -.2rem 0 -.3rem -.4rem; }
+.cz-dots .cz-chip { width: 40px; min-height: 44px; padding: 0; justify-content: center; background: none; border: 0; border-radius: 12px; }
+.cz-dots .cz-dot { width: 28px; height: 28px; }
+.cz-dots .cz-chip.is-soon { border: 0; }
+.cz-dots .cz-chip.is-soon .cz-dot { outline: 1px dashed rgba(255, 255, 255, .45); outline-offset: 2px; }
+.cz-dots .cz-chip[aria-checked="true"] .cz-dot { outline: 2px solid var(--mint); outline-offset: 2px; }
 .cz-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); }
 /* a row that slides fades at the side where there is more */
 .more-after { mask-image: linear-gradient(to right, #000 calc(100% - 2.2rem), transparent); }
@@ -139,7 +165,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   .cz-tabs { flex-wrap: wrap; justify-content: center; }
   .cz-group:not([hidden]) { max-height: min(34vh, 15rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
   .cz-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
-  .cz-chip { min-height: 2.25rem; padding-block: .3rem; }    /* a mouse needs less room than a thumb, so the Charm tab stays short */
+  .cz-colors { flex: 0 1 auto; }                              /* beside the dropdowns when there is room */
 }
 .cz-row { display: flex; align-items: center; gap: .4rem; max-width: 26rem; margin: 0 auto; }
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }

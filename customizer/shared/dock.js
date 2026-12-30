@@ -1,20 +1,20 @@
-// The one bar of a customizer: tabs, the choices of the open tab in a single row, and the price with "Add to cart".
-// It is always open. On a phone each list is one row that slides, so the bar keeps its height. On a wide screen the lists go on in more lines, up to a
-// limit, so a mouse reaches every choice. Each group in the page's HTML is a tab:
-//   <fieldset class="cz-group" data-view="flower calyx"><legend>Color</legend><select id="color"></select></fieldset>
-// data-view names the parts the camera shows for that tab; without it the whole product shows. A select is drawn as a
-// row of buttons, and stays in the page as the value the scripts read and set.
-const chipsOf = new WeakMap();
+// The one bar of a customizer: tabs, the choices of the open tab, and the price with "Add to cart".
+// It is always open. Each group in the page's HTML is a tab:
+//   <fieldset class="cz-group" data-view="flower calyx"><legend>Charm</legend><select id="topper" data-title="Shape"></select></fieldset>
+// data-view names the parts the camera shows for that tab; without it the whole product shows. Each select gets its title above it, so it is clear what
+// it changes. With data-dots, for colors, the choices are a row of dots under the title and the name of the picked one: you see the colors themselves.
+// The select stays in the page as the value the scripts read and set.
+const fieldOf = new WeakMap();
 
-/** entries: [value, label, soon, swatch]. A choice that is not sold yet is left out of the row. */
+/** entries: [value, label, soon, swatch]. A choice with soon is left out. */
 export function fillSelect(sel, entries, value) {
   sel.replaceChildren(...entries.map(([v, label, soon, swatch]) => {
     const o = new Option(label, v, false, v === value);
-    o.disabled = !!soon;
+    o.disabled = o.hidden = !!soon;
     if (swatch) o.dataset.swatch = swatch;
     return o;
   }));
-  chipsOf.get(sel)?.draw();
+  fieldOf.get(sel)?.draw();
 }
 
 /** A row that can be wider than the bar: the wheel of a mouse moves it, and its edge fades where there is more. */
@@ -34,11 +34,11 @@ function slides(row) {
   return mark;
 }
 
-/** Draws a select as a row of buttons. fill(sel) can give it its options first. */
-export function makeChips(sel, name, fill) {
+/** Draws a select as a row of buttons, or of dots with only their color. fill(sel) can give it its options first. */
+export function makeChips(sel, name, fill, dots = false) {
   fill?.(sel);
   const row = document.createElement("div");
-  row.className = "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", sel.getAttribute("aria-label") || name);
+  row.className = dots ? "cz-chips cz-dots" : "cz-chips"; row.setAttribute("role", "radiogroup"); row.setAttribute("aria-label", sel.getAttribute("aria-label") || name);
   sel.hidden = true;
   sel.after(row);
   const mark = slides(row);
@@ -51,11 +51,11 @@ export function makeChips(sel, name, fill) {
     }
     if (buttons.length && !buttons.some((b) => b.tabIndex === 0)) buttons[0].tabIndex = 0;
   };
-  const pick = (b, again = false) => {
+  const pick = (b) => {
     if (sel.value !== b.dataset.value) {
       sel.value = b.dataset.value;
       for (const type of ["input", "change"]) sel.dispatchEvent(new Event(type, { bubbles: true }));
-    } else if (again) sel.dispatchEvent(new Event("again"));      // the choice that is on: some rows have more of it
+    }
     sync();
     b.scrollIntoView({ block: "nearest", inline: "nearest" });
   };
@@ -70,9 +70,10 @@ export function makeChips(sel, name, fill) {
       }
       // "(soon)" on every second choice is a lot to read: a dashed edge says it, and the line under the price when it is picked
       const text = o.textContent, soon = text.endsWith(" (soon)");
-      b.append(soon ? text.slice(0, -7) : text);
-      if (soon) { b.classList.add("is-soon"); b.setAttribute("aria-label", text); b.title = "Coming soon"; }
-      b.onclick = () => pick(b, true);
+      if (dots) { b.setAttribute("aria-label", text); b.title = text; }
+      else b.append(soon ? text.slice(0, -7) : text);
+      if (soon) { b.classList.add("is-soon"); b.setAttribute("aria-label", text); b.title = dots ? text : "Coming soon"; }
+      b.onclick = () => pick(b);
       return b;
     });
     row.replaceChildren(...buttons);
@@ -89,9 +90,35 @@ export function makeChips(sel, name, fill) {
     pick(b);
   });
   const chips = { draw, sync, get count() { return buttons.length; } };
-  chipsOf.set(sel, chips);
+  fieldOf.set(sel, chips);
   draw();
   return chips;
+}
+
+/** Puts a title above a select, and shows it as a dropdown, or as dots with data-dots. */
+export function makeField(sel) {
+  const dots = sel.dataset.dots !== undefined, field = document.createElement("div"), title = document.createElement(dots ? "span" : "label");
+  field.className = "cz-field"; title.className = "cz-name"; if (!dots) title.htmlFor = sel.id;
+  title.textContent = sel.dataset.title || sel.getAttribute("aria-label");
+  sel.before(field);
+  field.append(title, sel);
+  const count = () => [...sel.options].filter((o) => !o.disabled).length;
+  if (!dots) {
+    const own = { draw() { field.hidden = count() < 2; }, sync() {}, get count() { return count(); } };      // one choice is no choice
+    fieldOf.set(sel, own);
+    own.draw();
+    return own;
+  }
+  const now = document.createElement("span"), chips = makeChips(sel, title.textContent, null, true);
+  field.classList.add("cz-colors");
+  now.className = "cz-now"; now.setAttribute("aria-hidden", "true");
+  title.after(now);
+  const sync = () => { chips.sync(); now.textContent = sel.selectedOptions[0]?.textContent ?? ""; };
+  const own = { draw() { chips.draw(); field.hidden = count() < 2; sync(); }, sync, get count() { return count(); } };
+  sel.addEventListener("change", sync);
+  fieldOf.set(sel, own);
+  own.draw();
+  return own;
 }
 
 /** onView(ids): show these parts, or the whole product for null. Returns sync(), for after the page changed a value. */
@@ -101,14 +128,14 @@ export function setupDock(dock, onView) {
   bar.className = "cz-tabs"; bar.setAttribute("role", "tablist"); bar.setAttribute("aria-label", "Options");
   const tabs = groups.map((g, i) => {
     const name = g.querySelector("legend").textContent;
-    const selects = [...g.querySelectorAll("select")], chips = selects.map((sel) => makeChips(sel, name));
+    const selects = [...g.querySelectorAll("select")], fields = selects.map(makeField);
     const t = document.createElement("button");
     g.id ||= `cz-group-${i}`;
     t.type = "button"; t.textContent = name;
     t.setAttribute("role", "tab"); t.setAttribute("aria-controls", g.id);
     t.onclick = () => { opened = true; open(i); onView(g.dataset.view ? g.dataset.view.split(" ") : null); };
     bar.append(t);
-    return { t, g, chips, only: selects.length === g.querySelectorAll("select, input, button.cz-own-control").length };
+    return { t, g, fields, only: selects.length === g.querySelectorAll("select, input, button.cz-own-control").length };
   });
   function open(i) {
     tabs.forEach(({ t, g }, k) => { t.setAttribute("aria-selected", String(k === i)); t.tabIndex = k === i ? 0 : -1; g.hidden = k !== i; });
@@ -127,9 +154,9 @@ export function setupDock(dock, onView) {
   slides(bar);
   /** Marks the picked choices, and hides a tab with nothing to choose. */
   function sync() {
-    for (const { t, chips, only } of tabs) {
-      chips.forEach((c) => c.sync());
-      t.hidden = only && chips.every((c) => c.count < 2);
+    for (const { t, fields, only } of tabs) {
+      fields.forEach((f) => f.sync());
+      t.hidden = only && fields.every((f) => f.count < 2);
     }
     const now = tabs.findIndex(({ t }) => t.getAttribute("aria-selected") === "true");
     // the first tab with a choice, until the person opens one themselves

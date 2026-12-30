@@ -229,3 +229,16 @@ Cells, Leaf veins, Streams, Drops and Triangles are now made in the browser from
 - **To test on a phone:** turn the Planter with your finger. It must move without steps.
 - **Petal tips:** Skyler: "the tips of the flowers are not cut off at like a flat angle". The 2 mm cut was in the model. But the fold turns the two ends of the cut back over the petal, and this makes a notch in the top layer, 0.85 mm deep. The space between the layers made the notch visible. `scripts/flat-tips.mjs` fills it, thus the end is one straight line. The tip keeps its length and its width (1.7 mm on the 100 mm sheet).
 - **On a real flower** the layers lie on each other, and the layer below fills the notch.
+
+## Dropdowns with a title (Dec 30, draft)
+
+Skyler: "I don't really like how there's so many layers of scrollable buttons as selectors with no dividers", "maybe a drop down with a title, and then you select which version".
+
+- **Each choice has a title.** Below the title there is a dropdown. This is the same on the Stem, the Planter, the Sprout and the Spire, and for the light mode in Lights.
+- **Colors are dots.** You see the color itself, and the name of the picked color is beside the title. The colors of the Stem's case are a dropdown, because each one is a pair (case and logo).
+- **Backs of the Stem** stay as buttons with a box, because you can pick more than one.
+- **Solid, See-through and Cut open** in Explore stay as buttons. They change the view, not the design.
+- **Stem, petal pattern:** the button New draws the same pattern again. Before, you had to push the picked pattern a second time.
+- "(soon)" is now in words in the dropdown. A color that is not on sale yet has a dashed ring.
+- Links, saved designs, prices and what can be ordered did not change.
+- **Code:** `makeField` in `customizer/shared/dock.js`. The title is `data-title` on the select, and `data-dots` makes a row of colors.

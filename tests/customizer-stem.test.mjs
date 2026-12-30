@@ -69,8 +69,8 @@ test('the stamens: three fairy lights, each a one-sided LED across two wires in 
   assert.equal(p.$('add-cart').textContent, 'Coming soon');
   p.set('light', 'rgb');
   assert.deepEqual([p.$('add-cart').disabled, p.$('add-cart').textContent, p.$('price').textContent], [false, 'Add to cart', '$30.00']);
-  assert.ok(p.doc.querySelectorAll('.cz-chip').some(c => c.textContent === 'Fairy light stamens +$10' && c.getAttribute('aria-label').endsWith('(soon)')));
-  assert.ok(!p.doc.querySelectorAll('.cz-chip').some(c => /morel/i.test(c.textContent)), 'the model has no morel to show');
+  assert.ok(p.$('light').options.some(o => o.textContent === 'Fairy light stamens +$10 (soon)' && !o.disabled));
+  assert.ok(!p.doc.querySelectorAll('.cz-dock option').some(o => /morel/i.test(o.textContent)), 'the model has no morel to show');
 });
 
 test('every light stays clear of the inner petals, and the leads reach its contacts in every bend and length', async () => {

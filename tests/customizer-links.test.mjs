@@ -354,7 +354,7 @@ test('the petal patterns grow from the seed: the same one again from the same se
   }
 });
 
-test('the seed of a piece grows its petals: each flower of the Planter its own, and on the Stem the pattern picked again', async () => {
+test('the seed of a piece grows its petals: each flower of the Planter its own, and on the Stem the New button draws another', async () => {
   const worn = p => Object.values(p.stage.parts).flatMap(part => [...(part.materials ?? [])]).find(m => m.map && m.aoMap)?.map;
   // which dots are border or line: the first one always is
   const flower = (map, i = 0) => { const { width, data } = map.image, dots = new Uint32Array(data.buffer), size = width * width; return createHash('sha256').update(Uint8Array.from(dots.subarray(i * size, (i + 1) * size), v => v === dots[0])).digest('hex'); };
@@ -371,8 +371,8 @@ test('the seed of a piece grows its petals: each flower of the Planter its own, 
   assert.equal(flower(await ready(sprout)), flower(first), 'the same seed, the same flower');
   // the Stem has no seed: its first flower is the approved drawing, and an old link still opens that one
   const stem = await openCustomizer('glowflora-clip', { hash: '#petals=veins' }), drawing = await ready(stem);
-  const chip = stem.doc.querySelectorAll('.cz-chip').find(c => c.dataset.value === 'veins' && c.getAttribute('aria-checked') === 'true');
-  chip.click();
+  assert.equal(stem.$('petals-new').hidden, false);
+  stem.$('petals-new').click();
   const second = await ready(stem, drawing), link = location.hash;
   assert.notEqual(flower(second), flower(drawing));
   const shared = await openCustomizer('glowflora-clip', { hash: link });

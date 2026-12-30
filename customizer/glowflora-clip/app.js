@@ -1018,6 +1018,7 @@ function fillOptions() {
   for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["petals", PETALS_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["back", BACK_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
     fillSelect($(id), (id === "petals" && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback)), state[id]);      // only the lily has petals, and Stargazer has its own colors
   }
+  redraw.hidden = !GROWN.includes(state.petals);
   drawBacks();
   stage.refreshInfo();
 }
@@ -1026,12 +1027,15 @@ $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); 
 const showTopper = () => applyTopper().catch((err) => showError("That top did not load.", err, showTopper));
 $("topper").onchange = () => { state.topper = $("topper").value; fillOptions(); showTopper(); writeHash(); syncBuy(); };
 $("petals").onchange = () => { state.petals = $("petals").value; fillOptions(); applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
-// the pattern that is on, picked again: another flower with it
-$("petals").addEventListener("again", () => {
-  if (!GROWN.includes(state.petals)) return;
+// the same pattern, drawn anew: another flower with it
+const redraw = document.createElement("button");
+redraw.type = "button"; redraw.id = "petals-new"; redraw.className = "cz-own-control"; redraw.textContent = "New";
+redraw.setAttribute("aria-label", "New drawing of this pattern"); redraw.title = "New drawing of this pattern";
+$("petals").after(redraw);
+redraw.onclick = () => {
   state.look = String((Number(state.look) % MAX_LOOK) + 1);
   applyFlower(); writeHash(); stage.refreshInfo();
-});
+};
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 $("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
 /** the cover of the stem; the calyx has the same color */

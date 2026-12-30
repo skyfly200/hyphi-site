@@ -53,29 +53,35 @@
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group" data-view="flower">
       <legend>Charm</legend>
-      <select id="topper" aria-label="Charm shape"></select>
-      <select id="petals" aria-label="Petal pattern"></select>
-      <select id="color" aria-label="Charm color"></select>
-      <select id="finish" aria-label="Charm finish"></select>
+      <select id="topper" data-title="Shape" aria-label="Charm shape"></select>
+      <select id="petals" data-title="Petal pattern" aria-label="Petal pattern"></select>
+      <select id="finish" data-title="Finish" aria-label="Charm finish"></select>
+      <select id="color" data-title="Color" data-dots aria-label="Charm color"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="flower">
       <legend>Light</legend>
-      <select id="light" aria-label="Light"></select>
+      <select id="light" data-title="Kind of light" aria-label="Light"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="stem calyx">
       <legend>Stem</legend>
-      <div class="cz-row cz-length">
-        <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
-        <output id="len-out" for="len">12 cm</output>
+      <div class="cz-field cz-wide">
+        <label class="cz-name" for="len">Length</label>
+        <div class="cz-row cz-length">
+          <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
+          <output id="len-out" for="len">12 cm</output>
+        </div>
       </div>
-      <select id="cover" aria-label="Stem cover"></select>
-      <select id="covercolor" aria-label="Stem color"></select>
+      <select id="cover" data-title="Cover" aria-label="Stem cover"></select>
+      <select id="covercolor" data-title="Color" data-dots aria-label="Stem color"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="front back switch">
       <legend>Case</legend>
-      <select id="case" aria-label="Case color"></select>
-      <select id="edge" aria-label="Case edge"></select>
-      <div class="cz-chips cz-multi" id="backs" role="group" aria-label="Backs: pick one or more"></div>
+      <select id="case" data-title="Color" aria-label="Case color"></select>
+      <select id="edge" data-title="Edge" aria-label="Case edge"></select>
+      <div class="cz-field cz-wide">
+        <span class="cz-name" aria-hidden="true">Backs: pick one or more</span>
+        <div class="cz-chips cz-multi" id="backs" role="group" aria-label="Backs: pick one or more"></div>
+      </div>
     </fieldset>
     <select id="back" hidden aria-label="Backs that come with it"></select>
     <div class="cz-panel" id="explore-panel" hidden></div>

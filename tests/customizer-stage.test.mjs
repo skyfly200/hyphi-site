@@ -382,13 +382,34 @@ test('the bar: one tab open at a time, a tab only where there is a choice, and t
   assert.deepEqual(open(), ['Charm']);
   tabs().at(-1).click();
   assert.deepEqual(open(), ['Case']);
-  const chips = p.doc.querySelectorAll('.cz-group').find(g => !g.hidden).querySelectorAll('.cz-chips')[0].querySelectorAll('.cz-chip');   // the first row: the color
-  assert.ok(chips.length > 1);
-  chips[1].click();
-  assert.equal(p.$('case').value, chips[1].dataset.value);
-  assert.deepEqual(chips.map(c => c.getAttribute('aria-checked')), chips.map((_, i) => String(i === 1)));
-  assert.equal(p.saved('glow-flora-clip').current.settings.case, chips[1].dataset.value);
+  const sel = p.$('case'), to = sel.options.filter(o => !o.disabled)[1].value;
+  assert.equal(sel.hidden, false, 'a dropdown');
+  p.set('case', to);
+  assert.equal(p.saved('glow-flora-clip').current.settings.case, to);
   assert.match(p.$('price').textContent, /^\$\d+\.\d\d$/);
+});
+
+test('each choice has its own title: a dropdown, or for colors a row of dots with the name of the picked one', async () => {
+  const titles = {
+    'glowflora-clip': { Charm: ['Shape', 'Petal pattern', 'Finish', 'Color'], Light: ['Kind of light'], Stem: ['Length', 'Cover', 'Color'], Case: ['Color', 'Edge', 'Backs: pick one or more'] },
+    'glowflora-home': { Seed: [], Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Petal pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { Seed: [], Charm: ['Shape', 'Petal pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
+  };
+  for (const [page, tabs] of Object.entries(titles)) {
+    const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '' }), groups = p.doc.querySelectorAll('.cz-group');
+    assert.deepEqual(Object.fromEntries(groups.map(g => [g.querySelector('legend').textContent, g.querySelectorAll('.cz-name').filter(n => !n.parentElement.hidden).map(n => n.textContent)])), tabs, page);
+    for (const g of groups) for (const sel of g.querySelectorAll('select')) {
+      const field = sel.parentElement, dots = field.querySelectorAll('.cz-chip'), all = sel.options.filter(o => !o.disabled);
+      assert.ok(sel.getAttribute('aria-label'), sel.id);
+      if (!dots.length) { assert.equal(sel.hidden, false, `${page} ${sel.id}`); continue; }
+      assert.deepEqual(dots.map(d => d.getAttribute('aria-label')), all.map(o => o.textContent), `${page} ${sel.id}`);
+      dots.at(-1).click();
+      assert.equal(sel.value, all.at(-1).value);
+      assert.deepEqual(dots.map(d => d.getAttribute('aria-checked')), dots.map((_, i) => String(i === dots.length - 1)));
+      assert.equal(field.querySelector('.cz-now').textContent, all.at(-1).textContent, 'the name of the picked color');
+    }
+    assert.deepEqual(p.errors, []);
+  }
 });
 
 test('buttons and keys turn and zoom the model, and keys only while it has the focus', async () => {

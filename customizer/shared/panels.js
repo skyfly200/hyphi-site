@@ -4,7 +4,7 @@
 // The page needs a button and a place in the bar for each: #explore with #explore-panel, #lights with #lights-panel. A select that is already in
 // #lights-panel becomes a row of choices, as in a tab.
 import { $, isOff, reduceMotion, setOff, svg } from "./stage.js";
-import { makeChips } from "./dock.js";
+import { makeChips, makeField } from "./dock.js";
 import { createStepper } from "./stepper.js";
 
 const node = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
@@ -166,7 +166,7 @@ export function createLights({ stage, on, flip, sliders = [], note }) {
   knob.setAttribute("role", "switch"); knob.setAttribute("aria-label", "Lights");
   knob.onclick = () => { flip(); stage.refreshInfo(); };
   const { box, toggle } = createPanel("lights", "Lights", null, knob);
-  const chips = [...box.querySelectorAll("select")].map((sel) => makeChips(sel, "Lights"));
+  const fields = [...box.querySelectorAll("select")].map(makeField);
   const rows = sliders.map(({ label, get, set, shown }) => {
     const id = `lights-${label.toLowerCase()}`, input = node("input", { type: "range", id, min: 0, max: 100, step: 5, value: Math.round(get() * 100) }), out = node("output");
     const text = () => { out.textContent = `${input.value}%`; input.setAttribute("aria-valuetext", out.textContent); };
@@ -185,7 +185,7 @@ export function createLights({ stage, on, flip, sliders = [], note }) {
     const is = on();
     knob.setAttribute("aria-checked", String(is));
     knob.firstChild.textContent = is ? "On" : "Off";
-    chips.forEach((c) => c.sync());
+    fields.forEach((f) => f.sync());
     for (const { row, shown } of rows) row.hidden = !!shown && !shown();
     if (line) line.textContent = note();
   });

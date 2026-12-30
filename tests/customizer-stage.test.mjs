@@ -213,7 +213,7 @@ test('Explore takes one part off for each press, puts one back for each press, a
     }
     if (name === 'glowflora-clip') assert.deepEqual(out, ['calyx', 'flower', 'led', 'stem', 'clip', 'tape', 'back', 'switch', 'front', '', ''], 'the flap of the battery holder opens in its place, then the battery shows');
     if (name === 'glowflora-home') assert.deepEqual(out.slice(0, 4), ['nut', 'lid', 'shell', 'collar']);
-    if (name === 'smart-sprout') assert.deepEqual(out, ['ornament', 'stem', 'usb', 'base', 'board']);
+    if (name === 'smart-sprout') assert.deepEqual(out, ['ornament', 'stem', 'usb', 'clip', 'base', 'board']);
     assert.match(p.$('apart-text').textContent, /That is every part\.$/);
     const all = away(p).length;
     for (let i = 0; i < (name === 'glowflora-clip' ? 3 : 1); i++) less.click();        // the last two steps of the Stem only show what is there
@@ -260,6 +260,32 @@ test('See-through fades the case and the charm on every product, a tap still wor
     assert.deepEqual(look(), was, `${name}: as before`);
     chip('See-through').click(); await tick(900); p.$('explore').click(); await tick(700);
     assert.deepEqual([look(), p.errors], [was, []], `${name}: closing the panel too`);
+  }
+});
+
+test('the metal clip: the same one on the Stem and the Sprout, on its tape, clear of the case, and it opens', async () => {
+  for (const name of ['glowflora-clip', 'smart-sprout']) {
+    const p = await openCustomizer(name, await drawn(name)), T = p.stage.THREE, { parts, scene } = p.stage;
+    if (name === 'smart-sprout') await grown(p); else await caseReady(p);
+    scene.updateMatrixWorld(true);
+    // away from the case is +y on the Stem and -z on the Sprout; how far out each point of the metal is
+    const metal = []; parts.clip.group.traverse(m => { if (m.isMesh && m.material.metalness === 1) metal.push(m); });
+    assert.equal(metal.length, 2, 'the trough, and the prong with its lever');
+    const out = (v) => (name === 'smart-sprout' ? -v.z : v.y), v = new T.Vector3(), range = (m) => { let lo = 1e9, hi = -1e9; const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { const d = out(v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld)); lo = Math.min(lo, d); hi = Math.max(hi, d); assert.ok(Number.isFinite(d)); } return [lo, hi]; };
+    const back = name === 'smart-sprout' ? 4.5 : 8.6, [lo] = range(metal[0]), [low, high] = range(metal[1]);
+    assert.ok(Math.abs(lo - back - 1.1) < 0.1, `${name}: it sits on the tape, ${lo}`);
+    assert.ok(low > lo + 0.4 && high < lo + 12.5, `${name}: ${low} ${high}`);
+    const size = new T.Box3(); for (const m of metal) size.expandByObject(m, true);
+    const long = metal[0].geometry; long.computeBoundingBox();
+    assert.ok(Math.abs(long.boundingBox.max.z - long.boundingBox.min.z - 47.5) < 0.6, 'as long as in the Blender model');
+    if (name === 'smart-sprout') { const floor = scene.children.find(m => m.isMesh).position.z; assert.ok(size.min.z > floor && size.min.z < floor + 2, `it stands on the floor: ${size.min.z}, ${floor}`); }
+    // a tap opens it, and another one closes it
+    const prong = metal[1].parent, tap = p.doc.querySelectorAll('.cz-keys button').find(b => /the clip/.test(b.textContent));
+    assert.match(tap.textContent, /Open the clip/);
+    tap.click(); await until(() => prong.rotation.x > 0.39, 'open', 5000);
+    scene.updateMatrixWorld(true); assert.ok(range(metal[1])[0] > lo, `${name}: the lever stops before the case`);
+    tap.click(); await until(() => prong.rotation.x === 0, 'shut', 5000);
+    assert.deepEqual(p.errors, []);
   }
 });
 
@@ -483,10 +509,10 @@ test('a tap on the flower, on the case or close to it switches the light; one in
   tap(p, spot(p, 'flower')); assert.equal(light(), 'Light on', 'the flower');
   const { scene, camera, parts } = p.stage, v = new THREE.Vector3();
   scene.updateMatrixWorld(true);
-  let left = null;
-  parts.front.group.traverse(m => { const a = m.geometry?.attributes.position; for (let i = 0; a && i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(camera); const x = ((v.x + 1) / 2) * 1300, y = ((1 - v.y) / 2) * 850; if (!left || x < left.clientX) left = { clientX: x, clientY: y }; } });
+  let low = null;      // the lowest point of the case: the clip shows at its sides
+  parts.front.group.traverse(m => { const a = m.geometry?.attributes.position; for (let i = 0; a && i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld).project(camera); const x = ((v.x + 1) / 2) * 1300, y = ((1 - v.y) / 2) * 850; if (!low || y > low.clientY) low = { clientX: x, clientY: y }; } });
   const shape = stemShape(p);
-  tap(p, { ...left, clientX: left.clientX - 20 }); assert.equal(light(), 'Light off', 'just beside the case');
+  tap(p, { ...low, clientY: low.clientY + 20 }); assert.equal(light(), 'Light off', 'just below the case');
   tap(p, { clientX: 5, clientY: 5 }); assert.equal(light(), 'Light off', 'empty space');
   assert.equal(stemShape(p), shape);
 });

@@ -487,3 +487,14 @@ Before the magnet back can be sold (read Dec 29 on the official pages; not legal
 - The magnets must not come loose. Shut them inside the plastic, and test the back with drops and pulls. Swallowed magnets can pull together through the gut and cause death (CPSC). The federal magnet rule (16 CFR 1262) is for products for jewelry, entertainment or stress relief with magnets that are loose or can come off. A magnet of that kind that fits in the small parts cylinder must have a flux index less than 50.
 - Tell people to keep it at least 6 inches (15 cm) from a pacemaker or another implant (FDA). This is important, because a magnet back is worn on the chest.
 - The coin cell rule (16 CFR 1263) is for each back, not only for the clip back. To open the back, a person must use a tool or two hand movements at the same time. The battery must not come out in the use and abuse tests. The box, the manual and, if practicable, the light need the warnings.
+
+## The real metal clip (Dec 29, late, draft)
+
+Skyler said that the clip did not look like the real one, and that the Sprout had none.
+
+- **What it is:** a single-prong alligator clip with teeth. A long trough with teeth on both edges is stuck to the case. A narrow prong presses into it. It has a pin with ears, a wire spring and two levers with a lip.
+- **Where the shape comes from:** Skyler's product photos `03.jpg` and `04.jpg` of the Stem. The size, 47.5 x 8 mm, is that of the stand-in clip in the Blender files "Smart Sprout Nano Prototype V3" and "GlowFlora Clip Mico". It is the same part on both products there.
+- **Sprout:** The clip lies along the bottom of the case, with its levers past the USB end. The Sprout stands on it. Tap it to open it. Take apart has it as its own step.
+- **Estimates:** the thickness of the metal (0.5 mm), the spacing of the teeth (3 mm), the pin, the spring, how far it opens, and the foam tape under the Sprout.
+- **Not used:** The better clip of the later Blender file `V4.1_14mm.blend`. The file is 194 MB, too large for our Drive tool to read.
+- **Code:** `customizer/shared/clip.js`.

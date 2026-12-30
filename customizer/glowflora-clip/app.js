@@ -10,6 +10,7 @@ import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
+import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { petalsNow, PETALS, patterned } from "../shared/petals.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -145,7 +146,7 @@ const inlayMat = new THREE.MeshStandardMaterial({ color: 0xe9e4d8, roughness: 0.
 const switchMat = new THREE.MeshStandardMaterial({ color: 0x2a2a31, roughness: 0.55 });
 const contactMat = new THREE.MeshStandardMaterial({ color: 0xc8895a, roughness: 0.32, metalness: 0.9 });
 const cellMat = new THREE.MeshStandardMaterial({ color: 0xd9dbe0, roughness: 0.34, metalness: 0.65 });
-const steelMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc2, roughness: 0.3, metalness: 0.9 });
+const steelMat = nickel();
 const tapeMat = new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 });
 const holderMat = new THREE.MeshStandardMaterial({ color: 0x141417, roughness: 0.6 });
 const flapMat = holderMat.clone();
@@ -565,83 +566,22 @@ let coin = null;
 // ---------------------------------------------------------------- alligator clip on the back cover
 // the Hyphi Sprout's alligator hair clip, on a 3M foam tape pad across the back. It is turned 45 degrees so its jaws
 // point down and away from the stem (which leaves the top right, seen from the front) and its lever stays off the switch.
-const clipJaw = new THREE.Group();
+const TAPE = 1.1;                                          // foam tape pad under the clip, on the case only
+const clip = makeClip(steelMat);
 {
-  const mount = new THREE.Group();
-  // raised so the lever end just clears the top corner on the stem side, where a finger can reach it
-  mount.position.set(0, 0, CASE_Z + 9.4);
-  mount.rotation.y = Math.PI / 4;          // local +z (lever) to the upper right as seen from the front
+  // on the back at a slant, so that its levers clear the top corner on the stem side, where a finger can reach them
+  const at = (y) => { const g = new THREE.Group(); g.position.set(0, y, CASE_Z + 9.4); g.rotation.y = Math.PI / 4; return g; };      // local +z (levers) to the upper right as seen from the front
+  const mount = at(BACK_Y + TAPE), under = at(BACK_Y);
+  clip.group.position.z = 7.5;
+  mount.add(clip.group);
   parts.clip.group.add(mount);
-  const TAPE = 1.1;
-  const Y0 = BACK_Y + TAPE;
-  const HINGE = new THREE.Vector3(0, Y0 + 3, 6);
-  const JAW = 30, LEVER = 14, W = 6;
-  const bar = (from, to, w = W, t = 0.6) => {
-    const v = new THREE.Vector3().subVectors(to, from);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, t, v.length()), steelMat);
-    m.position.copy(from).addScaledVector(v, 0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), v.normalize());
-    return m;
-  };
-  // foam tape pad under the fixed jaw, on the case only: its own part, so it lifts off the clip when taken apart
-  const tapeMount = new THREE.Group();
-  tapeMount.position.copy(mount.position);
-  tapeMount.rotation.copy(mount.rotation);
-  const tape = new THREE.Mesh(new THREE.BoxGeometry(W + 2, TAPE, 24), tapeMat);
-  tape.position.set(0, BACK_Y + TAPE / 2, -2);
-  tapeMount.add(tape);
-  parts.tape.group.add(tapeMount);
-  parts.tape.ready = true;
-  // fixed jaw on the tape
-  mount.add(bar(new THREE.Vector3(0, Y0 + 0.3, HINGE.z - JAW), new THREE.Vector3(0, Y0 + 0.3, HINGE.z + LEVER)));
-  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1, 0.8), steelMat);
-    tooth.position.set(sx * 2.6, Y0 + 1, HINGE.z - JAW + 1 + i * 1.6);
-    mount.add(tooth);
-  }
-  // hinge: rivet and spring
-  const rivet = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, W + 2, 16), steelMat);
-  rivet.rotation.z = Math.PI / 2;
-  rivet.position.copy(HINGE);
-  mount.add(rivet);
-  for (const sx of [-1.8, 1.8]) {
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.35, 8, 24), steelMat);
-    coil.rotation.y = Math.PI / 2;
-    coil.position.copy(HINGE).add(new THREE.Vector3(sx, 0, 0));
-    mount.add(coil);
-  }
-  for (const sx of [-W / 2, W / 2]) mount.add(bar(new THREE.Vector3(sx, Y0 + 0.6, HINGE.z), new THREE.Vector3(sx, HINGE.y, HINGE.z), 0.6, 1.6));
-  // moving jaw: tip down to the teeth, lever up and away from the case
-  clipJaw.position.copy(HINGE);
-  const O = new THREE.Vector3();
-  clipJaw.add(bar(O, new THREE.Vector3(0, -2.1, -JAW)));
-  clipJaw.add(bar(O, new THREE.Vector3(0, 3.2, LEVER)));
-  for (let i = 0; i < 8; i++) for (const sx of [-1, 1]) {
-    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.8), steelMat);
-    tooth.position.set(sx * 2.6, -2.2 + (i * 1.6 / JAW) * 2.1, -JAW + 0.5 + i * 1.6);
-    clipJaw.add(tooth);
-  }
-  mount.add(clipJaw);
-  // label point: the lever end, upper right of the back
-  parts.clip.ready = true;
+  const tape = new THREE.Mesh(new THREE.BoxGeometry(CLIP.wide - 0.6, TAPE, 24), tapeMat);
+  tape.position.set(0, TAPE / 2, -2);
+  under.add(tape);
+  parts.tape.group.add(under);                             // its own part, so it lifts off the clip when taken apart
+  parts.clip.ready = parts.tape.ready = true;
 }
-function applyClipOpen() {
-  clipJaw.rotation.x = state.clipOpen * 0.42;
-  markDirty();
-}
-let clipAnim = 0;
-/** open the clip all the way, or close it, as a hand would */
-function toggleClip() {
-  const from = state.clipOpen, to = from > 0.5 ? 0 : 1, t0 = performance.now(), dur = reduceMotion.matches ? 0 : 380;
-  cancelAnimationFrame(clipAnim);
-  const run = (now) => {
-    const u = dur ? Math.min(1, (now - t0) / dur) : 1;
-    state.clipOpen = from + (to - from) * (1 - (1 - u) ** 3);
-    applyClipOpen();
-    if (u < 1) clipAnim = requestAnimationFrame(run);
-  };
-  run(t0);
-}
+const toggleClip = clipHand(clip, state, markDirty);
 
 // ---------------------------------------------------------------- folded lily
 // The finished origami lily, on the 100 mm sheet that the shop prints. Its closed point takes the end of the stem. Its wires run on up
@@ -1217,7 +1157,7 @@ applyCase();
 applyCover();
 stage.refreshInfo();
 applyFlower();
-applyClipOpen();
+clip.open(state.clipOpen);
 setupCart();
 stage.start();
 buildStem();

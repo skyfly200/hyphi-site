@@ -12,6 +12,7 @@ import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { aimCast, castLily, castWindows, panelOf } from "../shared/light-cast.js";
+import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
 import { HOLE } from "../shared/polytope.js";
 import { PETALS, petalsNow, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
@@ -37,6 +38,8 @@ const BOARD = { ox: -25.09, oy: -7, top: 2.73 };            // the board's own f
 const STEM_X = -1.1, STEM_Y = 0;
 const BASE_Z = -4.5;
 const BATTERY = { x: -2, long: 30, wide: 12, high: 3.5, z: -2.1 };   // drawn: 12 mm wide is the plan, the rest is what fits under the board
+const TAPE = 1.1;                                          // foam tape between the case and the clip (estimate, as on the Stem)
+const FLOOR = BASE_Z - TAPE - CLIP.high - 0.3;              // it stands on its clip
 const LID_TOP = 7.4;                                        // manifest top.P.TOP_Z
 
 const PART_INFO = {
@@ -44,18 +47,19 @@ const PART_INFO = {
   stem: { explode: [0, 0, 16] },
   shell: { explode: [0, 0, 0] },
   board: { explode: [0, 0, -16] },
-  base: { explode: [0, 0, -34] },
+  base: { explode: [0, 0, -30] },
   usb: { explode: [16, 0, 0] },
+  clip: { explode: [0, 0, -46] },
 };
 
 // ---------------------------------------------------------------- take apart, one step at a time
-const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["base"], ["board"]];
+const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["clip"], ["base"], ["board"]];
 
 // ---------------------------------------------------------------- state + URL
 const state = {
   solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", design: "leaves", petals: "plain", petalColour: "white",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
-  explode: 0,
+  explode: 0, clipOpen: 0,
 };
 const hash = hashState(state, { solid: "solid", seed: "seed", pattern: "pattern", opattern: "opattern", case: "caseColour", stem: "stemColour", look: "look", design: "design", petals: "petals", petalcolor: "petalColour" }, "smart-sprout");
 // short links: "#d=1.<solid>.<seed>.<pattern>.<window>.<case>.<stem>.<look>&m=c"; old long links still open
@@ -93,12 +97,13 @@ let through = 0;                                             // 1 while the char
 let cutOpen = 0;                                             // 1 while you look inside
 const stage = createStage({
   // click the bloom on the model to switch the lights on and off
-  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
+  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
+    clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() } },
   partInfo: PART_INFO,
   // the main board is only drawn when you can see into the case
   explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 || through > 0 }),
   state,
-  floor: [130, 70, -4.8],
+  floor: [130, 70, FLOOR],
   animated: () => animated(),
   tick: (t) => updateLights(t),
   describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
@@ -170,6 +175,20 @@ function paintStem() {
   sleeveMat.color.setHex(hex);
   markDirty();
 }
+// The clip lies along the bottom of the case, with its levers out past the USB end, as in Skyler's Blender model and in the renders.
+const clip = makeClip(nickel());
+{
+  const mount = new THREE.Group(), tape = new THREE.Mesh(new THREE.BoxGeometry(CLIP.wide - 0.6, TAPE, 28), new THREE.MeshStandardMaterial({ color: 0xd8d4ca, roughness: 0.95 }));
+  mount.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0)));      // away from the case is down
+  mount.position.set(19, 0, BASE_Z);
+  clip.group.position.y = TAPE;
+  tape.position.set(0, TAPE / 2, -14);
+  mount.add(clip.group, tape);
+  parts.clip.group.add(mount);
+  mount.traverse((m) => { if (m.isMesh) parts.clip.materials.add(m.material); });
+  parts.clip.ready = true;
+}
+const toggleClip = clipHand(clip, state, markDirty);
 async function loadStaticParts() {
   const [stem, base, usb, power] = await Promise.all([...["stem", "slide_base", "usb_cover", "button"].map(glb), loadStem()]);
   // stem: axis +z, base at z 0
@@ -442,7 +461,7 @@ async function needBoard() {
   try { await loadBoard(); } catch (err) { showError("The main board did not load.", err, () => needBoard().catch(() => {})); throw err; } finally { busy(""); }
 }
 const explore = createExplore({
-  stage, state, steps: STEPS, names: ["", "the charm", "the stem", "the USB cover", "the bottom", "the board"], tags: () => details,
+  stage, state, steps: STEPS, names: ["", "the charm", "the stem", "the USB cover", "the clip", "the bottom", "the board"], tags: () => details,
   first: () => (parts.board.ready ? null : needBoard()),
   shell: () => ["ornament", "shell", "base"].flatMap((id) => [...parts[id].materials]),
   inside: async () => { await needBoard(); if (inside.fits()) await inside.load(); },
@@ -473,8 +492,8 @@ const details = createDetails({ stage, items: [
     at: () => { if (!button?.parent) return []; button.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(button), c = box.getCenter(new THREE.Vector3()); return [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([x, y]) => new THREE.Vector3(c.x + (x * (box.max.x - box.min.x)) / 2, c.y + (y * (box.max.y - box.min.y)) / 2, box.max.z)); } },
   { name: "USB-C", text: "Charges by USB-C, behind a small cover.", show: ["shell", "base", "usb"], at: ["usb"], from: [1, -0.5, 0.35],
     more: ["The battery holds 120 mAh."] },
-  { name: "Clip side", text: "It clips onto your clothes or your gear.", show: ["shell", "base", "usb"], at: ["base"], from: [0.6, -0.8, -0.7],
-    more: ["The bottom piece slides off to open the case."] },
+  { name: "Clip", text: "It clips onto your clothes or your gear.", show: ["shell", "base", "usb", "clip"], at: ["clip"], from: [0.6, -0.8, -0.7],
+    more: ["Tap it to open it.", "The bottom piece slides off to open the case."] },
 ] });
 
 $("effect").onchange = () => { state.effect = $("effect").value; updateLights(performance.now()); };

@@ -349,6 +349,13 @@ test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the
     let wrong = 0;
     for (let i = 0; i < position.count; i += 3) { a.fromBufferAttribute(position, i); b.fromBufferAttribute(position, i + 1).sub(a); c.fromBufferAttribute(position, i + 2).sub(a); b.cross(c); let faces = 0; for (let k = i; k < i + 3; k++) faces += b.dot(n.fromBufferAttribute(normal, k)); if (faces < 0) wrong++; }
     assert.ok(wrong < position.count / 3 / 100, `${wrong} faces turned`);
+    // the petal tips are cut straight across: the top layer has no notch in its end (scripts/flat-tips.mjs)
+    const tip = new T.Mesh(lily.geometry, new T.MeshBasicMaterial()), down = new T.Vector3(), look = new T.Raycaster();
+    for (let k = 0; k < 4; k++) {
+      const out = new T.Vector3(Math.cos(k * Math.PI / 2), Math.sin(k * Math.PI / 2), 0), aside = new T.Vector3(-out.y, out.x, 0);
+      const far = [-0.7, -0.35, 0.02, 0.35, 0.7].map((w) => { look.set(new T.Vector3(0, 0, 51.89 + 5 + 0.25).addScaledVector(out, 28.28 + 5 - 0.25).addScaledVector(aside, w), down.copy(out).negate().setZ(-1).normalize()); return look.intersectObject(tip)[0]?.distance; });
+      assert.ok(Math.max(...far) - Math.min(...far) < 0.1, `petal ${k}: ${far}`);
+    }
     for (const len of ['120', '40']) {
       p.set('len', len, 'input'); await tick(40);
       for (let i = 0; i < 5; i++) {

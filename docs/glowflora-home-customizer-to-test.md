@@ -221,9 +221,11 @@ Cells, Leaf veins, Streams, Drops and Triangles are now made in the browser from
 ## The lily with space between its layers (Dec 30, draft)
 
 - **Model:** site lily v7 from the lily project, in `customizer/shared/lily-fold.js`. The layers are 0.8 mm apart in the middle of a panel and 0.4 mm apart at a fold. All three customizers use it.
-- **Do not make the file again** with `scripts/make-lily.mjs` alone. The model needs more steps, which are in the notes of the lily project (`site-lily-v7/HAND-OVER.md`).
+- **Do not make the file again** with `scripts/make-lily.mjs` alone. The model needs more steps, which are in the notes of the lily project (`site-lily-v7/HAND-OVER.md`). `scripts/flat-tips.mjs` is the last step.
 - **`lily-look.js` is not changed.** The copy of the lily project has optional grooves between the panels, which are off. Skyler did not want them.
 - **Collar:** the outline has a step of 0.3 to 0.5 mm at the collar, on two sides of the flower. It shows as a small corner at normal zoom.
 - **Light:** less light comes through the body, because there are more layers in its way. The petals and the inside of the flower keep their light.
 - **Speed:** the flower has 38,350 triangles (it was about 13,900 before). The page draws 48% more triangles for each picture on the Stem, 10% more on the Planter and 4% more on the Sprout. The file is 909 KB when sent (it was 543 KB). On our computer it takes about 0.1 s more to unpack.
 - **To test on a phone:** turn the Planter with your finger. It must move without steps.
+- **Petal tips:** Skyler: "the tips of the flowers are not cut off at like a flat angle". The 2 mm cut was in the model. But the fold turns the two ends of the cut back over the petal, and this makes a notch in the top layer, 0.85 mm deep. The space between the layers made the notch visible. `scripts/flat-tips.mjs` fills it, thus the end is one straight line. The tip keeps its length and its width (1.7 mm on the 100 mm sheet).
+- **On a real flower** the layers lie on each other, and the layer below fills the notch.

@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
+import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { petalsNow, PETALS, patterned } from "../shared/petals.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -177,26 +178,6 @@ function oneSided(m) {
   m.customProgramCacheKey = () => `${key} one side`;
   return m;
 }
-/** Thin plastic near the light: a little of it comes through, most where the light points, and fades within a few millimetres. */
-function glowThrough(m, like) {
-  const u = m.userData.through = like?.userData.through ?? { uLed: { value: new THREE.Vector3() }, uLedAxis: { value: new THREE.Vector3(0, 0, 1) }, uLedColor: { value: new THREE.Color(0) }, uReach: { value: 9 } };
-  m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec3 uLed;\nuniform vec3 uLedAxis;\nuniform vec3 uLedColor;\nuniform float uReach;")
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      vec3 fromLed = -vViewPosition - (viewMatrix * vec4(uLed, 1.0)).xyz;
-      float ledFar = length(fromLed);
-      fromLed /= max(ledFar, 0.001);
-      totalEmissiveRadiance += uLedColor * diffuseColor.rgb * smoothstep(-1.1, 0.9, dot(fromLed, mat3(viewMatrix) * uLedAxis))
-        * (0.35 + 0.65 * abs(dot(normal, fromLed))) / (1.0 + ledFar * ledFar / (uReach * uReach))
-        #ifdef USE_AOMAP
-          * 1.4 * texture2D(aoMap, vAoMapUv).g    // the folds between the light and this place
-        #endif
-        ;`);
-  };
-  m.customProgramCacheKey = () => "through";
-  return m;
-}
 // a filament is a row of tiny LEDs under yellow rubber: bright points about 1.2 mm apart on both flat faces, and a softer line between them
 const DOTS = { pitch: 1.2, base: 0.55 };
 const dotsAt = (u, v) => { const x = (u - 0.5) * 2, y = ((((v * 2) % 1) + 1) % 1 - 0.5) * 2; return DOTS.base + (1 - DOTS.base) * Math.exp(-(x * x * 5 + y * y * 7)); };
@@ -240,7 +221,7 @@ const legMat = new THREE.MeshStandardMaterial({ color: 0xc8cbd0, roughness: 0.35
 const stemAlMat = alMat.clone();
 const stemRedMat = redMat.clone();
 const stemBlackMat = blackMat.clone();
-const petalMat = foldLook(holographic(glowThrough(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds })), LILY.geometry));
+const petalMat = foldLook(holographic(castLily(new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: 0.85, map: plainMap(), aoMap: LILY.folds }), LILY.cast("double", "single", "rgb", "stamens")), LILY.geometry));
 
 // small noise map for the textured print finish
 const grainTex = (() => {
@@ -619,7 +600,7 @@ lily.position.z = POINT;
 flowerGroup.add(lily);
 const dress = patterned(petalMat, () => markDirty());
 // a polytope in place of the lily: its frame has the color of the flower, and its white windows take the light
-const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = glowThrough(new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 }), petalMat);
+const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = castWindows(new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 }));
 const polytope = new THREE.Group();
 flowerGroup.add(polytope);
 for (const m of [polyFrame, polyWindow]) parts.flower.materials.add(m);
@@ -630,7 +611,7 @@ async function applyTopper() {
   const id = state.topper, shape = isPolytope() ? await loadPolytope(id, POLYTOPE_K) : null;
   if (id !== state.topper) return;                         // another one was picked meanwhile
   polytope.clear();
-  shapeOn = shape && { id, end: cornerEnd([shape.frame, shape.windows], { hole: HOLE * POLYTOPE_K, up: CORNER }) };
+  shapeOn = shape && { id, windows: shape.windows, end: cornerEnd([shape.frame, shape.windows], { hole: HOLE * POLYTOPE_K, up: CORNER }) };
   polytope.position.z = CORNER - FLOWER_UP;
   if (shape) polytope.add(new THREE.Mesh(shape.frame, polyFrame), new THREE.Mesh(shape.windows, polyWindow));
   polytope.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
@@ -812,24 +793,24 @@ function buildLight() {
     lightBody.add(die);
   }
   lightBody.traverse((o) => { o.renderOrder = 1; });          // after the see-through petals, so the light stays clear behind them
-  lamp.position.z = LAMP[L.id].lamp;
-  petalMat.userData.through.uReach.value = isPolytope() ? 26 : LAMP[L.id].reach;
+  [lamp.position.z, lamp.angle] = CAST[L.id].spot;
+  petalMat.userData.cast.light(L.id);
+  if (shapeOn) aimCast(polyWindow, CAST[L.id], shapeOn.windows, FLOWER_UP - CORNER);
   joinLight();
   markDirty();
 }
-// Each light shines up and out of the flower, strongest along its axis, and the petals stop it: they cast shadows. Nothing below or
-// behind it is lit. lamp: how far up the light sits. Size (mm) and strength of the glare: side, from the side in the flower, where it must
+// Each light shines up and out of the flower, strongest along its axis, and the petals stop it: they cast shadows. Where it falls inside the
+// charm, and where its lamp sits: CAST in ../shared/light-cast.js. Size (mm) and strength of the glare: side, from the side in the flower, where it must
 // not reach past the petals; bare, from the side with the flower taken off; down, when you look straight down into the light.
-// tip and heart: how far up the glare sits, seen from above and from the side. reach: how far the light carries in the petals (mm).
+// tip and heart: how far up the glare sits, seen from above and from the side.
 // strength: how much more light than the others it puts on the petals. The color LED colors the whole flower, as in Skyler's video of it.
 const LAMP = {
-  double: { lamp: 11, tip: 21.5, heart: 14, side: [9, 0.12], bare: [30, 0.16], down: [30, 0.45], reach: 11 },
-  single: { lamp: 11, tip: 28, heart: 16, side: [8, 0.12], bare: [32, 0.16], down: [26, 0.45], reach: 11 },
-  rgb: { lamp: 19, tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], reach: 16, strength: 2.4 },
-  stamens: { lamp: 15, side: [5.5, 0.35], bare: [9, 0.4], down: [9, 0.4], reach: 11 },
+  double: { tip: 21.5, heart: 14, side: [9, 0.12], bare: [30, 0.16], down: [30, 0.45] },
+  single: { tip: 28, heart: 16, side: [8, 0.12], bare: [32, 0.16], down: [26, 0.45] },
+  rgb: { tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], strength: 2.4 },
+  stamens: { side: [5.5, 0.35], bare: [9, 0.4], down: [9, 0.4] },
 };
 const lamp = new THREE.SpotLight(0xffb35c, 0, 90, 1.4, 1, 1);
-lamp.position.set(0, 0, 11);
 lamp.target.position.set(0, 0, 60);
 lamp.castShadow = true;
 lamp.shadow.mapSize.set(512, 512);
@@ -844,17 +825,17 @@ flowerGroup.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = tru
 let gone = 0;                                                // how far the charm has faded, for the see-through view: 0 to 1
 const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, ...GLOW }));
 ledGroup.add(glowSprite);
-/** just before each picture: the light's place for the petals, and the glare, which depends on where you look from */
+/** just before each picture: how much light the charm still gets, and the glare, which depends on where you look from */
 const ledAt = new THREE.Vector3(), ledAxis = new THREE.Vector3(), toEye = new THREE.Vector3(), flowerAt = new THREE.Vector3();
 function aimGlow(camera) {
-  const { side, bare, down, tip = 0, heart = 0 } = LAMP[lightOf().id], u = petalMat.userData.through;
+  const { side, bare, down, tip = 0, heart = 0 } = LAMP[lightOf().id];
   ledAxis.set(0, 0, 1).transformDirection(ledGroup.matrixWorld);
-  u.uLed.value.setFromMatrixPosition(lamp.matrixWorld);
-  u.uLedAxis.value.copy(ledAxis);
   ledAt.setFromMatrixPosition(ledGroup.matrixWorld);
   toEye.setFromMatrixPosition(camera.matrixWorld).sub(ledAt).normalize();
   const into = Math.max(0, toEye.dot(ledAxis)) ** 8;       // 1 straight down into the light, under a third from 30 degrees off
-  const off = Math.max(gone, clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - lightUp() / 25));      // the flower is taken off, or faded out
+  const apart = clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - lightUp() / 25), off = Math.max(gone, apart);      // the flower is taken off, or faded out
+  petalMat.emissive.copy(inFlower).multiplyScalar(1 - apart);
+  polyWindow.emissive.copy(inFlower).multiplyScalar(0.4 * (1 - apart));      // 0.4: the mean glow of its windows
   const shut = isPolytope() ? off : 1;                       // a polytope is closed: its light only shows through its windows
   const mix = (k) => { const a = side[k] + (bare[k] - side[k]) * off; return a + (down[k] - a) * into; };
   const size = mix(0), power = mix(1) * shut, halos = lightBody.children.filter((o) => o.isSprite);
@@ -1008,6 +989,7 @@ function lightNow(t) {
   if (L.id !== "rgb" || !state.power) return new THREE.Color(L.color);
   return reduceMotion.matches ? CYCLE.colors[0] : cycleNow(t);
 }
+const inFlower = new THREE.Color(0);                       // the light that the charm gets from inside
 const glare = new THREE.Color(0);                          // the colour of the glare, black while the light is off
 function paintGlow(t = performance.now()) {
   const on = state.power, { strength = 1 } = LAMP[lightOf().id];
@@ -1020,7 +1002,7 @@ function paintGlow(t = performance.now()) {
   lit(dropMat.emissive, color, 0.7);
   lit(dieMat.emissive, color, 9);
   lit(epoxyMat.emissive, color, 0.8);
-  lit(petalMat.userData.through.uLedColor.value, color, 1.5 * strength);
+  lit(inFlower, color, 1.5 * strength);
   lit(glare, color, 1);
   lamp.intensity = on && !isPolytope() ? 36 * strength : 0;
   lamp.color.copy(color);

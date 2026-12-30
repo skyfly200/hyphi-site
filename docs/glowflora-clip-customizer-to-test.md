@@ -449,3 +449,18 @@ To test on a phone:
 2. On the Sprout, pick the Dodecahedron. Press Explore and Cut open. Go through the five tags.
 3. Press Lights. Use the switch and the sliders.
 4. Press Share. Paste the link in a new tab. The same design must open.
+
+## Each light falls in its own way (Dec 29, late, draft)
+
+Skyler asked for the light of each option to fall inside the charms as the real one does.
+
+- **Lily:** `lily-fold.js` has a light map for each option (`cast`): both filaments, the color LED, the fairy light stamens, and one LED low in the flower for the Planter and the Sprout. The folded layers are in the way of the light. The whole flower glows, also below the light. The color LED lights the open petals most.
+- **Polytopes:** The shader works out the light from the same points. The windows near the light are brighter. On the Sprout, each window has its LED 1 mm behind its middle, as on the folded board.
+- **Brightness:** The mean glow on the Stem did not change. The Planter's flowers have a brighter middle.
+- **Taken apart:** The charm does not glow when the light is out of it.
+- **Estimates:** How much light goes each way from each LED, how much goes round inside, and the place of the Planter's LED. Nobody measured these.
+- **Not shown:** The bright streaks that the lens of the color LED makes.
+- **If a device can't build the shader,** the petals get one even glow.
+- **Code:** `customizer/shared/light-cast.js`. The maps come from `bake_cast.py` of the lily model, which is not in this repository.
+
+This change is one commit, so `git revert` takes it back.

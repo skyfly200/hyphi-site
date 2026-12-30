@@ -528,8 +528,9 @@ test('the lily has depth on all three products: round panels, fold shadows, and 
     m.onBeforeCompile(sh, p.stage.renderer);
     for (const piece of ['uniform float uPanelCurve;', 'vec2 lilyTurn', 'reflectedLight.directDiffuse *= lilyShade', 'lilyOther ).r']) assert.equal(sh.fragmentShader.split(piece).length, 2, `${page}: ${piece}`);
     assert.ok(sh.uniforms.uPanelCurve.value > 0.4 && sh.uniforms.uFoldShade.value > 0.5, page);
-    // the light in the flower: its own lamp on the Stem, one light in each flower's own millimetres on the other two
-    if (page !== 'glowflora-clip') { assert.ok(sh.fragmentShader.includes('uLilyColor * diffuseColor.rgb') && sh.vertexShader.includes('vLilyAt = position;'), page); assert.ok(Math.max(...sh.uniforms.uLilyColor.value.toArray()) > 0, `${page}: lit`); }
+    // it glows from inside
+    p.stage.scene.updateMatrixWorld(true); p.stage.scene.onBeforeRender?.(null, p.stage.scene, p.stage.camera);
+    assert.ok(sh.fragmentShader.includes('uLilyLevel * lilyCast * lilyCast') && sh.uniforms.uLilyLevel.value > 0 && Math.max(...m.emissive.toArray()) > 0, `${page}: lit`);
     // which way the faces turn: not at all in most of the open petals, and clearly beside the folds
     const { data } = m.aoMap.image, turn = [];
     for (let i = 0; i < data.length; i += 4) turn.push(Math.hypot(data[i + 2] - 128, data[i + 3] - 128));

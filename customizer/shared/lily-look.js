@@ -1,5 +1,5 @@
-// Depth for the folded lily: a small curve in each fold panel, fold shadows in direct light, room light through the sheet, and light from inside
-// the flower for the customizers that have no lamp of their own for it. The strengths are set by eye (Skyler, Dec 29: the curve is "strong enough").
+// Depth for the folded lily: a small curve in each fold panel, fold shadows in direct light, and room light through the sheet. The light from
+// inside it is in light-cast.js. The strengths are set by eye (Skyler, Dec 29: the curve is "strong enough").
 //
 // The material's aoMap must be LILY.folds (lily.js): red = how much of the room's light gets to a place,
 // green = how much of the light in the flower comes through, blue and alpha = which way the normal turns there (128 = none).
@@ -7,11 +7,27 @@ import * as THREE from "three";
 
 const worn = new Set();
 let off = false;
+/**
+ * Adds to the shader of a material, after what it has already. patch(sh) changes the shader; plain is the line for the light of its own that
+ * takes its place when a device could not build it.
+ */
+export function extend(m, name, patch, plain) {
+  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    before.call(m, sh, r);
+    if (!off) patch(sh);
+    else if (plain) sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n${plain}`);
+  };
+  m.customProgramCacheKey = () => `${key()}|${off ? "no " : ""}${name}`;
+  worn.add(m);
+  m.addEventListener("dispose", () => worn.delete(m));
+  return m;
+}
 /** If a device can't build this shader, the petals go back to their plain look instead of vanishing. Call it once for each page. */
 export function plainIfItFails({ renderer, markDirty }) {
   renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
     console.error("A shader did not build.", gl.getProgramInfoLog(program), gl.getShaderInfoLog(fragment));
-    if (off || !/uPanelCurve/.test(gl.getShaderSource(fragment))) return;
+    if (off || !/uPanelCurve|uLilyCast|uCastAt/.test(gl.getShaderSource(fragment))) return;
     off = true;
     for (const m of worn) m.needsUpdate = true;
     markDirty();
@@ -24,10 +40,7 @@ export function plainIfItFails({ renderer, markDirty }) {
  */
 export function foldLook(m, { curve = 0.45, shade = 0.8, room = 0.35 } = {}) {
   const u = m.userData.foldLook = { uPanelCurve: { value: curve }, uFoldShade: { value: shade }, uRoomThrough: { value: room } };
-  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    before.call(m, sh, r);
-    if (off) return;
+  return extend(m, "fold look", (sh) => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float uPanelCurve;\nuniform float uFoldShade;\nuniform float uRoomThrough;")
@@ -58,42 +71,5 @@ export function foldLook(m, { curve = 0.45, shade = 0.8, room = 0.35 } = {}) {
         reflectedLight.indirectDiffuse += uRoomThrough * texture2D( aoMap, lilyOther ).r * irradiance * BRDF_Lambert( material.diffuseColor );
       }
       #endif`);
-  };
-  m.customProgramCacheKey = () => `${key()}|${off ? "no " : ""}fold look`;
-  worn.add(m);
-  return m;
-}
-
-/**
- * Light from inside the flower that comes through the folds, in the lily's own coordinates (mm, closed point at the origin, +z up the flower).
- * It is the Stem's glowThrough formula, but it needs no world position, so many flowers can share one material (Planter) and the flower can
- * turn and scale. led: where the light is in the lily. Set m.userData.glowInside.uLilyColor.value to the light's color times its strength (0 = off).
- */
-export function glowInside(m, { led = [0, 0, 22], reach = 11 } = {}) {
-  const u = m.userData.glowInside = { uLilyLed: { value: new THREE.Vector3(...led) }, uLilyColor: { value: new THREE.Color(0) }, uLilyReach: { value: reach } };
-  const before = m.onBeforeCompile, key = m.customProgramCacheKey.bind(m);
-  m.onBeforeCompile = (sh, r) => {
-    before.call(m, sh, r);
-    if (off) return;
-    Object.assign(sh.uniforms, u);
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLilyAt;\nvarying vec3 vLilyN;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLilyAt = position;\nvLilyN = normal;");
-    sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform vec3 uLilyLed;\nuniform vec3 uLilyColor;\nuniform float uLilyReach;\nvarying vec3 vLilyAt;\nvarying vec3 vLilyN;")
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      {
-        vec3 lilyFrom = vLilyAt - uLilyLed;
-        float lilyFar = length( lilyFrom );
-        lilyFrom /= max( lilyFar, 0.001 );
-        float lilyGlow = smoothstep( -1.1, 0.9, lilyFrom.z ) * ( 0.35 + 0.65 * abs( dot( normalize( vLilyN ), lilyFrom ) ) ) / ( 1.0 + lilyFar * lilyFar / ( uLilyReach * uLilyReach ) );
-        #ifdef USE_AOMAP
-          lilyGlow *= 1.4 * texture2D( aoMap, vAoMapUv ).g;    // the folds between the light and this place
-        #endif
-        totalEmissiveRadiance += uLilyColor * diffuseColor.rgb * lilyGlow;
-      }`);
-  };
-  m.customProgramCacheKey = () => `${key()}|${off ? "no " : ""}glow inside`;
-  worn.add(m);
-  return m;
+  });
 }

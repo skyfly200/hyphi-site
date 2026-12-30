@@ -7,7 +7,8 @@
 // Patterns grow in ./pattern-worker.js, the same code as the print files. Units are mm, z up.
 import * as THREE from "three";
 import { LILY, plainMap } from "../shared/lily.js";
-import { plainIfItFails, foldLook, glowInside } from "../shared/lily-look.js";
+import { plainIfItFails, foldLook } from "../shared/lily-look.js";
+import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { petalsNow, PETALS, patterned, hexOf } from "../shared/petals.js";
 import { cornerEnd, jointGeometry, layAlong, lilyEnd } from "../shared/joint.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -167,11 +168,12 @@ const bandMat = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.4
 const boardMat = new THREE.MeshStandardMaterial({ color: 0x00429a, roughness: 0.5 });
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x2c3a2e, roughness: 0.55 });
 const jointMat = stemMat.clone();                          // the heat shrink under the flowers, and on the joints of a braided sleeve
-const petalMat = foldLook(glowInside(holographic(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.geometry), { led: [0, 0, 28], reach: 14 }), { curve: 0.65 });
+const petalMat = foldLook(holographic(castLily(new THREE.MeshPhysicalMaterial({ color: PAPERS.white[1], roughness: 0.42, iridescence: 1, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 720, emissive: 0x000000, map: plainMap(), aoMap: LILY.folds }), LILY.cast("cone")), LILY.geometry), { curve: 0.65 });
+petalMat.userData.cast.light("cone");
 petalMat.userData.holo.uHolo.value = 0.6;               // every petal paper here is iridescent, and shows waves where the light catches it
 petalMat.userData.holo.uHoloDesign.value = HOLO.indexOf("waves");
 const dress = patterned(petalMat, () => markDirty());
-const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 });
+const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = castWindows(new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 }));
 
 let holo = null;                                    // the light that shows the iridescent petals
 const stage = createStage({
@@ -591,8 +593,7 @@ function updateLights(t) {
     avgF.add(tmp);
   });
   if (bloomLights.length) avgF.multiplyScalar(1 / bloomLights.length);
-  petalMat.userData.glowInside.uLilyColor.value.copy(avgF).multiplyScalar(2 * kf);
-  petalMat.emissive.copy(avgF).multiplyScalar(0.04 * kf);        // so that no petal is black
+  petalMat.emissive.copy(avgF).multiplyScalar(0.65 * kf);
   polyWindow.emissive.copy(avgF).multiplyScalar(0.9 * kf);
   // base ring
   const kr = on ? state.zones.r.bright : 0;
@@ -697,6 +698,7 @@ const showTop = async () => {
     const shape = id === "lily" ? null : await loadPolytope(id);
     if (id !== state.top) return;                          // another one was picked meanwhile
     polytope = shape;
+    if (shape) aimCast(polyWindow, CAST.cone, shape.windows, -2);         // the LED sits 4 mm above the corner on the stem (estimate)
     buildBlooms();
     refit(false);
   } catch (err) { showError("That shape did not load.", err, showTop); }

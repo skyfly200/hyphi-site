@@ -223,6 +223,15 @@ test('the Planter: a link from before the two choices still shows one pattern, p
   }
 });
 
+test('the Planter: rippled panels and petals can each go on the side or the top, and a link keeps them', async () => {
+  let p = await openCustomizer('glowflora-home');
+  p.set('face', 'side'); p.set('pattern', 'panels');
+  p.set('face', 'top'); p.set('pattern', 'petals');
+  p = await openCustomizer('glowflora-home', { hash: location.hash });
+  assert.deepEqual(['side', 'top'].map((f) => { p.set('face', f); return p.$('pattern').value; }), ['panels', 'petals']);
+  assert.deepEqual(p.errors, []);
+});
+
 test('the Stem: each edge texture has its model, only the smooth one is sold, and an old link opens the smooth one', async () => {
   const edges = catalog.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'edge').choices;
   assert.deepEqual(edges.filter(c => !c.soon).map(c => c.id), ['smooth']);

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { LILY } from "./lily.js";
 
 const THIN = 0.05;                                         // so it lies just over the two surfaces it meets
+const OVER_FOLDS = 0.1;                                    // over a lily it lies this much further out, for a 100 mm sheet: the sharp edges of the folds stand out between the places where it is measured
 
 /** The lily as a topper: made k times as big as its 100 mm sheet, with its closed point at height z0. top: where the joint ends, in mm of that sheet from the point. */
 export function lilyEnd({ k, z0, top = 15 }) {
@@ -12,6 +13,7 @@ export function lilyEnd({ k, z0, top = 15 }) {
   const grow = (a) => (LILY.radius(16, a) - LILY.radius(11, a)) / 5, r = (h, a) => (h > 16 ? LILY.radius(16, a) + (h - 16) * grow(a) : LILY.radius(h, a));
   const least = 3.2;                                       // below this, the point is open
   return {
+    over: THIN + OVER_FOLDS * k,
     at: (a) => ({ r: r(top, a) * k, z: z0 + top * k, slope: grow(a) }),
     inside: (z, a) => { const h = (z - z0) / k; return h > least ? r(h, a) * k : 0; },
     floor: z0 + least * k,
@@ -57,18 +59,18 @@ const get0 = (p, i, matrix) => { const v = new THREE.Vector3().fromBufferAttribu
  * end: what lilyEnd or cornerEnd gives. hole: the way for the wires, as a radius.
  */
 export function jointGeometry({ stem, low, end, hole = 0.6 }) {
-  const turns = 96, rows = 36, deep = 8, pos = [], idx = [], seams = [];
+  const turns = 96, rows = 36, deep = 8, pos = [], idx = [], seams = [], over = end.over ?? THIN;
   const outer = [], inner = [];
   for (let i = 0; i <= turns; i++) {
-    const a = ((i % turns) / turns) * Math.PI * 2, s = stem(a, low) - THIN, { r, z, slope } = end.at(a), long = Math.hypot(r + THIN - s, z - low), size = Math.hypot(1, slope);
+    const a = ((i % turns) / turns) * Math.PI * 2, s = stem(a, low) - THIN, { r, z, slope } = end.at(a), long = Math.hypot(r + over - s, z - low), size = Math.hypot(1, slope);
     const line = [];
     for (let j = 0; j <= rows; j++) {
       const t = j / rows, t2 = t * t, t3 = t2 * t, h1 = 3 * t2 - 2 * t3, g0 = t3 - 2 * t2 + t, g1 = t3 - t2;
       const zz = low * (1 - h1) + z * h1 + long * g0 + (long * g1) / size;
-      let rr = s * (1 - h1) + (r + THIN) * h1 + (long * g1 * slope) / size;
+      let rr = s * (1 - h1) + (r + over) * h1 + (long * g1 * slope) / size;
       const body = stem(a, zz) - THIN + 2 * THIN * Math.min(1, t * 3);
       rr = (rr + body + Math.sqrt((rr - body) ** 2 + 0.01 * t * (1 - t))) / 2;
-      if (end.inside) { const under = end.inside(zz, a) + THIN; rr = (rr + under + Math.sqrt((rr - under) ** 2 + 0.02 * (1 - t) ** 2)) / 2; }      // never into the lily
+      if (end.inside) { const under = end.inside(zz, a) + over; rr = (rr + under + Math.sqrt((rr - under) ** 2 + 0.02 * (1 - t) ** 2)) / 2; }      // never into the lily
       line.push([rr, zz]);
     }
     outer.push(line);

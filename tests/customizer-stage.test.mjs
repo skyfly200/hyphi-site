@@ -134,9 +134,9 @@ test('on the Sprout, the stem goes over into the lily or the ornament with no st
       // the seam of the stem and the folds of its design are grooves, and it goes over those
       steps.sort((x, y) => x - y);
       assert.ok(steps[Math.floor(steps.length * 0.6)] < 0.12, `${what}: ${steps.map(g => g.toFixed(2))} mm off the stem`);
-      // the fold between two petals of the lily is a groove, so a few places are further from it
+      // the fold between two petals of the lily is a groove, so a few places are further from it. The joint also lies over the sharp edges of the folds
       gaps.sort((x, y) => x - y);
-      assert.ok(gaps[Math.floor(gaps.length * 0.75)] < 0.2, `${what}: ${gaps.map(g => g.toFixed(2))}`);
+      assert.ok(gaps[Math.floor(gaps.length * 0.75)] < (solid === 'lily' ? 0.26 : 0.2), `${what}: ${gaps.map(g => g.toFixed(2))}`);
     }
   }
   assert.deepEqual(p.errors, []);
@@ -568,4 +568,19 @@ test('the lily has depth on all three products: round panels, fold shadows, and 
     for (let i = 0; i < data.length; i += 4) turn.push(Math.hypot(data[i + 2] - 128, data[i + 3] - 128));
     assert.ok(turn.filter((x) => x < 3).length > turn.length / 5 && turn.filter((x) => x > 40).length > turn.length / 50, `${page}: ${turn.filter((x) => x < 3).length / turn.length}, ${turn.filter((x) => x > 40).length / turn.length}`);
   }
+});
+
+test('the joint covers the sharp edges of the folds at the foot of the lily', async () => {
+  const { LILY } = await import('../customizer/shared/lily.js'), { jointGeometry, lilyEnd } = await import('../customizer/shared/joint.js');
+  const spots = LILY.geometry.attributes.position, z0 = -10, g = jointGeometry({ stem: () => 1.5, low: -12, end: lilyEnd({ k: 1, z0 }) }), { rings, turns } = g.userData, joint = g.attributes.position;
+  const out = (i, z) => { for (let j = (i % turns) * rings; ; j++) if (joint.getZ(j + 1) >= z) { const u = (z - joint.getZ(j)) / (joint.getZ(j + 1) - joint.getZ(j)); return Math.hypot(joint.getX(j), joint.getY(j)) * (1 - u) + Math.hypot(joint.getX(j + 1), joint.getY(j + 1)) * u; } };
+  let seen = 0;
+  for (let i = 0; i < spots.count; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) for (let t = 0; t <= 1; t += 0.02) {
+    const [x, y, z] = ['getX', 'getY', 'getZ'].map((get) => spots[get](i + a) * (1 - t) + spots[get](i + b) * t);
+    if (z < 4 || z > 14.9) continue;
+    const turn = ((Math.atan2(y, x) / (2 * Math.PI) + 1) % 1) * turns, n = Math.floor(turn);
+    assert.ok(Math.hypot(x, y) < Math.min(out(n, z + z0), out(n + 1, z + z0)), `the lily is inside the joint at ${z.toFixed(1)} mm`);
+    seen++;
+  }
+  assert.ok(seen > 200, `${seen} places looked at`);
 });

@@ -6,6 +6,7 @@ import { roundTo } from "../seed.js";
 import { poisson, roundHalfEven, segmentsField, ss } from "../patterns.js";
 import { patCellular } from "./cellular.js";
 import { patRipples } from "./ripples.js";
+import { patPanels, patPetals } from "./panels-petals.js";
 
 const setDefault = (prm, key, value) => { if (!(key in prm)) prm[key] = value; };
 /** the short way round from 0 to dx */
@@ -136,4 +137,4 @@ function truchet(rng, G, M, bounds, prm) {
 const cellular = (rng, G, M, bounds, prm) => patCellular(rng, G, M, bounds, Object.assign(prm, { wrap: true }));
 const ripples = (rng, G, M, bounds, prm) => patRipples(rng, G, M, bounds, Object.assign(prm, { wrap: true }));
 
-export const AROUND = { voronoi, pebbles: (...a) => voronoi(...a, true), hyphae, contours, truchet, cellular, ripples };
+export const AROUND = { voronoi, pebbles: (...a) => voronoi(...a, true), hyphae, contours, truchet, cellular, ripples, panels: patPanels, petals: patPetals };

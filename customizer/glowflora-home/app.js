@@ -56,7 +56,7 @@ IR.w = (2 * Math.PI * 52.6 * 6) / 360;
 const FADES = [[USB.az, USB.z, 9.2, 6.3], [WHEEL.az, WHEEL.zc, 13.2, 5.7], [IR.az, IR.z, 7.4, 6.6]];
 
 // ---------------------------------------------------------------- options
-// The seven base patterns from /mnt/project-files/hyphi/patterns/presets.json (home_base_14mm, Dec 22). Each one has
+// The first seven are the base patterns from /mnt/project-files/hyphi/patterns/presets.json (home_base_14mm, Dec 22); the last two are from Dec 29. Each one has
 // its own pattern size k (mm per pattern unit) and fixed settings, the same as its print files.
 const OPTIONS = {
   "voronoi": { label: "Voronoi", pattern: "voronoi", k: 4.5, kTop: 4.0 },
@@ -66,8 +66,10 @@ const OPTIONS = {
   "truchet": { label: "Truchet", pattern: "truchet", k: 4.0 },
   "cellular": { label: "Cellular automata", pattern: "cellular", k: 3.0, prm: { rule: 30 } },
   "moire": { label: "Moire ripples", pattern: "ripples", k: 4.0, prmSide: { wrap: true, pair: 0, spacing: 16 }, prmTop: { wrap: false, pair: 0, spacing: 16 } },
+  "panels": { label: "Rippled panels", pattern: "panels", k: 4.5, kTop: 4.0 },
+  "petals": { label: "Petals", pattern: "petals", k: 4.0 },
 };
-const OPTION_IDS = Object.keys(OPTIONS);
+const OPTION_IDS = Object.keys(OPTIONS), FIRST_SEVEN = OPTION_IDS.slice(0, 7);      // an "auto" link picks from the seven there were then
 const PATTERNS = [...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "Smooth"]];
 // The two values that leave the pattern to the seed. "any": the seed picks one for each face. "auto": one for both; only links and designs from before Dec 29 hold it.
 const BY_SEED = ["any", "auto"];
@@ -106,7 +108,7 @@ const state = {
 };
 const hash = hashState(state, { seed: "seed", sp: "sidePattern", tp: "topPattern", size: "scale", depth: "depth", blooms: "blooms", pot: "pot", paper: "paper", look: "look", tips: null, flower: "flower", plant: "plant", cover: "cover", covercolor: "covercolor", top: "top", petals: "petals" }, "glow-flora-home");
 // short links: "#d=1.<seed>.<side>.<top>.<size x10>.<depth x10>.<blooms>.<pot>.<paper>.<look>&m=c"; old long links still open
-const PATTERN_CODES = { any: "y", auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", none: "n" };
+const PATTERN_CODES = { any: "y", auto: "a", voronoi: "v", pebbles: "p", hyphae: "h", contours: "c", truchet: "t", moire: "m", reaction: "r", cellular: "x", panels: "i", petals: "l", none: "n" };
 hash.useCompact({ sp: { map: PATTERN_CODES }, tp: { map: PATTERN_CODES }, size: { scale: 10 }, depth: { scale: 10 }, look: { default: "1" },
   tips: { gone: "p" }, flower: { default: "150" }, plant: { default: "standard", map: { standard: "s", open: "o", upright: "u" } },
   cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "green" }, top: { default: "lily" }, petals: { default: "plain" } });
@@ -143,13 +145,13 @@ function checkChoices() {
 const writeHash = hash.write;
 const seedValue = () => cleanSeed(state.seed) || "hyphi";
 const growSeed = () => lookSeed(seedValue(), state.look);
-/** the option a face shows: its own pick, or one of the seven, picked by the seed */
+/** the option a face shows: its own pick, or one picked by the seed */
 function optionFor(face) {
   const p = face === "side" ? state.sidePattern : state.topPattern;
   if (p === "none") return null;
   if (Object.hasOwn(OPTIONS, p)) return p;
   if (p === "any") return OPTION_IDS[seedDigest(growSeed(), "glowflorahome.pick.v1|")[face === "side" ? 0 : 1] % OPTION_IDS.length];
-  return OPTION_IDS[seedDigest(growSeed(), "glowflorahome.top.v1|")[0] % OPTION_IDS.length];
+  return FIRST_SEVEN[seedDigest(growSeed(), "glowflorahome.top.v1|")[0] % FIRST_SEVEN.length];
 }
 let sizeFor = null;                // the side option that the size slider was set for
 function syncSize() {

@@ -94,7 +94,7 @@ The page is much simpler now. The notes above on panels, view buttons and How it
 Skyler: the settings decide which pattern is on the top and which is on the side. The seed decides only how these patterns look. One checkbox lets the seed pick everything.
 
 - The Pattern tab has two rows. The first row sets where the pattern goes: "Side and top", "Side" or "Top". The second row sets the pattern. A pick for "Side" or "Top" splits the two. "Side and top" makes them the same again.
-- The Seed tab has the checkbox "Let the seed pick the patterns too". When it is on, the seed picks one of the seven patterns for each face, apart. When you clear it, the patterns that show stay.
+- The Seed tab has the checkbox "Let the seed pick the patterns too". When it is on, the seed picks one of the patterns for each face, apart. When you clear it, the patterns that show stay.
 - A new visitor starts with Cellular automata on both faces and the checkbox clear.
 - In the link, `sp` and `tp` have the new value `any` (code `y`). The old value `auto` (code `a`) has the same result as before: one pattern for both faces, picked by the seed. A link with settings but without a pattern also opens as `auto`.
 - The grooves of the lid now get less light the deeper they are. Before, the lid faced the light and its pattern was hard to see. The model did not change.
@@ -160,3 +160,18 @@ To do:
 
 - [ ] Look at the lily from the side on your phone, with the light on and off.
 - [ ] Turn it: does it move smoothly?
+
+## Two more patterns: rippled panels and petals (Dec 29, late, draft)
+
+Skyler picked "Both" of the two ideas.
+
+- **Rippled panels:** cells with a groove round each one. Fine ripples fill each cell. They follow the edge, run one way, or go out in rings.
+- **Petals:** rows of petals that overlap, with a rib and veins. On the top they open out from the stem.
+- Each one can go on the side, the top, or both. On the side they go all the way round with no line.
+- They cost nothing more. Links and designs that leave the choice to the seed in the old way ("auto") still pick from the first seven patterns.
+- **No test print yet.** The ripples are 1.9 mm apart at the usual size. At the smallest size they are 0.8 mm apart, and a 0.4 mm nozzle can lose them.
+- **Code:** `customizer/src/hyphi/panels-petals.js`.
+
+## The joint below the lily
+
+The sharp edges of the folds showed as thin light lines through the joint, by up to 0.06 mm. The joint is now 0.15 mm outside the lily (0.11 mm on the Sprout). This is on the Planter, the Stem and the Sprout.

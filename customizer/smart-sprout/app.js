@@ -194,20 +194,21 @@ const clip = makeClip(nickel());
   parts.clip.ready = true;
 }
 /**
- * The collar at the foot of the stem has a slit of 0.65 mm, on the side of the front, so that it goes round the wires. On the print you see a dark line.
- * Here the light of the case shone out through it, so it is filled to 0.02 mm under the outside: a line stays, but nothing shows through.
+ * The collar at the foot of the stem has a slit of 0.65 mm, on the side of the front, so that it goes round the wires. Here the light of the case
+ * shone out through it, so a plug closes it. The plug is wider than the slit and lies 0.012 mm over the collar: no light gets past its edges.
  */
 function closeSlit(stem) {
   let collar = null;
   stem.traverse((o) => { if (o.isMesh && /base/i.test(o.name)) collar = o; });
   if (!collar) return;
-  const outside = [[5.25, 4.5], [6.1, 4.5], [6.2, 3], [7.6, 3], [8.05, 3], [8.4, 2.96], [8.75, 2.88], [9.1, 2.78], [9.45, 2.68], [9.8, 2.62], [10.15, 2.6], [12.15, 2.6]].map(([z, r]) => [z - LID_TOP, r - 0.02]);
-  const fill = new THREE.LatheGeometry([[1.95, outside[0][0]], ...outside.map(([z, r]) => [r, z]), [1.95, outside.at(-1)[0]], [1.95, outside[0][0]]].map(([r, z]) => new THREE.Vector2(r, z)), 4, -0.16, 0.32);
+  const outside = [[5.25, 4.5], [6.1, 4.5], [6.2, 3], [7.36, 3], [7.38, 3.24], [7.66, 3.24], [8.01, 3.01], [8.05, 3], [8.4, 2.96], [8.75, 2.88], [9.1, 2.78], [9.45, 2.68], [9.8, 2.62], [10.15, 2.6], [12.15, 2.6]].map(([z, r]) => [z - LID_TOP, r + 0.012]);
+  const fill = new THREE.LatheGeometry([[1.95, outside[0][0]], ...outside.map(([z, r]) => [r, z]), [1.95, outside.at(-1)[0]], [1.95, outside[0][0]]].map(([r, z]) => new THREE.Vector2(r, z)), 6, -0.2, 0.4);
   fill.rotateX(Math.PI / 2);
   const plug = new THREE.Mesh(fill, collar.material);
   plug.name = "slit";
-  plug.position.copy(stem.position);
-  parts.stem.group.add(plug);
+  // the edge of its foot slopes in below, and the light in the case lit that slope through the lid: a ring down to the lid covers it
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(3.26, 3.26, 0.31, 64, 1, true).rotateX(Math.PI / 2).translate(0, 0, 7.53 - LID_TOP), collar.material);
+  for (const m of [plug, foot]) { m.position.copy(stem.position); parts.stem.group.add(m); }
 }
 const toggleClip = clipHand(clip, state, markDirty);
 async function loadStaticParts() {

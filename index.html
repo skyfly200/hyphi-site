@@ -340,6 +340,30 @@
 
     .products-grid.three { grid-template-columns: repeat(3, 1fr); }
 
+    /* Product picture on top of a card, edge to edge */
+    .products-grid.three .pillar-row {
+      flex-wrap: wrap;
+      align-content: flex-start;
+      overflow: hidden;
+    }
+
+    .products-grid.three .pillar-text { flex: 1 1 0; min-width: 0; }
+
+    .product-shot {
+      position: relative;
+      flex: none;
+      width: calc(100% + 3.2rem);
+      margin: -1.4rem -1.6rem 0;
+      aspect-ratio: 1;
+    }
+
+    .product-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+    /* Tap areas over the picture. The text links in the card are the ones for keyboards and screen readers. */
+    .product-shot a { position: absolute; inset: 0; }
+    .product-shot a.shot-left { right: 58%; }
+    .product-shot a.shot-right { left: 42%; }
+
     .pillars-mini {
       display: flex;
       flex-direction: column;
@@ -812,6 +836,11 @@
     </div>
     <div class="products-grid three reveal">
       <div class="pillar-row">
+        <div class="product-shot">
+          <img src="products/cards/glow-flora.jpg" width="880" height="880" loading="lazy" decoding="async" alt="3D render: a small clip-on lily with a warm light inside, next to a potted bouquet of four glowing lilies">
+          <a class="shot-left" href="products/glow-flora-clip/" tabindex="-1" aria-hidden="true"></a>
+          <a class="shot-right" href="products/glow-flora-home/" tabindex="-1" aria-hidden="true"></a>
+        </div>
         <span class="pillar-icon">🌸</span>
         <div class="pillar-text">
           <h3>Glow Flora <span class="badge-soon">Coming Soon</span></h3>
@@ -823,6 +852,10 @@
         </div>
       </div>
       <div class="pillar-row">
+        <div class="product-shot">
+          <img src="products/cards/smart-sprout.jpg" width="880" height="880" loading="lazy" decoding="async" alt="3D render: a small light with glowing colored windows on a leafy stem and a sage green case">
+          <a href="products/smart-sprout/" tabindex="-1" aria-hidden="true"></a>
+        </div>
         <span class="pillar-icon">🌱</span>
         <div class="pillar-text">
           <h3>Smart Sprout <span class="badge-soon">In Development</span></h3>
@@ -833,6 +866,9 @@
         </div>
       </div>
       <div class="pillar-row">
+        <div class="product-shot">
+          <img src="products/cards/flow-toys.jpg" width="880" height="880" loading="lazy" decoding="async" alt="3D render: two poi lit in pink, violet and blue, hanging from their cords">
+        </div>
         <span class="pillar-icon">🌀</span>
         <div class="pillar-text">
           <h3>Flow Toys <span class="badge-soon">In Development</span></h3>

@@ -8,7 +8,7 @@ alt: A black pot with glowing red origami lilies on a table, with a band of red 
 credit: Photos by Lisa Doane (@lisa_doane_photography) for the Dance Continua Festival (@dancecontinua), cropped.
 ---
 
-On June 12, 2026 I set up a table of glowing flowers at the Dance Continua Festival, at The Spark in Boulder. It was the first time I got my prototype designs in front of people at an event. I'd already been out in public with some of this stuff, just not at an event.
+On June 12, 2026 I set up a table of glowing flowers at the Dance Continua Festival, at The Spark in Boulder. It was the first time I'd shown my prototypes at an event.
 
 It started with a chat at Ozo Coffee. I got talking with one of the organizers, then followed up with a few photos of the light-up origami flowers I'd been working on. They had galleries for people to walk through before the performance, and they gave me a spot.
 

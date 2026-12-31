@@ -174,7 +174,7 @@
           el('p', { class: 'cart-subtotal' }, 'Subtotal ', subtotal),
           el('p', { class: 'cart-fine' }, 'Shipping and any tax are added at checkout.'),
           el('label', { class: 'cart-optin', for: 'cart-optin' }, optin,
-            el('span', {}, 'Email me when there is something really cool to share. It is rare, and you can leave in one step. We will send a link to confirm first.')),
+            el('span', {}, 'Email me when there\'s something really cool to share. It won\'t be often, and you can unsubscribe any time. We\'ll send a link to confirm first.')),
           checkout,
           status)));
     dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
@@ -313,14 +313,14 @@
         if (!soldOut?.includes(product.slug)) return;
         add.disabled = true; qty.disabled = true;
         add.textContent = 'Sold out';
-        box.append(el('p', { class: 'buy-note' }, 'This batch is sold out. Get updates to hear when the next one opens.'));
+        box.append(el('p', { class: 'buy-note' }, 'This batch is sold out. Leave your email and we\'ll tell you when the next one is ready.'));
         actions.querySelector('.btn-ghost[data-signup]')?.classList.replace('btn-ghost', 'btn-primary');
       }).catch(() => {});
       // The primary "Get updates" button becomes secondary once you can buy.
       actions.querySelector('.btn-primary[data-signup]')?.classList.replace('btn-primary', 'btn-ghost');
     } else {
       box.append(el('p', { class: 'buy-note' },
-        `${product.name} isn't for sale yet. Pick a configuration and get updates; we'll tell you when it opens.`));
+        `${product.name} isn't for sale yet. Pick the one you'd like and leave your email, and we'll tell you when it is.`));
     }
     actions.before(box);
 

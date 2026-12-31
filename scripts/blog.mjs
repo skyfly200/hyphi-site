@@ -9,7 +9,7 @@ import { renderMarketing } from '../netlify/functions/lib/campaign.mjs';
 
 const root = new URL('../', import.meta.url);
 const SITE = 'https://hyphi.art';
-const LEAD = 'What I\'m making, where it has been, and what\'s next.';
+const LEAD = 'Events, prototypes and new lights from my workbench.';
 const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const longDate = (d) => { const [y, m, day] = d.split('-').map(Number); return `${MONTHS[m - 1]} ${day}, ${y}`; };

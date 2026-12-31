@@ -32,7 +32,7 @@
   const BADGES = {
     'right-to-repair': {
       label: 'Right to repair',
-      text: 'Designed to be opened, fixed and kept running, not thrown away.',
+      text: 'Made so you can open it, fix it and keep using it.',
       icon: mark('repair-symbol.svg'),
       href: 'https://wiki.hyphi.art/diy/',
       linkLabel: 'Build and fix guides on the Hyphi wiki',

@@ -1096,7 +1096,7 @@ const slider = new THREE.Box3();
 const BACK_SAYS = {
   clip: ["A clip for bags, costumes, tents and gear. The back slides off, so you can swap it.", "Tap the clip to open it."],
   magnet: ["A magnet in place of the clip, for things made of steel."],
-  blank: ["Nothing on it, for your own way to wear it.", "It is the slimmest one."],
+  blank: ["A plain back, so you can attach it your own way.", "It is the slimmest one."],
 };
 // a back you only looked at goes away again with the tags
 details = createDetails({ stage, closed: () => { if (!backsOf(state.back).includes(backs.on)) showBack(true); }, items: [

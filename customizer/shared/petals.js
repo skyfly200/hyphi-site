@@ -1,17 +1,18 @@
 // The patterns of the folded lily, printed in two or more colors. Used by the Stem, the Planter and the Sprout.
 // Each pattern grows from a seed (./petal-grow.js); Stargazer is a drawing. petals/*.bin come from scripts/make-petals.py: small pictures of the
 // flat sheet. panels.bin holds its panels, and the others are the approved drawings, which the Stem shows first.
-// A pattern has the flower's color on its borders and lines, and white windows; a white flower has gray windows. Stargazer has its own colors. All colors are estimates, not matched to a print.
+// A pattern has the flower's color on its borders and lines, and white windows; a white flower has gray windows. Stargazer has its own colors, by eye.
 import * as THREE from "three";
 import { plainMap } from "./lily.js";
 import { growPetals, GROWN } from "./petal-grow.js";
+import { colorOf } from "../../products/filaments.js";
 
 export const PETALS = { plain: "Plain", cells: "Cells", veins: "Leaf veins", streams: "Streams", drops: "Drops", triangles: "Triangles", stargazer: "Stargazer" };
 /** A link or a saved design from before Dec 30 can hold Ripples or Loops: Streams and Drops took their places. */
 const WERE = { ripples: "streams", loops: "drops" };
 export const petalsNow = (id) => (Object.hasOwn(WERE, id) ? WERE[id] : id);
-/** The colors of a flower: those of the Stem in the catalog. */
-export const PETAL_COLORS = { white: ["White", 0xf4efe6], pink: ["Pink", 0xff86b8], red: ["Red", 0xdf1a2f], green: ["Green", 0x30a87f], violet: ["Violet", 0x7c48d8], gray: ["Gray", 0x6f6f73] };
+/** The colors of the folded lily, each one the color of its roll (products/filaments.js). */
+export const PETAL_COLORS = Object.fromEntries([["white", "White"], ["pink", "Pink"], ["red", "Red"], ["green", "Green"], ["violet", "Violet"], ["gray", "Gray"]].map(([id, label]) => [id, [label, parseInt(colorOf("smart-sprout", "petalcolor", id).slice(1), 16)]]));
 /** a color number as "#rrggbb" */
 export const hexOf = (n) => `#${n.toString(16).padStart(6, "0")}`;
 const WHITE = "#f4efe6", GRAY = "#6f6f73";

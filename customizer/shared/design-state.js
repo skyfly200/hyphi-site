@@ -66,6 +66,7 @@ export function hashState(state, keys, slug) {
   let last = null;
   let viewing = false;    // showing a link's design that hasn't been changed yet
   let fullLink = false;
+  let untouched = false;  // a new visitor: the page chose this design, not they
   let ownLink = false;    // this browser wrote the address itself (Back or a reload), so it is not someone else's link
   let compact = null;     // short-link spec, set by the page with useCompact()
 
@@ -109,6 +110,8 @@ export function hashState(state, keys, slug) {
 
   return {
     settings,
+    /** true while the page alone chose this design: then it may choose another one, such as a color that is in stock */
+    get untouched() { return untouched; },
     /** Write links in the short form. Links in the long form (key=value) still open. */
     useCompact(spec = {}) { compact = spec; },
     /** The raw key=value pairs of a long link, for a page that reads keys it no longer saves. */
@@ -140,6 +143,7 @@ export function hashState(state, keys, slug) {
         viewing = fullLink && !(mine && store.same(mine.settings, now));
         address();
         if (!viewing) store?.save(slug, now, { touched: false });
+        untouched = !viewing && !mine?.touched;
         const how = viewing ? "link" : mine?.touched ? "saved" : "new";
         track("customizer_open", { start: how });
         if (viewing && mine?.touched) ownDesign(ownLink ? "Open my latest design" : "Open my own design");
@@ -148,6 +152,7 @@ export function hashState(state, keys, slug) {
       const changed = designKeys.filter(([k]) => now[k] !== last[k]);
       if (!changed.length) { address(); return; }
       last = now;
+      untouched = false;
       store?.save(slug, now, { keepOld: viewing });
       viewing = false;
       address();

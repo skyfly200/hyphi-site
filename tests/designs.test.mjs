@@ -10,7 +10,7 @@ import { priceCart } from '../netlify/functions/lib/pricing.mjs';
 import { checkoutParams } from '../netlify/functions/lib/session.mjs';
 
 const ctx = { schema, catalog };
-const sprout = { solid: 'cube', seed: 'moss', pattern: 'hyphae', opattern: 'auto', case: 'bone', stem: 'black' };
+const sprout = { solid: 'cube', seed: 'moss', pattern: 'hyphae', opattern: 'auto', case: 'white', stem: 'black' };
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 
 test('a design keeps every known setting and a readable copy', () => {

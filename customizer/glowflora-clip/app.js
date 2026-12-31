@@ -25,7 +25,8 @@ import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, paintCover } from "../shar
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { outInOrder, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceTag, hashState, soldOut, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
+import { ROLLS, colorOf } from "../../products/filaments.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceTag, hashState, soldOut, loadCatalog, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -49,7 +50,7 @@ const SWITCH = { x: 3, travel: 1.55 };      // the slider: the middle of its slo
 const BACK_Y = 8.6;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
-const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#df1a2f" }, { id: "pink", label: "Pink", swatch: "#ff86b8" }];
+const COLOR_FALLBACK = [["white", "White"], ["red", "Red"], ["pink", "Pink"]].map(([id, label]) => ({ id, label, swatch: colorOf("glow-flora-clip", "color", id) }));
 const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holo-shards", label: "Holo shards" }, { id: "holo-stars", label: "Holo stars" }, { id: "holo-swirl", label: "Holo swirl" }, { id: "holo-waves", label: "Holo waves" }];
 const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
 const POSE_IDS = POSES.map(([id]) => id);
@@ -67,12 +68,8 @@ const LIGHTS = [
 ];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
-const CASE_FALLBACK = [
-  { id: "white", label: "White with black logo", swatch: "#efebe2", accent: "#1c1c22" },
-  { id: "black-purple", label: "Black with purple logo", swatch: "#1c1c22", accent: "#b49cf2" },
-  { id: "black-white", label: "Black with white logo", swatch: "#1c1c22", accent: "#efebe2" },
-  { id: "gray-white", label: "Gray with white logo", swatch: "#8b8d92", accent: "#efebe2" },
-];
+const CASE_FALLBACK = [["white", "White with black logo"], ["black-purple", "Black with purple logo"], ["black-white", "Black with white logo"], ["gray-white", "Gray with white logo"]]
+  .map(([id, label]) => ({ id, label, swatch: colorOf("glow-flora-clip", "case", id), accent: colorOf("glow-flora-clip", "case", id, 1) }));
 // the texture on the edge of the back, one file each
 const EDGE_FALLBACK = [["smooth", "Smooth"], ["cellular", "Cellular"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["truchet", "Truchet"], ["moire", "Moire ripples"], ["contours", "Contours"]].map(([id, label]) => ({ id, label }));
 const BACK_FALLBACK = BACK_IDS.map((id) => ({ id, label: BACKS[id] }));
@@ -142,7 +139,8 @@ function checkChoices() {
   if (state.finish === "holographic") fix("finish", "holo-waves");      // from before each design had a name
   if (state.finish === "holo-carbon") fix("finish", "holo-shards");     // its name for one evening
   for (const o of catalogProduct?.options ?? []) {
-    if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview))) continue;
+    // a new visitor starts with colors that are in stock; a design that somebody made keeps its own
+    if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview) && !(c.out && hash.untouched))) continue;
     fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
   }
   // a closed shape has no place for some lights
@@ -992,7 +990,7 @@ function buildStem() {
 }
 
 // ---------------------------------------------------------------- finish, colour, glow
-const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state.color)?.swatch ?? "#f4efe6";
+const swatch = () => choices("color", COLOR_FALLBACK).find((c) => c.id === state.color)?.swatch ?? ROLLS["inland-white"].hex;
 /** which holographic design the finish has, or -1 */
 const holoDesign = () => HOLO.indexOf(state.finish.replace(/^holo-/, ""));
 function applyFlower() {
@@ -1147,15 +1145,14 @@ function syncBuy(now = sale) {
   const waits = (catalogProduct?.options ?? []).map((o) => o.choices.find((c) => c.id === state[o.id])).filter((c) => c?.soon), soon = waits.length > 0;
   if (sale.on) $("cart-reason").textContent = "";
   $("add-cart").disabled = !sale.on || soon;
-  $("add-cart").textContent = soon && sale.text !== "Sold out" ? "Coming soon" : sale.text;
+  $("add-cart").textContent = soon && sale.text !== "Sold out" ? (waits.every((c) => c.out) ? "Out of stock" : "Coming soon") : sale.text;
 }
 
 // cart: Hyphi Stem is on sale, so this adds the options from catalog.json, which set the price
 async function setupCart() {
   const reason = $("cart-reason");
   try {
-    const res = await fetch("/products/catalog.json", { cache: "no-cache" });
-    const catalog = await res.json();
+    const catalog = await loadCatalog();
     catalogProduct = catalog.products.find((p) => p.slug === "glow-flora-clip") ?? null;
     const fixed = checkChoices();
     fillOptions();

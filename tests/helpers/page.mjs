@@ -5,6 +5,8 @@ import { registerHooks } from 'node:module';
 import { register } from 'node:module';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { ROLLS } from '../../products/filaments.js';
+import { forget } from '../../products/availability.js';
 
 export const ROOT = new URL('../../', import.meta.url);
 const text = (path) => readFileSync(new URL(path, ROOT), 'utf8');
@@ -188,6 +190,8 @@ const realTimeout = globalThis.setTimeout;
 const realFetch = globalThis.fetch;
 globalThis.ProgressEvent ??= class { constructor(type, o) { this.type = type; Object.assign(this, o); } };
 
+/** every roll of filament in stock: what most tests want. Pass filaments to say otherwise */
+const ALL_IN = Object.fromEntries(Object.keys(ROLLS).map((id) => [id, true]));
 /**
  * Open a page and run its scripts.
  * @param {string} path              folder of the page, for example 'customizer/smart-sprout'
@@ -200,9 +204,10 @@ globalThis.ProgressEvent ??= class { constructor(type, o) { this.type = type; Ob
  * @param {(worker, message) => void} [o.worker]  answers the page's workers; without it their jobs wait in page.jobs
  * @param {object} [o.historyState]  what the browser kept with this address
  */
-export async function openPage(path, { hash = '', disk = new Map(), blocked = false, catalog = readJson('products/catalog.json'), soldOut = [], worker, historyState = null } = {}) {
+export async function openPage(path, { hash = '', disk = new Map(), blocked = false, catalog = readJson('products/catalog.json'), soldOut = [], filaments = ALL_IN, worker, historyState = null } = {}) {
   const win = new Target(), doc = new Target(), errors = [], sent = [], jobs = [], workers = [];
   const customizer = path.startsWith('customizer/');
+  forget();
   let reloads = 0;
   Object.assign(doc, {
     body: new Element('body'), head: new Element('head'), documentElement: new Element('html'), hidden: false, activeElement: null,
@@ -234,7 +239,7 @@ export async function openPage(path, { hash = '', disk = new Map(), blocked = fa
       const at = url?.url ?? String(url);
       if (at.startsWith('file:')) return new Response(readFileSync(new URL(at)));
       if (at.startsWith('data:')) return realFetch.call(globalThis, url, init);
-      if (at.startsWith('/api/')) { sent.push([at, init?.body && JSON.parse(init.body)]); return { ok: true, json: async () => ({ soldOut }) }; }
+      if (at.startsWith('/api/')) { sent.push([at, init?.body && JSON.parse(init.body)]); return { ok: true, json: async () => ({ soldOut, filaments }) }; }
       return { ok: true, json: async () => (at === '/products/catalog.json' ? structuredClone(catalog) : readJson(at.slice(1))) };
     },
   });

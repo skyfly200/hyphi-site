@@ -11,7 +11,7 @@ import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { petalLamp, evenly } from "../shared/lamp.js";
 import { GROWN } from "../shared/petal-grow.js";
-import { petalsNow, PETALS, patterned, inFlower, hexOf } from "../shared/petals.js";
+import { petalsNow, PETALS, PETAL_COLORS, patterned, inFlower, hexOf } from "../shared/petals.js";
 import { BRANCH_END, CALYX_SEAT, loadCalyx } from "../shared/calyx.js";
 import { cornerEnd, jointGeometry, layAlong } from "../shared/joint.js";
 import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
@@ -21,7 +21,9 @@ import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
 import { stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { availability } from "../../products/availability.js";
+import { ROLLS } from "../../products/filaments.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
@@ -79,9 +81,9 @@ const PATTERNS = [...OPTION_IDS.map((id) => [id, OPTIONS[id].label]), ["none", "
 const BY_SEED = ["any", "auto"];
 const FACES = [["both", "Side and top"], ["side", "Side"], ["top", "Top"]];
 const BLOOM_FALLBACK = [["3", "3 blooms"], ["4", "4 blooms"], ["5", "5 blooms"]];
-const POT_FALLBACK = { black: ["Matte black", "#1b1b22"], terracotta: ["Terracotta", "#c4693f"] };
-// the colors of the flowers, all with an iridescent finish
-const PAPERS = { white: ["White", 0xf4f1ff], pink: ["Pink", 0xff9ccf], violet: ["Violet", 0xa883ff], gold: ["Gold", 0xffd98e], gray: ["Gray", 0x6f6f73], red: ["Red", 0xe5182f], green: ["Green", 0x30a87f] };
+const POT_FALLBACK = { black: ["Matte black", ROLLS["inland-black"].hex], gray: ["Gray", ROLLS["inland-gray"].hex], white: ["White", ROLLS["inland-white"].hex], terracotta: ["Terracotta", "#c4693f"] };
+// the colors of the flowers, those of the Stem, all with an iridescent finish. Gold is gone: that roll is silk, which does not work for folded flowers
+const PAPERS = PETAL_COLORS;
 const TOPS = { lily: "Lily", ...POLYTOPES };               // a polytope is drawn as big as the flowers: an estimate, nobody has made one
 const EFFECTS = [["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"], ["music", "Music"]];
 
@@ -140,7 +142,7 @@ function checkChoices() {
   let fixed = false;
   for (const [id, first] of [["blooms", "4"], ["pot", "black"]]) {
     const list = optionChoices(id);
-    if (!list || list.some((c) => c.id === state[id] && !c.soon)) continue;
+    if (!list || list.some((c) => c.id === state[id] && (!c.soon || c.preview))) continue;
     state[id] = list.find((c) => c.id === first && !c.soon)?.id ?? list.find((c) => !c.soon)?.id ?? first;
     fixed = true;
   }
@@ -719,12 +721,13 @@ function applyCover() {
 $("cover").onchange = () => { state.cover = $("cover").value; applyCover(); buildBlooms(); writeHash(); stage.refreshInfo(); };
 $("covercolor").onchange = () => { state.covercolor = $("covercolor").value; applyCover(); writeHash(); stage.refreshInfo(); };
 for (const id of ["flower", "plant"]) $(id).onchange = () => { state[id] = $(id).value; writeHash(); stage.refreshInfo(); buildBlooms(); refit(false); };
+let switches = {};                                          // the filament switches of the shop
 /** what stands on the stems: its shape, pattern and color */
 function fillFlower() {
   const lily = state.top === "lily";
   fillSelect($("top"), Object.entries(TOPS), state.top);
   fillSelect($("petals"), lily ? Object.entries(PETALS) : [], state.petals);
-  fillSelect($("paper"), lily && state.petals === "stargazer" ? [] : Object.entries(PAPERS).map(([id, [label, hex]]) => [id, label, false, hexOf(hex)]), state.paper);      // Stargazer has its own colors
+  fillSelect($("paper"), lily && state.petals === "stargazer" ? [] : filamentEntries("glow-flora-home", "paper", PAPERS, switches), state.paper);      // Stargazer has its own colors
 }
 /** each flower grows from the seed and its own number, so they are of one kind and no two are the same */
 const flowerSeeds = () => Array.from({ length: Number(state.blooms) }, (_, i) => (i ? lookSeed(growSeed(), i + 1) : growSeed()));
@@ -802,8 +805,9 @@ reduceMotion.addEventListener("change", () => updateLights(performance.now()));
 async function setupCart() {
   const reason = $("cart-reason");
   try {
-    const res = await fetch("/products/catalog.json", { cache: "no-cache" });
-    const catalog = await res.json();
+    const catalog = await loadCatalog();
+    switches = (await availability()).filaments;
+    fillFlower();
     catalogProduct = catalog.products.find((p) => p.slug === "glow-flora-home") ?? null;
     const fixed = checkChoices();
     fillOptions();

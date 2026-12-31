@@ -37,6 +37,7 @@ export function priceLine(catalog, item) {
     const want = picked[option.id];
     const choice = want == null ? defaultChoice(option) : option.choices.find(c => c.id === want);
     if (!choice) throw new CartError(`Unknown ${option.label}: ${String(want).slice(0, 40)}`);
+    if (choice.out) throw new CartError(`${choice.label} is out of stock. Pick another ${option.label.toLowerCase()}.`);
     if (choice.soon) throw new CartError(`${choice.label} isn't ready yet. Pick another ${option.label.toLowerCase()}.`);
     unit += choice.delta ?? 0;
     chosen.push({ option, choice });

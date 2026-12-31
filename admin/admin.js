@@ -402,7 +402,8 @@
     },
 
     async products() {
-      const [{ batches }, { shown }, lineup] = await Promise.all([api('batches'), api('products'), fetch('/products/lineup.json').then(r => r.json())]);
+      const [{ batches }, { shown }, { filaments }, lineup, library] = await Promise.all([api('batches'), api('products'), api('filaments'), fetch('/products/lineup.json').then(r => r.json()), import('/products/filaments.js')]);
+      const used = (id) => Object.entries(library.PRINTED).filter(([, options]) => JSON.stringify(options).includes(`"${id}"`)).map(([slug]) => lineup.products.find((p) => p.slug === slug)?.name.replace('Hyphi ', '')).join(', ');
       const isOn = (p) => shown.includes(p.slug), sold = (p) => catalog.products.find(c => c.slug === p.slug);
       const onSale = (p) => ({ available: 'On sale', preorder: 'Pre-order', 'coming-soon': 'Coming soon' }[sold(p)?.status] ?? 'Not in the shop');
       const view = (p) => h('a', { href: p.customizer, target: '_blank', rel: 'noopener' }, 'Open the customizer');
@@ -435,6 +436,23 @@
               h('p', { className: 'sub' }, 'Shoppers never see this number. At zero left, the product shows Sold out.'),
               h('div', { className: 'row' }, action('Save', save(false)), b ? action('Start a new batch', save(true), { confirm: 'Count from zero?' }) : null)];
           },
+        }),
+        h('h2', {}, 'Filament'),
+        h('p', { className: 'sub' }, 'Switch a roll off when it runs out. Its colors then show as out of stock on the site.'),
+        list({
+          label: 'Filament', rows: Object.entries(library.ROLLS).map(([id, r]) => ({ id, ...r, here: library.hasRoll(id, filaments) })), id: (r) => r.id, title: (r) => `${r.maker} ${r.name}`,
+          columns: [
+            { label: 'Color', cell: (r) => h('span', { className: 'roll' }, swatch({ swatch: r.hex }), r.name) },
+            { label: 'Stock', cell: (r) => (r.here ? 'In stock' : 'Out') },
+            { label: 'Maker', wide: true, cell: (r) => r.maker },
+            { label: 'Used on', wide: true, cell: (r) => used(r.id) },
+          ],
+          detail: (r) => [
+            h('p', { className: 'sub' }, [r.maker, r.line, r.material, r.sheet.length ? `roll ${r.sheet.join(' and ')} on your sheet` : null].filter(Boolean).join(' · ')),
+            r.note ? h('p', { className: 'sub' }, r.note) : null,
+            h('p', { className: 'sub' }, r.from === 'photo' ? 'Color read from a photo of your print.' : 'Color is an estimate.'),
+            h('div', { className: 'row' }, action(r.here ? 'It ran out' : 'It is in stock', async () => { await api('filaments', { id: r.id, inStock: !r.here }); await show(); return `${r.name} is ${r.here ? 'out' : 'in stock'}`; }, { primary: !r.here })),
+          ],
         }),
       ];
     },

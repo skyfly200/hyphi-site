@@ -48,6 +48,24 @@ A preview. Spire is not in the catalog, so the page has no price and no cart. It
 
 All sizes are estimates: nothing is printed or measured.
 
+## Filament library (Dec 31)
+
+`products/filaments.js` is the one list of our rolls: maker, name, material, color and stock. `PRINTED` in the same file says which roll each color of
+the Stem, the Planter and the Sprout is printed from (a Stem case has two rolls). The customizers, the product pages, the checkout and the admin page
+read colors from there, so change a color or add a roll only there.
+
+- **Stock:** the switch of a roll is on the admin page, under Products, Filament (table `filament_stock`, migration 013). It goes before `stock` in the file.
+- **Out of stock:** the color still shows, with "Out of stock" on its card, and can't be ordered. Randomize all leaves it out. A new visitor to the Stem starts with colors that are there; a saved or shared design keeps its own.
+- **Colors:** `from: "photo"` was read from Skyler's print of that roll. `from: "estimate"` is by eye: replace it when there is a print to look at.
+- Heat shrink and nylon are not filament, so `customizer/shared/cover.js` keeps those colors.
+- After a color changes, draw the cards again: `node scripts/make-cards.mjs <page>`.
+
+## Buttons in the bar, and parts that open (Dec 31)
+
+- **Randomize all** (`shared/random.js`) picks every choice and the seed. Back in the browser returns the design from before.
+- **Info**, under Lights, shows the tags on the model. The Spire still has its own Details button.
+- **Sprout:** tap the USB cover to open and close it (`smart-sprout/usb-cover.js`). **Stem:** tap the back to take it off, then the battery holder for its door (`shared/hand.js` moves both).
+
 ## Details, the tags on the model (Dec 29)
 
 - `shared/cards.js`: the choices of the Stem, Planter and Sprout as cards with pictures, in place of the tabs and dropdowns of `shared/dock.js`, which the Spire has. `scripts/make-cards.mjs` draws the pictures from the page's own model. Draw them again after a change to the model, the lights, a color or the options.

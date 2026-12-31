@@ -232,10 +232,10 @@ const SPROUT = {
       await pick({ pattern }); await until(() => page.$('busy').hidden, 'the case', 60000); await tick(80);
       for (const color of list('case-colour')) {
         page.set('case-colour', color); await tick(30);
-        const whole = shoot(BOX, [0.4, -1, 1.1], { bright: color === 'charcoal' ? 1.6 : 1.1 });
+        const whole = shoot(BOX, [0.4, -1, 1.1], { bright: color === 'black' ? 1.7 : 1.1 });
         save(`case-${pattern}-${color}`, whole);
         if (pattern === 'voronoi') save(`case-auto-${color}`, whole);      // any one stands for the surprise
-        const near = shoot(BOX, [0.4, -1, 1.1], { zoom: 2.4, side: -0.35, bright: color === 'charcoal' ? 1.8 : 1.1 });
+        const near = shoot(BOX, [0.4, -1, 1.1], { zoom: 2.4, side: -0.35, bright: color === 'black' ? 2.1 : 1.1 });
         save(`pattern-${pattern}-${color}`, near);
         (found[list('case-colour').indexOf(color)] ??= []).push(near);
       }

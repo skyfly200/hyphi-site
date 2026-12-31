@@ -15,6 +15,8 @@ import { blocks } from "./sight.js";
 import { createBackdrop } from "./backdrop.js";
 import { createFlat } from "./flat.js";
 import { lineup } from "../../products/lineup.js";
+import { availability } from "../../products/availability.js";
+import { colorOf, inStock, withStock } from "../../products/filaments.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -64,8 +66,18 @@ export const setOff = (b, off) => b.setAttribute("aria-disabled", String(!!off))
 export const isOff = (b) => b.getAttribute("aria-disabled") === "true";
 /** True when this product's batch is sold out. When the shop doesn't answer, checkout still checks. */
 export async function soldOut(slug) {
-  try { return !!(await (await fetch("/api/availability")).json()).soldOut?.includes(slug); } catch { return false; }
+  return (await availability()).soldOut.includes(slug);
 }
+/** The catalog as the shop sells it today: the colors of the filament library, and which of them are out. */
+export async function loadCatalog() {
+  const [catalog, { filaments }] = await Promise.all([fetch("/products/catalog.json", { cache: "no-cache" }).then((r) => r.json()), availability()]);
+  return withStock(catalog, filaments);
+}
+/**
+ * Colors that are printed, as entries for fillSelect: { white: ["White", ...] }, in the color of their roll (products/filaments.js). One whose roll is
+ * out still shows, and its card says so. option: as in products/design-schema.json. switches: from availability()
+ */
+export const filamentEntries = (slug, option, colors, switches) => Object.entries(colors).map(([id, [label, hex]]) => [id, label + (inStock(slug, option, id, switches) ? "" : " (out)"), false, colorOf(slug, option, id) ?? `#${hex.toString(16).padStart(6, "0")}`]);
 export function randomSeed() {
   const b = crypto.getRandomValues(new Uint8Array(8));
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -76,7 +88,7 @@ export const prices = { shown: false };
 const plusPrice = (cents) => { const c = Math.abs(cents); return `${cents < 0 ? "\u2212" : "+"}$${c % 100 ? (c / 100).toFixed(2) : c / 100}`; };
 /** Catalog choices as entries for fillSelect: what each one adds to the price, if it can be picked here, and its color.
  * A choice with "preview" is not sold yet, but the model can show it. */
-export const choiceEntries = (choices) => choices.filter((c) => !c.hidden).map((c) => [c.id, `${c.label}${c.delta && prices.shown ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
+export const choiceEntries = (choices) => choices.filter((c) => !c.hidden).map((c) => [c.id, `${c.label}${c.delta && prices.shown ? ` ${plusPrice(c.delta)}` : ""}${c.out ? " (out)" : c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
 /** The price in cents of a product with these options picked. */
 export const priceOf = (product, picked) => (product.options ?? []).reduce((sum, o) => sum + (o.choices.find((c) => c.id === picked[o.id])?.delta ?? 0), product.price);
 /** That price for the bar, or nothing: when the prices are hidden, or the catalog is not here yet. */

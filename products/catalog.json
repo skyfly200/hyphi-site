@@ -14,6 +14,7 @@
     "maxOptions": 3,
     "packaging": { "weightOz": 3, "placeholder": true, "_note": "Box and tape per order. 3 oz fits the Clip's 8 x 4 x 4 in box (estimate)." }
   },
+  "_colorsNote": "The swatch of a color that is printed (charm color, case, pot) is only a fallback. products/filaments.js has the color and the stock of its roll, and goes before it.",
   "_badgesNote": "Badge ids are in products/badges.js. Add recycled-petg, plant-based-pla or reused-batteries only for products Skyler confirms use them. open-hardware needs the product's design files published under an open license.",
   "products": [
     {
@@ -34,9 +35,9 @@
           "type": "swatch",
           "_todo": "Each new filament color must pass a hinge crack test before it is added (Skyler, Dec 12).",
           "choices": [
-            { "id": "white", "label": "White", "swatch": "#f4efe6", "delta": 0 },
-            { "id": "red",   "label": "Red",   "swatch": "#df1a2f", "delta": 0 },
-            { "id": "pink",  "label": "Pink",  "swatch": "#ff86b8", "delta": 0 },
+            { "id": "white", "label": "White", "swatch": "#f2efe8", "delta": 0 },
+            { "id": "red",   "label": "Red",   "swatch": "#e02a3e", "delta": 0 },
+            { "id": "pink",  "label": "Pink",  "swatch": "#f09cbc", "delta": 0 },
             {
               "id": "gray",
               "label": "Gray",
@@ -49,7 +50,7 @@
             {
               "id": "green",
               "label": "Green",
-              "swatch": "#30a87f",
+              "swatch": "#5fa892",
               "delta": 0,
               "soon": true,
               "preview": true,
@@ -58,7 +59,7 @@
             {
               "id": "violet",
               "label": "Violet",
-              "swatch": "#7c48d8",
+              "swatch": "#553389",
               "delta": 0,
               "soon": true,
               "preview": true,
@@ -398,6 +399,8 @@
           "placeholder": true,
           "choices": [
             { "id": "black",      "label": "Matte black", "swatch": "#1b1b22", "delta": 0 },
+            { "id": "gray",       "label": "Gray",        "swatch": "#6f6f73", "delta": 0, "soon": true, "preview": true, "customizerOnly": true },
+            { "id": "white",      "label": "White",       "swatch": "#f2efe8", "delta": 0, "soon": true, "preview": true, "customizerOnly": true },
             { "id": "terracotta", "label": "Terracotta",  "swatch": "#c4693f", "delta": 0 }
           ]
         }

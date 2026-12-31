@@ -28,7 +28,9 @@
 // again"). It is closed first, so one shopper never holds the same stock twice.
 //
 // Errors reply { error, code } with code closed | unavailable | cart | sold_out | bad_request.
-import catalog from '../../products/catalog.json' with { type: 'json' };
+import plainCatalog from '../../products/catalog.json' with { type: 'json' };
+import { withStock } from '../../products/filaments.js';
+import { filamentSwitches } from './lib/filaments.mjs';
 import schema from '../../products/design-schema.json' with { type: 'json' };
 import { priceCart, checkKey, CartError } from './lib/pricing.mjs';
 import { stripeRequest } from './lib/stripe.mjs';
@@ -56,6 +58,10 @@ async function closePrevious(id) {
 
 export default async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed', code: 'bad_request' }, 405);
+  // colors whose filament is out can't be ordered. Without the database, the library alone decides
+  let switches = {};
+  if (process.env.DATABASE_URL) try { switches = await filamentSwitches(db()); } catch (err) { console.error('[checkout] filament switches skipped', err?.code, err?.message); }
+  const catalog = withStock(plainCatalog, switches);
   if (!catalog.enabled) return json({ error: 'The shop is closed right now.', code: 'closed' }, 503);
 
   const key = checkKey(catalog, process.env.STRIPE_SECRET_KEY, process.env);

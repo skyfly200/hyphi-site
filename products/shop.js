@@ -278,7 +278,7 @@
           o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${c.accent} 60%)` : c.swatch}` }) : null,
           el('span', { class: 'choice-label' }, c.label),
           c.delta ? el('span', { class: 'choice-delta' }, `${c.delta < 0 ? '\u2212' : '+'}${fmt(Math.abs(c.delta))}`) : null,
-          c.soon ? el('span', { class: 'choice-soon' }, 'Coming soon') : null));
+          c.soon ? el('span', { class: 'choice-soon' }, c.out ? 'Out of stock' : 'Coming soon') : null));
       });
       if (o.preview === 'solid' && window.HyphiSolids) {
         const canvas = el('canvas', { class: 'solid-preview', role: 'img', 'aria-label': `${product.name} preview` });
@@ -373,6 +373,11 @@
     try {
       const res = await fetch(CATALOG_URL, { cache: 'no-cache' });
       catalog = await res.json();
+      // each color as its roll of filament looks, and which ones are out
+      try {
+        const [{ withStock }, { availability }] = await Promise.all([import('/products/filaments.js'), import('/products/availability.js')]);
+        catalog = withStock(catalog, (await availability()).filaments);
+      } catch { /* the plain catalog still works; checkout checks */ }
       schema = await schemaReady;
     } catch {
       return; // No catalog, no shop UI; the static page still works.

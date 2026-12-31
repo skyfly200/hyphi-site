@@ -1,5 +1,6 @@
 // The show or hide switch of each product: the list, the public answer, and the menu of the customizers.
 import { test } from 'node:test';
+import { forget } from '../products/availability.js';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { shownSlugs, setShown } from '../netlify/functions/lib/shown.mjs';
@@ -40,6 +41,7 @@ test('the live site lists only what is on, a preview lists all of them', async (
   let n = 0;
   const ask = async (hostname, shown) => {
     Object.defineProperty(globalThis, 'location', { value: { hostname }, configurable: true, writable: true });
+    forget();
     globalThis.fetch = async (url) => { if (url === '/api/availability' && !shown) throw new Error('offline'); return { json: async () => (url === '/api/availability' ? { shown } : lineup) }; };
     return (await (await import(`../products/lineup.js?ask=${++n}`)).lineup()).map(p => [p.slug, p.shown]);
   };

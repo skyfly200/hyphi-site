@@ -3,7 +3,9 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
+import { availability } from "../../products/availability.js";
+import { hexNumber } from "../../products/filaments.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
 import { hand } from "../shared/hand.js";
@@ -11,7 +13,6 @@ import { makeUsbCover } from "./usb-cover.js";
 import { outInOrder } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { SPROUT } from "../shared/sizes.js";
-import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { aimCast, castLily, castWindows, panelOf } from "../shared/light-cast.js";
@@ -30,8 +31,10 @@ const SHAPE_FALLBACK = [
   ["tetra", "Tetrahedron", "4 faces · 4 LEDs"], ["cube", "Cube", "6 faces · 6 LEDs"], ["octa", "Octahedron", "8 faces · 8 LEDs"],
   ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"], ["lily", "Lily", "1 LED"],
 ];
-const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7a4dff], ember: ["Ember", 0xff6b35] };
-const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7a4dff], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xc01c2e] };
+// Case and stem are printed, so their colors are those of our rolls (products/filaments.js). WAS: colors from before that, which no roll has
+const CASE_COLOURS = { gray: ["Gray", hexNumber("inland-gray")], white: ["White", hexNumber("inland-white")], green: ["Green", hexNumber("inland-green")], blue: ["Blue", hexNumber("inland-blue")], purple: ["Purple", hexNumber("inland-shimmer-purple")], black: ["Black", hexNumber("inland-black")], orange: ["Orange", hexNumber("inland-orange")] };
+const CASE_WAS = { sage: "green", bone: "white", charcoal: "gray", violet: "purple", ember: "orange" }, STEM_WAS = { mint: "green", violet: "natural", red: "natural" };
+const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", hexNumber("ninjaflex-black")], green: ["Green", hexNumber("inland-tpu-green")] };
 // The four printed sleeves. Heat shrink and nylon are for the Stem and the Planter (Skyler, Dec 29); a link from before that opens the plain sleeve.
 const STEM_DESIGNS = { leaves: "Leaves", column: "Diamond", ribs: "Flowing ribs", plain: "Plain" };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
@@ -63,7 +66,7 @@ const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["clip"], ["base"], ["board"
 
 // ---------------------------------------------------------------- state + URL
 const state = {
-  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "sage", stemColour: "natural", design: "leaves", petals: "plain", petalColour: "white",
+  solid: "dodeca", seed: "", look: "1", pattern: "auto", opattern: "auto", caseColour: "gray", stemColour: "natural", design: "leaves", petals: "plain", petalColour: "white",
   effect: "seed", colour: "#ff6b35", brightness: 0.8, speed: 0.5, power: true, caseGlow: true,
   explode: 0, clipOpen: 0,
 };
@@ -78,7 +81,9 @@ function readHash() {
   if (!Object.hasOwn(SHAPES, state.solid)) state.solid = "dodeca";
   if (!CASE_PATTERNS.includes(state.pattern)) state.pattern = "auto";
   if (!WINDOW_PATTERNS.includes(state.opattern)) state.opattern = "auto";
-  if (!Object.hasOwn(CASE_COLOURS, state.caseColour)) state.caseColour = "sage";
+  state.caseColour = CASE_WAS[state.caseColour] ?? state.caseColour;
+  if (!Object.hasOwn(CASE_COLOURS, state.caseColour)) state.caseColour = "gray";
+  state.stemColour = STEM_WAS[state.stemColour] ?? state.stemColour;
   if (!Object.hasOwn(STEM_COLOURS, state.stemColour)) state.stemColour = "natural";
   if (["shrink", "nylon"].includes(state.design)) state.design = "plain";
   if (!Object.hasOwn(STEM_DESIGNS, state.design)) state.design = "leaves";
@@ -89,7 +94,7 @@ function readHash() {
 const writeHash = hash.write;
 
 // ---------------------------------------------------------------- stage
-const caseMat = cuttable(new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 }));
+const caseMat = cuttable(new THREE.MeshStandardMaterial({ color: CASE_COLOURS.gray[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 }));
 const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000, flatShading: true }));      // flat: the file says nothing about its faces, and without that the logo came out black
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
@@ -506,10 +511,15 @@ const seedValue = () => cleanSeed(state.seed) || "hyphi";
 const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); paintPetals(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
 $("seed-random").onclick = () => seedBox.set(randomSeed());
+let switches = {};                                          // the filament switches of the shop
 /** the pattern and the color of the petals: only for the lily, and Stargazer has its own colors */
 function fillPetals() {
   fillSelect($("petals"), isLily() ? Object.entries(PETALS) : [], state.petals);
-  fillSelect($("petal-colour"), isLily() && state.petals !== "stargazer" ? coverColors(PETAL_COLORS) : [], state.petalColour);
+  fillSelect($("petal-colour"), isLily() && state.petals !== "stargazer" ? filamentEntries("smart-sprout", "petalcolor", PETAL_COLORS, switches) : [], state.petalColour);
+}
+function fillColours() {
+  fillSelect($("case-colour"), filamentEntries("smart-sprout", "case", CASE_COLOURS, switches), state.caseColour);
+  fillSelect($("stem-colour"), filamentEntries("smart-sprout", "stem", STEM_COLOURS, switches), state.stemColour);
 }
 function paintPetals() { dress(state.petals, hexOf(PETAL_COLORS[state.petalColour][1]), [lookSeed(seedValue(), state.look)]).catch((err) => showError("That pattern did not load.", err, paintPetals)); }
 for (const [id, key] of [["petals", "petals"], ["petal-colour", "petalColour"]]) $(id).onchange = () => { state[key] = $(id).value; fillPetals(); paintPetals(); writeHash(); stage.refreshInfo(); };
@@ -573,8 +583,7 @@ reduceMotion.addEventListener("change", () => updateLights(performance.now()));
 async function setupCart() {
   const reason = $("cart-reason");
   try {
-    const res = await fetch("/products/catalog.json", { cache: "no-cache" });
-    const catalog = await res.json();
+    const catalog = await loadCatalog();
     catalogProduct = catalog.products.find((p) => p.slug === "smart-sprout") ?? null;
     const o = catalogProduct?.options?.find((x) => x.id === "solid");
     if (o) fillSelect($("solid"), choiceEntries(o.choices), state.solid);
@@ -610,10 +619,10 @@ writeHash();
 fillSelect($("solid"), SHAPE_FALLBACK.map(([v, l]) => [v, l]), state.solid);
 fillPetals();
 paintPetals();
-fillSelect($("case-colour"), Object.entries(CASE_COLOURS).map(([k, [l, c]]) => [k, l, false, `#${c.toString(16).padStart(6, "0")}`]), state.caseColour);
+fillColours();
 fillSelect($("pattern"), [["auto", "Surprise"], ...["voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"].map((p) => [p, PATTERN_NAMES[p]])], state.pattern);
 fillSelect($("design"), Object.entries(STEM_DESIGNS), state.design);
-fillSelect($("stem-colour"), coverColors(STEM_COLOURS), state.stemColour);
+availability().then((a) => { switches = a.filaments; fillPetals(); fillColours(); stage.refreshInfo(); });
 fillSelect($("effect"), EFFECTS, state.effect);
 caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]);
 $("seed").value = state.seed;

@@ -13,8 +13,9 @@
 import { svg } from "./stage.js";
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
-/** "Cells (soon)" -> ["Cells", true] */
-const nameOf = (text) => (text.endsWith(" (soon)") ? [text.slice(0, -7), true] : [text, false]);
+/** "Cells (soon)" -> ["Cells", "Coming soon"]; "(out)": its filament is out of stock */
+const MARKS = { " (soon)": "Coming soon", " (out)": "Out of stock" };
+const nameOf = (text) => { const mark = Object.keys(MARKS).find((m) => text.endsWith(m)); return mark ? [text.slice(0, -mark.length), MARKS[mark]] : [text, ""]; };
 /** a name for a narrow card: shorter where the picture says the rest, and with a place where a long word can break */
 const short = (text) => text.replace(/ with (\w+) logo$/, ", $1 logo").replace(/hedron\b/, "\u00adhedron");
 /** cards in a row on a phone: two rows at most, and no card alone in the last one if it can be helped */
@@ -55,7 +56,7 @@ export function setupCards(dock, onView, { picture, press }) {
     if (note !== undefined) b.append(el("span", { className: "cz-note" }));
     if (tag) b.append(el("span", { className: "cz-new" }, el("i", { textContent: tag })));      // a tiny paper tag on the corner of the picture. It is only a word
     if (role) b.setAttribute("role", role);
-    if (soon) { b.classList.add("is-soon"); b.title = "Coming soon"; b.setAttribute("aria-label", `${label}, coming soon`); }
+    if (soon) { b.classList.add("is-soon"); b.title = soon; b.setAttribute("aria-label", `${label}, ${soon.toLowerCase()}`); if (soon === MARKS[" (out)"]) b.append(el("span", { className: "cz-note", textContent: soon })); }
     img.onerror = () => { img.hidden = true; };             // the name is still there
     b.onclick = run;
     return { b, img, id, value };

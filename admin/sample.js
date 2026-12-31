@@ -7,8 +7,8 @@ const DESIGNS = {
   clipB: {"id":"m6hd8avxp8z8y46n","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"red","finish":"glossy","light":"rgb","topper":"lily","case":"black-purple","len":80},"details":[{"key":"color","label":"Charm color","text":"Red","role":"option"},{"key":"finish","label":"Charm finish","text":"Glossy","role":"option"},{"key":"light","label":"Light","text":"5 mm color-cycling LED","role":"option"},{"key":"topper","label":"Charm","text":"Folded lily","role":"option"},{"key":"case","label":"Case color","text":"Black with purple logo","role":"option"},{"key":"len","label":"Stem length","text":"8 cm","role":"build"}]},
   clipC: {"id":"ehgwxq12vp2chwg9","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"textured","light":"single","topper":"lily","case":"black-purple","len":110},"details":[{"key":"color","label":"Charm color","text":"White","role":"option"},{"key":"finish","label":"Charm finish","text":"Textured","role":"option"},{"key":"light","label":"Light","text":"Single-ended filament","role":"option"},{"key":"topper","label":"Charm","text":"Folded lily","role":"option"},{"key":"case","label":"Case color","text":"Black with purple logo","role":"option"},{"key":"len","label":"Stem length","text":"11 cm","role":"build"}]},
   clipD: {"id":"ypsm1d418gswr5sk","slug":"glow-flora-clip","name":"Hyphi Stem","settings":{"color":"white","finish":"glossy","light":"double","topper":"lily","case":"gray-white","len":80},"details":[{"key":"color","label":"Charm color","text":"White","role":"option"},{"key":"finish","label":"Charm finish","text":"Glossy","role":"option"},{"key":"light","label":"Light","text":"Double-ended filament","role":"option"},{"key":"topper","label":"Charm","text":"Folded lily","role":"option"},{"key":"case","label":"Case color","text":"Gray with white logo","role":"option"},{"key":"len","label":"Stem length","text":"8 cm","role":"build"}]},
-  sprout: {"id":"9k78v3cx8pq21fvt","slug":"smart-sprout","name":"Hyphi Sprout","settings":{"solid":"dodeca","seed":"midnight garden","look":4,"pattern":"hyphae","opattern":"voronoi","case":"violet","stem":"mint"},"details":[{"key":"solid","label":"Charm","text":"Dodecahedron","role":"option"},{"key":"seed","label":"Seed","text":"midnight garden","role":"build"},{"key":"look","label":"Look","text":"4","role":"build"},{"key":"pattern","label":"Case texture","text":"Hyphae","role":"build"},{"key":"opattern","label":"Window pattern","text":"Voronoi","role":"build"},{"key":"case","label":"Case color","text":"Violet","role":"preview"},{"key":"stem","label":"Stem color","text":"Mint","role":"preview"}]},
-  home: {"id":"xjkm73d8kvzt4ysa","slug":"glow-flora-home","name":"Hyphi Planter","settings":{"blooms":"3","pot":"black","seed":"creek stones","look":1,"sp":"pebbles","tp":"auto","size":3,"depth":0.6,"paper":"gold"},"details":[{"key":"blooms","label":"Blooms","text":"3 blooms","role":"option"},{"key":"pot","label":"Pot","text":"Matte black","role":"option"},{"key":"seed","label":"Seed","text":"creek stones","role":"build"},{"key":"look","label":"Look","text":"1","role":"build"},{"key":"sp","label":"Side pattern","text":"Pebbles","role":"build"},{"key":"tp","label":"Top pattern","text":"Chosen by the seed","role":"build"},{"key":"size","label":"Pattern size","text":"3.0x","role":"build"},{"key":"depth","label":"Groove depth","text":"0.6 mm","role":"build"},{"key":"paper","label":"Charm color","text":"Gold","role":"preview"}]},
+  sprout: {"id":"5mnwr8evvavga6aq","slug":"smart-sprout","name":"Hyphi Sprout","settings":{"solid":"dodeca","seed":"midnight garden","look":4,"pattern":"hyphae","opattern":"voronoi","case":"purple","stem":"green"},"details":[{"key":"solid","label":"Charm","text":"Dodecahedron","role":"option"},{"key":"seed","label":"Seed","text":"midnight garden","role":"build"},{"key":"look","label":"Look","text":"4","role":"build"},{"key":"pattern","label":"Case texture","text":"Hyphae","role":"build"},{"key":"opattern","label":"Window pattern","text":"Voronoi","role":"build"},{"key":"case","label":"Case color","text":"Purple","role":"preview"},{"key":"stem","label":"Stem color","text":"Green","role":"preview"}]},
+  home: {"id":"dah1vmpbj4mvk4zt","slug":"glow-flora-home","name":"Hyphi Planter","settings":{"blooms":"3","pot":"black","seed":"creek stones","look":1,"sp":"pebbles","tp":"auto","size":3,"depth":0.6,"paper":"white"},"details":[{"key":"blooms","label":"Blooms","text":"3 blooms","role":"option"},{"key":"pot","label":"Pot","text":"Matte black","role":"option"},{"key":"seed","label":"Seed","text":"creek stones","role":"build"},{"key":"look","label":"Look","text":"1","role":"build"},{"key":"sp","label":"Side pattern","text":"Pebbles","role":"build"},{"key":"tp","label":"Top pattern","text":"Chosen by the seed","role":"build"},{"key":"size","label":"Pattern size","text":"3.0x","role":"build"},{"key":"depth","label":"Groove depth","text":"0.6 mm","role":"build"},{"key":"paper","label":"Charm color","text":"White","role":"preview"}]},
 };
 
 const DAY = 864e5;
@@ -42,6 +42,7 @@ const VIEWS = {
   unpaid: o => ['pending', 'cancelled'].includes(o.status), refunded: o => o.status === 'refunded', all: () => true,
 };
 const shown = new Set();
+const switched = {};
 const batches = { 'glow-flora-clip': { cap: 25, taken: 7, left: 18 } };
 const saved = Object.values(DESIGNS).map((d, i) => ({
   id: d.id, product_slug: d.slug, product_name: d.name, settings: d.settings, details: d.details,
@@ -93,6 +94,10 @@ export default async function sample(path, body) {
   if (name === 'products') {
     if (body) shown[body.shown ? 'add' : 'delete'](body.slug);
     return { shown: [...shown] };
+  }
+  if (name === 'filaments') {
+    if (body) switched[body.id] = body.inStock;
+    return { filaments: { ...switched } };
   }
   if (name === 'batches') {
     if (!body) return { batches };

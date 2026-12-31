@@ -1,4 +1,5 @@
 // Links, saved designs and the catalog, through the real customizer pages.
+import { withStock } from '../products/filaments.js';
 import { isOffered } from '../products/offered.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -70,7 +71,7 @@ test('choices the shop does not sell fall back, without counting as a change by 
 
 test('the logo shows on every case, and a design with the old white case or the animated LED still opens', async () => {
   const light = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const cases = catalog.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'case').choices;
+  const cases = withStock(catalog).products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'case').choices;
   for (const c of cases) {
     const [a, b] = [light(c.swatch), light(c.accent)].sort((x, y) => y - x);
     assert.ok((a + 0.05) / (b + 0.05) > 2.5, `${c.label}: the logo is hard to see`);

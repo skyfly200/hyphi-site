@@ -1,5 +1,12 @@
-// The two panels of the bar: Explore (see through it, cut it open, take it apart) and Control (the lights, and the parts that open). They open from the
-// modes on top of the bar (modes.js), or from a round button. An open panel takes the place of the choices, one at a time. Neither changes the design: closing Explore makes the product whole again.
+// The two panels of the bar: Explore (how it is made) and Control (the lights, and the parts that open). They open from the modes on top of the bar
+// (modes.js), or from a round button. An open panel takes the place of the choices, one at a time. Neither changes the design: closing Explore makes
+// the product whole again.
+//
+// Explore has three buttons, and each does one thing (Skyler, Dec 31):
+//   how you see it   each press is the next one: Solid, See-through, Cut open (where the page can cut it), Wireframe
+//   Info             dots on the parts; a tap on one tells about it under the buttons (details.js). It works in every view, also in pieces
+//   Take apart       every part comes off, one after the other, and Put together brings them back
+// A page without modes (the Spire) still has the older form: a row of choices, and a part for each press.
 //
 // The page needs a button and a place in the bar for each: #explore with #explore-panel, #lights with #lights-panel. A select that is already in
 // #lights-panel becomes a row of choices, as in a tab.
@@ -7,12 +14,13 @@ import { $, isOff, reduceMotion, setOff, svg } from "./stage.js";
 import { makeChips, makeField } from "./dock.js";
 import { createStepper } from "./stepper.js";
 import { hasModes, markMode } from "./modes.js";
+import { createWire } from "./wire.js";
 
 const node = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 let openNow = null;                                          // closes the open panel
 
-/** onToggle(open). extra: something for the head of the panel, before its close button */
-function createPanel(name, title, onToggle, extra) {
+/** onToggle(open). extra: something for the head of the panel, before its close button. escape: true when Escape closed something in the panel */
+function createPanel(name, title, onToggle, extra, escape) {
   const button = $(name), box = $(`${name}-panel`), dock = $("dock"), modes = hasModes();
   const heading = node("h2", { id: `${name}-title`, textContent: title }), close = node("button", { type: "button", className: "cz-round", innerHTML: svg("close") });
   close.setAttribute("aria-label", `Close ${title}`);
@@ -26,7 +34,7 @@ function createPanel(name, title, onToggle, extra) {
     if (to) {
       openNow?.();
       const details = $("details");                          // its tags use the same place in the bar
-      if (details?.getAttribute("aria-expanded") === "true") details.click();
+      if (!modes && details?.getAttribute("aria-expanded") === "true") details.click();
       openNow = () => toggle(false);
     } else openNow = null;
     open = to;
@@ -37,28 +45,34 @@ function createPanel(name, title, onToggle, extra) {
     markMode();
   }
   button.onclick = () => toggle(modes || !open);
-  if (modes) $("customize").addEventListener("click", () => { toggle(false); if ($("details").getAttribute("aria-expanded") === "true") $("details").click(); });
+  if (modes) $("customize").addEventListener("click", () => toggle(false));
+  else $("details")?.addEventListener("click", () => toggle(false));
   close.onclick = () => { toggle(false); button.focus(); };
-  $("details")?.addEventListener("click", () => toggle(false));
-  addEventListener("keydown", (e) => { if (open && e.key === "Escape" && $("product-menu").hidden) { toggle(false); (modes ? $("customize") : button).focus(); } });
+  addEventListener("keydown", (e) => {
+    if (!open || e.key !== "Escape" || !$("product-menu").hidden || escape?.()) return;
+    toggle(false);
+    (modes ? $("customize") : button).focus();
+  });
   return { box, toggle, get open() { return open; } };
 }
 
+const WAYS = { solid: "Solid", through: "See-through", cut: "Cut open", wire: "Wireframe" };      // their icons have the same names (stage.js)
 const GHOST = 0.16, FADE = 450;                              // how much of a see-through part is left, and ms for the change
 
 /**
  * @param {object} o.stage
  * @param {object} o.state          page state; explode belongs to the take-apart
  * @param {string[][]} o.steps      what each step of the take-apart takes off; steps[0] is empty
- * @param {string[]} o.names        the same steps in words, such as "the charm"; names[0] is not used
+ * @param {string[]} [o.names]      only without modes: the same steps in words, such as "the charm"; names[0] is not used
  * @param {() => Promise | null} [o.first]    what has to be there before the first part comes off
  * @param {() => (THREE.Material | [THREE.Material, number])[]} o.shell    what turns see-through: the case and the charm. A number: how much of it is left
  * @param {(v: number) => void} [o.faded]     how far they are see-through now, 0 to 1
  * @param {() => Promise} [o.inside]          gets what is inside, before it shows
- * @param {() => {float: (on: boolean) => void}} [o.tags]   the tags of details.js: they float over the parts that you see through or take off
+ * @param {(id: string) => boolean} [o.has]   false for a part that this product does not have (stepper.js)
+ * @param {() => object} [o.tags]   what details.js gives back
  * @param {{fits: () => boolean, open: (on: boolean) => Promise | void}} [o.cut]   the page can cut the product open
  */
-export function createExplore({ stage, state, steps, names, first, shell, faded, inside, tags, cut }) {
+export function createExplore({ stage, state, steps, names, first, shell, faded, inside, tags, cut, has }) {
   stage.warm(() => shell().flat().filter((m) => m.isMaterial));      // so that the first see-through view comes at once
   const was = new Map();                                     // material -> how it was before it turned see-through
   let fade = 0, run = 0, mode = "solid";
@@ -97,70 +111,99 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
     step();
   }
 
-  // ---- the row: Solid, See-through, Cut open
-  const pick = node("select", { hidden: true }), modes = [["solid", "Solid"], ["through", "See-through"], ...(cut ? [["cut", "Cut open"]] : [])];
-  pick.setAttribute("aria-label", "How you see it");
-  // ---- the take-apart: one part for each press
-  const less = node("button", { type: "button", id: "apart-less", className: "cz-round", innerHTML: svg("minus") }), more = node("button", { type: "button", id: "apart-more", className: "cz-round", innerHTML: svg("plus") });
-  const said = node("p", { id: "apart-text" }), row = node("div", { className: "cz-apart" }, less, node("div", {}, node("strong", { textContent: "Take apart" }), said), more);
-  said.setAttribute("role", "status");
-  const start = (t) => t[0].toUpperCase() + t.slice(1);
-  function sync(k = stepper.goal) {
-    const next = stepper.next(1), back = stepper.next(-1);
-    setOff(less, back == null); setOff(more, next == null);
-    less.setAttribute("aria-label", back == null ? "Put a part back" : `Put back ${names[k]}`);
-    more.setAttribute("aria-label", next == null ? "Take a part off" : `Take off ${names[next]}`);
-    said.textContent = k === 0 ? `Whole. Press + to take off ${names[next]}.` : next == null ? "That is every part." : `${start(names[k])}. Next: ${names[next]}.`;
+  const lines = hasModes() && createWire(stage);
+  function wire(on) {
+    lines(on);
+    faded?.(on ? 1 : 0);                                     // what is inside shows too
+    stage.markDirty();
   }
-  const stepper = createStepper({ stage, state, steps, onGoal: (k) => { sync(k); showTags(); } });
-  const showTags = () => tags?.().float(panel.open && mode !== "cut" && (mode === "through" || stepper.goal > 0));
-  more.onclick = async () => {
-    if (isOff(more)) return;
-    const wait = first?.();
-    if (wait) { try { await wait; } catch { return; } }
-    if (panel.open) stepper.step(1);
-  };
-  less.onclick = () => { if (!isOff(less)) stepper.step(-1); };
-
   /** what comes with a way to see it is loaded first; a second pick, or closing the panel, meanwhile wins */
   let asked = 0;
   async function set(to) {
     const me = ++asked, from = mode;
-    pick.value = mode = to;
-    chips?.sync();
-    showTags();
+    mode = to;
+    bar.sync();
     if (from === "cut" && to !== "cut") cut.open(false);
-    row.hidden = to === "cut";                               // cut open, the bar tells what is inside
-    if (to === "cut") stepper.home();
+    if (from === "wire" && to !== "wire") wire(false);
     if (to !== "through") slide(0);
     try {
-      if (to === "through") { await inside?.(); if (me === asked) slide(1); }
+      if (to === "through" || to === "wire") { await inside?.(); if (me === asked) { if (to === "wire") wire(true); else slide(1); } }
       if (to === "cut") await cut.open(true, () => me === asked);
     } catch { if (me === asked) set("solid"); }              // the page has said what went wrong
+    bar.after?.();
   }
-  pick.onchange = () => set(pick.value);
-  const panel = createPanel("explore", "Explore", (open) => { if (!open) { set("solid"); stepper.home(); showTags(); } });
-  panel.box.append(pick, row);
-  const chips = makeChips(pick, "How you see it", (sel) => sel.replaceChildren(...modes.map(([v, label]) => { const o = new Option(label, v, false, v === "solid"); return o; })));
-  if (hasModes()) {                                          // Info stands beside the ways to see it
-    const line = node("div", { className: "cz-ways" });
-    pick.before(line);
-    line.append(...panel.box.querySelectorAll(".cz-chips"), $("details"));
+  /** what has to be there before the first part comes off. False: it did not load */
+  async function ready() {
+    const wait = first?.();
+    if (wait) try { await wait; } catch { return false; }
+    return panel.open;
   }
-  sync();
+  const bar = hasModes() ? tools() : rows();
+  const panel = createPanel("explore", "Explore", (open) => { if (!open) { set("solid"); stepper.home(); bar.closed?.(); } }, null, () => bar.escape?.());
+  const stepper = createStepper({ stage, state, steps, has, onGoal: () => bar.sync() });
+  bar.fill();
+
+  /** the three buttons */
+  function tools() {
+    const tool = (id) => { const b = $(id) ?? node("button", { id }); b.type = "button"; return b; };
+    const say = (b, icon, text) => { b.innerHTML = svg(icon); b.append(node("span", { textContent: text })); };
+    const look = tool("view-as"), apart = tool("apart"), line = node("div", { className: "cz-tools" }, look, $("details"), apart);
+    const list = () => Object.keys(WAYS).filter((w) => w !== "cut" || cut?.fits());
+    let out = false;
+    look.onclick = () => { const all = list(); set(all[(all.indexOf(mode) + 1) % all.length]); };
+    apart.onclick = async () => { out = !out; if (!out) stepper.play(false); else if (!(await ready())) out = false; else if (out) stepper.play(true); };
+    return {
+      fill() { $("explore-panel").append(line); this.sync(); },
+      sync() {
+        say(look, mode, WAYS[mode]);
+        look.setAttribute("aria-label", `View: ${WAYS[mode]}. Change it`);
+        const away = stepper?.goal > 0;
+        say(apart, away ? "together" : "apart", away ? "Put together" : "Take apart");
+      },
+      after() { tags?.().recheck(); setTimeout(() => tags?.().recheck(), FADE + 80); },
+      closed() { out = false; tags?.().dots(false); },
+      escape: () => tags?.().escape(),
+    };
+  }
+  /** without modes: Solid and See-through as a row of choices, and a part for each press */
+  function rows() {
+    const pick = node("select", { hidden: true }), ways = ["solid", "through", ...(cut ? ["cut"] : [])];
+    pick.setAttribute("aria-label", "How you see it");
+    const less = node("button", { type: "button", id: "apart-less", className: "cz-round", innerHTML: svg("minus") }), more = node("button", { type: "button", id: "apart-more", className: "cz-round", innerHTML: svg("plus") });
+    const said = node("p", { id: "apart-text" }), row = node("div", { className: "cz-apart" }, less, node("div", {}, node("strong", { textContent: "Take apart" }), said), more);
+    said.setAttribute("role", "status");
+    const start = (t) => t[0].toUpperCase() + t.slice(1);
+    let chips = null, shown = false;
+    more.onclick = async () => { if (!isOff(more) && await ready()) stepper.step(1); };
+    less.onclick = () => { if (!isOff(less)) stepper.step(-1); };
+    pick.onchange = () => set(pick.value);
+    return {
+      fill() {
+        $("explore-panel").append(pick, row);
+        chips = makeChips(pick, "How you see it", (sel) => sel.replaceChildren(...ways.map((v) => new Option(WAYS[v], v, false, v === "solid"))));
+        this.sync();
+      },
+      sync() {
+        pick.value = mode;
+        chips?.sync();
+        const k = stepper.goal, next = stepper.next(1), back = stepper.next(-1);
+        setOff(less, back == null); setOff(more, next == null);
+        less.setAttribute("aria-label", back == null ? "Put a part back" : `Put back ${names[k]}`);
+        more.setAttribute("aria-label", next == null ? "Take a part off" : `Take off ${names[next]}`);
+        said.textContent = k === 0 ? `Whole. Press + to take off ${names[next]}.` : next == null ? "That is every part." : `${start(names[k])}. Next: ${names[next]}.`;
+        if (panel.open || k > 0) tags?.().float(panel.open && (mode === "through" || k > 0)); else if (shown) tags().float(false);
+        shown = panel.open;
+      },
+    };
+  }
   return {
     set, stepper, panel, get mode() { return mode; },
-    /** after new parts, or another shape: they turn see-through too, and "Cut open" is only there when it can be */
+    /** after new parts, or another shape: they turn see-through too, and it is only cut open when it can be */
     refresh() {
       if (was.size || fade) setFade(fade);
-      if (!cut) return;
-      const fits = cut.fits();
-      for (const o of pick.options) if (o.value === "cut") o.disabled = !fits;
-      if (!fits && mode === "cut") set("solid");
-      chips.draw();
+      if (mode === "wire") wire(true);
+      if (mode === "cut" && !cut.fits()) set("solid");
     },
-    /** the page closed the cut itself */
-    left() { if (mode === "cut") { mode = "solid"; set("solid"); } },
   };
 }
 

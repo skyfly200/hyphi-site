@@ -372,6 +372,18 @@ export function createFlat(canvas) {
       }
     }
   }
+  /** the lines of the wireframe view (wire.js), one dot of the screen wide */
+  function* strokes(net) {
+    const p = net.geometry.attributes.position, m = net.material, e = full.multiplyMatrices(see, net.matrixWorld).elements, wide = Math.max(1, Math.round(W / width)), { r: R, g: G, b: B } = m.color;
+    const put = (i) => { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), w = e[3] * x + e[7] * y + e[11] * z + e[15]; return w > 0 && [((e[0] * x + e[4] * y + e[8] * z + e[12]) / w * 0.5 + 0.5) * W, (0.5 - (e[1] * x + e[5] * y + e[9] * z + e[13]) / w * 0.5) * H]; };
+    for (let i = 0; i + 1 < p.count; i += 2) {
+      if (i % 6000 === 5998) yield;
+      const a = put(i), b = put(i + 1);
+      if (!a || !b) continue;
+      const dx = b[0] - a[0], dy = b[1] - a[1], n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))), flat = Math.abs(dx) > Math.abs(dy);
+      for (let k = 0; k < n; k++) for (let q = 0; q < wide; q++) { const x = Math.floor(a[0] + (dx * k) / n) + (flat ? 0 : q), y = Math.floor(a[1] + (dy * k) / n) + (flat ? q : 0); if (x >= 0 && y >= 0 && x < W && y < H) over(y * W + x, R, G, B, m.opacity, false); }
+    }
+  }
   function over(at, R, G, B, o, adds) {
     if (o <= 0.002) return;
     develop(R, G, B);
@@ -406,10 +418,11 @@ export function createFlat(canvas) {
     see.multiplyMatrices(camera.projectionMatrix, INV.copy(camera.matrixWorld).invert());
     see.userData = camera.projectionMatrix.elements[5];
     eye.setFromMatrixPosition(camera.matrixWorld);
-    const lamps = lampsOf(scene), solid = [], clear = [], glows = [];
+    const lamps = lampsOf(scene), solid = [], clear = [], glows = [], nets = [];
     (function walk(q) {
       if (!q.visible) return;
       if (q.isSprite) glows.push(q);
+      else if (q.isLineSegments) nets.push(q);
       else if (q.isMesh && q.material.visible !== false && !Array.isArray(q.material) && (q.material.opacity > 0.01 || !q.material.transparent)) (q.material.transparent ? clear : solid).push(q);
       q.children.forEach(walk);
     })(scene);
@@ -428,6 +441,7 @@ export function createFlat(canvas) {
     for (let i = 0; i < n; i++) { if (i % 200000 === 199999) yield; if (!alpha[i]) continue; develop(color[i * 3], color[i * 3 + 1], color[i * 3 + 2]); color[i * 3] = film[0]; color[i * 3 + 1] = film[1]; color[i * 3 + 2] = film[2]; }
     const far = new Map(clear.map((q) => [q, (q.geometry.boundingSphere ?? (q.geometry.computeBoundingSphere(), q.geometry.boundingSphere)).center.clone().applyMatrix4(q.matrixWorld).distanceTo(eye)]));
     for (const mesh of clear.sort((a, b) => a.renderOrder - b.renderOrder || far.get(b) - far.get(a))) { yield* put(mesh); yield; }
+    for (const net of nets) yield* strokes(net);
     glows.forEach(glowOf);
     if (image?.width !== w || image?.height !== h) image = to.createImageData(w, h);
     const out = image.data, parts = 1 / (smooth * smooth);

@@ -260,8 +260,6 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 /* Control: a button for each part that opens. Explore: the ways to see it, and Info beside them */
 .cz-opens { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; padding: .5rem 0 .2rem; }
 .cz-opens button[hidden] { display: none; }
-.cz-ways { display: flex; align-items: center; justify-content: center; gap: .4rem; }
-.cz-ways .cz-chips { flex: 0 1 auto; width: auto; margin: 0; }
 
 /* Explore and Lights: an open panel takes the place of the tabs, the choices and the price */
 .cz-dock.is-panel > .cz-tabs, .cz-dock.is-panel > .cz-head, .cz-dock.is-panel > .cz-cards, .cz-dock.is-panel > .cz-group, .cz-dock.is-panel > .cz-buy, .cz-dock.is-panel > .cz-hint { display: none; }
@@ -299,6 +297,12 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-details > button { flex: none; display: grid; place-items: center; width: 44px; padding: 0; border-color: transparent; border-radius: 50%; background: none; }
 .cz-details > button[aria-disabled="true"] { opacity: .35; }
 .cz-details svg { display: block; }
+/* Explore: three buttons, and under them what the dot you tapped is about. That line has its room from the start, so the product stays still */
+.cz-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; max-width: 26rem; margin: 0 auto; }
+.cz-tools button { display: grid; justify-items: center; align-content: center; gap: .2rem; min-height: 60px; padding: .3rem .2rem; border: 1px solid transparent; border-radius: 14px; background: var(--row); font-size: .85rem; white-space: nowrap; }
+.cz-tools button:hover { background: var(--row-hover); }
+.cz-tools button[aria-pressed="true"] { border-color: var(--mint); }
+.cz-tools svg { display: block; width: 22px; height: 22px; color: var(--mint); }
 /* in Explore a tag only adds its line under the panel: the tags are right there to tap */
 .cz-dock.is-floating .cz-details { justify-content: center; min-height: 0; padding-top: .6rem; }
 .cz-dock.is-floating .cz-details > button { display: none; }
@@ -317,6 +321,18 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-tag[aria-pressed="true"] span { border-color: var(--mint); color: var(--mint); }
 .cz-tag.is-away { pointer-events: none; }
 .cz-tag:focus-visible { opacity: 1 !important; }
+/* as dots: the name shows under the mouse, or when the dot has the focus */
+.is-dots .cz-tag { width: 40px; }
+.is-dots .cz-tag::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid #1c1d23; outline: 1.5px solid #fff; }
+.is-dots .cz-tag.is-inside::before { background: #1c1d23; }
+.is-dots .cz-tag[aria-pressed="true"]::before { background: var(--mint); outline-color: var(--mint); }
+.is-dots .cz-tag span { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); visibility: hidden; }
+.is-dots .cz-tag:focus-visible span { visibility: visible; }
+@media (hover: hover) { .is-dots .cz-tag:hover { z-index: 1; } .is-dots .cz-tag:hover span { visibility: visible; } }
+.is-dots .cz-tag.is-away { visibility: hidden; }
+.is-dots ~ .cz-dock .cz-details { align-items: flex-start; max-width: 26rem; min-height: 6.2em; margin: 0 auto; padding-top: .6rem; }
+.is-dots ~ .cz-dock .cz-details > div { flex: 1; text-align: left; }
+.is-dots ~ .cz-dock .cz-details > button { display: grid; margin-top: -.5rem; }
 
 /* busy and error: on the edge of the bar, clear of the product */
 .cz-busy, .cz-error {

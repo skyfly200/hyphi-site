@@ -262,7 +262,6 @@ petalMat.bumpMap = grainTex;
 
 // What each step of Take apart takes off, one part at a time. A part stays where it was moved. The holder with the stem core stays put.
 const STEPS = [[], ["flower"], ["led"], ["calyx"], ["stem"], ["clip"], ["tape"], ["back"], ["switch"], ["front"], ["holderFlap"], ["battery"]];
-const STEP_NAMES = ["", "the charm", "the light", "the calyx, the cup of the charm", "the sleeve of the stem", "the clip", "the tape", "the back", "the switch", "the front", "the battery door", "the battery"];
 const STEP_OF = stepsOf(STEPS);
 const inOrder = outInOrder(STEPS, PART_INFO);       // each part moves out at its own step and stays there
 const ON_BACK = ["back", "clip", "tape"];           // these go together when the back is swapped
@@ -1115,6 +1114,7 @@ const BACK_SAYS = {
   magnet: ["A magnet in place of the clip, for things made of steel."],
   blank: ["A plain back, so you can attach it your own way.", "It is the slimmest one."],
 };
+const off = (id) => () => (state.explode > 0 && parts[id].ready && parts[id].group.visible ? [id] : []);
 // a back you only looked at goes away again with the tags
 details = createDetails({ stage, closed: () => { if (!backsOf(state.back).includes(backs.on)) showBack(true); }, items: [
   { name: "Charm", at: ["flower"], from: [0.5, -0.9, 0.7],
@@ -1137,6 +1137,11 @@ details = createDetails({ stage, closed: () => { if (!backsOf(state.back).includ
   { name: "Swappable back", from: [-0.8, 1, 0.42], show: ["front", "back", "switch", "clip"], at: () => [backs.on === "clip" ? "clip" : "back"],
     text: () => BACK_SAYS[backs.on][0], more: () => [BACK_SAYS[backs.on][1], "The arms of the back bend out, and it slides off the bottom."], trace: () => backs.magnets(),
     act: { label: () => `Swap to ${BACKS[backs.next].toLowerCase()}`, run: () => backs.show(backs.next, state.explode > 0) } },
+  // the parts that show once they are off
+  { name: "Light", at: off("led"), text: () => LIGHT_SAYS[lightOf().id] },
+  { name: "Calyx", at: off("calyx"), text: "Joins the stem to the charm." },
+  { name: "Tape", at: off("tape"), text: "Foam tape holds the clip on the back." },
+  { name: "Battery door", at: off("holderFlap"), text: "Holds the coin cell in its place." },
 ] });
 
 // a choice that is not sold yet can be looked at, but not ordered
@@ -1188,7 +1193,7 @@ async function setupCart() {
 
 // see-through: the charm and the case fade, so you see the light, the battery, its holder, the switch and the wires
 createExplore({
-  stage, state, steps: STEPS, names: STEP_NAMES, tags: () => details,
+  stage, state, steps: STEPS, tags: () => details,
   shell: () => [petalMat, polyFrame, polyWindow, caseMat, inlayMat, backMat, flapMat, [holderMat, 0.3]],
   faded(v) { gone = v; lamp.stop(1 - v); },
 });

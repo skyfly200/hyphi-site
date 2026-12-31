@@ -67,13 +67,16 @@ still has the round buttons.
 
 - **Customize:** the cards, then **Randomize all** (`shared/random.js`: every choice and the seed; Back in the browser returns the design from before), Share and the order button.
 - **Control:** the lights, and a button for each part that opens or moves (`opens` of `createLights`). The parts also work with a tap on the model, in every mode.
-- **Explore:** see through it, cut it open, take it apart, and **Info**, which shows the tags on the model.
+- **Explore:** three buttons, and each does one thing (`createExplore`):
+  - **How you see it:** each press is the next one: Solid, See-through, Cut open (only the Sprout with 12 sides), Wireframe (`shared/wire.js`).
+  - **Info:** a dot on each part that you can see, in every view. A tap on a dot tells about that part under the buttons. The same button closes Info.
+  - **Take apart:** every part comes off, one after the other (`shared/stepper.js`). The next press puts them back, also in the middle of a move.
 - **Sprout:** tap the USB cover to open and close it (`smart-sprout/usb-cover.js`). **Stem:** tap the back to take it off, then the battery holder for its door (`shared/hand.js` moves both).
 
 ## Details, the tags on the model (Dec 29)
 
 - `shared/cards.js`: the choices of the Stem, Planter and Sprout as cards with pictures, in place of the tabs and dropdowns of `shared/dock.js`, which the Spire has. `scripts/make-cards.mjs` draws the pictures from the page's own model. Draw them again after a change to the model, the lights, a color or the options.
 - `shared/flat.js`: draws the product without WebGL.
-- `shared/details.js`: the tags, their lines and the bar text. A page calls `createDetails({ stage, items })`. An item has a name, one line of text, more text, and the parts it is about. It can also have a dashed outline (`trace`) for a thing inside, and a button (`act`).
+- `shared/details.js`: the tags, their lines and the bar text. A page calls `createDetails({ stage, items })`. An item has a name, one line of text, more text, and the parts it is about. On a page with modes the tags are dots, there can be more than six, and an item with no place now has no dot. The Spire still has the tags with names. It can also have a dashed outline (`trace`) for a thing inside, and a button (`act`).
 - `shared/sight.js`: finds if a mesh is between the camera and a place on the model.
 - `glowflora-clip/backs.js`: the three backs of the Stem and how they swap.

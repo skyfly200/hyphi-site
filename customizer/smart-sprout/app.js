@@ -51,18 +51,28 @@ const TAPE = 1.1;                                          // foam tape between 
 const FLOOR = BASE_Z - TAPE - CLIP.high - 0.3;              // it stands on its clip
 const LID_TOP = 7.4;                                        // manifest top.P.TOP_Z
 
+// Where each part stands when all of it is apart: over the case what goes in the stem, with the light board and the wires beside it, and under the
+// case what is in it and on it. No two of them overlap from the side the page looks from.
 const PART_INFO = {
-  ornament: { explode: [0, 0, 40] },
+  ornament: { explode: [0, 0, 42] },
+  joint: { explode: [0, 0, 30] },
   stem: { explode: [0, 0, 16] },
+  flex: { explode: [24, 0, 10] },
+  wires: { explode: [-14, 0, 20] },
+  collar: { explode: [0, 0, 9] },
+  button: { explode: [0, 0, 9] },
   shell: { explode: [0, 0, 0] },
-  board: { explode: [0, 0, -16] },
-  base: { explode: [0, 0, -30] },
+  board: { explode: [0, 0, -14] },
+  battery: { explode: [0, 0, -22] },
+  base: { explode: [0, 0, -32] },
   usb: { explode: [16, 0, 0] },
-  clip: { explode: [0, 0, -46] },
+  tape: { explode: [0, 0, -40] },
+  clip: { explode: [0, 0, -50] },
 };
 
 // ---------------------------------------------------------------- take apart, one step at a time
-const STEPS = [[], ["ornament"], ["stem"], ["usb"], ["clip"], ["base"], ["board"]];
+const STEPS = [[], ["ornament"], ["joint"], ["stem"], ["flex"], ["wires"], ["collar"], ["button"], ["usb"], ["clip"], ["tape"], ["base"], ["battery"], ["board"]];
+const TOP = ["stem", "joint", "collar"];                    // the stem as you see it
 
 // ---------------------------------------------------------------- state + URL
 const state = {
@@ -126,13 +136,16 @@ const stage = createStage({
     return true;
   } },
   // click the bloom on the model to switch the lights on and off
-  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
+  hotspots: { ornament: { also: ["shell", "button"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
     clip: { hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() },
     usb: { off: () => state.explode > 0, hint: () => (usbHand.open ? "Close USB cover" : "Open USB cover"), run: () => toggleUsb() } },
   partInfo: PART_INFO,
   heart: "ornament", room: { on: [0.42, 0.6], off: [1, 1.05] },
-  // the main board is only drawn when you can see into the case
-  explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 || through > 0 || usbHand.at > 0 }),
+  // what is inside is only drawn when you can see it. The light board is only known for the shape with 12 sides
+  explodeAt(id, t) {
+    const open = cutOpen > 0 || through > 0, at = { board: open || usbHand.at > 0, battery: open || usbHand.at > 0, flex: open, wires: open && inside.fits() }[id];
+    return { ...inOrder(id, t), visible: at == null || ((at || t > 0) && (id !== "flex" || inside.fits())) };
+  },
   state,
   floor: [130, 70, FLOOR],
   animated: () => animated(),
@@ -170,7 +183,7 @@ parts.stem.group.add(sleeve);
 const JOINT_LOW = 33.2, TO = 38, LILY_POINT = SPROUT.corner - 8;   // where it starts, where the widest part of the sleeve ends, and where the closed point of the lily is
 const calyxMat = cuttable(new THREE.MeshStandardMaterial({ roughness: 0.5 }));
 calyxMat.userData.stemBody = true;
-parts.stem.materials.add(calyxMat);
+parts.joint.materials.add(calyxMat);
 const calyx = new THREE.Mesh(undefined, calyxMat);
 calyx.position.copy(sleeve.position);
 /** the joint for this stem and what is on it now. ornament: the group of the ornament, or null */
@@ -188,7 +201,8 @@ function fitEnd(ornament) {
   if (!calyx.userData.end) return;
   calyx.geometry.dispose();
   calyx.geometry = jointGeometry({ stem, low: JOINT_LOW, end: calyx.userData.end, hole: 1.4 });
-  parts.stem.group.add(calyx);
+  parts.joint.group.add(calyx);
+  parts.joint.ready = true;
 }
 async function loadStem() {
   const id = state.design;
@@ -204,8 +218,7 @@ async function loadStem() {
 /** the color of the stem and of its joint */
 function paintStem() {
   const hex = STEM_COLOURS[state.stemColour][1];
-  for (const m of parts.stem.materials) if (m.userData.stemBody) m.color.setHex(hex);
-  sleeveMat.color.setHex(hex);
+  for (const m of [sleeveMat, calyxMat]) m.color.setHex(hex);
   markDirty();
 }
 // The clip lies along the bottom of the case, with its levers out past the USB end, as in Skyler's Blender model and in the renders.
@@ -216,10 +229,13 @@ const clip = makeClip(nickel());
   mount.position.set(19, 0, BASE_Z);
   clip.group.position.y = TAPE;
   tape.position.set(0, TAPE / 2, -14);
-  mount.add(clip.group, tape);
-  parts.clip.group.add(mount);
-  mount.traverse((m) => { if (m.isMesh) parts.clip.materials.add(m.material); });
-  parts.clip.ready = true;
+  const under = mount.clone();                             // the tape is a part of its own, in the same place
+  mount.add(clip.group); under.add(tape);
+  for (const [id, group] of [["clip", mount], ["tape", under]]) {
+    parts[id].group.add(group);
+    group.traverse((m) => { if (m.isMesh) parts[id].materials.add(m.material); });
+    parts[id].ready = true;
+  }
 }
 /**
  * The collar at the foot of the stem has a slit of 0.65 mm, on the side of the front, so that it goes round the wires. Here the light of the case
@@ -236,7 +252,7 @@ function closeSlit(stem) {
   plug.name = "slit";
   // the edge of its foot slopes in below, and the light in the case lit that slope through the lid: a ring down to the lid covers it
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(3.26, 3.26, 0.31, 64, 1, true).rotateX(Math.PI / 2).translate(0, 0, 7.53 - LID_TOP), collar.material);
-  for (const m of [plug, foot]) { m.position.copy(stem.position); parts.stem.group.add(m); }
+  for (const m of [plug, foot]) { m.position.copy(stem.position); parts.collar.group.add(m); }
 }
 const toggleClip = clipHand(clip, state, markDirty);
 /** The cover of the USB port. Behind it you see the port of the main board, so the board has to be there first. */
@@ -250,21 +266,21 @@ async function loadStaticParts() {
   const [stem, base, usb, power] = await Promise.all([...["stem", "slide_base", "usb_cover", "button"].map(glb), loadStem()]);
   // stem: axis +z, base at z 0
   stem.position.set(STEM_X, STEM_Y, LID_TOP);
-  parts.stem.group.add(stem);
+  parts.collar.group.add(stem);                            // of this file only the collar at the foot shows
   stem.traverse((o) => { if (/holder/.test(o.name)) o.visible = false; });      // the joint is there instead
   base.position.set(0, 0, BASE_Z);
   parts.base.group.add(base);
   parts.usb.group.add(usb);                                 // these two are in the frame of the case already
   button = power;
-  parts.shell.group.add(button);
-  own(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.roughness = 0.5; } });
+  parts.button.group.add(button);
+  own(stem, "collar", (m) => cuttable(m));
   closeSlit(stem);
   paintStem();
   own(base, "base", (m) => { cuttable(m).color.setHex(0x2c2c34); m.roughness = 0.7; });
   own(usb, "usb", (m) => cuttable(m));
   usb.traverse((o) => { if (o.isMesh) openUsb = makeUsbCover(o); });
-  button.traverse((o) => { if (o.isMesh) { if (/logo/.test(o.name + o.parent.name)) o.material = logoMat; else cuttable(o.material); parts.shell.materials.add(o.material); } });
-  for (const id of ["stem", "base", "usb"]) parts[id].ready = true;
+  button.traverse((o) => { if (o.isMesh) { if (/logo/.test(o.name + o.parent.name)) o.material = logoMat; else cuttable(o.material); parts.button.materials.add(o.material); } });
+  for (const id of ["stem", "collar", "button", "base", "usb"]) parts[id].ready = true;
   markDirty();
 }
 // The main board is the largest file and nobody sees it until the case is open. So it comes after the first picture.
@@ -272,9 +288,8 @@ let boardFile = null;
 const loadBoard = () => (boardFile ??= glb("pcb").then((board) => {
   board.rotation.z = Math.PI / 2;
   board.position.set(BOARD.ox, BOARD.oy, BOARD.top);
-  parts.board.group.add(board, battery());
-  own(parts.board.group, "board");
-  parts.board.ready = true;
+  parts.board.group.add(board); parts.battery.group.add(battery());
+  for (const id of ["board", "battery"]) { own(parts[id].group, id); parts[id].ready = true; }
   markDirty();
 }).catch((err) => { boardFile = null; throw err; }));
 function battery() {
@@ -297,9 +312,7 @@ const growCase = latestOnly(async (fresh) => {
     const r = await call("case", { seed: lookSeed(seedValue(), state.look), pattern: state.pattern }, (m) => busyText(`${STEP_WORDS[m.step] ?? "Growing the case"} ${Math.round(m.fraction * 100)}%`));
     if (!fresh()) return;
     clearError(growCase);
-    if (button) parts.shell.group.remove(button);
     clear(parts.shell.group);
-    if (button) parts.shell.group.add(button);
     for (const p of r.parts) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(p.positions, 3));
@@ -429,14 +442,12 @@ function windows(holder) {
 }
 const inside = createInside({
   stage, at: new THREE.Vector3(STEM_X, STEM_Y, LID_TOP),
-  materials: () => ["ornament", "stem", "shell", "base", "usb"].flatMap((id) => [...parts[id].materials]),
+  materials: () => ["ornament", ...TOP, "shell", "button", "base", "usb"].flatMap((id) => [...parts[id].materials]),
   faces: () => (parts.ornament.group.children[0] ? windows(parts.ornament.group.children[0]) : []),
   // the light in the middle stands in for the LEDs. With the ornament open you see the LEDs themselves, so it goes down
   opened: (v) => { cutOpen = v; applyExplode(); updateLights(performance.now()); },
   fits: () => state.solid === "dodeca",
   need: loadBoard,
-  closed: () => explore.left(),
-  battery: () => { const m = parts.board.group.getObjectByName("battery"); m.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(m); return [box.min.clone().setY(box.min.y), box.max.clone().setY(box.min.y)]; },
 });
 
 // ---------------------------------------------------------------- lights (simulation)
@@ -545,12 +556,20 @@ async function needBoard() {
   busy("Loading the board");
   try { await loadBoard(); } catch (err) { showError("The main board did not load.", err, () => needBoard().catch(() => {})); throw err; } finally { busy(""); }
 }
+/** what is in the case and in the stem */
+async function needInside() {
+  await needBoard();
+  if (inside.loaded) return;
+  busy("Loading the inside");
+  try { await inside.load(); } catch (err) { showError("The inside did not load.", err, () => needInside().catch(() => {})); throw err; } finally { busy(""); }
+}
 const explore = createExplore({
-  stage, state, steps: STEPS, names: ["", "the charm", "the stem", "the USB cover", "the clip", "the bottom", "the board"], tags: () => details,
-  first: () => (parts.board.ready ? null : needBoard()),
-  shell: () => ["ornament", "shell", "base"].flatMap((id) => [...parts[id].materials]),
-  inside: async () => { await needBoard(); if (inside.fits()) await inside.load(); },
-  faded(v) { through = v; inside.show(v > 0); applyExplode(); },
+  stage, state, steps: STEPS, tags: () => details,
+  has: (id) => id !== "flex" || inside.fits(),
+  first: () => (parts.board.ready && inside.loaded ? null : needInside()),
+  shell: () => ["ornament", "shell", "button", "base"].flatMap((id) => [...parts[id].materials]),
+  inside: needInside,
+  faded(v) { through = v; applyExplode(); inside.light(); },
   cut: inside,
 });
 createLights({
@@ -571,6 +590,7 @@ $("explore").addEventListener("click", () => usbHand.to(0));         // Explore 
 // ---------------------------------------------------------------- details, on the model itself
 // Facts from the product page and the parts' own files.
 const FACES_OF = { tetra: 4, cube: 6, octa: 8, dodeca: 12, icosa: 20 };
+const seen = (id, off = false) => () => (parts[id].ready && parts[id].group.visible && (!off || state.explode > 0) ? [id] : []);
 const details = createDetails({ stage, items: [
   { name: "Charm", at: ["ornament"], from: [0.62, -0.95, 0.4],
     text: () => (isLily() ? "A small folded lily that glows from the inside." : `A glowing ${SHAPES[state.solid].toLowerCase()}. Each of its ${FACES_OF[state.solid]} panels has its own LED.`),
@@ -586,6 +606,16 @@ const details = createDetails({ stage, items: [
     more: ["The battery holds 120 mAh."], act: { label: () => (usbHand.open ? "Close it" : "Open it"), run: () => toggleUsb(!usbHand.open, true) } },
   { name: "Clip", text: "It clips onto your clothes or your gear.", show: ["shell", "base", "usb", "clip"], at: ["clip"], from: [0.6, -0.8, -0.7],
     more: ["Tap it to open it.", "The bottom piece slides off to open the case."] },
+  // what is inside, once you can see it
+  { name: "Flex PCB", at: seen("flex"), text: "One custom board, folded into 12 panels with an LED on each.", more: ["Its flat tail runs down the stem and plugs into the main board."] },
+  { name: "Wires", at: seen("wires"), text: "Two aluminum wires hold the stem the way you bend it." },
+  { name: "Main board", at: seen("board"), text: "Runs the lights, listens to the music and charges by USB-C." },
+  { name: "Battery", at: seen("battery"), text: "A 120 mAh rechargeable cell under the main board." },
+  // and the small parts, once they are off
+  { name: "Joint", at: seen("joint", true), text: "Joins the stem to the charm." },
+  { name: "Collar", at: seen("collar", true), text: "Holds the foot of the stem in the case." },
+  { name: "Tape", at: seen("tape", true), text: "Foam tape holds the clip on the case." },
+  { name: "Bottom piece", at: seen("base", true), text: "Slides off to open the case." },
 ] });
 
 $("effect").onchange = () => { state.effect = $("effect").value; updateLights(performance.now()); };

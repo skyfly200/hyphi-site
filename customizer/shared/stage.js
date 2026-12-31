@@ -24,6 +24,7 @@ export { fillSelect, hashState, workerClient, latestOnly, cleanSeed };
 
 // line icons (24 x 24, stroke only)
 const PETALS = "M12 13C9 10 8.6 6.4 12 3c3.4 3.4 3 7 0 10ZM12 13c-3.6.3-6.6-1.4-8-5 3.8-1 7 .8 8 5ZM12 13c3.6.3 6.6-1.4 8-5-3.8-1-7 .8-8 5ZM12 13v8";
+const CUBE = "M12 3.4 19.5 7.7v8.6L12 20.6 4.5 16.3V7.7Z";
 const ICONS = {
   flower: `<path d="${PETALS}"/>`,
   flowerThrough: `<path d="${PETALS}" opacity=".5"/><circle cx="12" cy="9" r="1.6" fill="currentColor"/>`,
@@ -32,6 +33,9 @@ const ICONS = {
   together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',
   reset: '<path d="M5 12a7 7 0 1 0 2.3-5.2"/><path d="M7 3.2v4h4"/>',
   cut: '<path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" fill-opacity=".35"/><path d="M12 4a8 8 0 0 1 0 16" stroke-dasharray="2.4 2.6"/><path d="M12 2v20"/>',
+  solid: `<path d="${CUBE}" fill="currentColor" fill-opacity=".3"/><path d="M4.5 7.7 12 12l7.5-4.3M12 12v8.6"/>`,
+  through: `<path d="${CUBE}"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>`,
+  wire: `<path d="${CUBE}"/><path d="M4.5 7.7 12 12l7.5-4.3M12 12v8.6M4.5 7.7 12 20.6l7.5-12.9M4.5 7.7h15"/>`,
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.2 10.8l7-4M8.2 13.2l7 4"/>',
@@ -358,6 +362,9 @@ export function createStage(o) {
   }
   // glossy floor: the product is drawn a second time, mirrored under the floor, then faded out with distance
   const fadeScene = new THREE.Scene();
+  let fade = null;
+  // Where the take-apart moves parts down through the floor (the Sprout), the floor with its shadow and its mirror goes away
+  const sinks = Object.values(partInfo).some((p) => p.explode?.[2] < 0), floorLeft = () => (sinks ? 1 - Math.min(1, o.state.explode * 100) : 1);
   {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
@@ -371,7 +378,7 @@ export function createStage(o) {
     g.fillRect(0, 0, 128, 128);
     const size = Math.max(floorW, floorD) * 8;
     // keeps only (reflection x the texture alpha): colour and alpha both scale, so the CSS studio shows through
-    const fade = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
+    fade = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(c), transparent: true, depthTest: false, depthWrite: false,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
       blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.SrcAlphaFactor,
@@ -489,6 +496,7 @@ export function createStage(o) {
 
   // ---------------------------------------------------------------- take apart
   function applyExplode() {
+    floorShadow.material.opacity = floorLeft();
     const t = state.explode;
     for (const [id, p] of Object.entries(parts)) {
       const at = o.explodeAt?.(id, t);
@@ -617,7 +625,7 @@ export function createStage(o) {
   function surface(ids, many = 40) {
     const out = [];
     for (const id of ids) if (parts[id]?.ready && parts[id].group.visible) parts[id].group.traverseVisible((mesh) => {
-      const p = mesh.isMesh && mesh.material.opacity > 0.3 ? mesh.geometry.attributes.position : null;
+      const p = mesh.isMesh && (mesh.material.opacity > 0.3 || mesh.material.userData.ghost) ? mesh.geometry.attributes.position : null;
       if (!p?.count) return;
       const { index, userData } = mesh.geometry, faces = Math.floor((index?.count ?? p.count) / 3), step = Math.max(1, faces / many), v = new THREE.Vector3(), seen = userData.surface;
       if (seen?.version !== p.version || seen.many !== many) {
@@ -1006,7 +1014,9 @@ export function createStage(o) {
   function render() {
     first.forEach((fn) => fn());
     renderer.clear();
-    if (camera.position.z > floorZ + 0.5) {
+    const floor = floorLeft();
+    fade.material.opacity = floor;
+    if (floor > 0 && camera.position.z > floorZ + 0.5) {
       // mirror the product through the floor plane, keep only what lies under the floor, then fade it
       const pz = device.position.z;
       device.scale.z = -1;

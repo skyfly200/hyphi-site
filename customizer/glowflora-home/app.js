@@ -19,7 +19,7 @@ import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, coverColors, paintCover } 
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
-import { stepsOf } from "../shared/stepper.js";
+import { partOut, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { availability } from "../../products/availability.js";
 import { ROLLS } from "../../products/filaments.js";
@@ -92,17 +92,16 @@ const PARTS = ["blooms", "stems", "nut", "lid", "collar", "shell", "frame", "boa
 // ---------------------------------------------------------------- take apart, one step at a time
 // The order is the v2r assembly order (hardware/glowflora-home/v2-rebuild/README.md, steps 9 to 2) run backwards, with
 // the v2s shell and lid in place of the v2r ones and no port bezel. The nut, the lid, the shell and the collar go up along
-// the stems and stay under the blooms. The frame, stems and blooms are one piece by then, as are the board and its battery:
-// when that piece lifts off, what hangs on its stems goes up with it. LIFT: how far each step lifts its parts, in mm.
-const STEPS = [[], ["nut"], ["lid"], ["shell"], ["collar"], ["frame", "stems", "blooms"], ["board", "battery"], ["band"]];
-const STEP_NAMES = ["", "the nut", "the lid", "the shell", "the collar", "the frame with the stems", "the board and the battery", "the glow band"];
-const LIFT = [0, 74, 68, 58, 30, 65, 40, 22];
+// the stems and stay under the blooms. The frame, stems and blooms are one piece by then: when that piece lifts off, what hangs on its stems
+// goes up with it. At the end the stems come out of the frame and the blooms off the stems. LIFT: how far each step lifts its parts, in mm.
+const STEPS = [[], ["nut"], ["lid"], ["shell"], ["collar"], ["frame"], ["battery"], ["board"], ["band"], ["stems"], ["blooms"]];
+const RIDE = { nut: ["frame"], lid: ["frame"], shell: ["frame"], collar: ["frame"], stems: ["frame"], blooms: ["frame", "stems"], battery: ["board"] };      // what lifts a part before or after its own step
+const LIFT = [0, 126, 104, 80, 30, 65, 16, 38, 22, 34, 30];
 const STEP_OF = stepsOf(STEPS);
 /** where a part is at take-apart position t (the step number / 100) */
 function explodeAt(id, t) {
-  const k = STEP_OF[id], done = (step) => Math.min(1, Math.max(0, t * 100 - (step - 1)));
-  if (k == null) return { offset: [0, 0, 0] };                   // the base stays put
-  return { offset: [0, 0, LIFT[k] * done(k) + (k < STEP_OF.frame ? LIFT[STEP_OF.frame] * done(STEP_OF.frame) : 0)] };
+  if (STEP_OF[id] == null) return { offset: [0, 0, 0] };         // the base stays put
+  return { offset: [0, 0, [id, ...(RIDE[id] ?? [])].reduce((up, x) => up + LIFT[STEP_OF[x]] * partOut(t, STEP_OF[x]), 0)] };
 }
 
 // ---------------------------------------------------------------- state + URL
@@ -756,7 +755,7 @@ setupRandom({ stage, skip: (id) => id === "face" || (id === "pattern" && seedPic
 
 // see-through: the charms and the pot fade, so you see the frame, the board with its LEDs, and the battery
 createExplore({
-  stage, state, steps: STEPS, names: STEP_NAMES, tags: () => details, first: needBoard, inside: needBoard,
+  stage, state, steps: STEPS, tags: () => details, first: needBoard, inside: needBoard,
   shell: () => [petalMat, polyFrame, polyWindow, ...Object.values(POT), FRAME.collar, bandMat, [FRAME.frame, 0.3]],
 });
 stage.warm(() => { const nylon = stemMat.clone(); paintCover(nylon, "nylon", 0x15151a); return [nylon]; });
@@ -780,6 +779,7 @@ function cellOutline() {
   const cell = group.children[0], box = new THREE.Box3().setFromObject(cell), { min: a, max: b } = box, r = (b.z - a.z) / 2, mid = box.getCenter(new THREE.Vector3()), long = b.x - a.x > b.y - a.y ? "x" : "y", at = (s, u) => { const p = mid.clone(); p[long] = s; p.z += u * r; return p; };
   return [[at(a[long], -1), at(b[long], -1), at(b[long], 1), at(a[long], 1)]];
 }
+const off = (id) => () => (state.explode > 0 && parts[id].ready ? [id] : []);
 const details = createDetails({ stage, items: [
   { name: "Charms", at: () => stage.surface(["blooms"], 60).map((p) => [stage.inWorld(p).z, p]).sort(([a], [b]) => b - a).map(([, p]) => p).slice(3), from: [0.62, -0.95, 0.5],
     text: () => `${{ 3: "Three", 4: "Four", 5: "Five" }[state.blooms] ?? state.blooms} ${state.top === "lily" ? "folded lilies" : "shapes"}, each with its own light.`,
@@ -795,6 +795,12 @@ const details = createDetails({ stage, items: [
     more: ["An ESP32 beside it runs WLED, so you can set the lights over Wi-Fi."] },
   { name: "USB-C", text: "Charge it here.", show: ["shell", "band"], at: onPot([[USB.az, USB.z, USB.r + 1], [USB.az - 8, USB.z], [USB.az, USB.z + 6]]), from: [0.35, 1, 0.3],
     more: ["Open hardware and firmware, so you can change how it works."] },
+  // the parts that show once they are off
+  { name: "Nut", at: off("nut"), text: "Screws on over the lid and holds the pot together." },
+  { name: "Lid", at: off("lid"), text: "Has its own pattern, picked under Pot." },
+  { name: "Collar", at: off("collar"), text: "Two halves that close round the stems." },
+  { name: "Frame", at: off("frame"), text: "Carries the stems inside the pot." },
+  { name: "Main board", at: off("board"), text: "Runs the lights and charges the battery." },
 ] });
 
 // the glow: one effect for the blooms and the ring, each in its own color

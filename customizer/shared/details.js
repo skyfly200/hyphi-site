@@ -5,13 +5,17 @@
 // in a dot on the part itself, at a place that you can see, and it moves to where it covers neither the product nor another tag. When its
 // part is behind the rest, it fades and lets go of its line. A thing inside the product (the battery) has a dashed outline in place of a dot.
 //
-// In Explore the same tags float over the see-through or taken-apart model: float(). There the view stays yours, and a tap on a tag says what it is.
+// Two other forms:
+//   dots()    on a page with modes: the Info button of Explore switches them on and off. Only a small dot stands on each part, with its name when the
+//             mouse is over it. A tap on a dot tells about that part under the buttons; the view stays yours. A part you can't see has no dot
+//   float()   in Explore on a page without modes (the Spire): the tags themselves over the see-through or taken-apart model
 //
 // The page needs a button (#details, or its own) that opens and closes it. The line in the bar is made here.
 import { hasModes, markMode } from "./modes.js";
 import { $, isOff, reduceMotion, setOff, svg } from "./stage.js";
 
 const SVG = "http://www.w3.org/2000/svg", EDGE = 8, HIGH = 40, PILL = 28;      // px: the room at the edge of the screen, how high a tag is to a finger, and to the eye
+const APART = 34;                                            // px: the least room between two dots
 const AROUND = Array.from({ length: 16 }, (_, i) => (i / 16) * Math.PI * 2), OUT = [26, 40, 58, 80, 108, 140, 180], CELL = 12;      // where a tag can go: which way, and how long its line is
 let openOne = null;                                          // two of these can share a page and its bar: one is open at a time
 
@@ -29,7 +33,8 @@ function barOf() {
   text.id = "detail-text"; text.setAttribute("role", "status");
   acts.id = "detail-acts";
   middle.append(text, acts);
-  bar.append(make("detail-back", "Back", "back"), middle, make("detail-next", "Next", "next"));
+  if (hasModes()) bar.append(middle, make("detail-close", "Close this", "close"));
+  else bar.append(make("detail-back", "Back", "back"), middle, make("detail-next", "Next", "next"));
   const buy = $("dock").querySelector(".cz-buy");
   if (buy) buy.before(bar); else $("dock").append(bar);
 }
@@ -55,16 +60,17 @@ function cross(a, b, c, d) {
  * @prop {{label: string | (() => string), run: () => void}} [act]   a button beside "More"
  *
  * @param {object} stage   the stage from createStage
- * @param {Item[]} items   at most six
+ * @param {Item[]} items   at most six at a time with names. As dots there can be more; one whose at gives no place has none
  * @param {HTMLElement} [button]   what opens and closes it, in place of #details; then the page sets its words in opened
  * @param {(open: boolean) => void} [opened]
  * @param {() => void} [closed]   the tags went away, from Details or from Explore
  */
 export function createDetails({ stage, items, button = $("details"), opened, closed }) {
   barOf();
-  const bar = $("details-bar"), dock = $("dock"), back = $("detail-back"), next = $("detail-next"), text = $("detail-text"), acts = $("detail-acts");
+  const small = hasModes();                                 // dots in place of tags
+  const bar = $("details-bar"), dock = $("dock"), back = $("detail-back"), next = $("detail-next"), shutOne = $("detail-close"), text = $("detail-text"), acts = $("detail-acts");
   const layer = document.createElement("div"), lines = document.createElementNS(SVG, "svg"), canvas = $("canvas");
-  layer.className = "cz-tags"; layer.hidden = true;
+  layer.className = small ? "cz-tags is-dots" : "cz-tags"; layer.hidden = true;
   layer.setAttribute("role", "group"); layer.setAttribute("aria-label", "Features");
   lines.setAttribute("aria-hidden", "true");
   const outline = document.createElementNS(SVG, "path");
@@ -76,6 +82,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     const [under, line, dot] = ["line", "line", "circle"].map((kind) => document.createElementNS(SVG, kind));
     b.type = "button"; b.className = "cz-tag"; b.onclick = () => { looked = -1; if (floating && now === i) hush(); else show(i); };       // pressed again, it turns the model to it again
     b.append(pill);
+    if (item.inside) b.classList.add("is-inside");
     under.setAttribute("class", "cz-under");
     dot.setAttribute("r", item.inside ? "4" : "3.5");
     if (item.inside) dot.setAttribute("class", "cz-hollow");
@@ -92,14 +99,15 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     wide = more;
     const item = items[i], title = document.createElement("strong"), line = document.createElement("span"), all = words(item.more) ?? [];
     title.textContent = `${words(item.name)} `;
-    line.textContent = more ? [words(item.text), ...all].join(" ") : words(item.text);
+    line.textContent = more || small ? [words(item.text), ...all].join(" ") : words(item.text);
     text.replaceChildren(title, line);
-    const own = [];
-    const small = (label, run) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = run; own.push(b); return b; };
-    if (all.length) small(more ? "Less" : "More", () => { show(now, !wide); acts.querySelector("button")?.focus(); }).setAttribute("aria-expanded", String(more));
-    if (item.act) small(words(item.act.label), () => { item.act.run(); show(now, wide); });
-    acts.replaceChildren(...own);
     tags.forEach((t, k) => t.b.setAttribute("aria-pressed", String(k === i)));
+    if (small) { shutOne.style.visibility = ""; label(); return; }
+    const own = [];
+    const press = (label, run) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; b.onclick = run; own.push(b); return b; };
+    if (all.length) press(more ? "Less" : "More", () => { show(now, !wide); acts.querySelector("button")?.focus(); }).setAttribute("aria-expanded", String(more));
+    if (item.act) press(words(item.act.label), () => { item.act.run(); show(now, wide); });
+    acts.replaceChildren(...own);
     setOff(back, i === 0);
     setOff(next, i === items.length - 1);
     if (floating) { bar.hidden = false; label(); } else turnTo(i);
@@ -121,7 +129,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
   /** in Explore: no tag is open */
   function hush() {
     now = -1;
-    bar.hidden = true;
+    if (small) { text.replaceChildren("Tap a dot."); shutOne.style.visibility = "hidden"; bar.hidden = !floating; } else bar.hidden = true;
     for (const t of tags) t.b.setAttribute("aria-pressed", "false");
     stage.markDirty();
   }
@@ -134,7 +142,16 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     dock.classList.toggle("is-floating", on);
     fresh();
     hush();
+    if (small) name();
     if (on) label(); else closed?.();
+  }
+  /** the Info button says what it does now, so that the way out is where you came in */
+  function name() {
+    const says = document.createElement("span");
+    says.textContent = floating ? "Close info" : "Info";
+    button.innerHTML = svg(floating ? "close" : "info");
+    button.append(says);
+    button.setAttribute("aria-pressed", String(floating));
   }
   function toggle(open) {
     if (open) { if (openOne) openOne(false); openOne = toggle; before = stage.view(); } else openOne = null;
@@ -153,13 +170,14 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     } else { now = -1; stage.setView(before); closed?.(); }
   }
   button.setAttribute("aria-controls", "details-bar");
-  button.onclick = () => toggle(!up || floating);
+  if (small) { name(); button.onclick = () => float(!floating); shutOne.onclick = () => { const t = tags[now]; hush(); t?.b.focus(); }; } else button.onclick = () => toggle(!up || floating);
   addEventListener("keydown", (e) => {
     if (!up) return;
     if (e.key === "Escape" && floating) return;              // it closes Explore
-    if (e.key === "Escape") { if (hasModes()) { $("explore").click(); e.stopImmediatePropagation?.(); } else toggle(false); button.focus(); return; }
+    if (e.key === "Escape") { toggle(false); button.focus(); return; }
     if (!bar.contains(document.activeElement) && !layer.contains(document.activeElement)) return;
-    const to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: items.length - 1 }[e.key];
+    let [to, by] = { ArrowRight: [now + 1, 1], ArrowLeft: [now - 1, -1], Home: [0, 1], End: [items.length - 1, -1] }[e.key] ?? [];
+    while (small && tags[to]?.b.classList.contains("is-away")) to += by;      // no dot there
     if (to == null || !items[to]) return;
     e.preventDefault();
     show(to);
@@ -172,7 +190,8 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
   let stale = true, turn = 0, toCheck = 0, placed = 0, was = "", drew = 0;
   const { camera } = stage;
   /** all that decides where the tags are: the camera and where the parts stand */
-  const scene = () => [...camera.matrixWorld.elements, camera.projectionMatrix.elements[8], camera.projectionMatrix.elements[9], ...Object.values(stage.parts).flatMap((p) => p.group.position.toArray())].map((v) => v.toFixed(3)).join();
+  let looks = 0;                                             // goes up when the page shows other things of the same scene
+  const scene = () => [looks, ...camera.matrixWorld.elements, camera.projectionMatrix.elements[8], camera.projectionMatrix.elements[9], ...Object.values(stage.parts).flatMap((p) => p.group.position.toArray())].map((v) => v.toFixed(3)).join();
 
   /** the places a tag can point at: { auto, places }, each a point in the world or one that moves with its mesh */
   const placesOf = ({ at }) => { const is = words(at), auto = typeof is[0] === "string"; return { auto, places: auto ? stage.surface(is) : is }; };
@@ -205,6 +224,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     if (t.item.inside) {
       const ring = t.item.trace()[0]?.map(stage.toScreen);
       if (!ring?.length) return null;
+      if (small) return { x: ring.reduce((n, p) => n + p.x, 0) / ring.length, y: ring.reduce((n, p) => n + p.y, 0) / ring.length };
       if (t.side == null || !ring[t.side]) sideOf(t, ring);
       return ring[t.side];
     }
@@ -219,8 +239,21 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     const dx = t.here.x - x, dy = t.here.y - y, k = Math.min(1, Math.min(t.wide / 2 / Math.max(1e-3, Math.abs(dx)), PILL / 2 / Math.max(1e-3, Math.abs(dy))));
     return { x: x + dx * k, y: y + dy * k };
   }
+  /** where each dot goes: on its place, or a little beside it when two would lie on each other */
+  function spread() {
+    const on = tags.filter((t) => t.at && !t.away), list = on.filter((t) => t.seen || items[now] === t.item).map((t) => ({ t, x: t.at.x, y: t.at.y }));
+    for (const t of on) t.lost = !t.seen;
+    for (let round = 0; round < 14; round++) for (let i = 0; i < list.length; i++) for (let j = 0; j < i; j++) {
+      const a = list[i], b = list[j], far = Math.hypot(a.x - b.x, a.y - b.y), more = (APART - far) / 2;
+      if (more <= 0) continue;
+      const [x, y] = far > 0.5 ? [(a.x - b.x) / far, (a.y - b.y) / far] : [Math.cos(i * 2.4), Math.sin(i * 2.4)];
+      a.x += x * more; a.y += y * more; b.x -= x * more; b.y -= y * more;
+    }
+    for (const { t, x, y } of list) t.aim = { x: x - t.at.x, y: y - t.at.y };
+  }
   /** where each tag goes. It counts with where the dots will be, not with a dot that is still on its way (here) */
   function place() {
+    if (small) { spread(); return; }
     const free = stage.freeRect(), all = stage.surface(Object.keys(stage.parts), 60).map(spotNow);
     if (!all.length) return;
     // where the product is on the screen, in squares; sum holds the totals from the corner, so a box is counted in four steps
@@ -280,7 +313,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     for (let k = first ? tags.length : Math.min(1, toCheck); k > 0; k--) { pick(tags[turn++ % tags.length]); toCheck = Math.max(0, toCheck - 1); if (!toCheck) stale = true; }
     for (const t of tags) {
       const at = dotOf(t);
-      t.wide ||= t.b.offsetWidth || 70;
+      t.wide ||= small ? HIGH : t.b.offsetWidth || 70;
       // the dot glides to its new place on the part when that is close by, and rides along with the part itself
       if (!t.slip || (at && t.here && t.last !== t.spot)) { const by = at && t.here ? { x: t.here.x - at.x, y: t.here.y - at.y } : { x: 0, y: 0 }; t.slip = Math.hypot(by.x, by.y) < 160 ? by : { x: 0, y: 0 }; }
       t.last = t.spot;
@@ -290,7 +323,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     if (stale && (t0 - placed > 110 || !tags.some((t) => t.off))) {
       place();
       // the dot of a thing inside goes to the side where its tag is, so then they are placed once more
-      if (tags.some((t) => t.item.inside)) { for (const t of tags) if (t.item.inside && t.aim) { t.side = null; t.at = t.here = dotOf(t); } place(); }
+      if (!small && tags.some((t) => t.item.inside)) { for (const t of tags) if (t.item.inside && t.aim) { t.side = null; t.at = t.here = dotOf(t); } place(); }
       placed = t0; stale = false;
     }
     const k = reduceMotion.matches ? 1 : 1 - Math.exp(-Math.min(60, t0 - drew) / 90);
@@ -308,12 +341,17 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
       t.b.style.transform = `translate(${(x - t.wide / 2).toFixed(1)}px, ${(y - HIGH / 2).toFixed(1)}px)`;
       t.b.classList.toggle("is-behind", !t.seen);
       t.b.style.opacity = t.seen || open ? "1" : "0.45";
-      for (const l of [t.under, t.line]) { l.style.opacity = t.seen ? "1" : "0"; for (const [name, v] of Object.entries({ x1: e.x, y1: e.y, x2: t.here.x, y2: t.here.y })) l.setAttribute(name, v.toFixed(1)); }
+      for (const l of [t.under, t.line]) { l.style.opacity = t.seen && !(small && Math.hypot(t.off.x, t.off.y) < 6) ? "1" : "0"; for (const [name, v] of Object.entries({ x1: e.x, y1: e.y, x2: t.here.x, y2: t.here.y })) l.setAttribute(name, v.toFixed(1)); }
       t.dot.style.opacity = t.seen ? "1" : "0";
       t.dot.setAttribute("cx", t.here.x.toFixed(1)); t.dot.setAttribute("cy", t.here.y.toFixed(1));
     }
     outline.setAttribute("d", (items[now]?.trace?.() ?? []).map((ring) => `M${ring.map(stage.toScreen).map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join("L")}Z`).join(""));
     if (moving) stage.markDirty();
   });
-  return { toggle: (open) => { if (open !== (up && !floating)) toggle(open); }, float, refresh: () => { if (now >= 0) show(now, wide); else if (up) label(); }, get open() { return up && !floating; } };
+  return {
+    /** the dots, on or off. recheck: the page shows other things now. escape: closes what is open; false when nothing is */
+    dots: float, recheck() { looks++; if (up) stage.markDirty(); },
+    escape() { if (!floating) return false; const t = tags[now]; if (t) { hush(); t.b.focus(); } else { float(false); button.focus(); } return true; },
+    toggle: (open) => { if (open !== (up && !floating)) toggle(open); }, float, refresh: () => { if (now >= 0) show(now, wide); else if (up) label(); }, get open() { return up && !floating; },
+  };
 }

@@ -7,7 +7,7 @@ import { createDetails } from "../shared/details.js";
 import { outInOrder } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { BASE_TOP, SEAT, FLOOR, FOOT, CORE, AT, STRIP_LEDS, LIGHTS, WARM, OLD_COLORS, spiralFor, spiralAt, rainbow, nameOf } from "./lights.js";
-import { SHAPES, RANGE, STEEP, INSIDE, startOf, shapeOf, oldSecond, radiusAt, width, steepest, columnMesh, printFile } from "./column.js";
+import { SHAPES, RANGE, INSIDE, startOf, shapeOf, oldSecond, radiusAt, width, footWidth, columnMesh, printFile, moveTo, pullBack } from "./column.js";
 
 // ---------------------------------------------------------------- layout, from slim.py and swap.py of the tube light
 const SOCKET = 21.95;                                       // radius of the round hole in the base
@@ -21,9 +21,9 @@ const STEPS = [[], ["column"]];
 
 // ---------------------------------------------------------------- state + URL
 const state = { shape: "crossed", light: "warm", hue: HUE[3], power: true, explode: 0 };
-const hash = hashState(state, Object.fromEntries(["shape", "points", "depth", "twist", "height", "light", "points2", "depth2", "twist2", "extra", "hue"].map((k) => [k, k])), "spire");
-// the last five came later: a link or a saved shape without star 2 is from the first version, where the shape set it
-hash.useCompact({ depth: { scale: 10 }, points2: { default: "" }, depth2: { scale: 10, default: "" }, twist2: { default: "" }, extra: { scale: 10, default: "" }, hue: { default: "" } });
+const hash = hashState(state, Object.fromEntries(["shape", "points", "depth", "twist", "height", "light", "points2", "depth2", "twist2", "extra", "hue", "round", "taper", "swell"].map((k) => [k, k])), "spire");
+// the later ones have a default: a link or a saved shape without star 2 is from the first version, where the shape set it
+hash.useCompact({ depth: { scale: 10 }, points2: { default: "" }, depth2: { scale: 10, default: "" }, twist2: { default: "" }, extra: { scale: 10, default: "" }, hue: { default: "" }, round: { default: "" }, taper: { scale: 10, default: "" }, swell: { scale: 10, default: "" } });
 function readHash() {
   for (const k of [...Object.keys(RANGE), "hue"]) state[k] = "";
   hash.read();
@@ -36,9 +36,10 @@ function readHash() {
     const [lo, hi, step] = k === "hue" ? HUE : RANGE[k], n = state[k] === "" ? NaN : Number(state[k]);
     state[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n / step) * step)) : start;
   };
-  for (const k of ["points", "depth", "twist", "height", "extra"]) fit(k, RANGE[k][3]);
+  for (const k of ["points", "depth", "twist", "height", "extra", "round", "taper", "swell"]) fit(k, RANGE[k][3]);
   for (const [k, start] of Object.entries(oldSecond(old, state))) fit(k, start);
   fit("hue", hue);
+  Object.assign(state, pullBack(state));                      // a link can hold a shape that no printer can make
   state.shape = shapeOf(state);
 }
 
@@ -102,7 +103,7 @@ const stage = createStage({
   partInfo: PART_INFO, state, explodeAt: outInOrder(STEPS, PART_INFO),
   heart: "column", room: { on: [0.2, 0.2], off: [0.75, 0.75] }, floor: [120, 120, 0], side: new THREE.Vector3(0.45, -0.95, 0.3),
   // the place of the price on the other pages: here, how big the whole light is
-  describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: `About ${Math.round((58 * baseSize(state)) / 10)} × ${Math.round((FOOT + state.height) / 10)} cm` }),
+  describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: `About ${Math.round(Math.max(58 * baseSize(state), width(state)) / 10)} × ${Math.round((FOOT + state.height) / 10)} cm` }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
 /** the color of the light at this part of its height */
@@ -124,8 +125,8 @@ function paintLight() {
 }
 
 // ---------------------------------------------------------------- column and ring
-/** The base is drawn for columns up to 53 mm across. For a wider one it is drawn wider too, so that it still carries the ring. */
-function baseSize(s) { return Math.max(1, (width(s) / 2 + 2.3) / 29); }
+/** The base is drawn for columns up to 53 mm across. For a wider foot it is drawn wider too, so that it still carries the ring. */
+function baseSize(s) { return Math.max(1, (footWidth(s) / 2 + 2.3) / 29); }
 const column = new THREE.Mesh(new THREE.BufferGeometry(), wall), ring = new THREE.Mesh(new THREE.BufferGeometry(), ringMat);
 column.position.z = FOOT;
 column.onBeforeRender = () => { glow.uLift.value.set(0, 0, FOOT + parts.column.group.position.z); };
@@ -149,7 +150,7 @@ let base = null;                                             // the base, which 
 let woundFor = 0;
 function shape(rough = false) {
   if (woundFor !== state.height) { woundFor = state.height; wind(); }
-  const { positions, indices } = columnMesh(state, rough), g = new THREE.BufferGeometry();
+  const { positions, indices } = columnMesh(state, rough ? 0.5 : 1), g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   g.setIndex(new THREE.BufferAttribute(indices, 1));
   g.computeVertexNormals();
@@ -157,7 +158,6 @@ function shape(rough = false) {
   column.geometry = g; ring.geometry = ringGeometry(state);
   parts.column.ready = parts.ring.ready = true;
   base?.scale.set(baseSize(state), baseSize(state), 1);
-  $("note").textContent = steepest(state) > STEEP ? "Very steep. This one may need supports to print." : "";
   markDirty();
 }
 
@@ -222,9 +222,16 @@ function wind() {
 }
 
 // ---------------------------------------------------------------- UI
-const turn = (v) => `${v < 0 ? "\u2212" : ""}${Math.abs(v)}°`, mm = (v) => `${v} mm`;
-const SHOWN = { points: String, depth: mm, twist: turn, points2: String, depth2: mm, twist2: turn, height: (v) => `${v / 10} cm`, extra: () => `${(width(state) / 10).toFixed(1)} cm` };
-const say = (k) => { const text = SHOWN[k](state[k]); $(`${k}-out`).textContent = text; $(k).setAttribute("aria-valuetext", text); };
+const turn = (v) => `${v < 0 ? "\u2212" : ""}${Math.abs(v)}°`, mm = (v) => `${v < 0 ? "\u2212" : ""}${Math.abs(v)} mm`;
+const SHOWN = { points: String, depth: mm, twist: turn, points2: String, depth2: mm, twist2: turn, round: (v) => `${v}%`, taper: mm, swell: mm, height: (v) => `${v / 10} cm`, extra: () => `${(width(state) / 10).toFixed(1)} cm` };
+const LIMIT = "Print limit";
+let limit = null;                                            // the slider that could go no further
+function say(k) {
+  const text = SHOWN[k](state[k]), row = $(k).parentElement;
+  $(`${k}-out`).textContent = text;
+  $(k).setAttribute("aria-valuetext", limit === k ? `${text}, ${LIMIT.toLowerCase()}` : text);
+  row.classList.toggle("at-limit", limit === k);
+}
 /** put the state in the sliders and mark the starting point it is on, if any */
 function syncAll() {
   for (const k of Object.keys(SHOWN)) { $(k).value = state[k]; say(k); }
@@ -232,6 +239,45 @@ function syncAll() {
   $("hue").value = state.hue;
   showHue();
 }
+/**
+ * The first three sliders set both stars, as in Skyler's Patch, for as long as the second star follows the first: as many
+ * points (or as many more), as deep, and turned the same way, the other way or not at all. Its own sliders set it free.
+ */
+const follow = { points: null, depth: null, twist: null };
+function lookAt(s) {
+  const more = s.points2 - s.points, was = follow.twist;
+  follow.points = more === 0 || (more === 3 && s.depth === s.depth2) ? more : null;
+  follow.depth = s.depth === s.depth2 ? 0 : null;
+  if (s.twist || s.twist2) follow.twist = s.twist2 === -s.twist ? -1 : s.twist2 === s.twist ? 1 : s.twist2 === 0 ? 0 : null;
+  else follow.twist = was ?? -1;                             // both straight: that says nothing new
+}
+const clamp = (k, v) => Math.min(RANGE[k][1], Math.max(RANGE[k][0], v));
+const both = (k) => (v) => {
+  const s = { ...state, [k]: v };
+  if (k in follow && follow[k] !== null) s[`${k}2`] = clamp(k, k === "twist" ? v * follow.twist : v + follow[k]);
+  return s;
+};
+let waiting = 0;
+// one new shape for each picture, however fast the drag, and the fine one once the slider rests
+const redraw = (rough) => { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(() => { shape(rough); refit(); }); };
+for (const k of Object.keys(SHOWN)) {
+  const slider = $(k), change = both(k);
+  ["min", "max", "step"].forEach((name, i) => slider.setAttribute(name, RANGE[k][i]));
+  slider.oninput = () => {
+    const { shape: next, stopped } = moveTo(state, k, Number(slider.value), change);
+    Object.assign(state, next);
+    limit = stopped ? k : null;
+    if (k.endsWith("2")) lookAt(state);
+    syncAll();
+    redraw(true);
+  };
+  slider.onchange = () => { hash.write(); redraw(false); };
+}
+$("shape").onchange = () => {
+  if (!SHAPES[$("shape").value]) return;
+  Object.assign(state, pullBack({ ...state, ...startOf($("shape").value) }));
+  limit = null; lookAt(state); syncAll(); hash.write(); redraw(false);
+};
 /** the color slider is there only for the light that can show any color */
 function showHue() {
   $("hue-row").hidden = state.light !== "color";
@@ -239,22 +285,6 @@ function showHue() {
   $("hue").setAttribute("aria-valuetext", nameOf(state.hue));
   $("hue").style.accentColor = `hsl(${state.hue} 100% 55%)`;
 }
-let waiting = 0;
-// one new shape for each picture, however fast the drag, and the fine one once the slider rests
-const redraw = (rough) => { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(() => { shape(rough); refit(); }); };
-for (const k of Object.keys(SHOWN)) {
-  const slider = $(k);
-  ["min", "max", "step"].forEach((name, i) => slider.setAttribute(name, RANGE[k][i]));
-  slider.oninput = () => {
-    state[k] = Number(slider.value);
-    say(k);
-    say("extra");                                           // the width follows the depth too
-    $("shape").value = state.shape = shapeOf(state);
-    redraw(true);
-  };
-  slider.onchange = () => { hash.write(); redraw(false); };
-}
-$("shape").onchange = () => { Object.assign(state, startOf($("shape").value)); syncAll(); hash.write(); redraw(false); };
 $("light").onchange = () => { state.light = $("light").value; state.power = true; showHue(); hash.write(); paintLight(); };
 ["min", "max", "step"].forEach((name, i) => $("hue").setAttribute(name, HUE[i]));
 $("hue").oninput = () => { state.hue = Number($("hue").value); state.power = true; showHue(); paintLight(); };
@@ -262,7 +292,7 @@ $("hue").onchange = hash.write;
 createExplore({ stage, state, steps: STEPS, names: ["", "the column"], tags: () => details, shell: () => [wall] });
 createLights({ stage, on: () => state.power, flip: () => { state.power = !state.power; paintLight(); } });
 const details = createDetails({ stage, items: [
-  { name: "Column", text: "One thin wall, twisted from two stars that you set yourself.", at: ["column"], from: [0.45, -0.95, 0.3], more: () => [`This one is about ${Math.round(state.height / 10)} cm high and ${(width(state) / 10).toFixed(1)} cm wide.`, "It is made to be 3D printed in one piece."] },
+  { name: "Column", text: "One thin wall, twisted from two stars that you set yourself.", at: ["column"], from: [0.45, -0.95, 0.3], more: () => [`This one is about ${Math.round(state.height / 10)} cm high and ${(width(state) / 10).toFixed(1)} cm wide.`, "Made to print in one piece, without supports."] },
   { name: "Light", text: "Two spirals of light on a slim core shine through the wall, from the foot to the top.", inside: true, from: [0.45, -0.95, 0.3],
     at: () => { parts.lights.group.updateWorldMatrix(true, false); return [new THREE.Vector3(0, 0, (spiral.low + spiral.high) / 2).applyMatrix4(parts.lights.group.matrixWorld)]; },
     trace: () => { const a = new THREE.Vector3().subVectors(stage.camera.position, stage.controls.target), side = new THREE.Vector3(-a.y, a.x, 0).normalize(); return [[[-1, FLOOR], [1, FLOOR], [1, spiral.top], [-1, spiral.top]].map(([s, z]) => new THREE.Vector3(0, 0, z).addScaledVector(side, s * (AT + 1)).applyMatrix4(parts.lights.group.matrixWorld))]; } },
@@ -272,7 +302,7 @@ setupShare($("share"), { write: hash.write, shared() {} });     // the shop's da
 $("print-file").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([printFile(state)], { type: "model/stl" }));
-  a.download = `hyphi-spire-${["points", "depth", "twist", "points2", "depth2", "twist2", "height"].map((k) => state[k]).join("_")}.stl`;
+  a.download = `hyphi-spire-${["points", "depth", "twist", "points2", "depth2", "twist2", "round", "taper", "swell", "height"].map((k) => state[k]).join("_")}.stl`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
@@ -280,8 +310,9 @@ $("print-file").onclick = () => {
 // ---------------------------------------------------------------- start
 readHash();
 hash.write();
-fillSelect($("shape"), Object.entries(SHAPES).map(([id, { label }]) => [id, label]), state.shape);
+fillSelect($("shape"), [...Object.entries(SHAPES).map(([id, { label }]) => [id, label]), ["own", "Your own"]], state.shape);
 fillSelect($("light"), Object.entries(LIGHTS).map(([id, label]) => [id, label]), state.light);
+lookAt(state);
 syncAll();
 shape();
 stage.refreshInfo();

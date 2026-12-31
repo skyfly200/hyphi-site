@@ -247,7 +247,7 @@ test('the Stem: each edge texture has its model, only the smooth one is sold, an
     await tick(60);
     assert.ok(p.stage.parts.back.group.children[0].children.length === 1, c.label);
     assert.equal(p.$('add-cart').disabled, !!c.soon, c.label);
-    assert.equal(p.$('cart-reason').textContent, c.why ?? '');
+    assert.equal(p.$('add-cart').textContent, c.soon ? 'Coming soon' : 'Add to cart', c.label);
   }
   assert.deepEqual(p.errors, []);
 });
@@ -357,7 +357,7 @@ test('the petal patterns grow from the seed: the same one again from the same se
   }
 });
 
-test('the seed of a piece grows its petals: each flower of the Planter its own, and on the Stem the New button draws another', async () => {
+test('the seed of a piece grows its petals: each flower of the Planter its own, and on the Stem a second press on the picked card draws another', async () => {
   const worn = p => Object.values(p.stage.parts).flatMap(part => [...(part.materials ?? [])]).find(m => m.map && m.aoMap)?.map;
   // which dots are border or line: the first one always is
   const flower = (map, i = 0) => { const { width, data } = map.image, dots = new Uint32Array(data.buffer), size = width * width; return createHash('sha256').update(Uint8Array.from(dots.subarray(i * size, (i + 1) * size), v => v === dots[0])).digest('hex'); };
@@ -374,8 +374,8 @@ test('the seed of a piece grows its petals: each flower of the Planter its own, 
   assert.equal(flower(await ready(sprout)), flower(first), 'the same seed, the same flower');
   // the Stem has no seed: its first flower is the approved drawing, and an old link still opens that one
   const stem = await openCustomizer('glowflora-clip', { hash: '#petals=veins' }), drawing = await ready(stem);
-  assert.equal(stem.$('petals-new').hidden, false);
-  stem.$('petals-new').click();
+  const card = (name) => stem.doc.querySelectorAll('.cz-card').find(b => b.querySelector('.cz-label').textContent === name);
+  for (const name of ['Charm', 'Pattern', 'Leaf veins']) card(name).click();
   const second = await ready(stem, drawing), link = location.hash;
   assert.notEqual(flower(second), flower(drawing));
   const shared = await openCustomizer('glowflora-clip', { hash: link });

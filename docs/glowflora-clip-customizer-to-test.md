@@ -535,3 +535,14 @@ To test by hand on a phone: movement and heat with each backdrop, the ripple fro
 - **Hints:** three words at most. A test checks it.
 
 To test by hand: open a customizer in a browser with WebGL switched off, on a phone and on a computer.
+
+## Picture cards on the Stem (Dec 30, 2026)
+
+- **The bar** (`shared/cards.js`): Charm, Light, Stem and Case are cards with pictures. Press a card to open its choices. Back is at the left, and the next choice is at the right. The other customizers keep `shared/dock.js`.
+- **The price** floats at the top, with Details and the button.
+- **The pictures** (`glowflora-clip/cards/`) come from the page's own model. Draw them again after a change to the model, the lights, a color or the options: `DRAW_TOOLS=<folder> xvfb-run -a node scripts/make-cards.mjs`. The folder has the npm packages `gl@9.0.0-rc.9` and `@napi-rs/canvas`. A test checks that each option has its picture.
+- **Draw a pattern again:** press the picked pattern a second time. The round arrow is gone.
+- **Closed shapes** have no Pattern and no Finish, and only two lights.
+- **Lights on offer** follow the same rule as before (`isOffered`).
+
+To test by hand: a real phone, a phone on its side, a screen reader, and the keyboard (arrow keys pick, Escape goes back).

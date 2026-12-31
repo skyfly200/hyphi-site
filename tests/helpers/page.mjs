@@ -127,6 +127,7 @@ class Element extends Target {
   scrollIntoView() {} setPointerCapture() {} releasePointerCapture() {} getRootNode() { return document; }
   showModal() { this.open = true; } close() { this.open = false; }
   getBoundingClientRect() {
+    if (this.id === 'buy') return { left: 500, top: 60, right: 800, bottom: 100, width: 300, height: 40 };      // the price of the Stem floats at the top
     return { left: 0, top: this.id === 'dock' ? 650 : 0, right: 1300, bottom: this.id === 'hero' ? 100 : 850, width: 1300, height: 850 };
   }
   getContext(kind) {

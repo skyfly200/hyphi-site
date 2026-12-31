@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { hashState } from "./design-state.js";
+import { setupCards } from "./cards.js";
 import { fillSelect, setupDock } from "./dock.js";
 import { workerClient, latestOnly } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
@@ -234,6 +235,7 @@ function createRenderer(canvas) {
  * @param {number} [o.yaw]          turn of the whole product about z, in radians
  * @param {THREE.Vector3} [o.side]   the side the product is seen from at the start and with "Recenter"
  * @param {Record<string, THREE.Vector3>} [o.sides]   first part of a tab -> the side to see that tab from; other tabs use o.side
+ * @param {{picture: (id: string, value: string) => string, press?: (id: string, value: string) => boolean}} [o.cards]   the choices are cards with pictures (cards.js), in place of tabs and dropdowns
  * @param {() => boolean} o.animated true while a light effect moves
  * @param {(t) => void} o.tick       called each frame while animated
  * @param {() => {status: string, price?: string}} o.describe  what screen readers hear about the light, and the price
@@ -378,10 +380,13 @@ export function createStage(o) {
   // ---------------------------------------------------------------- size and the part of the canvas you can see
   // The product has the screen between the title and the bar. Shift the projection so its middle sits in the middle of that.
   function freeRect() {
-    const W = canvas.clientWidth, H = canvas.clientHeight;
-    const y0 = Math.max($("hero").getBoundingClientRect().bottom, 0) + 4;
+    const W = canvas.clientWidth, H = canvas.clientHeight, { top } = canvas.getBoundingClientRect();
+    const buy = $("buy")?.getBoundingClientRect();       // the price can float on its own, under the title
+    const y0 = Math.max((buy?.height ? buy.bottom : $("hero").getBoundingClientRect().bottom) - top, 0) + 4;
     const bar = $("dock").getBoundingClientRect(), beside = bar.left > W * 0.4;     // on a phone on its side the bar is beside the product
-    return { x0: 0, y0, x1: beside ? bar.left : W, y1: beside ? H : Math.max(y0 + 120, Math.min(H, bar.top - 8)), W, H };
+    // buttons that stand in a column at the side: the product stays beside them
+    const acts = buy?.height ? $("hero").querySelector(".cz-acts")?.getBoundingClientRect() : null, column = acts && acts.height > acts.width;
+    return { x0: 0, y0, x1: beside ? bar.left : column ? acts.left : W, y1: beside ? H : Math.max(y0 + 120, Math.min(H, bar.top - top - 8)), W, H };
   }
   function applyViewOffset() {
     const r = freeRect();
@@ -909,7 +914,8 @@ export function createStage(o) {
   // ---------------------------------------------------------------- the bar with the options
   // a tab turns the view to the side where its parts look best, but tabs about the same parts keep the side you turned to
   const sideOf = (ids) => (o.sides && String(ids) !== String(shows) ? (o.sides[ids?.[0]] ?? VIEWS.iso) : undefined);
-  const syncDock = setupDock($("dock"), (ids) => look(ids, sideOf(ids)));
+  const toView = (ids, dir) => look(ids, dir ?? (ids ? sideOf(ids) : VIEWS.iso));
+  const syncDock = o.cards ? setupCards($("dock"), toView, o.cards) : setupDock($("dock"), (ids) => look(ids, sideOf(ids)));
   // ---------------------------------------------------------------- product switcher in the title
   function openMenu(open) {
     $("product-menu").hidden = !open;

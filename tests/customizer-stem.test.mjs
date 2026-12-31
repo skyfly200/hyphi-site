@@ -1,5 +1,6 @@
 // The Stem's lights and its details, on the real page without WebGL: shapes, joints and controls, not the picture.
 import { test } from 'node:test';
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { openCustomizer, tick, until } from './helpers/page.mjs';
 
@@ -145,10 +146,13 @@ function tidy(tags, what) {
 /** how far from its part the dot of each tag is, on the screen: 0 when it is on it */
 const dotsOf = (p) => p.doc.querySelector('.cz-tags').children[0].children.filter(c => c.tagName === 'CIRCLE').map(c => ({ x: Number(c.getAttribute('cx')), y: Number(c.getAttribute('cy')), shown: c.style.opacity !== '0' }));
 
+/** a card of the open level, by its name */
+const cardNamed = (p, name) => p.doc.querySelectorAll('.cz-card').find(b => b.querySelector('.cz-label').textContent === name);
+
 test('Details: six tags that say what each part does, one line in the bar with a little more behind it, and back to the same view', async () => {
   const p = await openCustomizer('glowflora-clip'), { camera, controls } = p.stage;
   await ready(p); await tick(900);
-  p.doc.querySelectorAll('.cz-tabs button').find(b => b.textContent === 'Case').click(); await tick(800);
+  cardNamed(p, 'Case').click(); await tick(800);
   const at = () => [...camera.position.toArray(), ...controls.target.toArray()].map(v => v.toFixed(2)).join(), was = at(), link = location.hash;
   const tags = p.doc.querySelectorAll('.cz-tag'), said = () => p.$('detail-text').textContent, act = (name) => p.$('detail-acts').children.find(b => b.textContent === name);
   assert.equal(p.doc.querySelector('.cz-tags').hidden, true);
@@ -259,8 +263,9 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
 test('Backs: pick one or more; the arms bend out, the back slides off the bottom, and the next one slides on', async () => {
   const p = await openCustomizer('glowflora-clip'), { parts } = p.stage;
   await ready(p); await tick(300);
-  const chips = () => p.$('backs').children, picked = () => chips().filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label').replace(' (soon)', '')), hides = () => [parts.clip.group.visible, parts.tape.group.visible, parts.back.group.visible];
-  assert.deepEqual(chips().map(b => b.textContent), ['Clip', 'Magnet', 'Blank']);
+  cardNamed(p, 'Case').click(); cardNamed(p, 'Back side').click();
+  const chips = () => p.doc.querySelectorAll('.cz-card'), picked = () => chips().filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.querySelector('.cz-label').textContent), hides = () => [parts.clip.group.visible, parts.tape.group.visible, parts.back.group.visible];
+  assert.deepEqual(chips().map(b => b.textContent), ['Clip back', 'Magnet back', 'Blank back']);
   assert.deepEqual(chips().map(b => b.classList.contains('is-soon')), [false, true, true]);
   assert.deepEqual([picked(), hides()], [['Clip back'], [true, true, true]]);
   chips()[0].click(); assert.deepEqual(picked(), ['Clip back'], 'one back at least');
@@ -282,7 +287,8 @@ test('Backs: pick one or more; the arms bend out, the back slides off the bottom
   assert.deepEqual([hides(), parts.back.group.position.z], [[false, false, true], home.z]);
   // a link brings the backs along
   const again = await openCustomizer('glowflora-clip', { hash: location.hash }); await ready(again).catch(() => {});
-  assert.deepEqual(again.$('backs').children.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.getAttribute('aria-label')), ['Blank back (soon)']);
+  cardNamed(again, 'Case').click(); cardNamed(again, 'Back side').click();
+  assert.deepEqual(again.doc.querySelectorAll('.cz-card').filter(b => b.getAttribute('aria-checked') === 'true').map(b => b.getAttribute('aria-label')), ['Blank back, coming soon']);
   assert.equal(again.stage.parts.clip.group.visible, false);
   assert.deepEqual([...p.errors, ...again.errors], []);
 });
@@ -548,5 +554,37 @@ test('a closed shape offers two lights; the lily keeps all four, and an old link
   assert.deepEqual([lights(p).length, p.$('light').value], [4, 'rgb']);
   p = await openCustomizer('glowflora-clip', { hash: '#topper=dodeca&light=single' });
   assert.deepEqual([lights(p), p.$('light').value], [['double', 'rgb'], 'double']);
+  assert.deepEqual(p.errors, []);
+});
+
+test('Cards: three levels, one at a time; each option has a picture that matches what is picked, and every picture is there', async () => {
+  const p = await openCustomizer('glowflora-clip'), all = () => p.doc.querySelectorAll('.cz-card'), names = () => all().map(b => b.querySelector('.cz-label').textContent), title = () => p.$('cz-level').textContent;
+  const pictures = () => all().map(b => b.querySelector('img').src.split('/').pop()), here = () => { for (const b of all()) assert.ok(existsSync(new URL(b.querySelector('img').src)), b.querySelector('img').src); };
+  const head = p.doc.querySelector('.cz-head'), [back, , next] = head.children;
+  assert.deepEqual([names(), head.hidden], [['Charm', 'Light', 'Stem', 'Case'], true]); here();
+  cardNamed(p, 'Charm').click();
+  assert.deepEqual([names(), title(), next.hidden], [['Shape', 'Pattern', 'Finish', 'Color'], 'Charm', true]); here();
+  cardNamed(p, 'Pattern').click(); here();
+  assert.deepEqual([title(), names().length, pictures()[1], next.getAttribute('aria-label')], ['Pattern', 7, 'petals-cells-white.webp', 'Next: Finish']);
+  assert.deepEqual(all().map(b => b.classList.contains('is-soon')), [false, true, true, true, true, true, true]);
+  cardNamed(p, 'Cells').click(); await tick(20);
+  assert.deepEqual([all().filter(b => b.getAttribute('aria-checked') === 'true').length, p.$('petals').value, p.$('add-cart').textContent], [1, 'cells', 'Coming soon']);
+  const link = location.hash; cardNamed(p, 'Cells').click(); await tick(20);
+  assert.notEqual(location.hash, link, 'pressed again, the pattern is drawn anew');
+  next.click(); next.click();
+  assert.equal(title(), 'Color'); assert.deepEqual(pictures().slice(0, 2), ['petals-cells-white.webp', 'petals-cells-red.webp'], 'the colors show the picked pattern'); here();
+  cardNamed(p, 'Red').click(); back.click(); cardNamed(p, 'Finish').click(); here();
+  assert.equal(pictures()[0], 'finish-textured-red.webp');
+  // a cube has no petals and no finish
+  back.click(); cardNamed(p, 'Shape').click(); here(); assert.equal(next.getAttribute('aria-label'), 'Next: Pattern'); cardNamed(p, 'Cube').click(); assert.equal(next.getAttribute('aria-label'), 'Next: Color'); back.click();
+  assert.deepEqual(names(), ['Shape', 'Color']); here();
+  // a part with one choice goes straight to its options, and Back leads to the parts
+  back.click(); cardNamed(p, 'Light').click(); here();
+  assert.deepEqual([title(), pictures()], ['Light', ['light-double.webp', 'light-rgb.webp']], 'a closed shape offers two lights');
+  back.click(); assert.equal(head.hidden, true);
+  cardNamed(p, 'Stem').click(); here(); cardNamed(p, 'Length').click();
+  assert.deepEqual([title(), names().length, p.$('length').hidden], ['Length', 0, false]);
+  next.click(); next.click(); assert.deepEqual([title(), names().length, p.$('length').hidden], ['Color', 9, true]); here();
+  next.click(); next.click(); assert.equal(title(), 'Edge'); here();
   assert.deepEqual(p.errors, []);
 });

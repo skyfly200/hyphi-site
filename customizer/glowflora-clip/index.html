@@ -48,7 +48,13 @@
     <p class="sr-only" id="status" role="status"></p>
   </header>
 
-  <section class="cz-dock" id="dock" aria-label="Your Hyphi Stem">
+  <div class="cz-buy cz-float" id="buy" role="group" aria-label="Price and order">
+    <span class="cz-price" id="price"></span>
+    <button type="button" id="details" aria-expanded="false">Details</button>
+    <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+  </div>
+
+  <section class="cz-dock cz-has-cards" id="dock" aria-label="Your Hyphi Stem">
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group" data-view="flower">
@@ -60,16 +66,13 @@
     </fieldset>
     <fieldset class="cz-group" data-view="flower">
       <legend>Light</legend>
-      <select id="light" data-title="Kind of light" aria-label="Light"></select>
+      <select id="light" data-title="Light" aria-label="Light"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="stem calyx">
       <legend>Stem</legend>
-      <div class="cz-field">
-        <label class="cz-name" for="len">Length</label>
-        <div class="cz-row cz-length">
-          <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
-          <output id="len-out" for="len">12 cm</output>
-        </div>
+      <div class="cz-own-layer cz-row cz-length" data-title="Length" id="length" data-view="all">
+        <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
+        <output id="len-out" for="len">12 cm</output>
       </div>
       <select id="cover" data-title="Cover" aria-label="Stem cover"></select>
       <select id="covercolor" data-title="Color" data-dots aria-label="Stem color"></select>
@@ -77,20 +80,11 @@
     <fieldset class="cz-group" data-view="front back switch">
       <legend>Case</legend>
       <select id="case" data-title="Color" aria-label="Case color"></select>
-      <select id="edge" data-title="Edge" aria-label="Case edge"></select>
-      <div class="cz-field">
-        <span class="cz-name" aria-hidden="true">Backs: pick one or more</span>
-        <div class="cz-chips cz-multi" id="backs" role="group" aria-label="Backs: pick one or more"></div>
-      </div>
+      <select id="edge" data-title="Edge" data-from="1 -0.55 0.3" aria-label="Case edge"></select>
+      <select id="back" data-title="Back side" data-many data-view="front back switch clip" data-from="-0.8 1 0.42" aria-label="Backs that come with it"></select>
     </fieldset>
-    <select id="back" hidden aria-label="Backs that come with it"></select>
     <div class="cz-panel" id="explore-panel" hidden></div>
     <div class="cz-panel" id="lights-panel" hidden></div>
-    <div class="cz-buy">
-      <span class="cz-price" id="price"></span>
-      <button type="button" id="details" aria-expanded="false">Details</button>
-      <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
-    </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>
   </section>
 </main>

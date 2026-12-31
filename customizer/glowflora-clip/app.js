@@ -275,7 +275,23 @@ function explodeAt(id, t) {
 }
 
 let holo = null;                                    // the light that shows the holographic finish
+/**
+ * The picture of a card: scripts/make-cards.mjs draws them all from this page's own model. Each shows its option on what you have picked so far:
+ * the patterns in your color, and the colors in your pattern.
+ */
+function cardOf(id, value) {
+  const is = { ...state, [id]: value }, charm = () => (is.topper !== "lily" ? `shape-${is.topper}-${is.color}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.color}`);
+  const name = { topper: charm, petals: charm, color: charm, finish: () => `finish-${is.finish}-${is.color}`, light: () => `light-${is.light}`, length: () => `len-${stemLen()}`, cover: () => `cover-${is.cover}-${is.covercolor}`,
+    covercolor: () => `cover-${is.cover}-${is.covercolor}`, case: () => `case-${is.case}`, edge: () => `edge-${is.edge}-${is.case}`, back: () => `back-${value}-${is.case}` }[id]();
+  return new URL(`./cards/${name}.webp`, import.meta.url).href;
+}
 const stage = createStage({
+  cards: { picture: cardOf, press: (id, value) => {
+    if (id === "back") { pressBack(value); return true; }
+    if (id !== "petals" || !GROWN.includes(value)) return false;
+    redraw();                                              // the picked pattern, pressed again
+    return true;
+  } },
   partInfo: PART_INFO,
   explodeAt,
   state,
@@ -363,29 +379,16 @@ function showBack(quiet) {
   const picked = backsOf(state.back);
   return backs.show(picked.includes(backs.on) && quiet ? backs.on : picked[0], quiet || state.explode > 0);
 }
-function drawBacks() {
-  const picked = backsOf(state.back), all = choices("back", BACK_FALLBACK);
-  $("backs").replaceChildren(...BACK_IDS.map((id) => {
-    const b = document.createElement("button"), choice = all.find((c) => c.id === id) ?? {};
-    b.type = "button"; b.className = "cz-chip cz-own-control";
-    b.textContent = BACKS[id].replace(/ back$/, "");      // the title says "Backs", so all three fit beside each other on a phone
-    b.setAttribute("aria-label", BACKS[id] + (choice.soon ? " (soon)" : ""));
-    if (choice.soon) { b.classList.add("is-soon"); b.title = "Coming soon"; }      // as in ../shared/dock.js
-    b.setAttribute("aria-pressed", String(picked.includes(id)));
-    b.onclick = () => {
-      const now = backsOf(state.back), has = now.includes(id), next = has ? now.filter((x) => x !== id) : [...now, id];
-      if (!next.length) return;                            // a Stem comes with one back at least
-      $("back").value = backsOf(next.join("-")).join("-");
-      $("back").onchange(null, has ? null : id);
-      $("backs").children[BACK_IDS.indexOf(id)].focus();
-    };
-    return b;
-  }));
+/** a back joins the picked ones, or leaves them */
+function pressBack(id) {
+  const now = backsOf(state.back), has = now.includes(id), next = has ? now.filter((x) => x !== id) : [...now, id];
+  if (!next.length) return;                                // a Stem comes with one back at least
+  $("back").value = backsOf(next.join("-")).join("-");
+  $("back").onchange(null, has ? null : id);
 }
-// the picked mix, as the shop knows it; the three buttons above change it. look: the back to show, or null for one that is still picked
+// the picked mix, as the shop knows it; its cards change it. look: the back to show, or null for one that is still picked
 $("back").onchange = (_, look = null) => {
   state.back = $("back").value;
-  drawBacks();
   if (look) backs.show(look, state.explode > 0); else if (!backsOf(state.back).includes(backs.on)) showBack();
   writeHash(); stage.refreshInfo(); syncBuy();
 };
@@ -1033,26 +1036,20 @@ function applyGlow() {
 // ---------------------------------------------------------------- UI
 function fillOptions() {
   for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["petals", PETALS_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["back", BACK_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
-    fillSelect($(id), (id === "petals" && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback).filter((c) => isOffered(c, state))), state[id]);      // only the lily has petals, and Stargazer has its own colors
+    fillSelect($(id), (["petals", "finish"].includes(id) && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback).filter((c) => isOffered(c, state))), state[id]);      // only the lily has petals and a finish, and Stargazer has its own colors
   }
-  redraw.hidden = !GROWN.includes(state.petals);
-  drawBacks();
   stage.refreshInfo();
 }
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); stage.refreshInfo(); };
-const showTopper = () => applyTopper().catch((err) => showError("That top did not load.", err, showTopper));
+const showTopper = () => applyTopper().then(() => refit(false)).catch((err) => showError("That top did not load.", err, showTopper));
 $("topper").onchange = () => { state.topper = $("topper").value; if (checkChoices()) buildLight(); fillOptions(); showTopper(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("petals").onchange = () => { state.petals = $("petals").value; fillOptions(); applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
-// the same pattern, drawn anew: another flower with it
-const redraw = document.createElement("button");
-redraw.type = "button"; redraw.id = "petals-new"; redraw.className = "cz-own-control"; redraw.innerHTML = svg("reset");
-redraw.setAttribute("aria-label", "Draw this pattern again, a new one"); redraw.title = "Redraw pattern";
-$("petals").after(redraw);
-redraw.onclick = () => {
+/** the same pattern, drawn anew: another flower with it */
+function redraw() {
   state.look = String((Number(state.look) % MAX_LOOK) + 1);
   applyFlower(); writeHash(); stage.refreshInfo();
-};
+}
 $("case").onchange = () => { state.case = $("case").value; applyCase(); writeHash(); stage.refreshInfo(); };
 $("edge").onchange = () => { state.edge = $("edge").value; loadEdge().catch((err) => showError("That edge did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); syncBuy(); stage.look(["front", "back", "switch"], [1, -0.55, 0.3]); };       // turned, so that the edge shows
 /** the cover of the stem; the calyx has the same color */
@@ -1072,7 +1069,7 @@ $("len").oninput = () => {
   lenFrame = requestAnimationFrame(() => buildStem());
 };
 $("len").addEventListener("change", () => { writeHash(); stage.refreshInfo(); refit(false); });
-function syncLen() { $("len").value = stemLen(); $("len-out").textContent = `${stemLen() / 10} cm`; }
+function syncLen() { $("len").value = stemLen(); $("len-out").textContent = $("length").dataset.now = `${stemLen() / 10} cm`; }
 /** the case body and the logo and name set into its front */
 function applyCase() {
   const c = caseOf();

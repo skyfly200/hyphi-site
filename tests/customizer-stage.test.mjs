@@ -332,6 +332,13 @@ function wellPlaced(p, ids, what) {
   assert.ok(Math.max((b.y1 - b.y0) / 538, (b.x1 - b.x0) / 1300) > 0.72, `${what} is too small: ${box}`);
 }
 
+/** the Stem has cards in place of tabs: press these, one after the other, from the first level */
+const press = (p, ...names) => {
+  const back = p.doc.querySelector('.cz-back');
+  while (!p.doc.querySelector('.cz-head').hidden) back.click();
+  for (const name of names) p.doc.querySelectorAll('.cz-card').find(b => b.querySelector('.cz-label').textContent === name).click();
+};
+
 test('the product is large and in the middle in every view, clear of the title and the bar', async () => {
   for (const name of PRODUCTS) {
     const p = await openCustomizer(name, await drawn(name));
@@ -345,6 +352,12 @@ test('the product is large and in the middle in every view, clear of the title a
       if (ids && !ids.length) continue;                  // not grown in this test
       wellPlaced(p, ids, `${name}: ${tab.textContent}`);
       assert.equal(p.$('whole-view').hidden, !ids, `${name}: ${tab.textContent}`);
+    }
+    if (name === 'glowflora-clip') for (const [path, ids] of [[['Charm', 'Pattern'], ['flower']], [['Light'], ['flower']], [['Stem', 'Color'], ['stem']], [['Case', 'Color'], ['front', 'back']]]) {
+      press(p, ...path); await tick(800);
+      const view = p.stage.shown?.() ?? null;
+      wellPlaced(p, view ?? ids, `${name}: ${path.join(' ')}`);
+      assert.equal(p.$('whole-view').hidden, false);
     }
     p.$('whole-view').click(); await tick(800);
     assert.equal(p.$('whole-view').hidden, true);
@@ -360,7 +373,7 @@ test('the Stem starts from a little above, the Case tab looks from lower down, a
   const p = await openCustomizer('glowflora-clip');
   await caseReady(p); await tick(800);
   const { camera, controls } = p.stage;
-  const side = () => camera.position.clone().sub(controls.target).normalize(), open = async (name) => { p.doc.querySelectorAll('.cz-tabs button').find(b => b.textContent === name).click(); await tick(900); };
+  const side = () => camera.position.clone().sub(controls.target).normalize(), open = async (name) => { press(p, name); await tick(900); };
   const start = side();
   assert.ok(start.z > 0.6, 'you look into the flower');
   await open('Case');
@@ -370,28 +383,28 @@ test('the Stem starts from a little above, the Case tab looks from lower down, a
   p.doc.querySelectorAll('.cz-keys button').find(b => b.textContent === 'Turn left').click(); await tick(900);
   const turned = side();
   assert.ok(turned.distanceTo(start) > 0.2);
-  await open('Light');
+  // the next level shows the same parts
+  p.doc.querySelectorAll('.cz-card').find(b => b.querySelector('.cz-label').textContent === 'Finish').click(); await tick(900);
   assert.ok(side().distanceTo(turned) < 0.05, 'the same parts, so the same side');
 });
 
 test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
-  const p = await openCustomizer('glowflora-clip');
+  const p = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss' });
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
-  assert.deepEqual(tabs().map(b => b.textContent), ['Charm', 'Light', 'Stem', 'Case']);
+  assert.deepEqual(tabs().map(b => b.textContent), ['Seed', 'Charm', 'Stem', 'Case']);
   const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
-  assert.deepEqual(open(), ['Charm']);
+  assert.deepEqual(open(), ['Seed']);
   tabs().at(-1).click();
   assert.deepEqual(open(), ['Case']);
-  const sel = p.$('case'), to = sel.options.filter(o => !o.disabled)[1].value;
+  const sel = p.$('pattern'), to = sel.options.filter(o => !o.disabled)[1].value;
   assert.equal(sel.hidden, false, 'a dropdown');
-  p.set('case', to);
-  assert.equal(p.saved('glow-flora-clip').current.settings.case, to);
+  p.set('pattern', to);
+  assert.equal(p.saved('smart-sprout').current.settings.pattern, to);
   assert.match(p.$('price').textContent, /^\$\d+\.\d\d$/);
 });
 
 test('each choice has its own title: a dropdown, or for colors a row of dots with the name of the picked one', async () => {
   const titles = {
-    'glowflora-clip': { Charm: ['Shape', 'Pattern', 'Finish', 'Color'], Light: ['Kind of light'], Stem: ['Length', 'Cover', 'Color'], Case: ['Color', 'Edge', 'Backs: pick one or more'] },
     'glowflora-home': { Seed: [], Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
     'smart-sprout': { Seed: [], Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
   };

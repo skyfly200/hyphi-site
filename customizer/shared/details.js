@@ -29,7 +29,8 @@ function barOf() {
   acts.id = "detail-acts";
   middle.append(text, acts);
   bar.append(make("detail-back", "Back", "back"), middle, make("detail-next", "Next", "next"));
-  $("dock").querySelector(".cz-buy").before(bar);
+  const buy = $("dock").querySelector(".cz-buy");
+  if (buy) buy.before(bar); else $("dock").append(bar);       // the price can float on its own
 }
 
 const words = (v) => (typeof v === "function" ? v() : v);

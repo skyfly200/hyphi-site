@@ -216,7 +216,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; border-radius: 12px !important; text-align: center; font-size: .78rem !important; line-height: 1.2; }
 .cz-pic { position: relative; display: block; height: 66px; border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); background: radial-gradient(ellipse 75% 75% at 50% 45%, #5d5e69, #33343b); }
 .cz-pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
-.cz-card[data-of="finish"] img { object-fit: cover; }          /* a close-up fills its card */
+.cz-card:is([data-of="finish"], [data-of="pattern"], [data-of="seeds"]) img { object-fit: cover; }      /* a close-up fills its card */
 .cz-pic img[hidden] { display: none; }
 .cz-card:hover .cz-pic { border-color: rgba(255, 255, 255, .45); }
 .cz-label { display: block; padding: .3rem 0 0; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; letter-spacing: -.01em; }
@@ -240,6 +240,8 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 
 /* the price, Details and the button float on their own: a bar at the top */
 .cz-float { position: absolute; z-index: 23; left: 50%; top: 4.4rem; transform: translateX(-50%); gap: .35rem; padding: .25rem .3rem .25rem 1.1rem; border: 1px solid var(--hair); border-radius: 999px; background: var(--glass); backdrop-filter: blur(18px); white-space: nowrap; }
+.cz-float .cz-price:empty { display: none; }              /* no price shown: Details comes first (prices in stage.js) */
+.cz-float:has(> .cz-price:empty) { padding-left: .5rem; }
 .cz-float #add-cart { min-height: 40px; border-radius: 999px; padding: 0 1.1rem; }
 
 /* Explore and Lights: an open panel takes the place of the tabs, the choices and the price */

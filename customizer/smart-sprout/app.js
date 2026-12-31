@@ -3,7 +3,7 @@
 // Board, stem, slide base and USB cover are baked GLB parts (./models). Units are mm, z up.
 // The stage (renderer, camera, view tools, parts, modes) is shared: ../shared/stage.js.
 import * as THREE from "three";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceOf } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 import { outInOrder } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
@@ -105,8 +105,8 @@ let cutOpen = 0;                                             // 1 while you look
 function cardOf(id, value) {
   const is = { ...state, [{ "petal-colour": "petalColour", "stem-colour": "stemColour", "case-colour": "caseColour" }[id] ?? id]: value };
   const charm = () => (is.solid !== "lily" ? `shape-${is.solid}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.petalColour}`), stem = () => `stem-${is.design}-${is.stemColour}`;
-  const box = () => `case-${is.pattern === "reaction" ? "auto" : is.pattern}-${is.caseColour}`;      // old links can hold "reaction"
-  const name = { seeds: () => "seed", solid: charm, petals: charm, "petal-colour": charm, design: stem, "stem-colour": stem, pattern: box, "case-colour": box }[id]();
+  const box = (near) => `${near ? "pattern" : "case"}-${is.pattern === "reaction" ? "auto" : is.pattern}-${is.caseColour}`;      // old links can hold "reaction"
+  const name = { seeds: () => "seed", solid: charm, petals: charm, "petal-colour": charm, design: stem, "stem-colour": stem, pattern: () => box(true), "case-colour": () => box(false) }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }
 const stage = createStage({
@@ -126,7 +126,7 @@ const stage = createStage({
   floor: [130, 70, FLOOR],
   animated: () => animated(),
   tick: (t) => updateLights(t),
-  describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
+  describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: priceTag(catalogProduct, state) }),
 });
 const { scene, parts, busy, busyText, showError, clearError, applyExplode, refit } = stage;
 const lamp = petalLamp(petalMat, stage, LILY.geometry);

@@ -278,6 +278,7 @@ export async function openCustomizer(name, o = {}) {
   try {
     page.doc.body.append(new Element('nav'));
     await runShop();
+    if (globalThis.showPrices) (await import(new URL('customizer/shared/stage.js', ROOT))).prices.shown = true;      // for the tests that check a price
     await import(new URL(`customizer/${name}/app.js?visit=${++visit}`, ROOT));
     await until(() => !/^Checking/.test(page.$('cart-reason').textContent), 'the catalog');
     await tick(5);

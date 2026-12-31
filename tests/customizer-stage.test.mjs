@@ -401,7 +401,7 @@ test('the bar of the Spire: one tab open at a time, and only where there is a ch
 test('the Planter and the Sprout have the cards too: every level of every part, with a picture that is there for each choice', async () => {
   const levels = {
     'glowflora-home': { Seed: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { Seed: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
+    'smart-sprout': { Seed: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
   };
   for (const [page, parts] of Object.entries(levels)) {
     const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '#seed=moss' });
@@ -425,7 +425,7 @@ test('the Planter and the Sprout have the cards too: every level of every part, 
       }
     }
     // the price is not in the bar: it floats at the top
-    assert.ok(!p.$('dock').contains(p.$('price')) && /^\$\d+\.\d\d$/.test(p.$('price').textContent));
+    assert.ok(!p.$('dock').contains(p.$('price')));
     // the picked pattern, pressed again, is the next look of the seed
     press(p, page === 'smart-sprout' ? 'Case' : 'Pot', 'Pattern');
     const at = cards().find(b => b.getAttribute('aria-checked') === 'true'), look = Number(p.$('look').value);
@@ -732,5 +732,22 @@ test('a hint on the model is three words at most and starts with what it does', 
     const hints = [...code.matchAll(/hint: \(\) => ([^,\n]+)/g)].flatMap(m => [...m[1].matchAll(/"([^"]+)"/g)].map(t => t[1]));
     assert.ok(hints.length, page);
     for (const h of hints) { assert.ok(h.split(' ').length <= 3, `${page}: ${h}`); assert.match(h, /^(Turn|Open|Close|Bend) /, page); }
+  }
+});
+
+test('no price shows on any customizer while they are hidden, and one switch brings them back', async () => {
+  await openPage('customizer/glowflora-clip');            // the shared file needs a page to load in
+  const { prices } = await import('../customizer/shared/stage.js');
+  assert.equal(prices.shown, false, 'hidden for now');
+  for (const name of PRODUCTS) for (const shown of [false, true]) {
+    prices.shown = shown;
+    try {
+      const p = await openCustomizer(name);
+      await tick(50);
+      assert.match(p.$('price').textContent, shown ? /^\$\d+\.\d\d$/ : /^$/, name);
+      const options = p.doc.querySelectorAll('option').map(o => o.textContent).join(' ') + p.doc.querySelectorAll('.cz-card').map(c => c.textContent).join(' ');
+      if (!shown) assert.doesNotMatch(options, /\$/, name);
+      if (name === 'glowflora-home' && shown) assert.match(options, /\+\$/);
+    } finally { prices.shown = false; }
   }
 });

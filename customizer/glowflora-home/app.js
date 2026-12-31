@@ -20,7 +20,7 @@ import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createDetails } from "../shared/details.js";
 import { stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceOf, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
@@ -190,7 +190,7 @@ function cardOf(id, value) {
   const is = { ...state, [id]: value }, pattern = id === "pattern" ? value : $("pattern").value || "cellular";
   const charm = () => (is.top !== "lily" ? `shape-${is.top}-${is.paper}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.paper}`), pot = () => `pot-${pattern}-${is.pot}`, plant = () => `stems-${is.plant}-${is.blooms}`;
   const cover = () => `../../glowflora-clip/cards/cover-${is.cover}-${is.covercolor}`;
-  const name = { seeds: () => "seed", pot, pattern: pot, face: () => `face-${value}-${is.pot}`, top: charm, petals: charm, paper: charm, flower: () => `size-${is.flower}`, blooms: plant, plant, cover, covercolor: cover }[id]();
+  const name = { seeds: () => "seed", pot, pattern: () => `pattern-${pattern}-${is.pot}`, face: () => `face-${value}-${is.pot}`, top: charm, petals: charm, paper: charm, flower: () => `size-${is.flower}`, blooms: plant, plant, cover, covercolor: cover }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }
 const stage = createStage({
@@ -209,7 +209,7 @@ const stage = createStage({
   explodeAt,
   animated: () => animated() || holo?.due(),
   tick: (t) => { holo?.step(); if (animated()) updateLights(t); },
-  describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
+  describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: priceTag(catalogProduct, state) }),
 });
 const { parts, busy, busyText, showError, clearError, applyExplode, refit, markDirty } = stage;
 const lamp = petalLamp(petalMat, stage, LILY.geometry);

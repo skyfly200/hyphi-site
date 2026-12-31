@@ -14,6 +14,9 @@ function light(p) {
 const mats = (p) => { const [strip, tip, chip, epoxy, , , metal] = [...p.stage.parts.led.materials]; return { strip, tip, chip, epoxy, metal }; };
 const box = (T, m) => { m.updateMatrix(); return new T.Box3().setFromBufferAttribute(m.geometry.attributes.position).applyMatrix4(m.matrix); };
 
+// the prices are hidden for now (prices in stage.js). These tests switch them on, so they stay right for the day they come back
+globalThis.showPrices = true;
+
 test('both filaments are the same rubber strip: one tab on each end, or both tabs on one end and a free end', async () => {
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { strip, metal } = mats(p);
   const shape = {};

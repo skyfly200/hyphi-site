@@ -144,6 +144,13 @@ const STEM = {
 };
 /** what the page offers in a list, whatever is picked now */
 const list = (id) => page.$(id).options.filter((o) => !o.disabled).map((o) => o.value);
+/** More contrast round this gray, which becomes "to": the grooves of a black part, on a small picture. */
+function crisp(c, gray, by, to) {
+  const at = c.getContext('2d'), img = at.getImageData(0, 0, W, H);
+  for (let i = 0; i < img.data.length; i += 4) { const v = ((img.data[i] + img.data[i + 1] + img.data[i + 2]) / 3 - gray) * by + to; img.data.set([v * 0.97, v * 0.97, v * 1.05], i); }
+  at.putImageData(img, 0, 0);
+  return c;
+}
 /** four pictures in one: for a choice that stands for many */
 function four(all) {
   const c = createCanvas(W, H), at = c.getContext('2d');
@@ -167,7 +174,13 @@ const PLANTER = {
     for (const pattern of list('pattern')) {
       await pick({ pattern });
       await until(() => page.$('busy').hidden, 'the pattern', 60000); await tick(80);
-      for (const pot of colors) { await pick({ pot }); const p = shoot(POT, POT_FROM, { bright: pot === 'black' ? 3.4 : 1.35 }); save(`pot-${pattern}-${pot}`, p); if (pot === 'terracotta') found.push(p); }
+      for (const pot of colors) {
+        await pick({ pot });
+        save(`pot-${pattern}-${pot}`, shoot(POT, POT_FROM, { bright: pot === 'black' ? 3.4 : 1.35 }));
+        const near = shoot(POT, [0.12, -1, 0.95], { zoom: 2.5, side: 0.1, up: 0.3, bright: pot === 'black' ? 6 : 1.35 });      // close up, or a pattern does not show on a card
+        save(`pattern-${pattern}-${pot}`, pot === 'black' ? crisp(near, 90, 2.8, 62) : near);
+        if (pot === 'terracotta') found.push(near);
+      }
     }
     save('seed', four([1, 5, 2, 8].map((i) => found[i])));
   },
@@ -217,9 +230,17 @@ const SPROUT = {
     const found = [];
     for (const pattern of list('pattern').filter((p) => p !== 'auto')) {
       await pick({ pattern }); await until(() => page.$('busy').hidden, 'the case', 60000); await tick(80);
-      for (const color of list('case-colour')) { page.set('case-colour', color); await tick(30); const p = shoot(BOX, [0.4, -1, 1.1], { bright: color === 'charcoal' ? 1.6 : 1.1 }); save(`case-${pattern}-${color}`, p); (found[list('case-colour').indexOf(color)] ??= []).push(p); }
+      for (const color of list('case-colour')) {
+        page.set('case-colour', color); await tick(30);
+        const whole = shoot(BOX, [0.4, -1, 1.1], { bright: color === 'charcoal' ? 1.6 : 1.1 });
+        save(`case-${pattern}-${color}`, whole);
+        if (pattern === 'voronoi') save(`case-auto-${color}`, whole);      // any one stands for the surprise
+        const near = shoot(BOX, [0.4, -1, 1.1], { zoom: 2.4, side: -0.35, bright: color === 'charcoal' ? 1.8 : 1.1 });
+        save(`pattern-${pattern}-${color}`, near);
+        (found[list('case-colour').indexOf(color)] ??= []).push(near);
+      }
     }
-    list('case-colour').forEach((color, i) => save(`case-auto-${color}`, four([0, 3, 2, 4].map((k) => found[i][k]))));
+    list('case-colour').forEach((color, i) => save(`pattern-auto-${color}`, four([0, 3, 2, 4].map((k) => found[i][k]))));
     save('seed', four([[0, 1], [1, 3], [2, 4], [4, 0]].map(([color, k]) => found[color][k])));
   },
   async stem() {

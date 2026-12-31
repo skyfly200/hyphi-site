@@ -11,6 +11,9 @@ const catalog = readJson('products/catalog.json');
 const PAGES = { 'smart-sprout': 'smart-sprout', 'glowflora-home': 'glow-flora-home', 'glowflora-clip': 'glow-flora-clip' };
 const own = (p) => p.$('own-design')?.textContent;
 
+// the prices are hidden for now (prices in stage.js). These tests switch them on, so they stay right for the day they come back
+globalThis.showPrices = true;
+
 test('every choice in the catalog can be picked, saved, found again and shared', async () => {
   const open = structuredClone(catalog);
   for (const p of open.products) {

@@ -68,12 +68,17 @@ export function randomSeed() {
   const b = crypto.getRandomValues(new Uint8Array(8));
   return "0x" + Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 }
+/** THE SWITCH FOR ALL PRICES IN THE CUSTOMIZERS. false: no price shows in the bar or on a choice (Skyler, Dec 31: "hide all the prices on the customizer
+ * for now"). Make it true to bring them back. The prices themselves stay in products/catalog.json, and the shop and the cart still work with them. */
+export const prices = { shown: false };
 const plusPrice = (cents) => { const c = Math.abs(cents); return `${cents < 0 ? "\u2212" : "+"}$${c % 100 ? (c / 100).toFixed(2) : c / 100}`; };
 /** Catalog choices as entries for fillSelect: what each one adds to the price, if it can be picked here, and its color.
  * A choice with "preview" is not sold yet, but the model can show it. */
-export const choiceEntries = (choices) => choices.filter((c) => !c.hidden).map((c) => [c.id, `${c.label}${c.delta ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
+export const choiceEntries = (choices) => choices.filter((c) => !c.hidden).map((c) => [c.id, `${c.label}${c.delta && prices.shown ? ` ${plusPrice(c.delta)}` : ""}${c.soon ? " (soon)" : ""}`, c.soon && !c.preview, c.swatch]);
 /** The price in cents of a product with these options picked. */
 export const priceOf = (product, picked) => (product.options ?? []).reduce((sum, o) => sum + (o.choices.find((c) => c.id === picked[o.id])?.delta ?? 0), product.price);
+/** That price for the bar, or nothing: when the prices are hidden, or the catalog is not here yet. */
+export const priceTag = (product, picked) => (prices.shown && product?.price ? `$${(priceOf(product, picked) / 100).toFixed(2)}` : "");
 
 /**
  * The "Look" stepper under a seed: one seed grows many looks (look.js).

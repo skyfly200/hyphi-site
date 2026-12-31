@@ -23,7 +23,7 @@ import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, paintCover } from "../shar
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { outInOrder, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceTag, hashState, soldOut, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -310,7 +310,7 @@ const stage = createStage({
   },
   animated: () => (state.power && !!lightOf().animated && !reduceMotion.matches) || holo?.due(),
   tick: (t) => { holo?.step(); paintGlow(t); },
-  describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
+  describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: priceTag(catalogProduct, state) }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
 function flipLight() { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); }

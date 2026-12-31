@@ -1,9 +1,9 @@
 {
   "_readme": "The list of products that have a 3D customizer, in the order in which the site shows them. Each one has a switch on the shop's admin page (Products): hidden or shown. A product starts hidden. While it is hidden, no page of the live site lists its customizer or links to it, but the customizer still opens by its direct link. The preview lists all of them and says which are hidden (products/lineup.js).",
   "products": [
-    { "slug": "glow-flora-clip", "name": "Hyphi Stem", "customizer": "/customizer/glowflora-clip/" },
-    { "slug": "glow-flora-home", "name": "Hyphi Planter", "customizer": "/customizer/glowflora-home/" },
-    { "slug": "smart-sprout", "name": "Hyphi Sprout", "customizer": "/customizer/smart-sprout/" },
-    { "slug": "spire", "name": "Hyphi Spire", "customizer": "/customizer/spire/" }
+    { "slug": "glow-flora-clip", "name": "Hyphi Stem", "customizer": "/customizer/glowflora-clip/", "picture": "/products/cards/stem.jpg" },
+    { "slug": "glow-flora-home", "name": "Hyphi Planter", "customizer": "/customizer/glowflora-home/", "picture": "/products/cards/planter.jpg" },
+    { "slug": "smart-sprout", "name": "Hyphi Sprout", "customizer": "/customizer/smart-sprout/", "picture": "/products/cards/sprout.jpg" },
+    { "slug": "spire", "name": "Hyphi Spire", "customizer": "/customizer/spire/", "picture": "/products/cards/spire.jpg" }
   ]
 }

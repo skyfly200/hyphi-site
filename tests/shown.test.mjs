@@ -20,6 +20,7 @@ function table() {
 test('every customizer has one switch, and the shop uses the same names', () => {
   const pages = readdirSync(new URL('customizer/', root)).filter(d => existsSync(new URL(`customizer/${d}/index.html`, root))).map(d => `/customizer/${d}/`);
   assert.deepEqual(lineup.products.map(p => p.customizer).sort(), pages.sort());
+  for (const p of lineup.products) assert.ok(existsSync(new URL('..' + p.picture, import.meta.url)), `${p.name} has no picture`);
   for (const p of catalog.products) assert.deepEqual(lineup.products.filter(l => l.slug === p.slug).map(l => [l.name, l.customizer]), [[p.name, p.customizer]]);
 });
 

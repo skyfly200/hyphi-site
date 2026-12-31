@@ -19,7 +19,7 @@
     .lineup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
     .lineup a { display: block; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 16px; overflow: hidden; color: inherit; text-decoration: none; }
     .lineup a:hover, .lineup a:focus-visible { border-color: currentColor; }
-    .lineup img, .lineup .none { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(255,255,255,.04); }
+    .lineup img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(255,255,255,.04); }
     .lineup span { display: flex; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; font-size: 1.05rem; }
     .lineup small { opacity: .7; }
   </style>
@@ -41,11 +41,10 @@
 
 <script type="module">
   import { lineup } from "/products/lineup.js";
-  const [list, pictures] = await Promise.all([lineup(),
-    fetch("/products/catalog.json").then((r) => r.json()).then((c) => Object.fromEntries(c.products.map((p) => [p.slug, p.image])), () => ({}))]);
+  const list = await lineup();
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   document.getElementById("lineup").append(...list.map((p) => el("li", {}, el("a", { href: p.customizer },
-    pictures[p.slug] ? el("img", { src: pictures[p.slug], alt: "", loading: "lazy" }) : el("div", { className: "none" }),
+    el("img", { src: p.picture, alt: "", loading: "lazy" }),
     el("span", {}, p.name, ...(p.shown ? [] : [el("small", {}, "Hidden")]))))));
   document.getElementById("none").textContent = list.length ? "" : "The first one opens soon.";
 </script>

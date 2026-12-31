@@ -10,6 +10,7 @@ import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
 import { petalLamp, evenly } from "../shared/lamp.js";
+import { GROWN } from "../shared/petal-grow.js";
 import { petalsNow, PETALS, patterned, inFlower, hexOf } from "../shared/petals.js";
 import { BRANCH_END, CALYX_SEAT, loadCalyx } from "../shared/calyx.js";
 import { cornerEnd, jointGeometry, layAlong } from "../shared/joint.js";
@@ -181,7 +182,23 @@ const dress = patterned(petalMat, () => markDirty());
 const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = castWindows(new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 }));
 
 let holo = null;                                    // the light that shows the iridescent petals
+/**
+ * The picture of a card. scripts/make-cards.mjs draws them from this page's own model, each on what you have picked so far: the patterns in your
+ * color, and the colors in your pattern. The covers of a stem are the Stem's own pictures, because the cover and its colors are the same.
+ */
+function cardOf(id, value) {
+  const is = { ...state, [id]: value }, pattern = id === "pattern" ? value : $("pattern").value || "cellular";
+  const charm = () => (is.top !== "lily" ? `shape-${is.top}-${is.paper}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.paper}`), pot = () => `pot-${pattern}-${is.pot}`, plant = () => `stems-${is.plant}-${is.blooms}`;
+  const cover = () => `../../glowflora-clip/cards/cover-${is.cover}-${is.covercolor}`;
+  const name = { seeds: () => "seed", pot, pattern: pot, face: () => `face-${value}-${is.pot}`, top: charm, petals: charm, paper: charm, flower: () => `size-${is.flower}`, blooms: plant, plant, cover, covercolor: cover }[id]();
+  return new URL(`./cards/${name}.webp`, import.meta.url).href;
+}
 const stage = createStage({
+  cards: { picture: cardOf, press: (id, value) => {
+    if (!(id === "petals" ? GROWN.includes(value) : id === "pattern" && value !== "none")) return false;
+    $("look-next").click();                                // the picked pattern, pressed again: the next look of the seed
+    return true;
+  } },
   // click the blooms on the model to switch the lights on and off
   hotspots: { blooms: { also: ["stems"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
   partInfo: Object.fromEntries(PARTS.map((id) => [id, {}])),      // explodeAt says where they go

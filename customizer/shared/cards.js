@@ -120,7 +120,7 @@ export function setupCards(dock, onView, { picture, press }) {
     onView(view === "all" ? null : view?.split(" ") ?? p?.view ?? null, side?.split(" ").map(Number));
     // the keyboard goes along: to the picked card, or to the card you came from
     const to = c ? cards.find((k) => k.b.getAttribute("aria-checked") === "true") ?? cards[0] : cards.find((k) => k.c === from) ?? cards[Math.max(0, p ? 0 : shown().findIndex((q) => q === from || q.choices.includes(from)))];
-    (to?.b ?? c?.n.querySelector("input") ?? back).focus({ preventScroll: true });
+    (to?.b ?? c?.n.querySelector("input[type='range'], button") ?? back).focus({ preventScroll: true });
   }
   back.onclick = () => go(...above());
   next.onclick = () => { const to = after(); if (to) go(...to); };

@@ -48,17 +48,25 @@
     <p class="sr-only" id="status" role="status"></p>
   </header>
 
-  <section class="cz-dock" id="dock" aria-label="Your Hyphi Sprout">
+  <div class="cz-buy cz-float" id="buy" role="group" aria-label="Price and order">
+    <span class="cz-price" id="price"></span>
+    <button type="button" id="details" aria-expanded="false">Details</button>
+    <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+  </div>
+
+  <section class="cz-dock cz-has-cards" id="dock" aria-label="Your Hyphi Sprout">
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group">
       <legend>Seed</legend>
-      <div class="cz-row cz-seed">
-        <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200" aria-label="Seed: any word or name grows its own pattern">
-        <button type="button" id="seed-random">New</button>
-        <button type="button" id="look-prev" aria-label="Previous look">&minus;</button>
-        <input id="look" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" aria-label="Look">
-        <button type="button" id="look-next" aria-label="Next look">+</button>
+      <div class="cz-own-layer" data-title="Seed" id="seeds">
+        <div class="cz-row cz-seed">
+          <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200" aria-label="Seed: any word or name grows its own pattern">
+          <button type="button" id="seed-random">New</button>
+          <button type="button" id="look-prev" aria-label="Previous look">&minus;</button>
+          <input id="look" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" aria-label="Look">
+          <button type="button" id="look-next" aria-label="Next look">+</button>
+        </div>
       </div>
     </fieldset>
     <fieldset class="cz-group" data-view="ornament">
@@ -79,11 +87,6 @@
     </fieldset>
     <div class="cz-panel" id="explore-panel" hidden></div>
     <div class="cz-panel" id="lights-panel" hidden><select id="effect" data-title="Mode" aria-label="Light mode"></select></div>
-    <div class="cz-buy">
-      <span class="cz-price" id="price"></span>
-      <button type="button" id="details" aria-expanded="false">Details</button>
-      <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
-    </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>
   </section>
 </main>

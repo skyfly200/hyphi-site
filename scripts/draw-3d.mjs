@@ -4,7 +4,7 @@
 // own, and DRAW_TOOLS=<that folder>. On a machine with no screen, start it with xvfb-run -a.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { openPage, runShop, tick, until, ROOT } from '../tests/helpers/page.mjs';
+import { openPage, runShop, runWorker, tick, until, ROOT } from '../tests/helpers/page.mjs';
 
 if (!process.env.DRAW_TOOLS) throw new Error('DRAW_TOOLS is the folder with the packages gl and @napi-rs/canvas');
 const need = createRequire(join(process.env.DRAW_TOOLS, 'x.js')), createGl = need('gl'), { createCanvas } = need('@napi-rs/canvas');
@@ -31,9 +31,12 @@ function context(w, h) {
   return gl;
 }
 
-/** Opens customizer/<name> with a canvas of this size. hash: a design, "#d=...". Returns the page of the test helper, with gl. */
-export async function openDrawn(name, { width = 512, height = 512, hash = '' } = {}) {
-  const page = await openPage(`customizer/${name}`, { hash }), gl = context(width, height), stageCanvas = page.$('canvas');
+/** Opens customizer/<name> with a canvas of this size. hash: a design, "#d=...". grower: the file of the worker that grows its patterns. Returns the page of the test helper, with gl. */
+export async function openDrawn(name, { width = 512, height = 512, hash = '', grower = null } = {}) {
+  const ask = grower && await runWorker(`customizer/${name}/${grower}`);
+  let line = Promise.resolve();
+  const worker = ask && ((w, m) => { line = line.then(async () => { for (const r of await ask(m)) w.onmessage({ data: r }); }); });
+  const page = await openPage(`customizer/${name}`, { hash, worker }), gl = context(width, height), stageCanvas = page.$('canvas');
   Object.assign(stageCanvas, { clientWidth: width, clientHeight: height, width, height, getContext: (kind) => (/webgl2/.test(kind) ? gl : null) });
   // the free part of the screen is the whole picture
   page.$('hero').getBoundingClientRect = () => ({ left: 0, top: 0, right: width, bottom: -4, width, height: 0 });

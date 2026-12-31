@@ -17,6 +17,7 @@ import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
 import { edgeBars } from "../shared/seams.js";
 import { HOLE } from "../shared/polytope.js";
+import { GROWN } from "../shared/petal-grow.js";
 import { PETALS, petalsNow, PETAL_COLORS, patterned, hexOf } from "../shared/petals.js";
 import { createInside, cuttable } from "./inside.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
@@ -97,7 +98,23 @@ const isLily = () => state.solid === "lily";
 const inOrder = outInOrder(STEPS, PART_INFO);
 let through = 0;                                             // 1 while the charm and the case are see-through
 let cutOpen = 0;                                             // 1 while you look inside
+/**
+ * The picture of a card. scripts/make-cards.mjs draws them from this page's own model, each on what you have picked so far: the patterns in your
+ * color, and the colors in your pattern.
+ */
+function cardOf(id, value) {
+  const is = { ...state, [{ "petal-colour": "petalColour", "stem-colour": "stemColour", "case-colour": "caseColour" }[id] ?? id]: value };
+  const charm = () => (is.solid !== "lily" ? `shape-${is.solid}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.petalColour}`), stem = () => `stem-${is.design}-${is.stemColour}`;
+  const box = () => `case-${is.pattern === "reaction" ? "auto" : is.pattern}-${is.caseColour}`;      // old links can hold "reaction"
+  const name = { seeds: () => "seed", solid: charm, petals: charm, "petal-colour": charm, design: stem, "stem-colour": stem, pattern: box, "case-colour": box }[id]();
+  return new URL(`./cards/${name}.webp`, import.meta.url).href;
+}
 const stage = createStage({
+  cards: { picture: cardOf, press: (id, value) => {
+    if (!(id === "petals" ? GROWN.includes(value) : id === "pattern")) return false;
+    $("look-next").click();                                // the picked pattern, pressed again: the next look of the seed
+    return true;
+  } },
   // click the bloom on the model to switch the lights on and off
   hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
     clip: { hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() } },
@@ -364,6 +381,7 @@ function standOnCorner(holder) {
   holder.scale.setScalar(k);
   holder.position.set(0, 0, far * k);
   // the three lower windows of the one with 12 sides stand over the three petals of the cup
+  frameWalls.uDeep.value = 0;                              // only the one with 12 sides has its inside taken out: on the others that cut took the frame away
   if (state.solid === "dodeca") {
     const low = windows(holder).sort((a, b) => a.center.z - b.center.z)[0].center;
     holder.rotation.z = -Math.PI / 6 - Math.atan2(low.y, low.x);

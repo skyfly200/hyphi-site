@@ -50,7 +50,7 @@ All sizes are estimates: nothing is printed or measured.
 
 ## Details, the tags on the model (Dec 29)
 
-- `shared/cards.js`: the choices of the Stem as cards with pictures, in place of the tabs and dropdowns of `shared/dock.js`. `scripts/make-cards.mjs` draws the pictures from the page's own model. Draw them again after a change to the model, the lights, a color or the options.
+- `shared/cards.js`: the choices of the Stem, Planter and Sprout as cards with pictures, in place of the tabs and dropdowns of `shared/dock.js`, which the Spire has. `scripts/make-cards.mjs` draws the pictures from the page's own model. Draw them again after a change to the model, the lights, a color or the options.
 - `shared/flat.js`: draws the product without WebGL.
 - `shared/details.js`: the tags, their lines and the bar text. A page calls `createDetails({ stage, items })`. An item has a name, one line of text, more text, and the parts it is about. It can also have a dashed outline (`trace`) for a thing inside, and a button (`act`).
 - `shared/sight.js`: finds if a mesh is between the camera and a place on the model.

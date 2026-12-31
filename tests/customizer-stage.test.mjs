@@ -2,8 +2,8 @@
 // WebGL here, so this checks positions, colors and controls, not the picture.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { openCustomizer, runWorker, tick, until } from './helpers/page.mjs';
+import { existsSync, readFileSync } from 'node:fs';
+import { openCustomizer, openPage, runWorker, tick, until } from './helpers/page.mjs';
 
 let THREE;
 const growing = async () => {
@@ -55,6 +55,7 @@ test('lights switched on the model stay as they were set when the pointer leaves
 
 test('only a plain click works the model: no right click, drag back to the start, or pinch', async () => {
   const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() });
+  THREE = p.stage.THREE;
   await grown(p);
   p.stage.controls.enabled = false;
   const at = spot(p, 'ornament'), on = () => p.$('status').textContent === 'Lights on';
@@ -346,17 +347,14 @@ test('the product is large and in the middle in every view, clear of the title a
     if (name === 'glowflora-clip') await caseReady(p); else if (name === 'smart-sprout') await grown(p); else await tick(500);
     await tick(800);
     wellPlaced(p, null, `${name}: whole`);
-    for (const tab of p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden)) {
-      tab.click(); await tick(800);
-      const group = p.$(tab.getAttribute('aria-controls')), ids = group.dataset.view?.split(' ').filter(id => p.stage.parts[id].ready);
-      if (ids && !ids.length) continue;                  // not grown in this test
-      wellPlaced(p, ids, `${name}: ${tab.textContent}`);
-      assert.equal(p.$('whole-view').hidden, !ids, `${name}: ${tab.textContent}`);
-    }
-    if (name === 'glowflora-clip') for (const [path, ids] of [[['Charm', 'Pattern'], ['flower']], [['Light'], ['flower']], [['Stem', 'Color'], ['stem']], [['Case', 'Color'], ['front', 'back']]]) {
+    const paths = { 'glowflora-clip': [[['Charm', 'Pattern'], ['flower']], [['Light'], ['flower']], [['Stem', 'Color'], ['stem']], [['Case', 'Color'], ['front', 'back']]],
+      'glowflora-home': [[['Seed'], ['shell', 'lid', 'base', 'band']], [['Pot', 'Pattern'], ['shell', 'lid', 'base', 'band']], [['Charm', 'Color'], ['blooms']], [['Stem', 'Cover'], ['stems', 'blooms']]],
+      'smart-sprout': [[['Charm'], ['ornament']], [['Stem', 'Design'], ['stem']]] }[name];
+    for (const [path, ids] of paths) {
       press(p, ...path); await tick(800);
-      const view = p.stage.shown?.() ?? null;
-      wellPlaced(p, view ?? ids, `${name}: ${path.join(' ')}`);
+      const view = (p.stage.shown?.() ?? ids).filter(id => p.stage.parts[id].ready);
+      if (!view.length) continue;                        // not grown in this test
+      wellPlaced(p, view, `${name}: ${path.join(' ')}`);
       assert.equal(p.$('whole-view').hidden, false);
     }
     p.$('whole-view').click(); await tick(800);
@@ -388,44 +386,62 @@ test('the Stem starts from a little above, the Case tab looks from lower down, a
   assert.ok(side().distanceTo(turned) < 0.05, 'the same parts, so the same side');
 });
 
-test('the bar: one tab open at a time, a tab only where there is a choice, and the picked choice marked', async () => {
-  const p = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss' });
+test('the bar of the Spire: one tab open at a time, and only where there is a choice', async () => {
+  const p = await openPage('customizer/spire');
+  await import('../customizer/spire/app.js?visit=bar');
   const tabs = () => p.doc.querySelectorAll('.cz-tabs button').filter(b => !b.hidden);
-  assert.deepEqual(tabs().map(b => b.textContent), ['Seed', 'Charm', 'Stem', 'Case']);
   const open = () => p.doc.querySelectorAll('.cz-group').filter(g => !g.hidden).map(g => g.querySelector('legend').textContent);
-  assert.deepEqual(open(), ['Seed']);
-  tabs().at(-1).click();
-  assert.deepEqual(open(), ['Case']);
-  const sel = p.$('pattern'), to = sel.options.filter(o => !o.disabled)[1].value;
-  assert.equal(sel.hidden, false, 'a dropdown');
-  p.set('pattern', to);
-  assert.equal(p.saved('smart-sprout').current.settings.pattern, to);
-  assert.match(p.$('price').textContent, /^\$\d+\.\d\d$/);
+  assert.deepEqual(open(), ['Shape']);
+  const last = tabs().at(-1);
+  last.click();
+  assert.deepEqual(open(), [last.textContent]);
+  assert.deepEqual(p.errors, []);
 });
 
-test('each choice has its own title: a dropdown, or for colors a row of dots with the name of the picked one', async () => {
-  const titles = {
-    'glowflora-home': { Seed: [], Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { Seed: [], Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
+test('the Planter and the Sprout have the cards too: every level of every part, with a picture that is there for each choice', async () => {
+  const levels = {
+    'glowflora-home': { Seed: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { Seed: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
   };
-  for (const [page, tabs] of Object.entries(titles)) {
-    const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '' }), groups = p.doc.querySelectorAll('.cz-group');
-    assert.deepEqual(Object.fromEntries(groups.map(g => [g.querySelector('legend').textContent, g.querySelectorAll('.cz-name').filter(n => !n.parentElement.hidden).map(n => n.textContent)])), tabs, page);
-    for (const g of groups) for (const sel of g.querySelectorAll('select')) {
-      const field = sel.parentElement, dots = field.querySelectorAll('.cz-chip'), all = sel.options.filter(o => !o.disabled);
-      assert.ok(sel.getAttribute('aria-label'), sel.id);
-      if (!dots.length) {
-        assert.equal(sel.hidden, false, `${page} ${sel.id}`);
-        continue;
+  for (const [page, parts] of Object.entries(levels)) {
+    const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '#seed=moss' });
+    const cards = () => p.doc.querySelectorAll('.cz-card'), names = () => cards().map(b => b.querySelector('.cz-label').textContent);
+    const here = () => { for (const b of cards()) { const img = b.querySelector('img'); assert.ok(!img.hidden && existsSync(new URL(img.src)), `${page}: ${b.textContent}: ${img.src}`); } };
+    assert.deepEqual(names(), Object.keys(parts), page); here();
+    for (const [part, choices] of Object.entries(parts)) {
+      press(p, part);
+      if (!choices) { assert.deepEqual([names().length, p.$('seeds').hidden, document.activeElement], [0, false, p.$('seed-random')], 'the seed keeps its box, and opening it brings up no keyboard'); continue; }
+      assert.deepEqual(names(), choices, `${page} ${part}`); here();
+      for (const choice of choices) {
+        press(p, part, choice); here();
+        const all = cards().length, first = cards().findIndex(b => b.getAttribute('aria-checked') === 'true');
+        assert.ok(all > 1, choice);
+        for (let i = 0; i < all; i++) {                    // each pick, with the pictures of the others in it
+          if (cards()[i].getAttribute('aria-checked') !== 'true') cards()[i].click();
+          assert.equal(cards()[i].getAttribute('aria-checked'), 'true', `${choice} ${i}`);
+          here();
+        }
+        cards()[first].click();
       }
-      assert.deepEqual(dots.map(d => d.getAttribute('aria-label')), all.map(o => o.textContent), `${page} ${sel.id}`);
-      dots.at(-1).click();
-      assert.equal(sel.value, all.at(-1).value);
-      assert.deepEqual(dots.map(d => d.getAttribute('aria-checked')), dots.map((_, i) => String(i === dots.length - 1)));
-      assert.equal(field.querySelector('.cz-now').textContent, all.at(-1).textContent, 'the name of the picked color');
     }
+    // the price is not in the bar: it floats at the top
+    assert.ok(!p.$('dock').contains(p.$('price')) && /^\$\d+\.\d\d$/.test(p.$('price').textContent));
+    // the picked pattern, pressed again, is the next look of the seed
+    press(p, page === 'smart-sprout' ? 'Case' : 'Pot', 'Pattern');
+    const at = cards().find(b => b.getAttribute('aria-checked') === 'true'), look = Number(p.$('look').value);
+    at.click();
+    assert.equal(Number(p.$('look').value), look + 1);
     assert.deepEqual(p.errors, []);
   }
+});
+
+test('the frame of the Sprout stays whole when you come from the shape with 12 sides', async () => {
+  const p = await openCustomizer('smart-sprout', { hash: '#solid=dodeca&seed=moss', worker: await growing() });
+  await grown(p);
+  const deep = () => { let u; p.stage.parts.ornament.group.traverse(o => { if (o.material?.onBeforeCompile && o.name === 'edges') { const sh = { uniforms: {}, vertexShader: '#include <common>\n#include <project_vertex>', fragmentShader: '#include <common>\n#include <clipping_planes_fragment>' }; o.material.onBeforeCompile(sh); u = sh.uniforms.uDeep.value; } }); return u; };
+  assert.ok(deep() > 0);
+  p.set('solid', 'cube'); await tick(50); await grown(p);
+  assert.equal(deep(), 0);
 });
 
 test('buttons and keys turn and zoom the model, and keys only while it has the focus', async () => {

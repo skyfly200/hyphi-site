@@ -443,6 +443,7 @@
           label: 'Filament', rows: Object.entries(library.ROLLS).map(([id, r]) => ({ id, ...r, here: library.hasRoll(id, filaments) })), id: (r) => r.id, title: (r) => `${r.maker} ${r.name}`,
           columns: [
             { label: 'Color', cell: (r) => h('span', { className: 'roll' }, swatch({ swatch: r.hex }), r.name) },
+            { label: 'Type', cell: (r) => r.material },
             { label: 'Stock', cell: (r) => (r.here ? 'In stock' : 'Out') },
             { label: 'Maker', wide: true, cell: (r) => r.maker },
             { label: 'Used on', wide: true, cell: (r) => used(r.id) },

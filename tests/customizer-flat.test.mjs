@@ -59,15 +59,16 @@ test('the picture without 3D: the light of the product lights it, and goes out',
 });
 
 test('the picture without 3D: the USB cover of the Sprout is drawn where it is, open or shut', async () => {
-  const p = await open('smart-sprout', { hash: '#d=1.cube.moss.a.a.gray.natural' }), key = () => p.$('lights-panel').querySelectorAll('.cz-opens button').find((b) => /USB cover$/.test(b.textContent));
-  p.$('lights').click(); key().click();
-  await until(() => key().textContent === 'Close USB cover', 'the cover to open', 20000); await tick(900);
-  const wide = (await rest(p)).data.slice();
-  key().click(); await until(() => key().textContent === 'Open USB cover', 'the cover to shut', 20000); await tick(900);
-  const shut = (await rest(p)).data;
-  let changed = 0;
-  for (let i = 0; i < wide.length; i += 4) if (Math.abs(wide[i] - shut[i]) + Math.abs(wide[i + 3] - shut[i + 3]) > 60) changed++;
-  assert.ok(changed > 3000, `${changed} dots changed`);
+  const p = await open('smart-sprout', { hash: '#d=1.cube.moss.a.a.gray.natural' }), key = (name) => p.doc.querySelectorAll('.cz-keys button').find((b) => b.textContent.startsWith(name));
+  for (const [id, { group }] of Object.entries(p.stage.parts)) if (id !== 'usb') group.traverse((o) => { if (o.isMesh || o.isSprite) o.layers.set(5), o.scale.setScalar(1e-6); });      // only the cover shows
+  p.stage.look(['usb'], [1, -0.5, 0.35]); await tick(900);
+  const covers = async () => { const { data } = await rest(p); let n = 0; for (let i = 3; i < data.length; i += 4) if (data[i] > 250) n++; return { n, data: data.slice() }; };
+  const shut = await covers();
+  key('Open USB cover').click(); await until(() => key('Close USB cover'), 'the cover to open', 20000); await tick(900);
+  const wide = await covers();
+  let moved = 0;
+  for (let i = 3; i < wide.data.length; i += 4) if (shut.data[i] > 250 && wide.data[i] < 5) moved++;
+  assert.ok(moved > shut.n * 0.2, `${moved} of ${shut.n} dots of the cover are free now`);
 });
 
 for (const page of ['glowflora-home', 'spire']) test(`without 3D, ${page} shows as a picture too`, async () => {

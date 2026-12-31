@@ -97,6 +97,58 @@
       line-height: 1;
     }
 
+    .nav-mark { display: block; width: 44px; height: 44px; flex-shrink: 0; }
+    .nav-mark svg { display: block; width: 100%; height: 100%; }
+    .nav-name-fly { display: none; }
+
+    /* ── LOGO MOVE ──
+       html.logo-moves (set in the head, not set for reduced motion): the corner logo is drawn at its
+       hero size and placed over the hidden hero logo. Scrolling moves it into the corner.
+       The script at the end of the page measures both places. */
+    .logo-moves .hero-orb,
+    .logo-moves .hero-wordmark { animation: none; opacity: 0; }
+
+    .logo-moves .nav-logo:not(.docked) { pointer-events: none; }
+    .logo-moves .nav-mark,
+    .logo-moves .nav-wordmark { position: relative; }
+    .logo-moves .nav-wordmark { background: none; }
+
+    .logo-moves .nav-mark-fly,
+    .logo-moves .nav-name-fly {
+      display: block;
+      position: absolute;
+      top: 0; left: 0;
+      transform-origin: 0 0;
+      letter-spacing: .12em;
+      will-change: transform;
+      pointer-events: none;
+      visibility: hidden;
+    }
+    .logo-moves .placed .nav-mark-fly,
+    .logo-moves .placed .nav-name-fly { visibility: visible; }
+
+    .logo-moves .placed .nav-mark-in { display: block; width: 100%; height: 100%; animation: fadeIn 1.2s ease both .2s; }
+    .logo-moves .placed .nav-name-in { display: block; position: relative; animation: fadeUp .9s ease both .35s; }
+    .logo-moves .placed.settled .nav-mark-in,
+    .logo-moves .placed.settled .nav-name-in { animation: none; }
+
+    .nav-name-in b {
+      display: block;
+      font-weight: 400;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    .nav-name-in i {
+      position: absolute;
+      inset: 0;
+      font-style: normal;
+      text-shadow: 0 0 10px rgba(255, 107, 53, 0.35), 0 0 22px rgba(255, 107, 53, 0.15);
+    }
+
+    /* Reduced motion: no move. The corner logo switches on when the hero name has scrolled away. */
+    .logo-switches .nav-logo:not(.docked) { visibility: hidden; }
+
     .nav-links {
       display: flex;
       gap: 2.5rem;
@@ -130,23 +182,13 @@
       padding: 8rem 2rem 3rem;
     }
 
-    .hero-title-wrap {
+    .hero-orb {
       position: relative;
       z-index: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .hero-orb {
-      position: absolute;
-      width: 306px;
-      height: 306px;
-      top: 50%;
-      left: 50%;
-      margin-top: -153px;
-      margin-left: -153px;
-      z-index: 0;
+      flex: none;
+      width: clamp(120px, 60vh - 225px, 306px);
+      aspect-ratio: 1;
+      margin-bottom: 1.2rem;
       opacity: 0;
       animation: fadeIn 1.2s ease forwards .2s;
     }
@@ -168,12 +210,16 @@
       position: relative;
       z-index: 1;
       font-family: 'Bebas Neue', sans-serif;
-      font-size: 4.5rem;
-      letter-spacing: .18em;
+      font-size: 5rem;
+      letter-spacing: .12em; /* same as .nav-wordmark: the big name becomes the corner name */
       text-transform: uppercase;
-      color: var(--accent2);
-      text-shadow: 0 0 10px rgba(255, 107, 53, 0.35), 0 0 22px rgba(255, 107, 53, 0.15);
-      margin-bottom: 1.4rem;
+      line-height: 1.2;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      filter: drop-shadow(0 0 10px rgba(255, 107, 53, 0.35)) drop-shadow(0 0 22px rgba(255, 107, 53, 0.15));
+      margin-bottom: 0;
       opacity: 0;
       animation: fadeUp .9s ease forwards .35s;
     }
@@ -195,20 +241,20 @@
       position: relative;
       z-index: 2;
       font-family: 'Bebas Neue', sans-serif;
-      font-size: clamp(3.2rem, 9vw, 7rem);
+      font-size: 2.6rem;
       font-weight: 400;
       line-height: 1.05;
       letter-spacing: .06em;
       text-transform: uppercase;
-      margin-bottom: 1.6rem;
+      margin-bottom: 1rem;
       opacity: 0;
-      animation: fadeUp .9s ease forwards .7s;
+      animation: fadeUp .9s ease forwards .45s;
     }
 
     .hero-title strong {
       color: var(--accent);
+      font-weight: 400;
       filter: drop-shadow(0 0 30px var(--glow));
-      display: block;
     }
 
     .hero-sub {
@@ -663,13 +709,23 @@
       .open-source-inner .about-body { order: -1; }
       .open-source-inner .pillars-mini { order: 1; }
       .hero { justify-content: flex-start; }
-      .hero-wordmark { font-size: 3.2rem; }
-      .hero-orb { width: 200px; height: 200px; margin-top: -100px; margin-left: -100px; }
+      .hero-wordmark { font-size: 3.6rem; }
+      .hero-title { font-size: 2.1rem; }
+      .hero-orb { width: clamp(90px, 60vh - 306px, 200px); }
       footer { flex-direction: column; gap: 1.2rem; text-align: center; }
       .mc-field-group { flex-direction: column; }
       .button { border-left: none; border-top: 1px solid var(--accent); }
     }
+
+    /* Low windows, such as a phone on its side: let the hero grow, so the big name stays below the menu. */
+    @media (max-height: 640px) {
+      .hero { height: auto; min-height: 100vh; max-height: none; justify-content: flex-start; padding-top: 6.5rem; }
+    }
   </style>
+  <script>
+    document.documentElement.classList.add(
+      matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate ? 'logo-switches' : 'logo-moves');
+  </script>
 </head>
 <body>
 
@@ -678,7 +734,7 @@
 <!-- NAV -->
 <nav>
   <a class="nav-logo" href="#">
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164" style="width:44px;height:44px;flex-shrink:0">
+    <span class="nav-mark"><span class="nav-mark-fly"><span class="nav-mark-in"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164">
       <defs>
         <radialGradient id="sG" cx="38%" cy="35%" r="60%">
           <stop offset="0%" stop-color="#e080ff"/>
@@ -690,7 +746,7 @@
           <stop offset="100%" stop-color="#0a000f" stop-opacity="0"/>
         </radialGradient>
         <filter id="sS" x="-50%" y="-50%" width="200%" height="200%">
-          <feDropShadow dx="0" dy="0" stdDeviation="2" flood-color="#cc00ff" flood-opacity="0.35"/>
+          <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#cc00ff" flood-opacity="0.5"/>
         </filter>
       </defs>
       <circle cx="0" cy="0" r="74" fill="url(#gB)"/>
@@ -726,8 +782,8 @@
         <circle cx="-53.17" cy="-21.67" r="12.57" fill="url(#sG)"/>
         <circle cx="0.96" cy="-59.39" r="12.73" fill="url(#sG)"/>
       </g>
-    </svg>
-    <span class="nav-wordmark">Hyphi</span>
+    </svg></span></span></span>
+    <span class="nav-wordmark">Hyphi<span class="nav-name-fly" aria-hidden="true"><span class="nav-name-in"><i>Hyphi</i><b>Hyphi</b></span></span></span>
   </a>
   <ul class="nav-links">
     <li><a href="#about">About</a></li>
@@ -744,11 +800,11 @@
 
 <!-- HERO -->
 <section class="hero">
-  <p class="hero-meet">meet</p>
+  <p class="hero-meet"><span>meet</span></p>
   <p class="hero-wordmark">Hyphi</p>
-  <p class="hero-eyebrow">LED art handcrafted in Boulder, CO</p>
-  <div class="hero-title-wrap">
-    <svg class="hero-orb" xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164">
+  <h1 class="hero-title"><span>Living <strong>Light</strong></span></h1>
+  <p class="hero-eyebrow"><span>Handcrafted bespoke creations</span></p>
+  <svg class="hero-orb" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="-82 -82 164 164">
       <defs>
         <radialGradient id="sGh" cx="38%" cy="35%" r="60%">
           <stop offset="0%" stop-color="#e080ff"/>
@@ -797,11 +853,6 @@
         <circle cx="0.96" cy="-59.39" r="12.73" fill="url(#sGh)"/>
       </g>
     </svg>
-    <h1 class="hero-title">
-      Living<br>
-      <strong>Light</strong>
-    </h1>
-  </div>
   <p class="hero-sub">Luminescent art for live events, flow arts, and living spaces that deserve something special.</p>
   <div class="hero-cta">
     <a href="#signup" class="btn-primary">Join the Glow</a>
@@ -1127,6 +1178,92 @@
 
   window.addEventListener('resize', resize);
   init(); draw();
+
+  /* ── LOGO MOVE ──
+     The big hero logo and name become the corner logo as you scroll, and go back on the way up. */
+  (() => {
+    const root = document.documentElement;
+    const logo = document.querySelector('.nav-logo');
+    const orb = document.querySelector('.hero-orb');
+    const name = document.querySelector('.hero-wordmark');
+    const moves = root.classList.contains('logo-moves');
+    const timeline = moves && window.ScrollTimeline ? new ScrollTimeline({ source: root }) : null;
+    let dockAt = Infinity, last = '', anims = [];
+
+    // Centre of a box, measured from the top of the page (or of the window, for the fixed nav).
+    const centre = (el, page) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 + (page ? scrollY : 0), w: r.width, h: r.height, l: r.left, t: r.top };
+    };
+
+    // One animation over the first `px` pixels of scroll. Runs off the main thread where the browser can.
+    const onScroll = (el, frames, px) => {
+      const a = el.animate(frames, timeline
+        ? { timeline, rangeStart: '0px', rangeEnd: px + 'px', fill: 'both' }
+        : { duration: px, fill: 'both' });
+      if (!timeline) a.pause();
+      anims.push(a);
+    };
+
+    // from: place in the hero. slot: place in the corner. px: length of the move.
+    // soft > 1 slows the last part. Side and size run ahead of the rise (ahead > soft), so the two do not cross.
+    const fly = (el, from, slot, size, px, soft, ahead) => {
+      const frames = [];
+      for (let i = 0; i <= 24; i++) {
+        const left = 1 - i / 24;
+        const y = slot.y + (from.y - slot.y) * left ** soft;
+        const x = slot.x + (from.x - slot.x) * left ** ahead;
+        const k = size.k + (1 - size.k) * left ** ahead;
+        frames.push({ transform: `translate(${x - slot.l - size.w * k / 2}px, ${y - slot.t - size.h * k / 2}px) scale(${k})` });
+      }
+      onScroll(el, frames, px);
+    };
+
+    const place = () => {
+      const nameBox = centre(name, true);
+      if (!moves) { dockAt = nameBox.y; return update(); }
+
+      const orbBox = centre(orb, true);
+      const markSlot = centre(logo.querySelector('.nav-mark'));
+      const nameSlot = centre(logo.querySelector('.nav-wordmark'));
+      const key = JSON.stringify([nameBox, orbBox, markSlot, nameSlot].map(b => [b.x, b.y, b.w].map(Math.round)));
+      if (key === last) return;
+      last = key;
+      anims.forEach(a => a.cancel());
+      anims = [];
+
+      const markFly = logo.querySelector('.nav-mark-fly'), nameFly = logo.querySelector('.nav-name-fly');
+      markFly.style.width = markFly.style.height = orbBox.w + 'px';
+      nameFly.style.fontSize = getComputedStyle(name).fontSize;
+      const big = { w: nameFly.offsetWidth, h: nameFly.offsetHeight };
+
+      // Both land together.
+      dockAt = Math.max(240, (orbBox.y - markSlot.y) * .75);
+      fly(nameFly, nameBox, nameSlot, { ...big, k: nameSlot.w / big.w }, dockAt, 1.7, 3);
+      fly(markFly, orbBox, markSlot, { w: orbBox.w, h: orbBox.w, k: markSlot.w / orbBox.w }, dockAt, 1.2, 2.2);
+      onScroll(logo.querySelector('.nav-name-in i'), [{ opacity: 1 }, { opacity: 0 }], dockAt);
+      // The small lines around the name fade out of the way first.
+      document.querySelectorAll('.hero-meet span, .hero-title span, .hero-eyebrow span')
+        .forEach(el => onScroll(el, [{ opacity: 1 }, { opacity: 0 }], dockAt * .28));
+      logo.classList.add('placed');
+      update();
+    };
+
+    const update = () => {
+      if (!timeline) anims.forEach(a => { a.currentTime = Math.min(Math.max(scrollY, 0), a.effect.getTiming().duration); });
+      if (scrollY > 4) logo.classList.add('settled'); // no entrance fade when the page opens further down
+      const docked = scrollY >= dockAt - 1;
+      logo.classList.toggle('docked', docked);
+      logo.tabIndex = docked ? 0 : -1;
+      if (!docked && document.activeElement === logo) logo.blur();
+    };
+
+    place();
+    document.fonts.ready.then(place);
+    window.addEventListener('load', place);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', update, { passive: true });
+  })();
 
   /* ── SCROLL REVEAL ── */
   const observer = new IntersectionObserver(entries => {

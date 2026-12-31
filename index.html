@@ -127,9 +127,16 @@
     .logo-moves .placed .nav-mark-fly,
     .logo-moves .placed .nav-name-fly { visibility: visible; }
 
-    .logo-moves .placed .nav-mark-in { display: block; width: 100%; height: 100%; animation: fadeIn 1.2s ease both .2s; }
+    /* The logo grows from its center: "Bloom" in the brand guide. The script gives each dot its --x, --y and delay. */
+    .nav-mark-in { display: block; width: 100%; height: 100%; }
+    .logo-moves .placed .nav-mark-in svg > circle { animation: fadeIn 1.6s ease both .2s; }
+    .logo-moves .placed .nav-mark-in g circle {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: bloom .7s cubic-bezier(.2,.9,.25,1.15) backwards;
+    }
     .logo-moves .placed .nav-name-in { display: block; position: relative; animation: fadeUp .9s ease both .35s; }
-    .logo-moves .placed.settled .nav-mark-in,
+    .logo-moves .placed.settled .nav-mark-in circle,
     .logo-moves .placed.settled .nav-name-in { animation: none; }
 
     .nav-name-in b {
@@ -683,6 +690,10 @@
       to   { opacity: 1; }
     }
 
+    @keyframes bloom {
+      from { transform: translate(var(--x), var(--y)) scale(.05); opacity: 0; }
+    }
+
     @keyframes pulse {
       0%, 100% { opacity: .3; }
       50%       { opacity: 1; }
@@ -1190,6 +1201,13 @@
     const timeline = moves && window.ScrollTimeline ? new ScrollTimeline({ source: root }) : null;
     let dockAt = Infinity, last = '', anims = [];
 
+    // Dots stand in the order of the spiral, from the center out.
+    if (moves) logo.querySelectorAll('.nav-mark-in g circle').forEach((dot, i) => {
+      dot.style.setProperty('--x', -dot.cx.baseVal.value + 'px');
+      dot.style.setProperty('--y', -dot.cy.baseVal.value + 'px');
+      dot.style.animationDelay = 200 + i * 38 + 'ms';
+    });
+
     // Centre of a box, measured from the top of the page (or of the window, for the fixed nav).
     const centre = (el, page) => {
       const r = el.getBoundingClientRect();
@@ -1251,8 +1269,8 @@
 
     const update = () => {
       if (!timeline) anims.forEach(a => { a.currentTime = Math.min(Math.max(scrollY, 0), a.effect.getTiming().duration); });
-      if (scrollY > 4) logo.classList.add('settled'); // no entrance fade when the page opens further down
       const docked = scrollY >= dockAt - 1;
+      if (docked) logo.classList.add('settled'); // no entrance when the page opens further down
       logo.classList.toggle('docked', docked);
       logo.tabIndex = docked ? 0 : -1;
       if (!docked && document.activeElement === logo) logo.blur();

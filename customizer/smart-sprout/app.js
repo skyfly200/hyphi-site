@@ -6,6 +6,8 @@ import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
+import { hand } from "../shared/hand.js";
+import { makeUsbCover } from "./usb-cover.js";
 import { outInOrder } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { SPROUT } from "../shared/sizes.js";
@@ -110,6 +112,8 @@ function cardOf(id, value) {
   const name = { seeds: () => "seed", solid: charm, petals: charm, "petal-colour": charm, design: stem, "stem-colour": stem, pattern: () => box(true), "case-colour": () => box(false) }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }
+let openUsb = () => {};
+const usbHand = hand((v) => { openUsb(v); applyExplode(); markDirty(); }, 900);
 const stage = createStage({
   cards: { picture: cardOf, press: (id, value) => {
     if (!(id === "petals" ? GROWN.includes(value) : id === "pattern")) return false;
@@ -118,11 +122,12 @@ const stage = createStage({
   } },
   // click the bloom on the model to switch the lights on and off
   hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
-    clip: { hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() } },
+    clip: { hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() },
+    usb: { off: () => state.explode > 0, hint: () => (usbHand.open ? "Close USB cover" : "Open USB cover"), run: () => toggleUsb() } },
   partInfo: PART_INFO,
   heart: "ornament", room: { on: [0.42, 0.6], off: [1, 1.05] },
   // the main board is only drawn when you can see into the case
-  explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 || through > 0 }),
+  explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 || through > 0 || usbHand.at > 0 }),
   state,
   floor: [130, 70, FLOOR],
   animated: () => animated(),
@@ -229,6 +234,13 @@ function closeSlit(stem) {
   for (const m of [plug, foot]) { m.position.copy(stem.position); parts.stem.group.add(m); }
 }
 const toggleClip = clipHand(clip, state, markDirty);
+/** The cover of the USB port. Behind it you see the port of the main board, so the board has to be there first. */
+async function toggleUsb(open = !usbHand.open, turn = false) {
+  if (open) try { await needBoard(); } catch { /* the error is on the screen; the cover opens all the same */ }
+  if (turn) { const at = usbHand.at; openUsb(open ? 1 : 0); stage.look(["shell", "base", "usb"], [1, -0.55, 0.5]); openUsb(at); }
+  await usbHand.to(open ? 1 : 0);
+  stage.refreshInfo(); details?.refresh();
+}
 async function loadStaticParts() {
   const [stem, base, usb, power] = await Promise.all([...["stem", "slide_base", "usb_cover", "button"].map(glb), loadStem()]);
   // stem: axis +z, base at z 0
@@ -245,6 +257,7 @@ async function loadStaticParts() {
   paintStem();
   own(base, "base", (m) => { cuttable(m).color.setHex(0x2c2c34); m.roughness = 0.7; });
   own(usb, "usb", (m) => cuttable(m));
+  usb.traverse((o) => { if (o.isMesh) openUsb = makeUsbCover(o); });
   button.traverse((o) => { if (o.isMesh) { if (/logo/.test(o.name + o.parent.name)) o.material = logoMat; else cuttable(o.material); parts.shell.materials.add(o.material); } });
   for (const id of ["stem", "base", "usb"]) parts[id].ready = true;
   markDirty();
@@ -478,7 +491,7 @@ function updateLights(t) {
   faceColour(0, 1, t, tmp);
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);
   caseLight.intensity = glow ? 500 * k * (1 - 0.97 * cutOpen) : 0;
-  caseMat.emissive.copy(caseLight.color).multiplyScalar(glow ? 0.08 * k : 0);
+  caseMat.emissive.copy(caseLight.color).multiply(caseMat.color).multiplyScalar(glow ? 0.12 * k : 0);      // light through plastic takes the color of the plastic, so a gray case stays gray
   logoMat.emissive.copy(caseLight.color).multiplyScalar(on ? 0.9 * k : 0);
   inside.light();
   markDirty();
@@ -531,6 +544,8 @@ createLights({
   ],
 });
 
+$("explore").addEventListener("click", () => usbHand.to(0));         // Explore starts from a Sprout that is shut
+
 // ---------------------------------------------------------------- details, on the model itself
 // Facts from the product page and the parts' own files.
 const FACES_OF = { tetra: 4, cube: 6, octa: 8, dodeca: 12, icosa: 20 };
@@ -546,7 +561,7 @@ const details = createDetails({ stage, items: [
   { name: "Power button", text: "Switches your Sprout on and off.", show: ["shell", "base", "usb"], from: [0.3, -0.7, 1],
     at: () => { if (!button?.parent) return []; button.updateWorldMatrix(true, true); const box = new THREE.Box3().setFromObject(button), c = box.getCenter(new THREE.Vector3()); return [[0, 0], [0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5]].map(([x, y]) => new THREE.Vector3(c.x + (x * (box.max.x - box.min.x)) / 2, c.y + (y * (box.max.y - box.min.y)) / 2, box.max.z)); } },
   { name: "USB-C", text: "Charges by USB-C, behind a small cover.", show: ["shell", "base", "usb"], at: ["usb"], from: [1, -0.5, 0.35],
-    more: ["The battery holds 120 mAh."] },
+    more: ["The battery holds 120 mAh."], act: { label: () => (usbHand.open ? "Close it" : "Open it"), run: () => toggleUsb(!usbHand.open, true) } },
   { name: "Clip", text: "It clips onto your clothes or your gear.", show: ["shell", "base", "usb", "clip"], at: ["clip"], from: [0.6, -0.8, -0.7],
     more: ["Tap it to open it.", "The bottom piece slides off to open the case."] },
 ] });

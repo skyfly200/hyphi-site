@@ -777,3 +777,36 @@ test('the box that the draft host lays over the bottom of the page takes no taps
     assert.match(html, /id="buy"[\s\S]*id="random"[\s\S]*id="add-cart"/, slug);
   }
 });
+
+test('the USB cover of the Sprout opens and hangs on its strap, and the main board is there behind it', async () => {
+  const p = await openCustomizer('smart-sprout');
+  await until(() => p.stage.parts.usb.ready, 'the cover', 20000);
+  const { usb, board } = p.stage.parts, T = p.stage.THREE, box = () => { usb.group.updateMatrixWorld(true); return new T.Box3().setFromObject(usb.group, true); };
+  const key = () => p.doc.querySelectorAll('button').find((b) => /USB cover$/.test(b.textContent)), link = location.hash, shut = box();
+  assert.equal(key().textContent, 'Open USB cover');
+  key().click(); await until(() => key().textContent === 'Close USB cover' && box().max.x > shut.max.x + 6, 'the cover to open', 20000); await tick(1000);
+  assert.ok(board.ready && board.group.visible, 'you see the port');
+  const open = box();
+  assert.ok(open.max.x > shut.max.x + 6 && open.min.z < shut.min.z, `it hangs outside and lower: ${[open.max.x, open.min.z]}`);
+  assert.ok(Math.abs(open.min.x - shut.min.x) < 0.1 || open.min.x > shut.min.x - 0.1, 'the pin stays in its hole');
+  key().click(); await until(() => key().textContent === 'Open USB cover' && box().max.distanceTo(shut.max) < 1e-4, 'the cover to close', 20000);
+  for (const [a, b] of [[box().min, shut.min], [box().max, shut.max]]) assert.ok(a.distanceTo(b) < 1e-4, 'back where it was');
+  key().click(); await until(() => key().textContent === 'Close USB cover', 'the cover to open again', 20000);
+  p.$('explore').click(); await until(() => box().max.distanceTo(shut.max) < 1e-3, 'Explore to shut it');
+  assert.equal(location.hash, link, 'it is not part of the design');
+});
+
+test('the back of the Stem comes off by hand, then the battery door opens, and the back goes on with the door shut first', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  await until(() => p.stage.parts.back.ready && p.$('busy').hidden, 'the case', 20000);
+  const { back, holderFlap } = p.stage.parts, door = holderFlap.group.children[0].children[0], link = location.hash;
+  const key = (re) => p.doc.querySelectorAll('button').find((b) => re.test(b.textContent) && b.textContent.length < 24);
+  const start = back.group.position.clone(), turn = () => { p.stage.scene.onBeforeRender({}, p.stage.scene, p.stage.camera); return door.rotation.x; };
+  assert.equal(key(/battery door$/).hidden, true, 'no way to the battery with the back on');
+  key(/^Open back$/).click(); await until(() => key(/^Close back$/) && back.group.position.distanceTo(start) > 25, 'the back to come off', 20000); await tick(1600);
+  assert.equal(Math.abs(turn()), 0);
+  key(/^Open battery door$/).click(); await until(() => key(/^Close battery door$/) && turn() < -1.9, 'the door to open', 20000);
+  key(/^Close back$/).click(); await until(() => key(/^Open back$/) && back.group.position.distanceTo(start) < 1e-6, 'the back to go on', 20000);
+  assert.equal(Math.abs(turn()), 0);
+  assert.equal(location.hash, link);
+});

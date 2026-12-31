@@ -8,6 +8,7 @@ import { isOffered } from "../../products/offered.js";
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
+import { hand } from "../shared/hand.js";
 import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
@@ -286,6 +287,7 @@ function cardOf(id, value) {
     covercolor: () => `cover-${is.cover}-${is.covercolor}`, case: () => `case-${is.case}`, edge: () => `edge-${is.edge}-${is.case}`, back: () => `back-${value}-${is.case}` }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }
+const backHand = hand((v) => backs.lift(v), 1500), doorHand = hand(() => stage.markDirty(), 700);      // the back and the battery door, opened by hand
 const stage = createStage({
   cards: { picture: cardOf, press: (id, value) => {
     if (id === "back") { pressBack(value); return true; }
@@ -305,7 +307,10 @@ const stage = createStage({
   hotspots: {
     clip: { off: () => backs?.on !== "clip", hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() },
     // the flower and the case work the switch too: the switch itself is only 10 mm wide
-    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { flipLight(); stage.refreshInfo(); } },
+    switch: { also: ["flower", "led", "front"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { flipLight(); stage.refreshInfo(); } },
+    // the back comes off, and then the door of the battery holder opens. A tap beside the case still works the light
+    back: { exact: true, off: () => state.explode > 0, hint: () => (backHand.open ? "Close back" : "Open back"), run: () => openBack() },
+    holderFlap: { also: ["holder", "battery"], off: () => state.explode > 0 || !backHand.open, hint: () => (doorHand.open ? "Close battery door" : "Open battery door"), run: () => openDoor() },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
     stem: { also: ["calyx"], hint: () => "Bend stem", says: () => `Bend stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
@@ -375,6 +380,20 @@ backs = createBacks({
   changed: () => { details?.refresh(); },
 });
 let details = null;
+/** The back off, or on again. The view turns to it, with room beside it for the back. The battery door goes shut first. */
+async function openBack(open = !backHand.open, turn = true) {
+  if (state.explode > 0) return;
+  if (!open) await doorHand.to(0);
+  if (turn) { const at = backHand.at; backs.lift(1); stage.look(["front", "back", "switch"], [-0.8, 1, 0.42]); backs.lift(at); }
+  await backHand.to(open ? 1 : 0);
+  stage.refreshInfo(); details?.refresh();
+}
+/** The battery door: it opens only with the back off. */
+async function openDoor(open = !doorHand.open) {
+  if (open && !backHand.open) await openBack(true);
+  await doorHand.to(open ? 1 : 0);
+  stage.refreshInfo(); details?.refresh();
+}
 /** the picked backs, and which one of them you see */
 function showBack(quiet) {
   const picked = backsOf(state.back);
@@ -729,11 +748,11 @@ const ease = (u) => (u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2);
 let holderPose = -1;
 /** the battery holder's last two steps: tabs spring free and the flap folds back, then the cell tips up and slides out */
 function applyHolder() {
-  const t = state.explode * 100;
-  if (t === holderPose) return;
-  holderPose = t;
+  const t = state.explode * 100, now = t + doorHand.at / 1000;
+  if (now === holderPose) return;
+  holderPose = now;
   const kFlap = STEP_OF.holderFlap, kCell = STEP_OF.battery;
-  const p = clamp01(t - (kFlap - 1)), q = clamp01(t - (kCell - 1));
+  const p = Math.max(clamp01(t - (kFlap - 1)), doorHand.at), q = clamp01(t - (kCell - 1));
   const spring = p < 0.25 ? Math.sin((p / 0.25) * Math.PI / 2) : 1 - 0.6 * clamp01((p - 0.25) / 0.3);
   for (const c of holderFlapPivot.children) if (c.userData.tab) c.rotation.x = 0.4 * spring;
   holderFlapPivot.rotation.x = -2.0 * ease(clamp01((p - 0.2) / 0.8));
@@ -1114,7 +1133,8 @@ details = createDetails({ stage, closed: () => { if (!backsOf(state.back).includ
   { name: "Battery", text: "Runs on one CR2032 coin cell, inside the case.", from: [0.3, -1, 0.2], show: ["front", "back", "switch"], inside: true,
     at: () => [coin.getWorldPosition(new THREE.Vector3())],
     trace: () => { coin.updateWorldMatrix(true, false); return [Array.from({ length: 48 }, (_, i) => new THREE.Vector3(10 * Math.cos((i / 48) * 2 * Math.PI), 0, 10 * Math.sin((i / 48) * 2 * Math.PI)).applyMatrix4(coin.matrixWorld))]; },
-    more: ["The back comes off, so you can change the battery yourself.", "Keep coin cells away from children."] },
+    more: ["The back comes off, so you can change the battery yourself.", "Keep coin cells away from children."],
+    act: { label: () => (doorHand.open ? "Close it up" : "Open it up"), run: () => (doorHand.open ? openBack(false) : openDoor(true)) } },
   { name: "Swappable back", from: [-0.8, 1, 0.42], show: ["front", "back", "switch", "clip"], at: () => [backs.on === "clip" ? "clip" : "back"],
     text: () => BACK_SAYS[backs.on][0], more: () => [BACK_SAYS[backs.on][1], "The arms of the back bend out, and it slides off the bottom."], trace: () => backs.magnets(),
     act: { label: () => `Swap to ${BACKS[backs.next].toLowerCase()}`, run: () => backs.show(backs.next, state.explode > 0) } },
@@ -1175,6 +1195,9 @@ createExplore({
   faded(v) { gone = v; lamp.stop(1 - v); },
 });
 createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lightName()}. The switch is on the case.` });
+
+// Explore starts from a Stem that is shut
+$("explore").addEventListener("click", () => { if (backHand.open) openBack(false, false); });
 
 stage.warm(() => {
   const nylon = stemMat.clone();

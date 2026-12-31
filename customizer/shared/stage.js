@@ -248,7 +248,7 @@ function createRenderer(canvas) {
  * @param {() => {status: string, price?: string}} o.describe  what screen readers hear about the light, and the price
  * @param {(id, t) => ({offset: number[], visible: boolean})} [o.explodeAt]  a page's own take-apart (for example in steps);
  *        without it every part moves along its partInfo explode vector times t
- * @param {Record<string, {hint: () => string, says?: () => string, run: () => void, also?: string[]}>} [o.hotspots]  parts you work on the
+ * @param {Record<string, {hint: () => string, says?: () => string, run: () => void, also?: string[], off?: () => boolean, exact?: boolean}>} [o.hotspots]  parts you work on the
  *        model itself: hovering one shows its hint (three words at most; says: more for screen readers) and a click (or a tap) runs it. A tap close to a part counts too. also: other parts that do the same, for a bigger target
  */
 export function createStage(o) {
@@ -743,9 +743,10 @@ export function createStage(o) {
   /** which hotspot a pointer at this point works, or null */
   function spotAt(x, y, pointerType) {
     const hit = partAt(x, y), reach = REACH[pointerType] ?? REACH.mouse;
-    if (o.hotspots[hit]) return hit;
+    const can = (id) => o.hotspots[id] && !o.hotspots[id].off?.();
+    if (can(hit)) return hit;
     // on a part that does the same as a hotspot, a small hotspot right beside the finger still goes first
-    return partNear(Object.keys(o.hotspots), x, y, sameAs[hit] ? reach / 2 : reach)
+    return partNear(Object.keys(o.hotspots).filter((id) => can(id) && !o.hotspots[id].exact), x, y, sameAs[hit] ? reach / 2 : reach)
       ?? sameAs[hit] ?? sameAs[partNear(Object.keys(sameAs), x, y, reach)] ?? null;
   }
   // hotspots: a hint follows the pointer over a part you can work, and that part lights up a little
@@ -780,13 +781,13 @@ export function createStage(o) {
   // so the screen shows only the model.
   const spotButtons = {};
   const keyLabel = (id) => (o.hotspots[id].says ?? o.hotspots[id].hint)();
+  const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) { b.textContent = keyLabel(k); b.hidden = !!o.hotspots[k].off?.(); } };
   /** from: where on the model you clicked. A key press has no place, so it starts in the middle of the part. */
   function runSpot(id, from = middleOf(id)) {
     ripple(from);
     o.hotspots[id].run();
     shimmer.used.add(id);
-    // relabel once the action has settled (the clip takes a moment to open)
-    const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) { b.textContent = keyLabel(k); b.hidden = !!o.hotspots[k].off?.(); } };
+    // once the action has settled (the clip takes a moment to open)
     requestAnimationFrame(relabel);
     setTimeout(relabel, 500);
   }
@@ -795,7 +796,7 @@ export function createStage(o) {
     box.className = "cz-keys"; box.setAttribute("role", "group"); box.setAttribute("aria-label", "Work the model");
     for (const id of Object.keys(o.hotspots)) {
       const b = document.createElement("button");
-      b.type = "button"; b.textContent = keyLabel(id);
+      b.type = "button"; b.textContent = keyLabel(id); b.hidden = !!o.hotspots[id].off?.();
       b.onclick = () => runSpot(id);
       spotButtons[id] = b;
       box.append(b);
@@ -955,6 +956,7 @@ export function createStage(o) {
     if ($("status").textContent !== (d.status ?? "")) $("status").textContent = d.status ?? "";   // read out when it changes
     $("price").textContent = d.price ?? "";
     syncDock();
+    relabel();
     told.forEach((fn) => fn());
     backdrop?.light(state.power !== false);
   }

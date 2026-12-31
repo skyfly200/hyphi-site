@@ -43,6 +43,12 @@ const pose = (v) => ({
   shows: 1 - part(v, 0.68, 0.97),
 });
 
+/** the same move by hand, to look inside: here the back stays in view, beside the case */
+const lifted = (v) => ({
+  arms: ARM.out * (part(v, 0, 0.25) - part(v, 0.5, 0.65)),
+  offset: [30 * part(v, 0.62, 1), 13 * part(v, 0.45, 0.75) + 9 * part(v, 0.7, 1), -ARM.slide * part(v, 0.25, 0.45) + ARM.slide * part(v, 0.7, 1)],
+});
+
 /**
  * @param {object} o
  * @param {THREE.Material} o.material     of the back
@@ -54,7 +60,7 @@ const pose = (v) => ({
  */
 export function createBacks({ material, fades, space, moved, watch, changed }) {
   const arms = bendArms(material);
-  let on = "clip", want = "clip", at = 0, busy = null;
+  let on = "clip", want = "clip", at = 0, up = 0, busy = null;
   // the magnet back: a low round pad with a 45 degree edge. The magnets are inside it, so all you see is the pad
   const { r, high, edge, from } = PAD;
   const pad = new THREE.Mesh(new THREE.LatheGeometry([[r, 0], [r, high - edge], [r - edge * 0.3, high - edge * 0.45], [r - edge, high], [0, high]].map(([x, y]) => new THREE.Vector2(x, y)), 72).rotateX(Math.PI / 2), material);
@@ -97,11 +103,14 @@ export function createBacks({ material, fades, space, moved, watch, changed }) {
       want = id;
       if (busy) return busy;
       if (on === id) return null;
+      if (up) { change(id); moved(); return null; }          // it is off already
       if (quiet || reduceMotion.matches) { change(id); put(0); if (!quiet) watch(() => {}, () => {}); return null; }
       return (busy = play());
     },
     /** what a swap adds to the place of the back, and of what is on it */
-    offset: () => pose(at).offset,
+    offset: () => (up ? lifted(up) : pose(at)).offset,
+    /** take the back off to look inside: 0 on the case, 1 off, in view beside it */
+    lift(v) { up = v; arms.value = lifted(v).arms; moved(); },
     /** the outlines of the magnets, for the tag */
     magnets: () => { space.updateWorldMatrix(true, false); return on === "magnet" && !busy ? magnets.map((ring) => ring.map((p) => p.clone().applyMatrix4(space.matrixWorld))) : []; },
     /** for tests */

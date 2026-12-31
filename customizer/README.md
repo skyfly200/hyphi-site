@@ -40,7 +40,8 @@ The case and the ornament come live from the worker. The fixed parts are placed 
 
 A preview. Spire is not in the catalog, so the page has no price and no cart. It is hidden: its switch is on the admin page, under Products (`products/lineup.json`).
 
-- `column.js`: the shape, with all shape settings of the script, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. It also writes the print file.
+- `column.js`: the shape, with all shape settings of the script, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. Roundness, taper and swell are additions. It also writes the print file.
+- The print limits are in `column.js` too (`LIMITS`). No setting on the page, and no link, can go past them. A slider stops at the last value that prints and shows "Print limit". The limits: no 0.2 mm layer hangs out more than 45 degrees, a ridge is wide enough for one line of a 0.4 mm nozzle, room for the light core, and a height that fits a printer with 180 mm. They are checked with the real outlines and a slicer. They are estimates until a column at the limit is printed.
 - `lights.js`: the light. A slim core has two spiral grooves, and takes two 300 mm warm filaments or two 300 mm pieces of thin addressable strip. A taller column gets the same length with fewer turns.
 - `app.js`: the page. The light shines through the wall in a small shader, worked out from the spiral itself; there is no light map. On the screen the colors look as bright as warm white. In the hand they are about half as bright (estimate), because the strip must stay cool.
 - `models/base.glb`: the base, from project files `hyphi/spire-customizer/light-core`, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.

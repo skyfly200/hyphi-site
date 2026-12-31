@@ -559,6 +559,10 @@ createLights({
     { label: "Brightness", get: () => state.brightness, set: (v) => { state.brightness = v; updateLights(performance.now()); } },
     { label: "Speed", get: () => state.speed, set: (v) => { state.speed = v; updateLights(performance.now()); }, shown: () => MOVING.includes(state.effect) },
   ],
+  opens: [
+    { label: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => { stage.look(["shell", "base", "usb", "clip"], [0.75, -1, -0.15]); return toggleClip(); } },
+    { label: () => (usbHand.open ? "Close USB cover" : "Open USB cover"), run: () => toggleUsb(!usbHand.open, true) },
+  ],
 });
 
 $("explore").addEventListener("click", () => usbHand.to(0));         // Explore starts from a Sprout that is shut

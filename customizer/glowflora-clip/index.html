@@ -41,15 +41,16 @@
   <header class="cz-hero" id="hero">
     <div class="cz-acts">
       <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="reset"></span><span>Recenter</span></button>
-      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
-      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
-      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
-      <button type="button" class="cz-act" id="details" aria-expanded="false"><span data-icon="info"></span><span>Info</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
 
   <section class="cz-dock cz-has-cards" id="dock" aria-label="Your Hyphi Stem">
+    <div class="cz-modes" role="group" aria-label="Mode">
+      <button type="button" id="customize" aria-pressed="true">Customize</button>
+      <button type="button" id="lights" aria-pressed="false">Control</button>
+      <button type="button" id="explore" aria-pressed="false">Explore</button>
+    </div>
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group" data-view="flower">
@@ -78,10 +79,11 @@
       <select id="edge" data-title="Edge" data-from="1 -0.55 0.3" aria-label="Case edge"></select>
       <select id="back" data-title="Back side" data-many data-view="front back switch clip" data-from="-0.8 1 0.42" aria-label="Backs that come with it"></select>
     </fieldset>
-    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="explore-panel" hidden><button type="button" class="cz-round" id="details" aria-label="Info" title="Info" aria-expanded="false"><span data-icon="info"></span></button></div>
     <div class="cz-panel" id="lights-panel" hidden></div>
-    <div class="cz-buy" id="buy" role="group" aria-label="Randomize and order">
-      <button type="button" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+    <div class="cz-buy" id="buy" role="group" aria-label="Randomize, share and order">
+      <button type="button" class="cz-quiet" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+      <button type="button" class="cz-quiet" id="share"><span data-icon="share"></span><span>Share</span></button>
       <span class="cz-price" id="price"></span>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>

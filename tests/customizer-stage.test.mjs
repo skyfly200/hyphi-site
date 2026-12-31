@@ -171,7 +171,7 @@ test('Cut open cuts the Sprout and its case open and shows the boards, the wires
   assert.deepEqual([cut(), inside.visible || board.group.visible, p.$('details-bar').hidden, at(), location.hash], [0, false, true, was, link]);
   // closing the panel closes the cut, and another shape has no such board
   cutChip(p).click(); await tick(900); assert.ok(cut() > 0);
-  p.$('explore').click(); await tick(900); assert.equal(cut(), 0); assert.equal(p.$('details-bar').hidden, true);
+  p.$('customize').click(); await tick(900); assert.equal(cut(), 0); assert.equal(p.$('details-bar').hidden, true);
   ornament.ready = false; p.set('solid', 'cube'); await until(() => ornament.ready && p.$('busy').hidden, 'the cube', 60000);
   assert.equal(cutChip(p), undefined);
   assert.deepEqual(p.errors, []);
@@ -219,7 +219,7 @@ test('Explore takes one part off for each press, puts one back for each press, a
     const all = away(p).length;
     for (let i = 0; i < (name === 'glowflora-clip' ? 3 : 1); i++) less.click();        // the last two steps of the Stem only show what is there
     await until(() => away(p).length < all, `${name}: one part back`, 15000);
-    p.$('explore').click(); await until(() => !away(p).length, `${name}: together again`, 15000);
+    p.$('customize').click(); await until(() => !away(p).length, `${name}: together again`, 15000);
     assert.deepEqual([away(p), p.$('explore-panel').hidden, p.$('dock').classList.contains('is-panel'), location.hash, p.errors], [[], true, false, link, []], `${name}: together again`);
   }
 });
@@ -236,7 +236,7 @@ test('a press on the other button turns the move round at once, from wherever it
   await until(() => !away(p).includes('calyx'), 'the third part back');
   await tick(100);
   assert.deepEqual(away(p).sort(), ['flower', 'led'], 'the others are still off');
-  p.doc.querySelectorAll('#explore-panel button').find(b => b.getAttribute('aria-label') === 'Close Explore').click();
+  p.$('customize').click();
   await until(() => !away(p).length, 'together');
 });
 
@@ -259,7 +259,7 @@ test('See-through fades the case and the charm on every product, a tap still wor
     assert.equal(p.$('explore').getAttribute('aria-expanded'), 'true');
     chip('Solid').click(); await tick(700);
     assert.deepEqual(look(), was, `${name}: as before`);
-    chip('See-through').click(); await tick(900); p.$('explore').click(); await tick(700);
+    chip('See-through').click(); await tick(900); p.$('customize').click(); await tick(700);
     assert.deepEqual([look(), p.errors], [was, []], `${name}: closing the panel too`);
   }
 });
@@ -312,7 +312,7 @@ test('one panel at a time: Lights closes Explore, holds the switch and the slide
   }
 });
 
-/** What shows of these parts on the 1300 x 850 screen: the free part is from 104 (under the title) to 642 (over the bar). */
+/** What shows of these parts on the 1300 x 850 screen: the free part is from 78 (under the logo) to 642 (over the bar). */
 function onScreen(p, ids) {
   const { scene, camera, parts } = p.stage, v = new THREE.Vector3(), b = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9 };
   scene.updateMatrixWorld(true); camera.updateMatrixWorld();
@@ -328,9 +328,9 @@ function onScreen(p, ids) {
 }
 function wellPlaced(p, ids, what) {
   const b = onScreen(p, ids), box = JSON.stringify(b);
-  assert.ok(b.y0 >= 104 && b.y1 <= 642 && b.x0 >= 0 && b.x1 <= 1300, `${what} is cut off or covered: ${box}`);
-  assert.ok(Math.abs((b.x0 + b.x1) / 2 - 650) < 45 && Math.abs((b.y0 + b.y1) / 2 - 373) < 45, `${what} is off the middle: ${box}`);
-  assert.ok(Math.max((b.y1 - b.y0) / 538, (b.x1 - b.x0) / 1300) > 0.72, `${what} is too small: ${box}`);
+  assert.ok(b.y0 >= 78 && b.y1 <= 642 && b.x0 >= 0 && b.x1 <= 1300, `${what} is cut off or covered: ${box}`);
+  assert.ok(Math.abs((b.x0 + b.x1) / 2 - 650) < 45 && Math.abs((b.y0 + b.y1) / 2 - 360) < 45, `${what} is off the middle: ${box}`);
+  assert.ok(Math.max((b.y1 - b.y0) / 564, (b.x1 - b.x0) / 1300) > 0.72, `${what} is too small: ${box}`);
 }
 
 /** the Stem has cards in place of tabs: press these, one after the other, from the first level */
@@ -576,7 +576,7 @@ test('the page stays simple: the short name, one bar, and no tray, part list or 
     const page = readFileSync(new URL(`../customizer/${dir}/index.html`, import.meta.url), 'utf8');
     assert.ok(page.includes(`aria-controls="product-menu"><span class="sr-only">Hyphi </span>${name}<`), dir);
     // each one shows its details in place, on the model
-    assert.ok(page.includes('id="details" aria-expanded="false"') && !page.includes(`href="/products/${slug}/"`), dir);
+    assert.ok(page.includes('id="details" aria-label="Info"') && !page.includes(`href="/products/${slug}/"`), dir);
     assert.equal(page.match(/<section/g).length, 1, `${dir}: one bar`);
     assert.doesNotMatch(page, /how it works|CR2032|cz-sheet|cz-parts|<details/i, dir);
     assert.ok(page.match(/<fieldset/g).length <= 6, dir);
@@ -768,12 +768,12 @@ test('Randomize all: a new pick for every choice and a new seed, the old design 
   }
 });
 
-test('the box that the draft host lays over the bottom of the page takes no taps, and Info is a round button beside the product', () => {
+test('the box that the draft host lays over the bottom of the page takes no taps, and Info is a round button in Explore', () => {
   const css = readFileSync(new URL('../customizer/shared/stage.css', import.meta.url), 'utf8');
   assert.match(css, /body > div\[data-netlify-site-id\][^{]*\{ display: none !important; \}/);
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const html = readFileSync(new URL(`../customizer/${slug}/index.html`, import.meta.url), 'utf8');
-    assert.match(html, /class="cz-act" id="details"[^>]*><span data-icon="info">/, slug);
+    assert.match(html, /id="explore-panel"[^>]*><button[^>]* id="details" aria-label="Info"[^>]*><span data-icon="info">/, `${slug}: Info is in Explore`);
     assert.match(html, /id="dock"[\s\S]*id="buy"[\s\S]*id="random"[\s\S]*id="add-cart"[\s\S]*<\/section>/, `${slug}: Randomize all and the order button are in the bar at the bottom`);
   }
 });
@@ -809,4 +809,28 @@ test('the back of the Stem comes off by hand, then the battery door opens, and t
   key(/^Close back$/).click(); await until(() => key(/^Open back$/) && back.group.position.distanceTo(start) < 1e-6, 'the back to go on', 20000);
   assert.equal(Math.abs(turn()), 0);
   assert.equal(location.hash, link);
+});
+
+test('three modes, one at a time: Customize, Control and Explore, and nothing floats over the product but Recenter', async () => {
+  const OPENS = { 'glowflora-clip': ['Open back', 'Open battery door', 'Open clip', 'Bend stem'], 'glowflora-home': [], 'smart-sprout': ['Open clip', 'Open USB cover'] };
+  for (const [name, opens] of Object.entries(OPENS)) {
+    const p = await openCustomizer(name), modes = p.doc.querySelectorAll('.cz-modes button'), dock = p.$('dock').classList, link = location.hash;
+    const at = () => [modes.find((b) => b.getAttribute('aria-pressed') === 'true').id, p.$('lights-panel').hidden, p.$('explore-panel').hidden];
+    assert.deepEqual(modes.map((b) => b.textContent), ['Customize', 'Control', 'Explore'], name);
+    assert.deepEqual(p.doc.querySelectorAll('.cz-acts button').map((b) => b.id), ['whole-view'], name);
+    assert.deepEqual(at(), ['customize', true, true]);
+    p.$('lights').click(); assert.deepEqual(at(), ['lights', false, true]);
+    assert.deepEqual(p.$('lights-panel').querySelectorAll('.cz-opens button').filter((b) => !b.hidden).map((b) => b.textContent), opens, name);
+    p.$('lights').click(); assert.deepEqual(at(), ['lights', false, true], 'a press on the mode you are in changes nothing');
+    p.$('explore').click(); assert.deepEqual(at(), ['explore', true, false]);
+    assert.ok(p.$('explore-panel').contains(p.$('details')));
+    p.$('details').click(); assert.deepEqual([at()[0], p.$('details-bar').hidden, dock.contains('is-details')], ['explore', false, true], 'Info belongs to Explore');
+    p.$('explore').click(); assert.deepEqual([...at(), p.$('details-bar').hidden], ['explore', true, false, true], 'and Explore leads back from it');
+    p.$('details').click(); p.$('customize').click(); assert.deepEqual([...at(), p.$('details-bar').hidden, dock.contains('is-details')], ['customize', true, true, true, false]);
+    assert.deepEqual([location.hash, p.errors], [link, []], name);
+  }
+  const p = await openCustomizer('glowflora-clip'), press = (label) => p.$('lights-panel').querySelectorAll('.cz-opens button').find((b) => b.textContent === label);
+  p.$('lights').click(); press('Open battery door').click();
+  await until(() => press('Close battery door') && press('Close back'), 'the back and then the door', 20000);
+  press('Close back').click(); await until(() => press('Open back') && press('Open battery door'), 'both shut', 20000);
 });

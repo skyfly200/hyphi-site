@@ -310,13 +310,14 @@ const stage = createStage({
     back: { exact: true, off: () => state.explode > 0, hint: () => (backHand.open ? "Close back" : "Open back"), run: () => openBack() },
     holderFlap: { also: ["holder", "battery"], off: () => state.explode > 0 || !backHand.open, hint: () => (doorHand.open ? "Close battery door" : "Open battery door"), run: () => openDoor() },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
-    stem: { also: ["calyx"], hint: () => "Bend stem", says: () => `Bend stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
+    stem: { also: ["calyx"], hint: () => "Bend stem", says: () => `Bend stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => bendStem() },
   },
   animated: () => (state.power && !!lightOf().animated && !reduceMotion.matches) || holo?.due(),
   tick: (t) => { holo?.step(); paintGlow(t); },
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: priceTag(catalogProduct, state) }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
+function bendStem() { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); }
 function flipLight() { state.power = !state.power; cycleFrom = performance.now(); applySwitch(); applyGlow(); }
 const lightName = () => choices("light", LIGHTS).find((c) => c.id === state.light)?.label ?? lightOf().label;
 plainIfItFails(stage);
@@ -1191,7 +1192,12 @@ createExplore({
   shell: () => [petalMat, polyFrame, polyWindow, caseMat, inlayMat, backMat, flapMat, [holderMat, 0.3]],
   faded(v) { gone = v; lamp.stop(1 - v); },
 });
-createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lightName()}. The switch is on the case.` });
+createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lightName()}. The switch is on the case.`, opens: [
+  { label: () => (backHand.open ? "Close back" : "Open back"), run: () => openBack() },
+  { label: () => (doorHand.open ? "Close battery door" : "Open battery door"), run: () => openDoor() },
+  { label: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), off: () => backs.on !== "clip" || backHand.open, run: () => { stage.look(["front", "back", "switch"], [-0.8, 1, 0.42]); return toggleClip(); } },
+  { label: () => "Bend stem", run: () => { stage.look(null); bendStem(); } },
+] });
 
 // Explore starts from a Stem that is shut
 $("explore").addEventListener("click", () => { if (backHand.open) openBack(false, false); });

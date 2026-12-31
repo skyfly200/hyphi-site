@@ -39,10 +39,12 @@ class Target {
   dispatchEvent(e) {
     e.target ??= this;
     e.preventDefault ??= () => {};
+    let stopped = false;
+    e.stopImmediatePropagation = () => { stopped = true; };
     for (let n = this; n; n = e.bubbles ? n.parentElement ?? (n instanceof Element ? document : null) : null) {
       e.currentTarget = n;
       n[`on${e.type}`]?.(e);
-      for (const f of [...(n.#on[e.type] ?? [])]) f.call(n, e);
+      for (const f of [...(n.#on[e.type] ?? [])]) { f.call(n, e); if (stopped) return true; }
     }
     return true;
   }
@@ -129,8 +131,8 @@ class Element extends Target {
   scrollIntoView() {} setPointerCapture() {} releasePointerCapture() {} getRootNode() { return document; }
   showModal() { this.open = true; } close() { this.open = false; }
   getBoundingClientRect() {
-    if (this.id === 'buy') return { left: 500, top: 60, right: 800, bottom: 100, width: 300, height: 40 };      // the price of the Stem floats at the top
-    return { left: 0, top: this.id === 'dock' ? 650 : 0, right: 1300, bottom: this.id === 'hero' ? 100 : 850, width: 1300, height: 850 };
+    if (this.id === 'hero') return { left: 20, top: 74, right: 1280, bottom: 100, width: 1260, height: 26 };      // under the logo
+    return { left: 0, top: this.id === 'dock' ? 650 : 0, right: 1300, bottom: 850, width: 1300, height: 850 };
   }
   getContext(kind) {
     // the picture without 3D (flat.js) takes time, so a test asks for it: globalThis.flatPicture = (image) => {} gets each picture

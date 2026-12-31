@@ -107,7 +107,7 @@ export function makeClip(metal) {
 /** Opens the clip all the way, or closes it, as a hand would. state.clipOpen holds where it is. */
 export function clipHand(clip, state, markDirty) {
   let run = 0;
-  return function toggle() {
+  return () => new Promise((done) => {                      // it is done when the clip has stopped
     const from = state.clipOpen, to = from > 0.5 ? 0 : 1, t0 = performance.now(), dur = reduceMotion.matches ? 0 : 380;
     cancelAnimationFrame(run);
     const step = (now) => {
@@ -115,8 +115,8 @@ export function clipHand(clip, state, markDirty) {
       state.clipOpen = from + (to - from) * (1 - (1 - u) ** 3);
       clip.open(state.clipOpen);
       markDirty();
-      if (u < 1) run = requestAnimationFrame(step);
+      if (u < 1) run = requestAnimationFrame(step); else done();
     };
     step(t0);
-  };
+  });
 }

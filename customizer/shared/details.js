@@ -8,6 +8,7 @@
 // In Explore the same tags float over the see-through or taken-apart model: float(). There the view stays yours, and a tap on a tag says what it is.
 //
 // The page needs a button (#details, or its own) that opens and closes it. The line in the bar is made here.
+import { hasModes, markMode } from "./modes.js";
 import { $, isOff, reduceMotion, setOff, svg } from "./stage.js";
 
 const SVG = "http://www.w3.org/2000/svg", EDGE = 8, HIGH = 40, PILL = 28;      // px: the room at the edge of the screen, how high a tag is to a finger, and to the eye
@@ -140,8 +141,9 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     up = open;
     layer.hidden = bar.hidden = !open;
     dock.classList.toggle("is-details", open);
+    markMode();
     button.setAttribute("aria-expanded", String(open));
-    if (opened) opened(open); else if (!button.classList.contains("cz-act")) button.textContent = open ? "Close" : "Details";      // an icon keeps its name
+    if (opened) opened(open); else if (!button.querySelector("svg")) button.textContent = open ? "Close" : "Details";      // an icon keeps its name
     fresh();
     looked = -1;
     if (open) {
@@ -155,7 +157,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
   addEventListener("keydown", (e) => {
     if (!up) return;
     if (e.key === "Escape" && floating) return;              // it closes Explore
-    if (e.key === "Escape") { toggle(false); button.focus(); return; }
+    if (e.key === "Escape") { if (hasModes()) { $("explore").click(); e.stopImmediatePropagation?.(); } else toggle(false); button.focus(); return; }
     if (!bar.contains(document.activeElement) && !layer.contains(document.activeElement)) return;
     const to = { ArrowRight: now + 1, ArrowLeft: now - 1, Home: 0, End: items.length - 1 }[e.key];
     if (to == null || !items[to]) return;

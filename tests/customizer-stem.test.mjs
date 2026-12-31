@@ -143,7 +143,7 @@ const spots = (tags) => tags.filter(t => t.style.opacity !== '0').map(t => t.sty
 /** the tags stay on the screen, clear of the title and the bar, and apart from each other */
 function tidy(tags, what) {
   const at = spots(tags);
-  for (const [x, y] of at) assert.ok(x >= 7.9 && x <= 1300 - 77.9 && y >= 104 - 1 && y + 40 <= 642 + 1, `${what}: ${x}, ${y}`);
+  for (const [x, y] of at) assert.ok(x >= 7.9 && x <= 1300 - 77.9 && y >= 78 - 1 && y + 40 <= 642 + 1, `${what}: ${x}, ${y}`);
   for (const [i, a] of at.entries()) for (const b of at.slice(i + 1)) assert.ok(Math.abs(a[0] - b[0]) > 70 || Math.abs(a[1] - b[1]) >= 28, `${what}: two tags overlap ${a} ${b}`);
 }
 /** how far from its part the dot of each tag is, on the screen: 0 when it is on it */
@@ -253,7 +253,7 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
   // a tag that has to pass another one slides slowly on a busy computer: wait until they all stand still
   for (let was = '', i = 0; i < 60; i++) { await tick(500); const now = JSON.stringify(spots(tags)); if (now === was && i > 5) break; was = now; }
   assert.equal(layer.hidden, false); tidy(tags, 'three parts off');
-  p.$('explore').click(); await tick(1200);
+  p.$('customize').click(); await tick(1200);
   assert.deepEqual([layer.hidden, p.$('details-bar').hidden, back.opacity], [true, true, 1]);
   // Details opens from Explore, and Explore from Details
   p.$('explore').click(); chip('See-through').click(); await tick(700); p.$('details').click(); await tick(900);

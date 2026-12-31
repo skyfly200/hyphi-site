@@ -60,10 +60,14 @@ read colors from there, so change a color or add a roll only there.
 - Heat shrink and nylon are not filament, so `customizer/shared/cover.js` keeps those colors.
 - After a color changes, draw the cards again: `node scripts/make-cards.mjs <page>`.
 
-## Buttons in the bar, and parts that open (Dec 31)
+## Three modes, and parts that open (Dec 31)
 
-- **Randomize all** (`shared/random.js`) picks every choice and the seed. Back in the browser returns the design from before.
-- **Info**, under Lights, shows the tags on the model. The Spire still has its own Details button.
+The bar at the bottom has three modes (`shared/modes.js`), so each view shows only what you need there. Only Recenter floats over the product. The Spire
+still has the round buttons.
+
+- **Customize:** the cards, then **Randomize all** (`shared/random.js`: every choice and the seed; Back in the browser returns the design from before), Share and the order button.
+- **Control:** the lights, and a button for each part that opens or moves (`opens` of `createLights`). The parts also work with a tap on the model, in every mode.
+- **Explore:** see through it, cut it open, take it apart, and **Info**, which shows the tags on the model.
 - **Sprout:** tap the USB cover to open and close it (`smart-sprout/usb-cover.js`). **Stem:** tap the back to take it off, then the battery holder for its door (`shared/hand.js` moves both).
 
 ## Details, the tags on the model (Dec 29)

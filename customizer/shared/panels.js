@@ -1,22 +1,24 @@
-// The two panels behind the buttons over the product: Explore (see through it, cut it open, take it apart) and Lights (on or off, and how they
-// glow). An open panel takes the place of the tabs in the bar, one at a time. Neither changes the design: closing Explore makes the product whole again.
+// The two panels of the bar: Explore (see through it, cut it open, take it apart) and Control (the lights, and the parts that open). They open from the
+// modes on top of the bar (modes.js), or from a round button. An open panel takes the place of the choices, one at a time. Neither changes the design: closing Explore makes the product whole again.
 //
 // The page needs a button and a place in the bar for each: #explore with #explore-panel, #lights with #lights-panel. A select that is already in
 // #lights-panel becomes a row of choices, as in a tab.
 import { $, isOff, reduceMotion, setOff, svg } from "./stage.js";
 import { makeChips, makeField } from "./dock.js";
 import { createStepper } from "./stepper.js";
+import { hasModes, markMode } from "./modes.js";
 
 const node = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
 let openNow = null;                                          // closes the open panel
 
 /** onToggle(open). extra: something for the head of the panel, before its close button */
 function createPanel(name, title, onToggle, extra) {
-  const button = $(name), box = $(`${name}-panel`), dock = $("dock");
+  const button = $(name), box = $(`${name}-panel`), dock = $("dock"), modes = hasModes();
   const heading = node("h2", { id: `${name}-title`, textContent: title }), close = node("button", { type: "button", className: "cz-round", innerHTML: svg("close") });
   close.setAttribute("aria-label", `Close ${title}`);
-  box.prepend(node("div", { className: "cz-panel-head" }, heading, ...(extra ? [extra] : []), close));
-  box.setAttribute("role", "group"); box.setAttribute("aria-labelledby", heading.id);
+  // in a mode, the mode's own button says the name, and another mode closes it
+  if (!modes || extra) box.prepend(node("div", { className: "cz-panel-head" }, heading, ...(extra ? [extra] : []), ...(modes ? [] : [close])));
+  box.setAttribute("role", "group"); box.setAttribute("aria-labelledby", modes && !extra ? name : heading.id);
   button.setAttribute("aria-expanded", "false"); button.setAttribute("aria-controls", box.id);
   let open = false;
   function toggle(to) {
@@ -32,11 +34,13 @@ function createPanel(name, title, onToggle, extra) {
     dock.classList.toggle("is-panel", open);
     button.setAttribute("aria-expanded", String(open));
     onToggle?.(open);
+    markMode();
   }
-  button.onclick = () => toggle(!open);
+  button.onclick = () => toggle(modes || !open);
+  if (modes) $("customize").addEventListener("click", () => { toggle(false); if ($("details").getAttribute("aria-expanded") === "true") $("details").click(); });
   close.onclick = () => { toggle(false); button.focus(); };
   $("details")?.addEventListener("click", () => toggle(false));
-  addEventListener("keydown", (e) => { if (open && e.key === "Escape" && $("product-menu").hidden) { toggle(false); button.focus(); } });
+  addEventListener("keydown", (e) => { if (open && e.key === "Escape" && $("product-menu").hidden) { toggle(false); (modes ? $("customize") : button).focus(); } });
   return { box, toggle, get open() { return open; } };
 }
 
@@ -138,6 +142,11 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
   const panel = createPanel("explore", "Explore", (open) => { if (!open) { set("solid"); stepper.home(); showTags(); } });
   panel.box.append(pick, row);
   const chips = makeChips(pick, "How you see it", (sel) => sel.replaceChildren(...modes.map(([v, label]) => { const o = new Option(label, v, false, v === "solid"); return o; })));
+  if (hasModes()) {                                          // Info stands beside the ways to see it
+    const line = node("div", { className: "cz-ways" });
+    pick.before(line);
+    line.append(...panel.box.querySelectorAll(".cz-chips"), $("details"));
+  }
   sync();
   return {
     set, stepper, panel, get mode() { return mode; },
@@ -161,8 +170,9 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
  * @param {() => void} o.flip           switches them
  * @param {{label: string, get: () => number, set: (v: number) => void, shown?: () => boolean}[]} [o.sliders]   0 to 1
  * @param {() => string} [o.note]       one line, for a light with nothing else to set
+ * @param {{label: () => string, run: () => void, off?: () => boolean}[]} [o.opens]   the parts that open, a button for each. run also turns the product, so that you see it
  */
-export function createLights({ stage, on, flip, sliders = [], note }) {
+export function createLights({ stage, on, flip, sliders = [], note, opens = [] }) {
   const knob = node("button", { type: "button", id: "power", className: "cz-switch-knob" }, node("span", { textContent: "On" }), node("i"));
   knob.setAttribute("role", "switch"); knob.setAttribute("aria-label", "Lights");
   knob.onclick = () => { flip(); stage.refreshInfo(); };
@@ -182,6 +192,12 @@ export function createLights({ stage, on, flip, sliders = [], note }) {
   });
   const line = note && node("p", { className: "cz-panel-note" });
   if (line) box.append(line);
+  const moves = opens.map((o) => {
+    const b = node("button", { type: "button", className: "cz-chip" });
+    b.onclick = async () => { await o.run(); stage.refreshInfo(); };
+    return { ...o, b };
+  });
+  if (moves.length && hasModes()) box.append(node("div", { className: "cz-opens" }, ...moves.map(({ b }) => b)));
   stage.onInfo(() => {
     const is = on();
     knob.setAttribute("aria-checked", String(is));
@@ -189,6 +205,7 @@ export function createLights({ stage, on, flip, sliders = [], note }) {
     fields.forEach((f) => f.sync());
     for (const { row, shown } of rows) row.hidden = !!shown && !shown();
     if (line) line.textContent = note();
+    for (const { b, label, off } of moves) { b.textContent = label(); b.hidden = !!off?.(); }
   });
   return { toggle };
 }

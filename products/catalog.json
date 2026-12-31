@@ -86,7 +86,7 @@
           "id": "case",
           "label": "Case color",
           "type": "swatch",
-          "_note": "Body color, then accent: the color of the Hyphi logo and name set into the front. The logo must show on every case, so the two are never the same color (Skyler, Dec 27). White is the default (Skyler, Dec 23); its logo was white too until Dec 27, and black is our pick. Skyler said 'or' between the other three, so all are offered until Skyler cuts any. Gray and white are loaded; black and the light purple are not confirmed in the Filament Inventory sheet.",
+          "_note": "Body color, then accent: the color of the Hyphi logo and name set into the front. The logo must show on every case, so the two are never the same color (Skyler, Dec 27). White is the default (Skyler, Dec 23); its logo was white too until Dec 27, and black is our pick. Skyler said 'or' between the other three, so all are offered until Skyler cuts any. White with purple, purple with white, and the Mystic logo (copper, purple and green in one strand) were added on Dec 31 (Skyler). Gray and white are loaded; black and the light purple are not confirmed in the Filament Inventory sheet.",
           "choices": [
             {
               "id": "white",
@@ -117,6 +117,27 @@
               "label": "Gray with white logo",
               "swatch": "#8b8d92",
               "accent": "#efebe2",
+              "delta": 0
+            },
+            {
+              "id": "white-purple",
+              "label": "White with purple logo",
+              "swatch": "#efebe2",
+              "accent": "#8f459c",
+              "delta": 0
+            },
+            {
+              "id": "purple-white",
+              "label": "Purple with white logo",
+              "swatch": "#8f459c",
+              "accent": "#efebe2",
+              "delta": 0
+            },
+            {
+              "id": "white-mystic",
+              "label": "White with Mystic logo",
+              "swatch": "#efebe2",
+              "accent": "#7c6a7a",
               "delta": 0
             }
           ]

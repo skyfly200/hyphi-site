@@ -55,6 +55,7 @@ test('the case color sets one or two filaments', () => {
   const box = (c) => jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', ...(c && { case: c }) } })[1];
   assert.deepEqual([undefined, 'white', 'black-purple', 'black-white', 'gray-white'].map(c => [box(c).color, box(c).accent]),
     [['white', 'black'], ['white', 'black'], ['black', 'purple'], ['black', 'white'], ['gray', 'white']]);
+  assert.deepEqual(['white-purple', 'purple-white', 'white-mystic'].map(c => [box(c).color, box(c).accent]), [['white', 'purple'], ['purple', 'white'], ['white', 'mystic']]);
   assert.deepEqual(box('black-purple').spec.accent, { hex: COLORS.purple.hex, parts: ['Logo', 'HYPHI'] });
   assert.equal(jobsFor({ slug: STEM, name: 'S', choices: { color: 'red', finish: 'glossy', case: 'plaid' } })[0].part, 'none');
   assert.equal(testJob(STEM, 'case').accent, null);
@@ -314,7 +315,7 @@ test('several cases on one plate: one file, one start, one bad piece', { skip },
   let ready = await pass(config, opts);
   const plate = specs.find(s => s.parts);
   assert.deepEqual([specs.length, plate.parts.map(p => p.count), plate.accent.parts], [5, [4], ['Logo', 'HYPHI']]);
-  assert.match(ready.find(r => r.count > 1).label, /^\d{4} Case x4, Black and Light purple, Textured PEI plate$/);
+  assert.match(ready.find(r => r.count > 1).label, /^\d{4} Case x4, Black and Purple, Textured PEI plate$/);
   assert.equal(ready.find(r => r.count > 1).seconds, 4000);
   assert.deepEqual((await cases()).map(j => [j.state, j.seconds, j.grams, j.accent_grams]), ids.map(() => ['ready', 1000, 6, 0.3]));
   assert.equal((await call('summary')).print, 5);

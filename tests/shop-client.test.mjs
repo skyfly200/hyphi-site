@@ -91,10 +91,12 @@ test('the quantity buttons keep the focus and say the new amount', async () => {
   assert.notEqual(document.activeElement, more, 'the list was drawn again');
   assert.equal(document.activeElement, buttons(p)[1]);
   assert.match(status(), /^2 in cart, subtotal \$60/);
+  assert.deepEqual([p.doc.querySelector('.cart-count').hidden, p.doc.querySelector('.cart-count').textContent], [false, '2']);
   for (let i = 0; i < 2; i++) { buttons(p)[0].focus(); buttons(p)[0].click(); }
   assert.equal(document.activeElement, p.doc.querySelector('.signup-close'));
   assert.equal(status(), 'Your cart is empty.');
   assert.equal(p.doc.querySelector('.cart-btn').getAttribute('aria-label'), null, 'the count is part of its name');
+  assert.deepEqual([p.doc.querySelector('.cart-count').hidden, p.doc.querySelector('.cart-count').textContent, p.doc.querySelector('.cart-btn .sr-only').textContent], [true, '', 'Cart '], 'an empty cart has no number');
   await tick();
 });
 

@@ -23,7 +23,7 @@ export const ROLLS = {
   "inland-shimmer-red": roll("Inland", "Dark Red", "PLA", "Shimmer PLA", "shimmer", "#7e1a26", "estimate", true, [14]),
   "overture-red-blue": roll("Overture", "Red / Blue", "PLA", "PLA", "matte", "#7a3a62", "estimate", true, [15], "Two colors side by side in the strand"),
   "prusament-gold": roll("Prusament", "Oh My Gold", "PLA", "PLA Blend", "silk", "#c9a13b", "estimate", true, [8], "Silk: does not work for folded flowers"),
-  "inland-mystic": roll("Inland", "Mystic (copper, purple, green)", "PLA", "Mystic Silk PLA", "silk", "#7c6a7a", "estimate", true, [17], "Silk: does not work for folded flowers"),
+  "inland-mystic": roll("Inland", "Mystic (copper, purple, green)", "PLA", "Mystic Silk PLA", "silk", "#7c6a7a", "estimate", true, [17], "Silk: does not work for folded flowers or a case. For a logo only (Skyler, Dec 31)"),
   "cookiecad-sunrise": roll("Cookiecad", "Sunrise (pink and yellow)", "PLA", "Dual color", "silk", "#f0a58a", "estimate", true, [22], "Silk: does not work for folded flowers"),
   "inland-petg-black": roll("Inland", "Black", "PETG", "PETG+", "glossy", "#1a1a1e", "estimate", true, [7]),
   "inland-petg-purple": roll("Inland", "Purple, see-through", "PETG", "PETG+", "glossy", "#6a3fa0", "estimate", true, [23]),
@@ -44,13 +44,16 @@ export const ROLLS = {
   "inland-orange": roll("Inland", "Orange", "PLA", "PLA", "satin", "#ff6b35", "estimate", false, [], "On the shopping list"),
 };
 
+/** A strand with colors side by side: which one you see changes from place to place. By eye, from the names of the colors. The hex of the roll is their mean. */
+export const STRANDS = { "inland-mystic": ["#b8703f", "#7b4fa3", "#3f9270"] };
 /** The colors of the folded lily: the same rolls on every product. */
 const LILY = { white: "inland-white", pink: "protopasta-pink", red: "inland-red", green: "inland-green", violet: "protopasta-purple", gray: "inland-gray" };
 /** product -> option (as in catalog.json and design-schema.json) -> choice -> its roll. Two rolls: the body, then the logo and the name. */
 export const PRINTED = {
   "glow-flora-clip": {
     color: LILY,
-    case: { white: ["inland-white", "inland-black"], "black-purple": ["inland-black", "inland-shimmer-purple"], "black-white": ["inland-black", "inland-white"], "gray-white": ["inland-gray", "inland-white"] },
+    case: { white: ["inland-white", "inland-black"], "black-purple": ["inland-black", "inland-shimmer-purple"], "black-white": ["inland-black", "inland-white"], "gray-white": ["inland-gray", "inland-white"],
+      "white-purple": ["inland-white", "inland-shimmer-purple"], "purple-white": ["inland-shimmer-purple", "inland-white"], "white-mystic": ["inland-white", "inland-mystic"] },
   },
   "glow-flora-home": { paper: LILY, pot: { black: "inland-black", gray: "inland-gray", white: "inland-white", terracotta: null } },
   "smart-sprout": {
@@ -67,13 +70,17 @@ export const hasRoll = (id, switches = {}) => !!ROLLS[id] && (switches[id] ?? RO
 export const inStock = (slug, option, choice, switches = {}) => rollsOf(slug, option, choice)?.every((id) => hasRoll(id, switches)) ?? true;
 /** The color of a choice as "#rrggbb", or undefined when it has no roll. part 1 is the logo of a case. */
 export const colorOf = (slug, option, choice, part = 0) => ROLLS[rollsOf(slug, option, choice)?.[part]]?.hex;
+/** The colors of the logo of a case when its strand has more than one, or undefined. */
+export const strandOf = (slug, option, choice, part = 1) => STRANDS[rollsOf(slug, option, choice)?.[part]];
+/** A choice as the background of a small round sample: the body, then the logo. */
+export const sampleOf = (c) => (c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${(c.strand ?? [c.accent]).map((hex, i, all) => `${hex} ${60 + (40 * i) / all.length}% ${60 + (40 * (i + 1)) / all.length}%`).join(", ")})` : c.swatch);
 /** The same as a number, for a material. */
 export const hexNumber = (id) => parseInt(ROLLS[id].hex.slice(1), 16);
 
 /** The catalog with the colors of our rolls. A choice that is out can be looked at ("preview") but not ordered ("soon"); "out" says why. */
 export function withStock(catalog, switches = {}) {
   return { ...catalog, products: catalog.products.map((p) => (PRINTED[p.slug] ? { ...p, options: p.options?.map((o) => (PRINTED[p.slug][o.id] ? { ...o, choices: o.choices.map((c) => {
-    const swatch = colorOf(p.slug, o.id, c.id), accent = colorOf(p.slug, o.id, c.id, 1), out = !inStock(p.slug, o.id, c.id, switches);
-    return { ...c, ...(swatch && { swatch }), ...(accent && { accent }), ...(out && { out, soon: true, preview: true }) };
+    const swatch = colorOf(p.slug, o.id, c.id), accent = colorOf(p.slug, o.id, c.id, 1), strand = strandOf(p.slug, o.id, c.id), out = !inStock(p.slug, o.id, c.id, switches);
+    return { ...c, ...(swatch && { swatch }), ...(accent && { accent }), ...(strand && { strand }), sample: sampleOf({ swatch: swatch ?? c.swatch, accent: accent ?? c.accent, strand }), ...(out && { out, soon: true, preview: true }) };
   }) } : o)) } : p)) };
 }

@@ -25,7 +25,7 @@ import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, paintCover } from "../shar
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { outInOrder, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
-import { ROLLS, colorOf } from "../../products/filaments.js";
+import { ROLLS, colorOf, strandOf } from "../../products/filaments.js";
 import { $, reduceMotion, fillSelect, choiceEntries, priceTag, hashState, soldOut, loadCatalog, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
@@ -68,7 +68,8 @@ const LIGHTS = [
 ];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
-const CASE_FALLBACK = [["white", "White with black logo"], ["black-purple", "Black with purple logo"], ["black-white", "Black with white logo"], ["gray-white", "Gray with white logo"]]
+const CASE_FALLBACK = [["white", "White with black logo"], ["black-purple", "Black with purple logo"], ["black-white", "Black with white logo"], ["gray-white", "Gray with white logo"],
+  ["white-purple", "White with purple logo"], ["purple-white", "Purple with white logo"], ["white-mystic", "White with Mystic logo"]]
   .map(([id, label]) => ({ id, label, swatch: colorOf("glow-flora-clip", "case", id), accent: colorOf("glow-flora-clip", "case", id, 1) }));
 // the texture on the edge of the back, one file each
 const EDGE_FALLBACK = [["smooth", "Smooth"], ["cellular", "Cellular"], ["voronoi", "Voronoi"], ["pebbles", "Pebbles"], ["hyphae", "Hyphae"], ["truchet", "Truchet"], ["moire", "Moire ripples"], ["contours", "Contours"]].map(([id, label]) => ({ id, label }));
@@ -110,7 +111,7 @@ const state = {
 // stays out of both. Links are short ("#d=1.white.textured.d"); old long links, with or without a pose, still open.
 const hash = hashState(state, { color: "color", finish: "finish", light: "light", topper: "topper", case: "case", len: "len", tips: null, edge: "edge", cover: "cover", covercolor: "covercolor", petals: "petals", back: "back", look: "look" }, "glow-flora-clip");
 hash.useCompact({ light: { map: { double: "d", single: "s", rgb: "r" } }, topper: { default: "lily" },
-  case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw" } }, len: { default: String(STEM_DEFAULT) },
+  case: { default: "white", map: { white: "w", "black-purple": "bp", "black-white": "bw", "gray-white": "gw", "white-purple": "wp", "purple-white": "pw", "white-mystic": "wm" } }, len: { default: String(STEM_DEFAULT) },
   tips: { gone: "p" }, edge: { default: "smooth", map: { smooth: "s", cellular: "x", voronoi: "v", pebbles: "p", hyphae: "h", truchet: "t", moire: "m", contours: "c" } },
   cover: { default: "shrink", map: { shrink: "s", nylon: "n" } }, covercolor: { default: "black" }, petals: { default: "plain" },
   back: { default: "clip", map: { clip: "c", magnet: "m", blank: "b", "clip-magnet": "cm", "clip-blank": "cb", "magnet-blank": "mb", "clip-magnet-blank": "cmb" } }, look: { default: "1" } });          // links from before Dec 29 also held the petal tips
@@ -359,6 +360,7 @@ async function loadCase() {
   ss.add(switchSlide);
   parts.switch.group.add(ss);
   for (const id of ["front", "back", "switch"]) parts[id].ready = true;
+  applyCase();                                             // the logo has its colors on its own corners
   applySwitch();
   markDirty();
 }
@@ -1088,11 +1090,28 @@ $("len").oninput = () => {
 };
 $("len").addEventListener("change", () => { writeHash(); stage.refreshInfo(); refit(false); });
 function syncLen() { $("len").value = stemLen(); $("len-out").textContent = $("length").dataset.now = `${stemLen() / 10} cm`; }
+/** colors that take turns across a part, slanting. base: the color of its material */
+function strands(g, colors, base) {
+  const p = g.attributes.position, out = new Float32Array(p.count * 3), c = new THREE.Color();
+  g.computeBoundingBox();
+  const { min, max } = g.boundingBox, [a, b] = ["x", "y", "z"].sort((q, r) => max[r] - min[r] - (max[q] - min[q]));      // the two long sides of it
+  for (let i = 0; i < p.count; i++) {
+    const at = { x: p.getX(i), y: p.getY(i), z: p.getZ(i) }, u = (((at[a] - min[a]) + 0.35 * (at[b] - min[b])) / (max[a] - min[a])) * 1.5 * colors.length / 1.35, k = Math.floor(u) % colors.length, w = u % 1;
+    c.copy(colors[k]).lerp(colors[(k + 1) % colors.length], Math.min(1, Math.max(0, (w - 0.35) / 0.3)));
+    out.set([c.r / Math.max(base.r, 1e-3), c.g / Math.max(base.g, 1e-3), c.b / Math.max(base.b, 1e-3)], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(out, 3));
+}
 /** the case body and the logo and name set into its front */
 function applyCase() {
   const c = caseOf();
   caseMat.color.set(c.swatch); backMat.color.set(c.swatch); switchMat.color.set(c.swatch);
   inlayMat.color.set(c.accent ?? c.swatch);
+  // a strand with more colors: they run across the logo and the name. The color of a corner goes over the color of the material, so it is written as a part of that
+  const strand = strandOf("glow-flora-clip", "case", state.case);
+  if (inlayMat.vertexColors !== !!strand) { inlayMat.vertexColors = !!strand; inlayMat.needsUpdate = true; }
+  Object.assign(inlayMat, strand ? { roughness: 0.32, metalness: 0.15 } : { roughness: 0.5, metalness: 0 });      // silk shines
+  if (strand) parts.front.group.traverse((m) => { if (m.isMesh && m.material === inlayMat) strands(m.geometry, strand.map((hex) => new THREE.Color(hex)), inlayMat.color); });
   markDirty();
 }
 $("light").onchange = () => { state.light = $("light").value; cycleFrom = performance.now(); buildLight(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };

@@ -641,20 +641,37 @@ nav:has(.cart-btn) { justify-content: flex-start; }
 nav:has(.cart-btn) .nav-links { margin-left: auto; }
 
 .cart-btn {
-  margin-left: 2rem;
-  padding: .55rem 1rem;
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: 1.25rem;
+  padding: 0;
   background: none;
-  border: 1px solid var(--border);
-  border-radius: 2px;
+  border: 0;
+  border-radius: 50%;
   color: var(--text);
-  font-family: 'DM Mono', monospace;
-  font-size: .64rem;
-  letter-spacing: .18em;
-  text-transform: uppercase;
   cursor: pointer;
 }
-.cart-btn:hover { border-color: var(--accent); color: var(--accent); }
-.cart-count { color: var(--accent); }
+.cart-btn:hover { color: var(--accent); }
+.cart-icon, .cart-icon svg { display: block; }
+/* the number sits on the corner of the icon */
+.cart-count {
+  position: absolute;
+  top: 3px;
+  left: 25px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #0a0a0f;
+  font: 600 .68rem/17px 'DM Sans', sans-serif;
+  text-align: center;
+}
+.cart-count[hidden] { display: none; }
 
 .cart-drawer {
   margin: 0 0 0 auto;

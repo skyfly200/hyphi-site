@@ -16,7 +16,7 @@ export default function samplePrint(orders) {
     { color: 'white', name: 'Sample white', material: 'PLA', grams_left: 830, slot: 2 },
     { color: 'red', name: 'Sample red', material: 'PLA', grams_left: 2, slot: 3 },
     { color: 'black', name: 'Sample black', material: 'PLA', grams_left: 900, slot: null },
-    { color: 'purple', name: 'Sample light purple', material: 'PLA', grams_left: 400, slot: null },
+    { color: 'purple', name: 'Sample purple', material: 'PLA', grams_left: 400, slot: null },
   ].map(f => ({ id: ++rolls, ...f }));
   const add = (j, more = {}) => {
     const row = { id: ++ids, order_item_id: null, order_id: null, piece: 1, quantity: 1, product: null, state: 'queued', hold: null, priority: 0, run: null, product_slug: null,

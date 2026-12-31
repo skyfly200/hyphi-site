@@ -21,7 +21,7 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 /* nav floats over the stage */
 .cz nav { justify-content: flex-start; padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
 .cz nav > * { pointer-events: auto; }
-.cz nav .cart-btn { margin-left: auto; min-height: 44px; }
+.cz nav .cart-btn { margin: 0 -.5rem 0 auto; }
 
 /* studio: a soft grey sweep, brightest behind the product, like a photo studio. It stays a dark grey at the edges, so a black stem still shows. */
 .cz-stage {
@@ -330,7 +330,7 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .is-dots .cz-tag:focus-visible span { visibility: visible; }
 @media (hover: hover) { .is-dots .cz-tag:hover { z-index: 1; } .is-dots .cz-tag:hover span { visibility: visible; } }
 .is-dots .cz-tag.is-away { visibility: hidden; }
-.is-dots ~ .cz-dock .cz-details { align-items: flex-start; max-width: 26rem; min-height: 6.2em; margin: 0 auto; padding-top: .6rem; }
+.is-dots ~ .cz-dock .cz-details { align-items: flex-start; max-width: 26rem; min-height: 5.6em; margin: 0 auto; padding-top: .6rem; }
 .is-dots ~ .cz-dock .cz-details > div { flex: 1; text-align: left; }
 .is-dots ~ .cz-dock .cz-details > button { display: grid; margin-top: -.5rem; }
 

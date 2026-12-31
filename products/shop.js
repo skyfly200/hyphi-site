@@ -149,8 +149,10 @@
   function mountCart() {
     const nav = document.querySelector('nav');
     if (!nav) return;
-    const count = el('span', { class: 'cart-count' });
-    const btn = el('button', { type: 'button', class: 'cart-btn' }, 'Cart ', count);
+    // an icon, with how many things are in it on its corner, as on a phone. An empty cart has no number
+    const count = el('span', { class: 'cart-count', hidden: true }), icon = el('span', { class: 'cart-icon', 'aria-hidden': 'true' });
+    icon.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M2.8 4h2.4l2.3 10.6h10.2l2.1-7.6H6"/><circle cx="8.8" cy="18.8" r="1.5"/><circle cx="16.6" cy="18.8" r="1.5"/></svg>';
+    const btn = el('button', { type: 'button', class: 'cart-btn', title: 'Cart' }, icon, el('span', { class: 'sr-only' }, 'Cart '), count);
     nav.append(btn);
 
     const list = el('ul', { class: 'cart-lines' });
@@ -183,7 +185,8 @@
     function render() {
       const lines = cart.valid();
       const n = lines.reduce((s, l) => s + l.qty, 0);
-      count.textContent = n ? `(${n})` : '';
+      count.textContent = n > 99 ? '99+' : n || '';
+      count.hidden = !n;
       btn.hidden = !n && !document.querySelector('[data-add-to-cart]');
       // The list is drawn again, so the button that was just pressed is a new one: give it the focus back.
       const at = list.contains(document.activeElement) ? document.activeElement.dataset.at : null;
@@ -275,7 +278,7 @@
           track('customizer_change', { product: product.slug, option: o.id, choice: c.id, surface: 'product_page' }); });
         row.append(el('label', { for: id, class: 'choice', title: c.meta || c.label },
           input,
-          o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.accent && c.accent !== c.swatch ? `linear-gradient(90deg, ${c.swatch} 60%, ${c.accent} 60%)` : c.swatch}` }) : null,
+          o.type === 'swatch' ? el('span', { class: 'swatch', style: `--swatch:${c.sample ?? c.swatch}` }) : null,
           el('span', { class: 'choice-label' }, c.label),
           c.delta ? el('span', { class: 'choice-delta' }, `${c.delta < 0 ? '\u2212' : '+'}${fmt(Math.abs(c.delta))}`) : null,
           c.soon ? el('span', { class: 'choice-soon' }, c.out ? 'Out of stock' : 'Coming soon') : null));

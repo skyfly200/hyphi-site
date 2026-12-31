@@ -40,7 +40,7 @@ export const MATERIALS = {
 export const COLORS = {
   white: { name: 'White', hex: '#F4EFE6' }, red: { name: 'Red', hex: '#C8202F' }, pink: { name: 'Pink', hex: '#F2A7B8' },
   gray: { name: 'Gray', hex: '#8A8D91' }, green: { name: 'Green', hex: '#2E9E4F' }, black: { name: 'Black', hex: '#1B1B22' },
-  purple: { name: 'Light purple', hex: '#B49CF2' },
+  purple: { name: 'Purple', hex: '#8F459C' }, mystic: { name: 'Mystic', hex: '#7C6A7A' },      // mystic: copper, purple and green in one silk strand, for logos only
 };
 
 const cover = (name, sha256) => ({ name: `Cover V6 - ${name}.3mf`, sha256 });
@@ -91,8 +91,8 @@ export const PRODUCTS = {
           pebbles: cover('Full case, Pebbles', '46bd500b2d6e6435bf925214c05e4703a1dca19c9b760ffd847e3bccef1594e1'),
         } },
         // The logo never has the color of the case (Skyler, Dec 27). The ids are the shop's `case` option.
-        color: { from: 'case', otherwise: 'white', values: { white: 'white', 'black-purple': 'black', 'black-white': 'black', 'gray-white': 'gray' } },
-        accent: { from: 'case', otherwise: 'white', values: { white: 'black', 'black-purple': 'purple', 'black-white': 'white', 'gray-white': 'white' } },
+        color: { from: 'case', otherwise: 'white', values: { white: 'white', 'black-purple': 'black', 'black-white': 'black', 'gray-white': 'gray', 'white-purple': 'white', 'purple-white': 'purple', 'white-mystic': 'white' } },
+        accent: { from: 'case', otherwise: 'white', values: { white: 'black', 'black-purple': 'purple', 'black-white': 'white', 'gray-white': 'white', 'white-purple': 'purple', 'purple-white': 'white', 'white-mystic': 'mystic' } },
         accentParts: ['Logo', 'HYPHI'],
         plate: 'textured', material: 'PLA', process: '0.20mm Standard @BBL A1M', settings: {},
         arrange: false,

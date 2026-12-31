@@ -10,6 +10,9 @@ import { hashState } from "./design-state.js";
 import { fillSelect, setupDock } from "./dock.js";
 import { workerClient, latestOnly } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
+import { blocks } from "./sight.js";
+import { createBackdrop } from "./backdrop.js";
+import { lineup } from "../../products/lineup.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -23,9 +26,14 @@ const ICONS = {
   flowerOff: `<path d="${PETALS}"/><path d="M4 20 20 4"/>`,
   apart: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 4l3 3M20 4l-3 3M4 20l3-3M20 20l-3-3"/>',
   together: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M7 4v3H4M17 4v3h3M7 20v-3H4M17 20v-3h3"/>',
-  fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  reset: '<path d="M5 12a7 7 0 1 0 2.3-5.2"/><path d="M7 3.2v4h4"/>',
   cut: '<path d="M12 4a8 8 0 0 0 0 16Z" fill="currentColor" fill-opacity=".35"/><path d="M12 4a8 8 0 0 1 0 16" stroke-dasharray="2.4 2.6"/><path d="M12 2v20"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  share: '<circle cx="6" cy="12" r="2.5"/><circle cx="17.5" cy="5.5" r="2.5"/><circle cx="17.5" cy="18.5" r="2.5"/><path d="M8.2 10.8l7-4M8.2 13.2l7 4"/>',
+  sun: '<circle cx="12" cy="12" r="3.6"/><path d="M12 3v2.4M12 18.6V21M3 12h2.4M18.6 12H21M5.6 5.6l1.7 1.7M16.7 16.7l1.7 1.7M18.4 5.6l-1.7 1.7M7.3 16.7l-1.7 1.7"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  minus: '<path d="M6 12h12"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
   back: '<path d="M15 6l-6 6 6 6"/>',
   next: '<path d="M9 6l6 6-6 6"/>',
@@ -157,29 +165,30 @@ function unpack(m) {
 }
 /** Copy link button: keeps the design in the URL. */
 export function setupShare(button, hash) {
-  const say = (icon, text) => { button.innerHTML = svg(icon); button.title = text; button.setAttribute("aria-label", text); };
-  say("link", "Copy link");
+  const [icon, word] = button.children;
+  const say = (name, text, is) => { icon.innerHTML = svg(name); word.textContent = text; button.title = is; button.setAttribute("aria-label", is); };
+  say("share", "Share", "Share: copy the link to this design");
   button.onclick = async () => {
     hash.write();
     hash.shared();
     let done = true;
     try { await navigator.clipboard.writeText(location.href); } catch { done = false; }
-    say(done ? "check" : "link", done ? "Link copied" : "Copy the address bar");
+    if (done) say("check", "Copied", "Link copied"); else say("share", "Not copied", "The link was not copied. Copy it from the address bar");
     announce(button.title);
-    setTimeout(() => say("link", "Copy link"), 2500);
+    setTimeout(() => say("share", "Share", "Share: copy the link to this design"), 2500);
   };
 }
 
 // ---------------------------------------------------------------- studio lighting for reflections
 // A soft grey dome with three soft boxes, baked to an environment map: metals and gloss get
-// something to reflect, like a photo studio. The boxes fade toward their edges: a hard edge shows as a line across a
+// something to reflect, like a photo studio. It is a little warm, like the filaments (Skyler, Dec 30). The boxes fade toward their edges: a hard edge shows as a line across a
 // gently bent, glossy petal, which looks like a crease. Built once per page, no image file.
 function studioEnvironment(renderer) {
   const env = new THREE.Scene();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide,
     vertexShader: "varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: "varying vec3 vDir; void main() { float h = vDir.z * 0.5 + 0.5; vec3 c = mix(vec3(0.015, 0.015, 0.02), vec3(0.32, 0.33, 0.37), smoothstep(0.35, 1.0, h)); gl_FragColor = vec4(c, 1.0); }",
+    fragmentShader: "varying vec3 vDir; void main() { float h = vDir.z * 0.5 + 0.5; vec3 c = mix(vec3(0.02, 0.016, 0.013), vec3(0.36, 0.335, 0.305), smoothstep(0.35, 1.0, h)); gl_FragColor = vec4(c, 1.0); }",
   }));
   env.add(dome);
   const box = (w, h, power, pos, look, tint = 0xffffff) => {
@@ -192,9 +201,9 @@ function studioEnvironment(renderer) {
     m.lookAt(...look);
     env.add(m);
   };
-  box(40, 22, 3.2, [0, 0, 42], [0, 0, 0]);            // big soft box overhead
-  box(12, 30, 2.2, [-40, -22, 14], [0, 0, 0]);        // strip at the front left
-  box(10, 26, 1.4, [38, 26, 10], [0, 0, 0], 0xc8c0ff); // cool rim at the back right
+  box(40, 22, 3.2, [0, 0, 42], [0, 0, 0], 0xfff6ea);  // big soft box overhead
+  box(12, 30, 2.2, [-40, -22, 14], [0, 0, 0], 0xfff2e2); // strip at the front left
+  box(10, 26, 1.2, [38, 26, 10], [0, 0, 0], 0xffe0d0); // soft rose rim at the back right
   const pmrem = new THREE.PMREMGenerator(renderer);
   const tex = pmrem.fromScene(env, 0.03).texture;
   pmrem.dispose();
@@ -204,11 +213,15 @@ function studioEnvironment(renderer) {
 
 /** Without WebGL the picture stays empty, but options, share link, saved design and cart still work. */
 function createRenderer(canvas) {
-  try {
-    return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  } catch {
+  // a browser that is short of memory can refuse the smooth edges, and still give a plain picture
+  for (const how of [{ antialias: true }, { antialias: false, powerPreference: "low-power" }]) {
+    try {
+      return new THREE.WebGLRenderer({ canvas, alpha: true, ...how });
+    } catch { /* the next one */ }
+  }
+  {
     const none = () => {};
-    return { missing: true, shadowMap: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
+    return { missing: true, shadowMap: {}, debug: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
   }
 }
 
@@ -217,10 +230,11 @@ function createRenderer(canvas) {
  * @param {object} o
  * @param {Record<string, {explode?: number[]}>} o.partInfo   parts
  * @param {object} o.state          page state; the stage reads explode
- * @param {boolean} [o.shadows]   the page has a light whose shadows matter
+ * @param {{on: number[], off: number[]}} [o.room]   how bright the room is with the light of the product on and off: [its lamps, its soft light], 1 = full
  * @param {number[]} o.floor        [width, depth, z] of the soft floor shadow
+ * @param {string} [o.heart]       the part with the light: some backdrops are drawn round it
  * @param {number} [o.yaw]          turn of the whole product about z, in radians
- * @param {THREE.Vector3} [o.side]   the side the product is seen from at the start and in "Whole view"
+ * @param {THREE.Vector3} [o.side]   the side the product is seen from at the start and with "Recenter"
  * @param {Record<string, THREE.Vector3>} [o.sides]   first part of a tab -> the side to see that tab from; other tabs use o.side
  * @param {() => boolean} o.animated true while a light effect moves
  * @param {(t) => void} o.tick       called each frame while animated
@@ -241,16 +255,19 @@ export function createStage(o) {
   renderer.localClippingEnabled = true;                 // only a material with clippingPlanes is cut
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  if (o.shadows) renderer.shadowMap.enabled = true;       // only a light with castShadow makes them
   const scene = new THREE.Scene();
   if (!renderer.missing) scene.environment = studioEnvironment(renderer);
   // the graphics driver can drop the picture (a sleeping laptop): three.js sets itself up again, the baked light does not
+  // A browser keeps only a few 3D pictures alive. So the backdrop gives way to the product, and a page that you leave gives its pictures back:
+  // the browser may keep that page for the Back button, and then it starts again.
+  canvas.addEventListener("webglcontextlost", () => backdrop?.destroy());
+  addEventListener("pagehide", (e) => { if (e.persisted && !renderer.missing) { backdrop?.destroy(); renderer.forceContextLoss(); } });
+  addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
   canvas.addEventListener("webglcontextrestored", () => {
     scene.environment?.dispose();
     scene.environment = studioEnvironment(renderer);
     resize();
   });
-  scene.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 4000);
   camera.up.set(0, 0, 1);
@@ -263,13 +280,30 @@ export function createStage(o) {
   let tween = null;
   controls.addEventListener("change", () => (dirty = true));
 
-  scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1420, 0.8));
-  const key = new THREE.DirectionalLight(0xffffff, 2.2);
+  const sky = new THREE.HemisphereLight(0xfff4e9, 0x1e1815, 0.8);
+  const key = new THREE.DirectionalLight(0xfff1e2, 2.2);
   key.position.set(80, -120, 160);
-  scene.add(key);
-  const rim = new THREE.DirectionalLight(0x9d86ff, 1.0);
+  const rim = new THREE.DirectionalLight(0xe8b8a8, 0.7);
   rim.position.set(-120, 140, 60);
-  scene.add(rim);
+  scene.add(sky, key, rim);
+  // It gets dark round the product when its light goes on, so that its own light is what you see (Skyler, Dec 30).
+  const lamps = [sky, key, rim].map((l) => [l, l.intensity]), SOFT = 0.55, levels = o.room ?? { on: [0.35, 0.45], off: [1, 1] };
+  const now = [...levels.on];
+  let goes = null;
+  function setRoom(level) {
+    for (const [l, full] of lamps) l.intensity = full * level[0];
+    scene.environmentIntensity = SOFT * level[1];
+    now.splice(0, 2, ...level);
+    dirty = true;
+  }
+  /** the light of the product is on or off: the room follows */
+  function room(lit) {
+    const to = lit ? levels.on : levels.off;
+    if ((goes?.to ?? now).every((v, i) => v === to[i])) return;
+    goes = { from: [...now], to, t0: performance.now() };
+    if (reduceMotion.matches || !started) { goes = null; setRoom(to); }
+  }
+  setRoom(levels.on);
 
   // soft floor shadow
   const [floorW, floorD, floorZ] = o.floor ?? [130, 70, -4.8];
@@ -310,7 +344,10 @@ export function createStage(o) {
     fade.position.z = floorZ;
     fadeScene.add(fade);
   }
-  const underFloor = [new THREE.Plane(new THREE.Vector3(0, 0, -1), floorZ)];
+  // One plane cuts the mirrored product at the floor. The product itself is drawn with the same plane, far above it: without a plane, the graphics card
+  // would need a second program for each material, and building programs is what makes a page stand still.
+  const FAR_UP = 1e5, cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), FAR_UP);
+  renderer.clippingPlanes = [cut];
 
   const device = new THREE.Group();
   device.rotation.z = o.yaw ?? 0;          // turn the product so its front faces the start view
@@ -338,16 +375,17 @@ export function createStage(o) {
     camera.setViewOffset(r.W, r.H, r.W / 2 - (r.x0 + r.x1) / 2, r.H / 2 - (r.y0 + r.y1) / 2, r.W, r.H);
     camera.updateProjectionMatrix();
   }
-  function resize() {
+  function resize(instant = true) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     applyViewOffset();
-    refit();
+    refit(instant);
     dirty = true;
   }
-  const watch = new ResizeObserver(resize);
+  // when only the bar changes its height, for another tab or a panel, the product moves to its new place and does not jump
+  const watch = new ResizeObserver((all) => resize(!(started && all.length === 1 && all[0].target === $("dock"))));
   watch.observe(canvas);
   watch.observe($("dock"));
 
@@ -360,6 +398,21 @@ export function createStage(o) {
   const page = $("stage").classList, whole = () => { page.remove("is-loading", "is-growing"); device.visible = floorShadow.visible = true; dirty = true; };
   device.visible = floorShadow.visible = false;
   setTimeout(() => { if (page.contains("is-loading")) { page.remove("is-loading"); page.add("is-growing"); } }, 8000);
+  // the slow picture behind the model, one of six. It starts with the first whole picture, when the place of the flower is known.
+  let backdrop = null, heart = null, wholeNow = false;
+  function startBackdrop() {
+    if (backdrop || renderer.missing || !wholeNow || tween) return;
+    const place = () => {                                  // where the flower is at the start, in shares of the free height from its middle: the same after a resize
+      const f = freeRect(), mid = [(f.x0 + f.x1) / 2, (f.y0 + f.y1) / 2], high = f.y1 - f.y0;
+      if (!heart) {
+        device.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(parts[o.heart]?.group ?? device), at = toScreen(box.isEmpty() ? controls.target : box.getCenter(new THREE.Vector3()));
+        heart = [(at.x - mid[0]) / high, (at.y - mid[1]) / high];
+      }
+      return [mid[0] + heart[0] * high, mid[1] + heart[1] * high];
+    };
+    backdrop = createBackdrop({ canvas, calm: $("hero"), free: freeRect, flower: place, on: state.power !== false });
+  }
   function busy(text) {
     if (text) {
       if (!busyCount++ && !readyTimer) announce(text);
@@ -368,7 +421,9 @@ export function createStage(o) {
       $("busy-text").textContent = text; $("busy").hidden = false;
     } else if (--busyCount <= 0) {
       busyCount = 0; $("busy").hidden = true; startShimmer?.();
-      whole();
+      if (built()) whole(); else building.then(whole);      // the loader stays until the product can be drawn
+      if (!wholeNow) setTimeout(warmUp, 1500);
+      wholeNow = true;
       clearTimeout(readyTimer);
       readyTimer = setTimeout(() => { readyTimer = 0; if ($("error").hidden) announce("The picture is ready."); }, 400);
     }
@@ -410,7 +465,7 @@ export function createStage(o) {
   // ---------------------------------------------------------------- camera
   // The view always fits what it shows into the free part of the screen, as large as it goes and in the middle: the whole
   // product, or the parts the open tab is about. It fits again when the product, the screen or the side you look from
-  // changes. Only a zoom or a shift by hand is left alone, until "Whole view", a tab or Take apart.
+  // changes. Only a zoom or a shift by hand is left alone, until "Recenter", a tab or Take apart.
   const VIEWS = { iso: o.side ?? new THREE.Vector3(0.62, -0.95, 0.55), front: new THREE.Vector3(0, -1, 0.0001), back: new THREE.Vector3(0, 1, 0.0001), side: new THREE.Vector3(1, 0, 0.0001), left: new THREE.Vector3(-1, 0, 0.0001), top: new THREE.Vector3(0, -0.0001, 1), bottom: new THREE.Vector3(0, -0.0001, -1) };
   const OUT = [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => [x, y, z]))).filter((d) => d.some(Boolean)).map((d) => { const n = Math.hypot(...d); return d.map((v) => v / n); });
   let shows = null;            // the parts in view, or null for the whole product
@@ -522,6 +577,45 @@ export function createStage(o) {
     }
     return b;
   }
+  /** places spread over the surface of these parts, about `many` for each mesh: { mesh, at }, with at in the frame of the mesh, so they move with it */
+  function surface(ids, many = 40) {
+    const out = [];
+    for (const id of ids) if (parts[id]?.ready && parts[id].group.visible) parts[id].group.traverseVisible((mesh) => {
+      const p = mesh.isMesh && mesh.material.opacity > 0.3 ? mesh.geometry.attributes.position : null;
+      if (!p?.count) return;
+      const { index, userData } = mesh.geometry, faces = Math.floor((index?.count ?? p.count) / 3), step = Math.max(1, faces / many), v = new THREE.Vector3(), seen = userData.surface;
+      if (seen?.version !== p.version || seen.many !== many) {
+        const spots = [];
+        for (let n = 0; n * step < faces; n++) {
+          const mid = new THREE.Vector3(), f = Math.min(faces - 1, Math.floor((n + ((n * 0.618) % 1)) * step));      // uneven steps, or a tube gives them all on one side
+          for (let k = 0; k < 3; k++) { const i = f * 3 + k; mid.add(v.fromBufferAttribute(p, index ? index.getX(i) : i)); }
+          spots.push(mid.divideScalar(3));
+        }
+        userData.surface = { version: p.version, many, spots };
+      }
+      for (const at of userData.surface.spots) out.push({ mesh, at });
+    });
+    return out;
+  }
+  /** a place from surface(), or a point, in the world */
+  const inWorld = (p) => (p.mesh ? p.at.clone().applyMatrix4(p.mesh.matrixWorld) : p.clone());
+  /** false once the mesh of this place is gone from the product, or hidden */
+  function stands({ mesh }) {
+    for (let q = mesh; q; q = q.parent) { if (!q.visible) return false; if (q === device) return true; }
+    return false;
+  }
+  /** where a point in the world is on the screen, in CSS pixels */
+  function toScreen(p) {
+    const v = p.clone().project(camera);
+    return { x: ((v.x + 1) / 2) * canvas.clientWidth, y: ((1 - v.y) / 2) * canvas.clientHeight };
+  }
+  /** true while nothing of the product stands between the eye and this point in the world */
+  function sees(p) {
+    const eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    let clear = true;
+    device.traverseVisible((m) => { if (clear && m.isMesh && m.material.opacity > 0.3 && blocks(m, eye, p, 0.8)) clear = false; });
+    return clear;
+  }
   $("whole-view").onclick = () => look(null, VIEWS.iso);
   // a drag that only turns the product keeps it fitted; one that zooms or shifts it is the person's own view
   let before = null, settling = 0;
@@ -578,15 +672,18 @@ export function createStage(o) {
   });
 
   // ---------------------------------------------------------------- work the product itself
-  const ray = new THREE.Raycaster();
+  const ray = new THREE.Raycaster(), solid = (m) => m.opacity > 0.3 || m.userData.ghost;      // what a tap hits; see-through parts of Explore count too
   let downAt = null;
-  /** the part under a point on the canvas, or null */
-  function partAt(x, y) {
+  /** what is under a point on the canvas, or undefined */
+  function hitAt(x, y) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), camera);
     const shown = (obj) => { for (let q = obj; q; q = q.parent) if (!q.visible) return false; return true; };
-    const hit = ray.intersectObject(device, true).find((h) => h.object.isMesh && h.object.material.opacity > 0.3 && shown(h.object));
-    let obj = hit?.object;
+    return ray.intersectObject(device, true).find((h) => h.object.isMesh && solid(h.object.material) && shown(h.object));
+  }
+  /** the part under a point on the canvas, or null */
+  function partAt(x, y) {
+    let obj = hitAt(x, y)?.object;
     while (obj && !obj.userData.part) obj = obj.parent;
     return obj?.userData.part ?? null;
   }
@@ -602,7 +699,7 @@ export function createStage(o) {
       if (!p?.ready || !p.group.visible) continue;
       const found = [];
       p.group.traverseVisible((m) => {
-        const at = m.isMesh && m.material.opacity > 0.3 ? m.geometry.attributes.position : null;
+        const at = m.isMesh && solid(m.material) ? m.geometry.attributes.position : null;
         if (!at) return;
         for (let i = 0, step = Math.max(1, Math.floor(at.count / 150)); i < at.count; i += step) {
           v.fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld).project(camera);
@@ -632,12 +729,9 @@ export function createStage(o) {
   hotHint.setAttribute("aria-hidden", "true");
   document.body.append(hotHint);
   let hotPart = null, hotFrame = 0;
+  /** the edges of the part shine a little. Its own light stays as it is. */
   function lightUp(id, on) {
-    for (const m of parts[id]?.materials ?? []) {
-      if (!m.emissive) continue;
-      if (on) { m.userData.restEmissive ??= m.emissive.getHex(); m.emissive.setHex(0x3a2c5c); }
-      else if (m.userData.restEmissive != null) { m.emissive.setHex(m.userData.restEmissive); delete m.userData.restEmissive; }
-    }
+    for (const m of parts[id]?.materials ?? []) { patchShimmer(m); if (m.userData.shim) m.userData.shim.uShim.value.w = on ? 0.5 : 0; }
     dirty = true;
   }
   function setHot(id, x, y) {
@@ -661,15 +755,13 @@ export function createStage(o) {
   const spotButtons = {};
   // "Click to open the clip" on the model is "Open the clip" on its button
   const keyLabel = (id) => { const t = o.hotspots[id].hint().replace(/^(Click|Tap) to /, ""); return t[0].toUpperCase() + t.slice(1); };
-  function runSpot(id) {
-    // put the part's own light back first, so what the click changes isn't undone when the pointer leaves
-    lightUp(id, false);
+  /** from: where on the model you clicked. A key press has no place, so it starts in the middle of the part. */
+  function runSpot(id, from = middleOf(id)) {
+    ripple(from);
     o.hotspots[id].run();
-    if (hotPart === id) lightUp(id, true);
     shimmer.used.add(id);
-    outline();
     // relabel once the action has settled (the clip takes a moment to open)
-    const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) b.textContent = keyLabel(k); };
+    const relabel = () => { for (const [k, b] of Object.entries(spotButtons)) { b.textContent = keyLabel(k); b.hidden = !!o.hotspots[k].off?.(); } };
     requestAnimationFrame(relabel);
     setTimeout(relabel, 500);
   }
@@ -690,17 +782,18 @@ export function createStage(o) {
   // A hint, not a show: it runs once soon after the model loads and then now and then, and never again on a part that
   // has been used. No shimmer with reduced motion.
   const shimmer = { used: new Set(), patched: new WeakSet(), axis: new THREE.Vector3(0.62, -0.35, 0.7).normalize(), timer: 0 };
+  const ripples = { at: { value: new THREE.Vector3() }, how: { value: new THREE.Vector3(0, 8, 0) } };      // shared by all parts; how: radius, width (mm), strength
   function patchShimmer(m) {
     if (shimmer.patched.has(m) || !m.isMeshStandardMaterial) return;
     shimmer.patched.add(m);
-    m.userData.shim = { uShim: { value: new THREE.Vector4(0, 6, 0, 0) }, uShimAxis: { value: shimmer.axis } };
+    m.userData.shim = { uShim: { value: new THREE.Vector4(0, 6, 0, 0) }, uShimAxis: { value: shimmer.axis }, uRipple: ripples.at, uRippleHow: ripples.how };
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = (sh, rr) => {
       prev?.call(m, sh, rr);
       Object.assign(sh.uniforms, m.userData.shim);
       sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vShimW;")
         .replace("#include <project_vertex>", "#include <project_vertex>\nvShimW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vShimW;\nuniform vec4 uShim;\nuniform vec3 uShimAxis;")
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vShimW;\nuniform vec4 uShim;\nuniform vec3 uShimAxis;\nuniform vec3 uRipple;\nuniform vec3 uRippleHow;")
         .replace("#include <opaque_fragment>", `if (uShim.z > 0.0) {
           float d = dot(vShimW, uShimAxis) - uShim.x;
           vec3 holo = 0.5 + 0.5 * cos(6.2832 * (dot(vShimW, vec3(0.045, 0.03, 0.038)) + vec3(0.0, 0.33, 0.67)));
@@ -709,6 +802,13 @@ export function createStage(o) {
         if (uShim.w > 0.0) {
           float edge = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
           outgoingLight += vec3(0.72, 0.58, 1.0) * edge * edge * edge * uShim.w;
+        }
+        if (uRippleHow.z > 0.0) {
+          // a ring that grows from the place of the click, with a weaker one behind it; the colors run outward
+          float from = distance(vShimW, uRipple), d = from - uRippleHow.x, behind = d + 2.6 * uRippleHow.y;
+          float ring = exp(-d * d / (uRippleHow.y * uRippleHow.y)) + 0.4 * exp(-behind * behind / (uRippleHow.y * uRippleHow.y));
+          vec3 holo = 0.5 + 0.5 * cos(6.2832 * (d / (2.4 * uRippleHow.y) + vec3(0.0, 0.33, 0.67)));
+          outgoingLight = outgoingLight * (1.0 - 0.5 * min(ring, 1.0) * uRippleHow.z) + holo * ring * uRippleHow.z;
         }
         #include <opaque_fragment>`);
     };
@@ -734,21 +834,26 @@ export function createStage(o) {
       requestAnimationFrame(step);
     });
   }
-  /** the answer to a click: the edges of the whole product light up for a moment. It is on the picture, not on the light. */
-  let outlineFrame = 0;
-  function outline(dur = 700) {
-    if (reduceMotion.matches) return;
-    cancelAnimationFrame(outlineFrame);
-    const mats = Object.values(parts).flatMap((p) => [...p.materials]);
-    mats.forEach(patchShimmer);
-    const t0 = performance.now();
+  /** the answer to a click: the rainbow of the shimmer runs out over the whole product from where you clicked */
+  let rippleFrame = 0;
+  function ripple(from, dur = 1000) {
+    if (reduceMotion.matches || !from) return;
+    cancelAnimationFrame(rippleFrame);
+    for (const p of Object.values(parts)) p.materials.forEach(patchShimmer);
+    const box = new THREE.Box3().setFromObject(device), far = Math.max(20, new THREE.Vector3().subVectors(box.max, from).max(new THREE.Vector3().subVectors(from, box.min)).length());
+    const { at, how } = ripples, wide = Math.min(14, Math.max(5, far * 0.07)), t0 = performance.now();
+    at.value.copy(from);
     const step = (now) => {
       const u = Math.min(1, Math.max(0, (now - t0) / dur));
-      for (const m of mats) if (m.userData.shim) m.userData.shim.uShim.value.w = u < 1 ? 1.6 * Math.sin(Math.PI * Math.sqrt(u)) : 0;
+      how.value.set((far + 3 * wide) * (1 - (1 - u) ** 1.7), wide, u < 1 ? 0.95 * Math.min(1, u * 12) * (1 - u) ** 0.8 : 0);
       dirty = true;
-      if (u < 1) outlineFrame = requestAnimationFrame(step);
+      if (u < 1) rippleFrame = requestAnimationFrame(step);
     };
-    outlineFrame = requestAnimationFrame(step);
+    rippleFrame = requestAnimationFrame(step);
+  }
+  function middleOf(id) {
+    const box = new THREE.Box3().setFromObject(parts[id].group);
+    return box.isEmpty() ? null : box.getCenter(new THREE.Vector3());
   }
   async function shimmerRound() {
     if (reduceMotion.matches || document.hidden || state.explode) return;
@@ -782,7 +887,9 @@ export function createStage(o) {
     if (!at || at.id !== e.pointerId || Math.hypot(e.clientX - at.x, e.clientY - at.y) > slack(e)) return;
     const id = o.hotspots ? spotAt(e.clientX, e.clientY, e.pointerType) : null;
     if (!id) return;
-    runSpot(id);
+    // a tap beside a thin part: the place on it that is closest to the finger, about
+    const from = hitAt(e.clientX, e.clientY)?.point ?? ray.ray.closestPointToPoint(middleOf(id) ?? controls.target, new THREE.Vector3());
+    runSpot(id, from);
     if (e.pointerType !== "touch") setHot(id, e.clientX, e.clientY);   // the hint now says what a click does next
   });
 
@@ -797,7 +904,23 @@ export function createStage(o) {
     if (open) $("product-menu").querySelector("a")?.focus();
   }
   addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("product-menu").hidden) { openMenu(false); $("product-switch").focus(); } });
-  $("product-switch").onclick = () => openMenu($("product-menu").hidden);
+  $("product-switch").onclick = () => { if ($("product-menu").children.length > 1) openMenu($("product-menu").hidden); };
+  // The menu holds this page and the products that are switched on. With nothing else to show, the title is only a title.
+  const arrow = $("product-switch").querySelector("[data-icon]");
+  if (arrow) arrow.hidden = true;
+  lineup().then((list) => {
+    const menu = $("product-menu"), here = menu.querySelector("a"), at = here.getAttribute("href");
+    const rows = list.filter((p) => p.customizer !== at).map((p) => {
+      const a = document.createElement("a");
+      a.href = p.customizer;
+      a.textContent = p.name.replace(/^Hyphi /, "") + (p.shown ? "" : " (hidden)");
+      const li = document.createElement("li");
+      li.append(a);
+      return li;
+    });
+    menu.append(...rows);
+    if (arrow) arrow.hidden = !rows.length;
+  });
   document.addEventListener("click", (e) => { if (!$("product-menu").hidden && !e.target.closest(".cz-switch")) openMenu(false); });
 
   // ---------------------------------------------------------------- the light, the price and the picked choices
@@ -806,7 +929,10 @@ export function createStage(o) {
     if ($("status").textContent !== (d.status ?? "")) $("status").textContent = d.status ?? "";   // read out when it changes
     $("price").textContent = d.price ?? "";
     syncDock();
+    told.forEach((fn) => fn());
+    backdrop?.light(state.power !== false);
   }
+  const told = [];           // run after the light, the price or a choice changed
   document.addEventListener("input", refreshInfo);
   document.addEventListener("change", refreshInfo);
   document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = svg(el.dataset.icon)));
@@ -814,6 +940,7 @@ export function createStage(o) {
 
   // ---------------------------------------------------------------- loop
   function render() {
+    first.forEach((fn) => fn());
     renderer.clear();
     if (camera.position.z > floorZ + 0.5) {
       // mirror the product through the floor plane, keep only what lies under the floor, then fade it
@@ -821,9 +948,9 @@ export function createStage(o) {
       device.scale.z = -1;
       device.position.z = 2 * floorZ - pz;
       floorShadow.visible = false;
-      renderer.clippingPlanes = underFloor;
+      cut.constant = floorZ;
       renderer.render(scene, camera);
-      renderer.clippingPlanes = [];
+      cut.constant = FAR_UP;
       device.scale.z = 1;
       device.position.z = pz;
       floorShadow.visible = true;
@@ -832,7 +959,38 @@ export function createStage(o) {
     }
     renderer.render(scene, camera);
   }
-  const drawn = [];          // run after each new picture
+  // The graphics card builds a program for each new kind of material, and a picture that needs one makes the page stand still until it is there:
+  // up to 15 seconds on Skyler's computer. So the programs are built first, beside the page, and the old picture stays until they are ready.
+  const known = new WeakMap(), SLOWEST = 20000;
+  let building = null;
+  function build() {
+    const mine = Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, SLOWEST))]).catch(() => {}), all = Promise.all([building, mine]).then(() => { if (building === all) building = null; dirty = true; });
+    building = all;
+  }
+  // three.js draws a see-through material with two sides in two passes, and counts its version up for each: that is not a change
+  const versionOf = (m) => (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass ? "two passes" : m.version);
+  function built() {
+    if (renderer.missing) return true;
+    let fresh = false;
+    scene.traverse((q) => {
+      for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) if (known.get(m) !== versionOf(m)) { known.set(m, versionOf(m)); fresh = true; }
+    });
+    if (fresh) build();
+    return !building;
+  }
+  /** What a later click needs: list() gives the materials that are not on the product yet, or that turn see-through later. It is asked once, soon after the start. */
+  const later = [], warm = (list) => later.push(list);
+  const seeThrough = (m) => Object.assign(Object.create(m), { transparent: true });      // the same material, for a program of its own
+  function warmUp() {
+    if (renderer.missing || !renderer.extensions.has("KHR_parallel_shader_compile")) return;      // without it, building ahead would stop the page too
+    const box = new THREE.BoxGeometry(), g = new THREE.Group();
+    for (const m of new Set(later.splice(0).flatMap((list) => list()))) { patchShimmer(m); g.add(new THREE.Mesh(box, m), new THREE.Mesh(box, seeThrough(m))); }
+    warmed.push(g);
+    renderer.compileAsync(g, camera, scene).catch(() => {});      // the picture does not wait for these
+  }
+  const warmed = [];                      // kept, so that three.js keeps the programs
+  const first = [], drawn = [];          // run before and after each new picture
+  let held = 0;
   function frame(t) {
     requestAnimationFrame(frame);
     if (document.hidden) return;
@@ -844,20 +1002,32 @@ export function createStage(o) {
       if (k >= 1) tween = null;
       dirty = true;
     }
+    if (goes) {
+      const k = Math.min(1, (t - goes.t0) / 450), { from, to } = goes;
+      setRoom(k < 1 ? from.map((v, i) => v + (to[i] - v) * Math.max(0, k)) : to);
+      if (k >= 1) goes = null;
+    }
     if (controls.update()) dirty = true;
     if (o.animated?.()) { o.tick?.(t); dirty = true; }
     if (!dirty) return;
+    if (!built()) {
+      held ||= t;
+      if (t - held < SLOWEST) return;                      // whatever is slow there: a late picture is better than none
+    }
+    held = 0;
     dirty = false;
     render();
+    startBackdrop();
     drawn.forEach((fn) => fn());
   }
 
   const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
-    busy, busyText, showError, clearError,
-    applyExplode, refit, look, frameAt, view, setView, screenBox, freeRect, onDraw: (fn) => drawn.push(fn), resize, refreshInfo,
+    busy, busyText, showError, clearError, warm,
+    applyExplode, refit, look, frameAt, view, setView, screenBox, toScreen, surface, inWorld, stands, sees, freeRect, room, onBeforeDraw: (fn) => first.push(fn), onDraw: (fn) => drawn.push(fn), onInfo: (fn) => { told.push(fn); fn(); }, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
+    get backdrop() { return backdrop; },
   };
   if (new URLSearchParams(location.search).has("debug")) window.__stage = api;   // for browser tests
   return api;

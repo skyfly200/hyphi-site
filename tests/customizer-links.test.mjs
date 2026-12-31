@@ -1,7 +1,11 @@
 // Links, saved designs and the catalog, through the real customizer pages.
+import { isOffered } from '../products/offered.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { newDisk, openCustomizer, readJson, tick } from './helpers/page.mjs';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { newDisk, openCustomizer, readJson, tick, until } from './helpers/page.mjs';
+import { seedDigest } from '../customizer/src/seed.js';
 
 const catalog = readJson('products/catalog.json');
 const PAGES = { 'smart-sprout': 'smart-sprout', 'glowflora-home': 'glow-flora-home', 'glowflora-clip': 'glow-flora-clip' };
@@ -36,7 +40,10 @@ test('every choice in the catalog can be picked, saved, found again and shared',
         price += c.delta ?? 0;
         p.set(o.id, c.id);
       }
-      const shows = () => ({ picked: Object.fromEntries(product.options.map(o => [o.id, p.$(o.id).value])), price: p.$('price').textContent });
+      const light = product.options.find(o => o.id === 'light')?.choices.find(c => c.id === want.light);
+      if (light && !isOffered(light, want)) { want.light = 'double'; price -= light.delta ?? 0; p.set('light', 'double'); }      // a closed shape doesn't offer it
+      if (want.petals && !['lily', 'morel'].includes(want.topper)) want.petals = 'plain';      // a polytope has no petals, and no row for them
+      const shows = () => ({ picked: Object.fromEntries(product.options.map(o => [o.id, p.$(o.id).value || want[o.id]])), price: p.$('price').textContent });
       const expected = { picked: want, price: `$${(price / 100).toFixed(2)}` };
       assert.deepEqual(shows(), expected, `${name}: picked`);
       const link = location.hash;
@@ -81,9 +88,9 @@ test('the logo shows on every case, and a design with the old white case or the 
 test('hostile links open a working page and save nothing broken', async () => {
   const bad = ['constructor', '__proto__', 'NaN', '', '1e999', '0xzz', '\ud83c', 'x'.repeat(5000), '<img src=x onerror=alert(1)>', '%E0%A4%A'];
   const keys = {
-    'smart-sprout': ['solid', 'seed', 'pattern', 'opattern', 'case', 'stem', 'look'],
-    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look', 'flower', 'plant'],
-    'glowflora-clip': ['color', 'finish', 'light', 'topper', 'case', 'len', 'pose', 'bend'],
+    'smart-sprout': ['solid', 'seed', 'pattern', 'opattern', 'case', 'stem', 'look', 'design', 'petals', 'petalcolor'],
+    'glowflora-home': ['seed', 'sp', 'tp', 'size', 'depth', 'blooms', 'pot', 'paper', 'look', 'flower', 'plant', 'cover', 'covercolor', 'top', 'petals'],
+    'glowflora-clip': ['color', 'finish', 'light', 'topper', 'case', 'len', 'petals', 'pose', 'bend'],
   };
   const schema = readJson('products/design-schema.json');
   for (const [name, slug] of Object.entries(PAGES)) {
@@ -178,5 +185,248 @@ test('a sold-out batch cannot be added from any customizer', async () => {
     const p = await openCustomizer(name, { catalog: open, soldOut: [slug] });
     assert.equal(p.$('add-cart').disabled, true, name);
     assert.match(p.$('cart-reason').textContent, /sold out/);
+  }
+});
+
+test('the Planter: the side and the top have their own pattern, and the seed picks only when its box is on', async () => {
+  const disk = newDisk(), picks = (p) => { const { sp, tp } = p.saved('glow-flora-home').current.settings; return [sp, tp]; };
+  let p = await openCustomizer('glowflora-home', { disk });
+  assert.deepEqual([p.$('seed-picks').checked, p.$('face').value, p.$('pattern').value, ...picks(p)], [false, 'both', 'cellular', 'cellular', 'cellular']);
+  p.$('seed-random').click(); await tick(20);
+  assert.deepEqual(picks(p), ['cellular', 'cellular'], 'a new seed keeps the picked pattern');
+  p.set('pattern', 'voronoi');
+  assert.deepEqual(picks(p), ['voronoi', 'voronoi']);
+  p.set('face', 'top');
+  p.set('pattern', 'moire');
+  assert.deepEqual(picks(p), ['voronoi', 'moire']);
+  p.set('face', 'side');
+  assert.equal(p.$('pattern').value, 'voronoi');
+  p.set('pattern', 'none');
+  assert.deepEqual(picks(p), ['none', 'moire']);
+  p = await openCustomizer('glowflora-home', { hash: location.hash });
+  assert.deepEqual([p.$('face').value, p.$('pattern').value], ['side', 'none'], 'a split design opens split');
+  p.set('face', 'both');
+  assert.deepEqual([p.$('pattern').value, p.$('seed-picks').checked], ['none', false]);
+  p.$('seed-picks').checked = true; p.$('seed-picks').onchange();
+  const link = location.hash, shows = () => { const out = ['side', 'top'].map((f) => { p.set('face', f); return p.$('pattern').value; }); return out; };
+  assert.match(link, /\.y\.y\./);
+  const both = shows();
+  p = await openCustomizer('glowflora-home', { hash: link });
+  assert.deepEqual([shows(), p.$('seed-picks').checked], [both, true], 'the same seed picks the same two');
+  p.$('seed-picks').checked = false; p.$('seed-picks').onchange();
+  assert.deepEqual(shows(), both, 'switching it off keeps what shows');
+  assert.equal(p.$('seed-picks').checked, false);
+  assert.deepEqual(p.errors, []);
+});
+
+test('the Planter: a link from before the two choices still shows one pattern, picked by the seed', async () => {
+  for (const seed of ['moss', 'creek stones', '0x0123456789abcdef']) {
+    const p = await openCustomizer('glowflora-home', { hash: `#d=1.${encodeURIComponent(seed)}.a.a.45.10.4.black.white.1.p.150.s` });
+    const want = ['voronoi', 'hyphae', 'contours', 'pebbles', 'truchet', 'cellular', 'moire'][seedDigest(seed, 'glowflorahome.top.v1|')[0] % 7];
+    assert.deepEqual([p.$('seed-picks').checked, p.$('face').value, p.$('pattern').value], [true, 'both', want]);
+    assert.match(location.hash, /\.a\.a\./, 'the link stays as it is');
+  }
+});
+
+test('the Planter: rippled panels and petals can each go on the side or the top, and a link keeps them', async () => {
+  let p = await openCustomizer('glowflora-home');
+  p.set('face', 'side'); p.set('pattern', 'panels');
+  p.set('face', 'top'); p.set('pattern', 'petals');
+  p = await openCustomizer('glowflora-home', { hash: location.hash });
+  assert.deepEqual(['side', 'top'].map((f) => { p.set('face', f); return p.$('pattern').value; }), ['panels', 'petals']);
+  assert.deepEqual(p.errors, []);
+});
+
+test('the Stem: each edge texture has its model, only the smooth one is sold, and an old link opens the smooth one', async () => {
+  const edges = catalog.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'edge').choices;
+  assert.deepEqual(edges.filter(c => !c.soon).map(c => c.id), ['smooth']);
+  const p = await openCustomizer('glowflora-clip', { hash: '#d=1.red.glossy.d.lily.w.80.p' });
+  assert.equal(p.$('edge').value, 'smooth');
+  for (const c of edges) {
+    p.set('edge', c.id);
+    await tick(60);
+    assert.ok(p.stage.parts.back.group.children[0].children.length === 1, c.label);
+    assert.equal(p.$('add-cart').disabled, !!c.soon, c.label);
+    assert.equal(p.$('cart-reason').textContent, c.why ?? '');
+  }
+  assert.deepEqual(p.errors, []);
+});
+
+test('a link from before Streams and Drops opens the pattern that took the place of Ripples and Loops', async () => {
+  for (const [page, before] of [['glowflora-clip', '#topper=lily&petals='], ['glowflora-home', '#blooms=4&petals='], ['smart-sprout', '#solid=lily&seed=moss&petals=']]) for (const [was, now] of [['ripples', 'streams'], ['loops', 'drops'], ['cells', 'cells']]) {
+    const p = await openCustomizer(page, { hash: before + was });
+    assert.equal(p.$('petals').value, now, `${page} ${was}`);
+    assert.deepEqual(p.errors, []);
+  }
+});
+
+test('the stems: each cover and color has its look, a nylon sleeve makes the stem thicker, and old links open as before', async () => {
+  const width = (m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return b.max.y - b.min.y; };
+  let p = await openCustomizer('glowflora-clip', { hash: '#d=1.red.glossy.d.lily.w.80.p' });
+  assert.deepEqual([p.$('cover').value, p.$('covercolor').value, p.$('add-cart').disabled], ['shrink', 'black', false]);
+  const stem = () => p.stage.parts.stem.group.children.find(m => m.isMesh), thin = width(stem());
+  p.set('cover', 'nylon'); await tick(20);
+  assert.ok(Math.abs(width(stem()) - thin - 0.22) < 0.02, 'nylon straight over the wires is about as thick as heat shrink');
+  assert.ok(stem().material.map && stem().material.normalMap);
+  assert.equal(p.$('add-cart').disabled, true, 'it has no price yet');
+  p.set('covercolor', 'violet'); p.set('cover', 'shrink'); await tick(20);
+  assert.ok(!stem().material.map && Math.abs(width(stem()) - thin) < 0.01);
+  assert.equal(p.$('add-cart').disabled, true);
+  p.set('covercolor', 'black');
+  assert.equal(p.$('add-cart').disabled, false);
+  assert.deepEqual(p.errors, []);
+
+  const colors = p.$('covercolor').options.map(o => o.value);
+  p = await openCustomizer('glowflora-home', { hash: '#d=1.moss.a.a.45.10.4.black.white.1.p.150.s' });
+  assert.deepEqual(p.$('covercolor').options.map(o => o.value), colors, 'the same colors on both');
+  assert.equal(colors.length, 9);
+  assert.deepEqual([p.$('cover').value, p.$('covercolor').value], ['shrink', 'green']);
+  p.set('cover', 'nylon'); p.set('covercolor', 'white');
+  p = await openCustomizer('glowflora-home', { hash: location.hash });
+  assert.deepEqual([p.$('cover').value, p.$('covercolor').value], ['nylon', 'white']);
+  assert.deepEqual(p.errors, []);
+
+  p = await openCustomizer('smart-sprout', { hash: '#d=1.cube.moss.a.a.sage.black' });
+  assert.deepEqual([p.$('design').value, p.$('stem-colour').value], ['leaves', 'black']);
+  for (const id of [...p.$('design').options].map(o => o.value)) {
+    p.set('design', id); await tick(60);
+    const set = p.stage.parts.stem.group.children.find(g => g.isGroup && g.children.some(c => c.isMesh || c.children.length));
+    assert.ok(set, id);
+  }
+  // the Sprout has no covers any more: a link with one opens the plain printed stem
+  for (const code of ['s', 'n']) {
+    p = await openCustomizer('smart-sprout', { hash: `#d=1.cube.moss.a.a.sage.black.1.${code}` });
+    assert.equal(p.$('design').value, 'plain', code);
+  }
+  assert.deepEqual(p.errors, []);
+});
+
+/** Every mesh of a group, with where its points are in the scene. */
+function points(p, group) {
+  const T = p.stage.THREE, out = [];
+  p.stage.scene.updateMatrixWorld(true);
+  group.traverse(m => { if (!m.isMesh) return; const at = m.geometry.attributes.position; out.push({ m, at: Array.from({ length: at.count }, (_, i) => new T.Vector3().fromBufferAttribute(at, i).applyMatrix4(m.matrixWorld)) }); });
+  return out;
+}
+
+test('the patterned flowers: each picture covers the whole sheet, is worn on all three products, and is not sold', async () => {
+  const { PETALS } = await import('../customizer/shared/petals.js');
+  const names = Object.keys(PETALS).filter(n => n !== 'plain');
+  assert.ok(!names.some(n => /morel/i.test(n + PETALS[n])));
+  const stem = catalog.products.find(p => p.slug === 'glow-flora-clip').options.find(o => o.id === 'petals');
+  assert.deepEqual(stem.choices.map(c => [c.id, c.label, c.delta, !c.soon]), Object.entries(PETALS).map(([id, label]) => [id, label, 0, id === 'plain']));
+  for (const [name, hash, row, part, color] of [['glowflora-clip', '#color=red', 'petals', 'flower', 'color'], ['glowflora-home', '#paper=red', 'petals', 'blooms', 'paper'], ['smart-sprout', '#solid=lily&petalcolor=red', 'petals', 'ornament', 'petal-colour']]) {
+    const p = await openCustomizer(name, { hash }), petal = [...p.stage.parts[part].materials].find(m => m.map && m.aoMap);
+    assert.equal(petal.map.image.width, 1);
+    const plain = petal.color.getHexString();
+    assert.notEqual(plain, 'ffffff');
+    for (const n of names) {
+      p.set(row, n);
+      await until(() => petal.map.image.width > 1 && petal.userData.seen !== petal.map, `${name} ${n}`, 20000);
+      petal.userData.seen = petal.map;
+      const { width, height, data } = petal.map.image, inks = new Set(new Uint32Array(data.buffer));
+      // Stargazer is a drawing of the two sides; each flower with another pattern has its own quarter of a sheet, with soft edges
+      assert.deepEqual([width, height, data.length], n === 'stargazer' ? [2000, 1000, 8e6] : [500, 500 * (name === 'glowflora-home' ? 4 : 1), width * height * 4]);
+      assert.ok(n === 'stargazer' ? inks.size === 5 : inks.size > 2 && inks.size <= 17, `${name} ${n}: ${inks.size} colors`);
+      assert.ok([...inks].every(v => v >>> 24 === 255), 'no empty places');
+      assert.equal(petal.color.getHexString(), 'ffffff');
+      assert.equal(p.$(color).options.length > 1, n !== 'stargazer', `${name} ${n}: Stargazer has its own colors`);
+    }
+    p.set(row, 'plain'); await until(() => petal.map.image.width === 1, 'plain again');
+    assert.equal(petal.color.getHexString(), plain);
+    assert.deepEqual(p.errors, []);
+  }
+});
+
+test('the petal patterns grow from the seed: the same one again from the same seed, another one from another seed, and all can be printed', async () => {
+  const { growPetals, GROWN } = await import('../customizer/shared/petal-grow.js');
+  const { PETALS } = await import('../customizer/shared/petals.js');
+  assert.deepEqual([...GROWN].sort(), Object.keys(PETALS).filter(n => !['plain', 'stargazer'].includes(n)).sort());
+  const b = readFileSync(new URL('../customizer/shared/petals/panels.bin', import.meta.url)), n = b[4] | (b[5] << 8), cells = new Uint8Array(n * n);
+  for (let i = 6, at = 0; i < b.length;) { const v = b[i++]; let run = 0, k = 0, x; do { x = b[i++]; run += (x & 127) * 2 ** k; k += 7; } while (x & 128); cells.fill(v, at, at += run); }
+  const share = a => a.reduce((sum, v) => sum + v, 0) / a.length;
+  for (const pattern of GROWN) {
+    const seeds = ['moss', 'fern', 'creek', '0x12ab', 'a', 'b'], all = seeds.map(seed => growPetals(pattern, seed, { n, cells }).cells);
+    assert.deepEqual(growPetals(pattern, 'moss', { n, cells }).cells, all[0], pattern);
+    for (const [i, a] of all.entries()) {
+      assert.ok(a.every((v, k) => v === 0 || (v === 1 && cells[k])), `${pattern}: the border of each panel stays closed`);
+      assert.ok(share(a) > 0.09 && share(a) < 0.42, `${pattern} ${seeds[i]}: ${(share(a) * 100).toFixed()}% open`);
+      for (let y = 0; y < n; y += 7) for (let x = 0; x < y; x += 7) assert.equal(a[y * n + x], a[x * n + y], 'the two halves of a petal match');
+      for (const c of all.slice(0, i)) assert.ok(share(a.map((v, k) => v ^ c[k])) > 0.1 * share(a), `${pattern}: ${seeds[i]} looks like another seed`);
+    }
+  }
+});
+
+test('the seed of a piece grows its petals: each flower of the Planter its own, and on the Stem the New button draws another', async () => {
+  const worn = p => Object.values(p.stage.parts).flatMap(part => [...(part.materials ?? [])]).find(m => m.map && m.aoMap)?.map;
+  // which dots are border or line: the first one always is
+  const flower = (map, i = 0) => { const { width, data } = map.image, dots = new Uint32Array(data.buffer), size = width * width; return createHash('sha256').update(Uint8Array.from(dots.subarray(i * size, (i + 1) * size), v => v === dots[0])).digest('hex'); };
+  const ready = async (p, was) => { await until(() => worn(p) !== was && worn(p)?.image.width > 1, 'the pattern', 20000); return worn(p); };
+  const again = await ready(await openCustomizer('glowflora-home', { hash: '#seed=moss&petals=cells' }));
+  const home = await openCustomizer('glowflora-home', { hash: '#seed=moss&petals=cells' }), first = await ready(home);
+  assert.equal(new Set([0, 1, 2, 3].map(i => flower(first, i))).size, 4, 'no two flowers are the same');
+  assert.deepEqual([0, 1, 2, 3].map(i => flower(first, i)), [0, 1, 2, 3].map(i => flower(again, i)), 'a link opens the same flowers');
+  const at = new Set(); home.stage.parts.blooms.group.traverse(o => { if (o.material?.map && o.material.aoMap) at.add(o.geometry.attributes.flower?.array[0] ?? 0); });
+  assert.deepEqual([...at].sort(), [0, 1, 2, 3]);
+  home.$('seed-random').click();
+  assert.notEqual(flower(await ready(home, first)), flower(first));
+  const sprout = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss&petals=cells' });
+  assert.equal(flower(await ready(sprout)), flower(first), 'the same seed, the same flower');
+  // the Stem has no seed: its first flower is the approved drawing, and an old link still opens that one
+  const stem = await openCustomizer('glowflora-clip', { hash: '#petals=veins' }), drawing = await ready(stem);
+  assert.equal(stem.$('petals-new').hidden, false);
+  stem.$('petals-new').click();
+  const second = await ready(stem, drawing), link = location.hash;
+  assert.notEqual(flower(second), flower(drawing));
+  const shared = await openCustomizer('glowflora-clip', { hash: link });
+  assert.equal(flower(await ready(shared)), flower(second), 'the link holds the flower');
+  for (const p of [home, sprout, stem, shared]) assert.deepEqual(p.errors, []);
+});
+
+test('the polytopes: closed onto the stem, on the Stem and on every plant without touching each other', async () => {
+  const { POLYTOPES } = await import('../customizer/shared/polytope.js');
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { flower, calyx } = p.stage.parts;
+  const shapes = () => points(p, flower.group).filter(x => !x.m.material.map);
+  const { led } = p.stage.parts, back = new T.Matrix4(), v = new T.Vector3();
+  // the one with 4 sides is too low for the lights, so the Stem does not have it
+  for (const id of Object.keys(POLYTOPES).filter(k => k !== 'tetra')) {
+    const was = shapes()[0]?.m.geometry;
+    p.set('topper', id);
+    await until(() => shapes().length === 2 && shapes()[0].m.geometry !== was, id, 20000);
+    assert.equal(p.$('petals').options.length, 0, 'only the lily has petals');
+    const at = shapes().flatMap(x => x.at), box = new T.Box3().setFromPoints(at), long = at.reduce((most, q) => Math.max(most, q.distanceTo(at[0])), 0);
+    assert.ok(long > 30 && long < 37, `${id}: ${long.toFixed(1)} mm`);
+    const collar = new T.Box3().setFromObject(calyx.group);
+    assert.ok(collar.intersectsBox(box), `${id}: the collar reaches it`);
+    // every light fits: above the collar, no point of it is outside any face
+    const faces = shapes().flatMap(x => { const n = []; for (let i = 0; i < x.at.length; i += 3) { const w = x.at[i + 1].clone().sub(x.at[i]).cross(v.copy(x.at[i + 2]).sub(x.at[i])); if (w.length() > 4) n.push(w.normalize()); } return n; });
+    for (const lamp of p.$('light').options.filter(o => o.value)) {
+      p.set('light', lamp.value); await tick(20);
+      p.stage.scene.updateMatrixWorld(true);
+      back.copy(flower.group.children[0].matrixWorld).invert();
+      const now = shapes().flatMap(x => x.at), parts = points(p, led.group).flatMap(x => x.at).filter(q => v.copy(q).applyMatrix4(back).z > 4);
+      for (const n of faces.filter((f, i) => faces.findIndex(g => g.dot(f) > 0.999) === i)) {
+        const out = Math.max(...parts.map(q => q.dot(n))) - now.reduce((most, q) => Math.max(most, q.dot(n)), -Infinity);
+        assert.ok(out < 0, `${id}: the light ${lamp.value} sticks out ${out.toFixed(1)} mm`);
+      }
+    }
+  }
+  p.set('topper', 'lily'); await until(() => shapes().length === 0, 'the lily');
+  assert.ok(p.$('petals').options.length > 1);
+  assert.deepEqual(p.errors, []);
+  for (const blooms of ['3', '4', '5']) for (const plant of ['standard', 'open', 'upright']) for (const top of Object.keys(POLYTOPES)) {
+    const h = await openCustomizer('glowflora-home', { hash: `#blooms=${blooms}&plant=${plant}&top=${top}` }), all = h.stage.parts.blooms.group;
+    const frames = () => points(h, all).filter(x => x.m.geometry.attributes.position.count > 9000 && !x.m.material.map);
+    await until(() => frames().length >= Number(blooms), `${top} ${blooms}`, 20000);
+    const each = all.children.filter(c => c.isGroup).map(c => points(h, c).slice(0, 2).flatMap(x => x.at));
+    assert.equal(each.length, Number(blooms));
+    // each is convex: two of them are apart when the middle of one is further from the other than its own reach
+    const balls = each.map(at => new T.Box3().setFromPoints(at).getCenter(new T.Vector3())).map((c, i) => ({ c, r: each[i].reduce((most, q) => Math.max(most, q.distanceTo(c)), 0) }));
+    balls.forEach((a, i) => balls.slice(i + 1).forEach((b, j) => {
+      if (a.c.distanceTo(b.c) > a.r + b.r) return;
+      const way = b.c.clone().sub(a.c).normalize(), hi = Math.max(...each[i].map(q => q.dot(way))), lo = Math.min(...each[i + 1 + j].map(q => q.dot(way)));
+      assert.ok(hi < lo, `${top}, ${blooms} blooms, ${plant}: ${i} and ${i + 1 + j} run ${(hi - lo).toFixed(1)} mm into each other`);
+    }));
+    assert.deepEqual(h.errors, []);
   }
 });

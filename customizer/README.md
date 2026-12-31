@@ -16,9 +16,11 @@ Full-page 3D product customizers. First product: Smart Sprout, at `/customizer/s
 | File | Source | Notes |
 |---|---|---|
 | `pcb.glb` | `SmartSprout_Main_PCB_obj.zip` (Drive, models_all_2026-12-10) | `scripts/make-sprout-board.mjs`: all parts whole, the bare board as a plain plate of 0.8 mm. EasyEDA OBJ frame: x 0..14, y -50.9..0, board top at z 0. |
-| `stem.glb` | The print parts of the stem, version 7 (2026-12-29), with `scripts/make-sprout-stem.mjs` | Axis +z, 0 is the outside of the lid. |
+| `stem.glb` | The two ends of the stem: base and holder, version 8 (2026-12-29), with `scripts/make-sprout-stem.mjs` | Axis +z, 0 is the outside of the lid. |
+| `stem_leaves.glb`, `stem_column.glb`, `stem_ribs.glb`, `stem_plain.glb` | The sleeve between them, one file for each stem design. Same script and file | As the stem. The page loads only the one you pick. |
 | `inside.glb` | The LED board, folded for the 32 mm ornament with 12 sides, and the two wires. Same script and file | As the stem. Only for the cutaway view (`inside.js`). The sizes are targets: the board is not drawn at this size yet. |
 | `case-cut.bin` | The openings and the inside of the case, version 3 (2026-12-28), with `scripts/make-sprout-case.mjs` | Frame of the case. `smart-sprout/worker.js` cuts the patterned skin with it. |
+| `case-skin.bin` | The plain outside of the case, with no pattern, with `scripts/make-sprout-skin.mjs` | Frame of the case. `smart-sprout/skin.js` presses the pattern of the seed into it. |
 | `button.glb` | The power button with the lit logo, from the model of the product pictures, with `scripts/make-sprout-cover.mjs` | Frame of the case. The strap is drawn, folded into the anchor hole. |
 | `slide_base.glb` | `SmartSprout_Case_V4.1_14mm_Slide_Base.stl` | As is. |
 | `usb_cover.glb` | `SmartSprout_USB_Cover_V4.2_TPU.stl`, 6k faces, with `scripts/make-sprout-cover.mjs` | Frame of the case. The strap is drawn, folded into the anchor hole. |
@@ -36,7 +38,7 @@ The case and the ornament come live from the worker. The fixed parts are placed 
 
 ## Hyphi Spire (`spire/`)
 
-A preview. Spire is not in the catalog, so the page has no price and no cart, and no other page links to it.
+A preview. Spire is not in the catalog, so the page has no price and no cart. It is hidden: its switch is on the admin page, under Products (`products/lineup.json`).
 
 - `column.js`: the shape, with all shape settings of the script, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. It also writes the print file.
 - `lights.js`: the light. A slim core has two spiral grooves, and takes two 300 mm warm filaments or two 300 mm pieces of thin addressable strip. A taller column gets the same length with fewer turns.
@@ -44,3 +46,9 @@ A preview. Spire is not in the catalog, so the page has no price and no cart, an
 - `models/base.glb`: the base, from project files `hyphi/spire-customizer/light-core`, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.
 
 All sizes are estimates: nothing is printed or measured.
+
+## Details, the tags on the model (Dec 29)
+
+- `shared/details.js`: the tags, their lines and the bar text. A page calls `createDetails({ stage, items })`. An item has a name, one line of text, more text, and the parts it is about. It can also have a dashed outline (`trace`) for a thing inside, and a button (`act`).
+- `shared/sight.js`: finds if a mesh is between the camera and a place on the model.
+- `glowflora-clip/backs.js`: the three backs of the Stem and how they swap.

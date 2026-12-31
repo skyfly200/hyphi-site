@@ -26,4 +26,6 @@ export const SPROUT = {
   corner: 40.41,                                           // how far the lowest corner of the ornament stands above the case
   /** corner to opposite corner; the one with four sides looks smaller, so it is a little bigger */
   ornament: { tetra: 36, cube: 32, octa: 32, dodeca: 32, icosa: 32 },
+  /** the lily in place of the ornament: the side of its square sheet. An estimate: about as big as the ornaments, never made */
+  lily: 60,
 };

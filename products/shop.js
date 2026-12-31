@@ -265,7 +265,7 @@
     let preview;
 
     // a hidden choice is not announced yet, and an option with one choice left has nothing to pick
-    const optionRows = (product.options ?? []).map(o => ({ ...o, choices: o.choices.filter(c => !c.hidden) })).filter(o => o.choices.length > 1).map(o => {
+    const optionRows = (product.options ?? []).filter(o => !o.customizerOnly).map(o => ({ ...o, choices: o.choices.filter(c => !c.hidden && !c.customizerOnly) })).filter(o => o.choices.length > 1).map(o => {
       const legend = el('legend', {}, o.label, ' ', el('span', { class: 'buy-chosen' }));
       const row = el('div', { class: `choices choices-${o.type || 'choice'}` });
       o.choices.forEach(c => {
@@ -359,7 +359,16 @@
     document.body.append(el('div', { class: 'test-banner', role: 'note' }, 'Shop test mode · no real charges'));
   }
 
+  /** "Customize in 3D" shows once the product is switched on (products/lineup.js). */
+  function showCustomizer() {
+    const button = document.querySelector('[data-customize]');
+    if (!button) return;
+    import('/products/lineup.js').then(m => m.lineup())
+      .then((list) => { button.hidden = !list.some(p => p.slug === button.dataset.customize); }).catch(() => {});
+  }
+
   async function init() {
+    showCustomizer();
     const schemaReady = fetch(SCHEMA_URL, { cache: 'no-cache' }).then(r => r.json()).catch(() => null);
     try {
       const res = await fetch(CATALOG_URL, { cache: 'no-cache' });

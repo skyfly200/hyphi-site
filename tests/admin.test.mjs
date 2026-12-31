@@ -50,7 +50,7 @@ test('the session cookie is closed to scripts and other sites', () => {
 });
 
 test('nothing answers without a sign-in, and changes must come from this site', { skip }, async () => {
-  for (const p of ['summary', 'orders', 'preorders', 'designs', 'batches', 'review', 'subscribers.csv', 'session', 'designs/0123456789abcdef/file']) {
+  for (const p of ['summary', 'orders', 'preorders', 'designs', 'batches', 'products', 'review', 'subscribers.csv', 'session', 'designs/0123456789abcdef/file']) {
     assert.equal((await call(p)).status, 401, p);
   }
   assert.equal((await call('batches', { method: 'POST', body: {} })).status, 401);

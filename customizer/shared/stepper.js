@@ -1,10 +1,6 @@
-// Take a model apart and put it together again, from one button. Shared by the customizers.
-//
-// The first press takes the parts off one after another. From then on the button says "Assemble" and turns round: a
-// press puts the parts back in the opposite order, from wherever they are, also in the middle of a move. Pressing it
-// again while they go back takes them off again. The view follows, so the parts stay large and in the middle.
-// With reduced motion the parts jump from step to step.
-import { reduceMotion, svg } from "./stage.js";
+// Take a model apart and put it together again, one part at a time, forward or back, also in the middle of a move. Shared by the customizers;
+// the buttons are in the Explore panel (panels.js). The view follows, so the parts stay large and in the middle. With reduced motion the parts jump.
+import { reduceMotion } from "./stage.js";
 
 /**
  * explodeAt for a page whose parts move out along their partInfo.explode, each at its own step, and stay there.
@@ -24,48 +20,38 @@ export const stepsOf = (steps) => Object.fromEntries(steps.flatMap((ids, k) => i
  * @param {object} stage      the stage from createStage
  * @param {object} state      page state; explode holds the place in the steps / 100, with fractions during a move
  * @param {string[][]} steps
- * @param {() => Promise | null} [first]   what has to be there before a part can come off
+ * @param {(k: number) => void} [onGoal]   the step it is on, or on its way to
  */
-export function createStepper({ stage, state, steps, first }) {
-  const LAST = steps.length - 1, button = document.getElementById("take-apart"), [icon, word] = button.children;
-  const MOVE = 450, REST = 70;      // ms
-  let playing = 0, anim = 0, timer = 0;      // playing: 0 still, 1 taking apart, -1 putting together
-  const nextDir = () => (playing ? -playing : state.explode > 0 ? -1 : 1);
-  function sync() {
-    const apart = nextDir() === 1;
-    word.textContent = apart ? "Take apart" : "Assemble";
-    icon.innerHTML = svg(apart ? "apart" : "together");
+export function createStepper({ stage, state, steps, onGoal }) {
+  const MOVE = 450, HOME = 900;       // ms: one part, and at most for all of them together
+  let goal = 0, anim = 0;
+  // a step whose parts are not on this product is left out
+  const there = (k) => k === 0 || steps[k].some((id) => stage.parts[id].group.visible);
+  /** the step after this one in that direction, or null */
+  function next(dir) {
+    let k = goal + dir;
+    while (k > 0 && k < steps.length && !there(k)) k += dir;
+    return k < 0 || k >= steps.length ? null : k;
   }
-  /** move to step k, then go on with the next one */
-  function goTo(k) {
-    const from = state.explode * 100, t0 = performance.now(), dur = reduceMotion.matches ? 0 : MOVE * Math.max(0.4, Math.min(1, Math.abs(k - from)));
+  function goTo(k, longest = Infinity) {
+    const from = state.explode * 100, t0 = performance.now(), far = Math.abs(k - from), dur = reduceMotion.matches ? 0 : Math.min(longest, MOVE * Math.max(0.4, far));
+    if (goal === k && !far) return;
+    goal = k;
+    onGoal?.(k);
     stage.frameAt(k / 100);
     cancelAnimationFrame(anim);
     const run = (now) => {
       const u = dur ? Math.min(1, Math.max(0, (now - t0) / dur)) : 1, e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-      state.explode = (from + (k - from) * e) / 100;
+      state.explode = u < 1 ? (from + (k - from) * e) / 100 : k / 100;
       stage.applyExplode();
-      if (u < 1) anim = requestAnimationFrame(run); else timer = setTimeout(next, dur ? REST : 700);
+      if (u < 1) anim = requestAnimationFrame(run);
     };
     run(t0);
   }
-  function next() {
-    const at = state.explode * 100, k = playing > 0 ? Math.floor(at + 1e-3) + 1 : Math.ceil(at - 1e-3) - 1;
-    if (k < 0 || k > LAST) { playing = 0; sync(); return; }
-    goTo(k);
-  }
-  function play(dir) {
-    clearTimeout(timer);
-    cancelAnimationFrame(anim);
-    playing = dir;
-    sync();
-    next();
-  }
-  button.onclick = async () => {
-    const wait = first?.();
-    if (wait) { try { await wait; } catch { return; } }
-    play(nextDir());
+  return {
+    get goal() { return goal; }, next,
+    step(dir) { const k = next(dir); if (k != null) goTo(k); },
+    /** put it all back together */
+    home() { goTo(0, HOME); },
   };
-  sync();
-  return { play };
 }

@@ -6,7 +6,7 @@ Static site for [hyphi.art](https://hyphi.art), deployed on Netlify. No build st
 
 `/names/` ties each old product name to its new one. `names/names.json` is the one place to set:
 
-- `changed`: the day the new names go live (`YYYY-MM-DD`). Set it on launch day. Until then the page shows a dashed "the date we set at launch".
+- `changed`: the day the new names went live (`YYYY-MM-DD`): December 30, 2026.
 - `new`: a product's new name. Empty means not chosen yet, and the page and the product page say "New name to come".
 
 To set or change a product's new name everywhere people see it, run one command. It writes `names.json`, the pages, the emails and the catalog:
@@ -18,6 +18,25 @@ node scripts/set-name.mjs glow-flora-home "Hyphi Example"
 Product codes, page addresses and the Bluetooth name keep the old words on purpose: carts, orders, saved designs, links and the Hub app use them.
 
 `names/names.js` also adds one line under each product page's title: "Now called ..." while the title has the old name, and "Formerly ..." once the title has the new one. Run `npm test` after a change.
+
+## Live site change of December 30, 2026: keep it when this branch goes live
+
+PR 29 is merged into `main` and is live on hyphi.art. This branch does not have it yet. A merge with `main` conflicts in four files: `index.html` and the three product pages in `products/`. `product.css` and `product.js` merge clean.
+
+What is live now, and must stay:
+
+- The front page has three product cards, in this order: Hyphi Stem, Hyphi Sprout, Hyphi Planter. Each card has one render, no icon, a short text and one link. The Glow Flora and Flow Toys cards are gone.
+- The product pages show four renders each and no product photos.
+- "More from Hyphi" has a render on each card.
+- Page addresses and sign-up names did not change.
+
+How to solve each conflict:
+
+1. `index.html`: use the version from `main` for the product cards.
+2. Product page galleries: use the version from `main`. The gallery on this branch still has photos (`05.jpg` on the Stem, `03.jpg` on the Planter and the Sprout).
+3. "More from Hyphi": use the version from `main`. It has the pictures.
+4. Page text: merge PR 24 into this branch first. Then keep the shop parts, `og:` tags and customizer links of this branch, and the Stem and Sprout text from `main`. The Stem label is "Coming Soon" until the shop opens.
+5. Remove this section after the merge.
 
 ## Product pages
 

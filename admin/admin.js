@@ -126,7 +126,7 @@
   const TABS = [
     ['orders', 'Orders', () => summary?.orders.pack], ['preorders', 'Pre-orders', () => summary?.orders.preorder],
     ['work', 'Work'], ['print', 'Print', () => summary?.print],
-    ['designs', 'Designs'], ['stock', 'Stock'], ['email', 'Email', () => summary?.review],
+    ['designs', 'Designs'], ['products', 'Products'], ['email', 'Email', () => summary?.review],
   ];
   const tab = () => TABS.find(([id]) => id === location.hash.slice(1).split('/')[0])?.[0] ?? 'orders';
   function drawTabs() {
@@ -401,30 +401,38 @@
       ];
     },
 
-    async stock() {
-      const { batches } = await api('batches');
-      const onSale = (p) => ({ available: 'On sale', preorder: 'Pre-order', 'coming-soon': 'Coming soon' }[p.status] ?? p.status);
+    async products() {
+      const [{ batches }, { shown }, lineup] = await Promise.all([api('batches'), api('products'), fetch('/products/lineup.json').then(r => r.json())]);
+      const isOn = (p) => shown.includes(p.slug), sold = (p) => catalog.products.find(c => c.slug === p.slug);
+      const onSale = (p) => ({ available: 'On sale', preorder: 'Pre-order', 'coming-soon': 'Coming soon' }[sold(p)?.status] ?? 'Not in the shop');
+      const view = (p) => h('a', { href: p.customizer, target: '_blank', rel: 'noopener' }, 'Open the customizer');
       return [
-        h('p', { className: 'sub' }, 'How many of each product this batch holds. Shoppers never see the number. At zero left, the product shows Sold out. Leave it empty for no limit.'),
+        h('p', { className: 'sub' }, 'Show or hide each customizer on the site. A hidden one still opens by its link.'),
         list({
-          label: 'Stock', rows: catalog.products, id: (p) => p.slug, title: (p) => p.name,
+          label: 'Products', rows: lineup.products, id: (p) => p.slug, title: (p) => p.name,
           columns: [
             { label: 'Product', cell: (p) => p.name },
+            { label: 'On the site', cell: (p) => (isOn(p) ? 'Shown' : 'Hidden') },
             { label: 'Shop', wide: true, cell: onSale },
-            { label: 'Batch', num: true, cell: (p) => (batches[p.slug] ? String(batches[p.slug].cap) : 'No limit') },
-            { label: 'Taken', num: true, wide: true, cell: (p) => String(batches[p.slug]?.taken ?? '') },
-            { label: 'Left', num: true, cell: (p) => String(batches[p.slug]?.left ?? '') },
+            { label: 'Left', num: true, cell: (p) => (batches[p.slug] ? String(batches[p.slug].left) : sold(p) ? 'No limit' : '') },
           ],
           detail: (p) => {
-            const b = batches[p.slug];
+            const b = batches[p.slug], on = isOn(p);
+            const flip = action(on ? 'Hide it' : 'Show it on the site', async () => {
+              await api('products', { slug: p.slug, shown: !on }); await show();
+              return `${p.name} is ${on ? 'hidden' : 'on the site'}`;
+            }, { primary: !on, confirm: on ? null : 'Show it to everyone?' });
+            const head = [h('p', { className: 'sub' }, [on ? 'Shown on the site' : 'Hidden', onSale(p), b && `${b.taken} taken`, b && (b.left > 0 ? `${b.left} left` : 'sold out')].filter(Boolean).join(' · ')),
+              h('div', { className: 'row' }, flip, view(p))];
+            if (!sold(p)) return head;
             const size = h('input', { type: 'number', min: 0, step: 1, inputMode: 'numeric', value: b ? b.cap : '', placeholder: 'No limit' });
             const save = (restart) => async () => {
               const cap = size.value === '' ? null : Number(size.value);
               await api('batches', { slug: p.slug, cap, restart }); await show();
               return cap === null ? `${p.name} has no limit` : `${p.name}: ${restart ? 'new batch of' : 'batch of'} ${cap}`;
             };
-            return [h('p', { className: 'sub' }, [onSale(p), b && `${b.taken} taken`, b && (b.left > 0 ? `${b.left} left` : 'sold out')].filter(Boolean).join(' · ')),
-              h('label', { className: 'field' }, 'Batch size', size),
+            return [...head, h('label', { className: 'field' }, 'Batch size', size),
+              h('p', { className: 'sub' }, 'Shoppers never see this number. At zero left, the product shows Sold out.'),
               h('div', { className: 'row' }, action('Save', save(false)), b ? action('Start a new batch', save(true), { confirm: 'Count from zero?' }) : null)];
           },
         }),

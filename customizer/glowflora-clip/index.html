@@ -6,7 +6,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Customize Hyphi Stem in 3D · Hyphi</title>
-  <meta name="description" content="Pick the flower color and finish of your Hyphi Stem, bend the stem and switch it on, all in 3D.">
+  <meta name="description" content="Pick the charm, its color and finish of your Hyphi Stem, bend the stem and switch it on, all in 3D.">
   <meta name="robots" content="noindex">
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,6 +26,12 @@
     <img src="/products/hyphi-mark.svg" alt="">
     <span class="nav-wordmark">Hyphi</span>
   </a>
+  <div class="cz-switch">
+    <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Stem<span data-icon="down"></span></button></h1>
+    <ul class="cz-menu" id="product-menu" hidden>
+        <li><a href="/customizer/glowflora-clip/" aria-current="page"><span class="sr-only">Hyphi </span>Stem</a></li>
+    </ul>
+  </div>
 </nav>
 
 <main class="cz-stage is-loading" id="stage">
@@ -33,18 +39,11 @@
   <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Stem. Tap the stem to bend it, the flower or the case for the light, and the clip to open it. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
 
   <header class="cz-hero" id="hero">
-    <div class="cz-switch">
-      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Stem<span data-icon="down"></span></button></h1>
-      <ul class="cz-menu" id="product-menu" hidden>
-          <li><a href="/customizer/smart-sprout/"><span class="sr-only">Hyphi </span>Sprout</a></li>
-          <li><a href="/customizer/glowflora-home/"><span class="sr-only">Hyphi </span>Planter</a></li>
-          <li><a href="/customizer/glowflora-clip/" aria-current="page"><span class="sr-only">Hyphi </span>Stem</a></li>
-      </ul>
-    </div>
     <div class="cz-acts">
-      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
-      <button type="button" class="cz-act" id="see-inside"><span data-icon="flowerThrough"></span><span>See-through</span></button>
-      <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
+      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="reset"></span><span>Recenter</span></button>
+      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
+      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
@@ -53,41 +52,43 @@
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group" data-view="flower">
-      <legend>Color</legend>
-      <select id="color" aria-label="Color"></select>
-    </fieldset>
-    <fieldset class="cz-group" data-view="flower">
-      <legend>Finish</legend>
-      <select id="finish" aria-label="Finish"></select>
-    </fieldset>
-    <fieldset class="cz-group" data-view="flower">
-      <legend>Flower</legend>
-      <select id="topper" aria-label="Flower"></select>
+      <legend>Charm</legend>
+      <select id="topper" data-title="Shape" aria-label="Charm shape"></select>
+      <select id="petals" data-title="Petal pattern" aria-label="Petal pattern"></select>
+      <select id="finish" data-title="Finish" aria-label="Charm finish"></select>
+      <select id="color" data-title="Color" data-dots aria-label="Charm color"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="flower">
       <legend>Light</legend>
-      <select id="light" aria-label="Light"></select>
+      <select id="light" data-title="Kind of light" aria-label="Light"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="stem calyx">
+      <legend>Stem</legend>
+      <div class="cz-field">
+        <label class="cz-name" for="len">Length</label>
+        <div class="cz-row cz-length">
+          <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
+          <output id="len-out" for="len">12 cm</output>
+        </div>
+      </div>
+      <select id="cover" data-title="Cover" aria-label="Stem cover"></select>
+      <select id="covercolor" data-title="Color" data-dots aria-label="Stem color"></select>
     </fieldset>
     <fieldset class="cz-group" data-view="front back switch">
       <legend>Case</legend>
-      <select id="case" aria-label="Case"></select>
-    </fieldset>
-    <fieldset class="cz-group">
-      <legend>Length</legend>
-      <div class="cz-row cz-length">
-        <input type="range" id="len" min="40" max="120" step="10" value="120" aria-label="Stem length">
-        <output id="len-out" for="len">12 cm</output>
+      <select id="case" data-title="Color" aria-label="Case color"></select>
+      <select id="edge" data-title="Edge" aria-label="Case edge"></select>
+      <div class="cz-field">
+        <span class="cz-name" aria-hidden="true">Backs: pick one or more</span>
+        <div class="cz-chips cz-multi" id="backs" role="group" aria-label="Backs: pick one or more"></div>
       </div>
     </fieldset>
-    <div class="cz-details" id="details-bar" role="group" aria-label="Details" hidden>
-      <button type="button" id="detail-back" aria-label="Back"><span data-icon="back"></span></button>
-      <p id="detail-text" role="status"></p>
-      <button type="button" id="detail-next" aria-label="Next"><span data-icon="next"></span></button>
-    </div>
+    <select id="back" hidden aria-label="Backs that come with it"></select>
+    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="lights-panel" hidden></div>
     <div class="cz-buy">
       <span class="cz-price" id="price"></span>
-      <button type="button" id="details" aria-expanded="false" aria-controls="details-bar">Details</button>
-      <button type="button" id="share"></button>
+      <button type="button" id="details" aria-expanded="false">Details</button>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
     </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>

@@ -279,7 +279,7 @@ To test by hand on a phone: change the petals on each page, look into the flower
 ## The joint below the flower, and the holographic finish (Dec 28)
 
 - **Joint:** the closed point of the lily is 10 mm below the tip of the stem. The heat shrink of the stem goes up to the tip, so the base of the flower overlaps it. The second heat shrink goes from 12 mm below the tip to 1 mm above it. It is never thinner than the stem. This replaces the joint with 6.5 mm of bare wires. The light stays 22 mm up the lily.
-- **Planter:** the same joint, with a 3 mm stem radius. The code is `sleeveGeometry` in `customizer/shared/lily.js`.
+- **Planter:** the same joint, with a 3 mm stem radius. The code is `customizer/shared/joint.js`.
 - **Finish (replaced later on Dec 28, see the last section):** `customizer/shared/holo.js` adds the rainbow of a fine grating to the petals. The color changes with the light, the view and the angle of the surface. The groove distance (1500 nm) and the strength are estimates. Compare them with a real print.
 - **Light:** one light goes around the flower in 14 s. The camera does not move. The light stops while you touch or turn the model, and for 2.5 s after. It stays still with reduced motion. It runs only with the holographic finish on the Stem, and always on the Planter.
 - **Speed:** the light moves at most about 33 times each second.
@@ -427,3 +427,100 @@ Skyler: cut the petal tips straight, 60 % of the depth of the rounded ones, and 
 - **No Petals choice:** it is not in the Stem, the Planter, the shop catalog or the saved designs. Old links with it still open, with the rest of the design.
 - **On the stems:** the flower now starts 4.7 mm above its closed point. The second heat shrink covers that opening on the Stem and on the Planter.
 - **Not changed:** the print queue still has the old sheet file, with pointed corners and no hole (`print/recipes.mjs`). The new sheet (v9) is not sliced and not test printed. Change the file after its test print is good.
+
+## Explore, Share, Lights and the Charm tab (Dec 29, late, draft)
+
+Skyler picked this layout from a mock-up.
+
+- **Three buttons over the product:** Explore, Share and Lights. An open panel takes the place of the tabs. Only one panel is open at a time.
+- **Explore** replaces Look inside, See-through and Take apart. It has the choices Solid, See-through and, on the 12-sided Sprout, Cut open. The buttons + and − take one part off or put it back. When the panel closes, the product is whole and solid again.
+- **See-through** fades the case and the charm on each product. The battery, the board, the switch and the wires stay solid. The Planter shows its real board. `scripts/make-planter-board.py` makes that model from the board file. The page loads it only when a person opens Explore.
+- **Lights** has the switch, the effect, the brightness and the speed. A tap on the product still switches the light.
+- **Tabs:** The Color, Finish and Flower tabs are now one tab, Charm. The shape comes first. Stem: Charm, Light, Stem, Case. Planter: Seed, Pot, Charm, Stem. Sprout: Seed, Charm, Stem, Case. Spire: Shape, Star 1, Star 2, Size.
+- **Words:** An order line reads "Charm", "Charm color" and "Charm finish". The lily keeps its name. Old orders keep the words they had.
+- **Links:** No key changed, so old links and saved designs open as before.
+- **Code:** `customizer/shared/panels.js` makes both panels. `customizer/shared/stepper.js` moves the parts.
+
+The earlier sections about Look inside, See-through and Take apart describe the old buttons.
+
+To test on a phone:
+
+1. Open each customizer. Press Explore, See-through, and then + a few times. Press − once. Close the panel.
+2. On the Sprout, pick the Dodecahedron. Press Explore and Cut open. Go through the five tags.
+3. Press Lights. Use the switch and the sliders.
+4. Press Share. Paste the link in a new tab. The same design must open.
+
+## Each light falls in its own way (Dec 29, late, draft)
+
+Skyler asked for the light of each option to fall inside the charms as the real one does.
+
+- **Lily:** `lily-fold.js` has a light map for each option (`cast`): both filaments, the color LED, the fairy light stamens, and one LED low in the flower for the Planter and the Sprout. The folded layers are in the way of the light. The whole flower glows, also below the light. The color LED lights the open petals most.
+- **Polytopes:** The shader works out the light from the same points. The windows near the light are brighter. On the Sprout, each window has its LED 1 mm behind its middle, as on the folded board.
+- **Brightness:** The mean glow on the Stem did not change. The Planter's flowers have a brighter middle.
+- **Taken apart:** The charm does not glow when the light is out of it.
+- **Estimates:** How much light goes each way from each LED, how much goes round inside, and the place of the Planter's LED. Nobody measured these.
+- **Not shown:** The bright streaks that the lens of the color LED makes.
+- **If a device can't build the shader,** the petals get one even glow.
+- **Code:** `customizer/shared/light-cast.js`. The maps come from `bake_cast.py` of the lily model, which is not in this repository.
+
+This change is one commit, so `git revert` takes it back.
+
+## Tags that follow their parts, and backs you can swap (Dec 29)
+
+- **Tags:** Details is now on the Stem, the Planter, the Sprout and the Spire. Each tag stays beside its part while you turn the model or take it apart. Its short line ends in a dot on the part. Tags do not cover each other. A tag whose part is behind the product fades and has no line. A tag whose part is not on the screen is not shown.
+- **Text:** each tag has one line in the bar. "More" adds one to three short sentences. The text has only facts from the product pages, the print files and the assembly steps. The battery shows as a dashed outline, because it is inside.
+- **Stem tags:** Charm (flower and light together), Posable stem, Switch, Case, Battery, Swappable back.
+- **Backs (Case tab):** Clip, Magnet and Blank. You can pick more than one. The model shows the swap: the two side arms bend out 1.45 mm, the back slides 3 mm down, comes off and goes away below. The next one comes on the same way back. This is how case V8 opens. With reduced motion, the back changes at once.
+- **Not for sale yet:** the magnet back is only a drawing. The blank back is the printed V8 back without the clip. No price is set for either, or for more than one back.
+- **In Explore:** the same tags show when the product is see-through or in parts. The view does not turn. Tap a tag to read its line, and tap it again to close the line. There are no tags on the whole, solid product. Cut open keeps its own five tags.
+- **Speed:** `customizer/shared/sight.js` finds what is in front of a tag. It takes a few milliseconds for each picture on a computer. It is not measured on a phone.
+
+To test on a phone:
+
+1. Open the Stem and press Details. Turn the model with a finger and look at the tags.
+2. Go to Swappable back. Press Swap to magnet back and look at the arms.
+3. Open the Case tab. Pick two backs. Make sure that the button says Coming soon.
+4. Do step 1 on the Planter, the Sprout and the Spire.
+
+Before the magnet back can be sold (read Dec 29 on the official pages; not legal advice):
+
+- The magnets must not come loose. Shut them inside the plastic, and test the back with drops and pulls. Swallowed magnets can pull together through the gut and cause death (CPSC). The federal magnet rule (16 CFR 1262) is for products for jewelry, entertainment or stress relief with magnets that are loose or can come off. A magnet of that kind that fits in the small parts cylinder must have a flux index less than 50.
+- Tell people to keep it at least 6 inches (15 cm) from a pacemaker or another implant (FDA). This is important, because a magnet back is worn on the chest.
+- The coin cell rule (16 CFR 1263) is for each back, not only for the clip back. To open the back, a person must use a tool or two hand movements at the same time. The battery must not come out in the use and abuse tests. The box, the manual and, if practicable, the light need the warnings.
+
+## The real metal clip (Dec 29, late, draft)
+
+Skyler said that the clip did not look like the real one, and that the Sprout had none.
+
+- **What it is:** a single-prong alligator clip with teeth. A long trough with teeth on both edges is stuck to the case. A narrow prong presses into it. It has a pin with ears, a wire spring and two levers with a lip.
+- **Where the shape comes from:** Skyler's product photos `03.jpg` and `04.jpg` of the Stem. The size, 47.5 x 8 mm, is that of the stand-in clip in the Blender files "Smart Sprout Nano Prototype V3" and "GlowFlora Clip Mico". It is the same part on both products there.
+- **Sprout:** The clip lies along the bottom of the case, with its levers past the USB end. The Sprout stands on it. Tap it to open it. Take apart has it as its own step.
+- **Estimates:** the thickness of the metal (0.5 mm), the spacing of the teeth (3 mm), the pin, the spring, how far it opens, and the foam tape under the Sprout.
+- **Not used:** The better clip of the later Blender file `V4.1_14mm.blend`. The file is 194 MB, too large for our Drive tool to read.
+- **Code:** `customizer/shared/clip.js`.
+
+## The gaps on the lily's panels are out again (Dec 29, late, draft)
+
+Skyler: "That's not what I meant. I meant gaps in the other direction". So the gaps on the face of the lily are gone. The curved panels, the shadows of the folds and the light stay as they were. The space between the layers that lie on each other comes with the next lily model.
+
+## Light, ripple, backdrops and the stem hole (Dec 30, 2026)
+
+This part replaces the part "Blocked" about shadows above.
+
+- **Lamp in the flower** (`shared/lamp.js`): the light in the heart of the lily lights only the petals of its own flower, and only where it can see them. What it sees is drawn once for each place of the lamp (1024 x 1024 pixels) and kept. Before, the Stem drew a shadow for each new picture, and the Planter and the Sprout had no shadow, so light and reflections went through petals.
+- **Colors:** `evenly()` gives dim colors, such as blue and red, more power. All colors light the flower about as well.
+- **Room** (`stage.js`, `room` in each `app.js`): the room gets darker when the light goes on. With the light off, it looks as it did with the light on before. The lamps of the room are a little warm.
+- **Ripple:** a click sends the rainbow of the shimmer out from the place of the click. A key press starts it in the middle of the part. There is no ripple with reduced motion.
+- **Hover:** the edges of the part shine. Its light does not change.
+- **Backdrops** (`shared/backdrop.js`): one of six slow pictures, at random for each page. `SPEED` sets how fast they move. `?backdrop=6` to `11` shows one, `?backdrop=0` shows none.
+- **Hole of the stem:** the hole in the case (V8 and V9) is 5.0 mm wide. The wires (2.2 mm in our drawing) with two walls of heat shrink (0.4 to 0.48 mm) come to 3.0 to 3.2 mm. The stem is drawn at 3.3 mm, before at 3.0 mm. No real stem was measured. The heat shrink goes 1.7 mm down into the hole, into a blob of hot glue. The glue stays on the holder when the model comes apart.
+- **Lines about sale:** the lines that said when a choice opens are gone. "Coming soon" stays, and these choices still cannot be ordered.
+
+To test by hand on a phone: movement and heat with each backdrop, the ripple from a tap on each part, and each light with the room on and off.
+
+## Freezes, the new lily and the lights of closed shapes (Dec 30, 2026)
+
+- **Freezes:** the graphics card builds a program for each new kind of material. This stopped the page for up to 15 seconds at the first click on a finish or a pattern (measured on Skyler's computer). `built()` in `shared/stage.js` now builds the programs beside the page, and the old picture stays until they are ready. `warm()` builds what later clicks need. The mirrored product uses the same programs as the product. Do not add or remove `bumpMap` or `clearcoat` of a material with a click: change its strength.
+- **3D memory:** the backdrop gives its memory back when the product loses its own. A page that the browser keeps for the Back button gives back both, and loads again.
+- **Lily:** `shared/lily-fold.js` is version 8 (project files, `hyphi/lily-model/site-lily-v8`): thin round folds and a seam down each petal. It has 39,399 triangles, before 38,350. Do not run `scripts/flat-tips.mjs` or `scripts/make-lily.mjs` on it.
+- **Lights of closed shapes:** only the lily has the single-ended filament and the fairy lights. The rule is `"only"` in `products/catalog.json`, read by `products/offered.js`. The page, the price check and the saved designs all use it.

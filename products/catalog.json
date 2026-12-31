@@ -1,5 +1,5 @@
 {
-  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be bought; with \"preview\": true too, the 3D customizer can show it. With \"hidden\": true no page shows it.",
+  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be bought; with \"preview\": true too, the 3D customizer can show it. With \"hidden\": true no page shows it. An option with \"customizerOnly\": true is not on the product page. A choice with \"only\" is offered only with these choices of another option (see products/offered.js).",
   "currency": "usd",
   "testMode": true,
   "enabled": true,
@@ -21,7 +21,7 @@
       "name": "Hyphi Stem",
       "status": "available",
       "price": 3000,
-      "_priceNote": "The base price is a Stem with the folded lily and one light. The light and the flower top add to it, by the hand work, print time and filament each one takes (Skyler, Dec 23).",
+      "_priceNote": "The base price is a Stem with the folded lily and one light. The light and the charm add to it, by the hand work, print time and filament each one takes (Skyler, Dec 23).",
       "maxQty": 10,
       "image": "/products/glow-flora-clip/images/01.jpg",
       "customizer": "/customizer/glowflora-clip/",
@@ -30,18 +30,45 @@
       "options": [
         {
           "id": "color",
-          "label": "Flower color",
+          "label": "Charm color",
           "type": "swatch",
           "_todo": "Each new filament color must pass a hinge crack test before it is added (Skyler, Dec 12).",
           "choices": [
             { "id": "white", "label": "White", "swatch": "#f4efe6", "delta": 0 },
             { "id": "red",   "label": "Red",   "swatch": "#c8202f", "delta": 0 },
-            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 }
+            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 },
+            {
+              "id": "gray",
+              "label": "Gray",
+              "swatch": "#6f6f73",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            },
+            {
+              "id": "green",
+              "label": "Green",
+              "swatch": "#4f9e86",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            },
+            {
+              "id": "violet",
+              "label": "Violet",
+              "swatch": "#7a55c0",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            }
           ]
         },
         {
           "id": "finish",
-          "label": "Flower finish",
+          "label": "Charm finish",
           "type": "choice",
           "_readme": "All finishes cost the same (Skyler, Dec 12). The four holographic designs are the ones Skyler named on Dec 28; each comes from its own print plate. The last one is from before that and stays only so that old designs and orders still have a name.",
           "choices": [
@@ -94,13 +121,237 @@
           ]
         },
         {
+          "id": "edge",
+          "label": "Case edge",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "The texture on the edge of case Cover V8 (Dec 25). Skyler printed Smooth and Cellular on V8 (Dec 28: 'the print was awesome'). Voronoi, Pebbles and Hyphae were printed on V6 only; Truchet, Moire ripples and Contours were never printed. No price is set for a textured edge, so all but Smooth can be viewed and not ordered. customizerOnly keeps the option off the product page.",
+          "choices": [
+            { "id": "smooth",   "label": "Smooth",        "delta": 0, "default": true },
+            { "id": "cellular", "label": "Cellular",      "delta": 0, "soon": true, "preview": true },
+            { "id": "voronoi",  "label": "Voronoi",       "delta": 0, "soon": true, "preview": true },
+            { "id": "pebbles",  "label": "Pebbles",       "delta": 0, "soon": true, "preview": true },
+            { "id": "hyphae",   "label": "Hyphae",        "delta": 0, "soon": true, "preview": true },
+            { "id": "truchet",  "label": "Truchet",       "delta": 0, "soon": true, "preview": true },
+            { "id": "moire",    "label": "Moire ripples", "delta": 0, "soon": true, "preview": true },
+            { "id": "contours", "label": "Contours",      "delta": 0, "soon": true, "preview": true }
+          ]
+        },
+        {
+          "id": "back",
+          "label": "Back",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "Skyler, Dec 29: the back can be swapped, and people can pick more than one (clip, magnet, blank). One choice here for each mix, so that the price code stays the same. Skyler has set no price for a magnet back, a blank back or an extra back, so all but the clip can be viewed and not ordered. The blank back is the printed V8 back without the clip. The magnet back is only a drawing (customizer/glowflora-clip/backs.js).",
+          "choices": [
+            { "id": "clip", "label": "Clip back", "delta": 0, "default": true },
+            { "id": "magnet", "label": "Magnet back", "delta": 0, "soon": true, "preview": true },
+            { "id": "blank", "label": "Blank back", "delta": 0, "soon": true, "preview": true },
+            { "id": "clip-magnet", "label": "Clip and magnet backs", "delta": 0, "soon": true, "preview": true },
+            { "id": "clip-blank", "label": "Clip and blank backs", "delta": 0, "soon": true, "preview": true },
+            { "id": "magnet-blank", "label": "Magnet and blank backs", "delta": 0, "soon": true, "preview": true },
+            { "id": "clip-magnet-blank", "label": "Clip, magnet and blank backs", "delta": 0, "soon": true, "preview": true }
+          ]
+        },
+        {
+          "id": "cover",
+          "label": "Stem cover",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "Skyler asked for both (Dec 29). The braided sleeve takes the place of the heat shrink, straight over the wires. No Stem has been made with it and it has no price, so it can be viewed and not ordered.",
+          "choices": [
+            {
+              "id": "shrink",
+              "label": "Heat shrink",
+              "delta": 0,
+              "default": true
+            },
+            {
+              "id": "nylon",
+              "label": "Braided nylon",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            }
+          ]
+        },
+        {
+          "id": "covercolor",
+          "label": "Stem color",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "Black is the color of every Stem so far. Shops sell the other colors in heat shrink and in nylon sleeve of this size (Dec 29); none is in stock here or has a price, so they can be viewed and not ordered.",
+          "choices": [
+            {
+              "id": "black",
+              "label": "Black",
+              "swatch": "#15151a",
+              "delta": 0,
+              "default": true
+            },
+            {
+              "id": "white",
+              "label": "White",
+              "swatch": "#e6e3da",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "gray",
+              "label": "Gray",
+              "swatch": "#74777d",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "green",
+              "label": "Dark green",
+              "swatch": "#2c3a2e",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "blue",
+              "label": "Blue",
+              "swatch": "#1c4fa6",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "violet",
+              "label": "Violet",
+              "swatch": "#783cc2",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "red",
+              "label": "Red",
+              "swatch": "#a3202c",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "orange",
+              "label": "Orange",
+              "swatch": "#d9621a",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "yellow",
+              "label": "Yellow",
+              "swatch": "#e0b51c",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            }
+          ]
+        },
+        {
           "id": "topper",
-          "label": "Flower top",
+          "label": "Charm",
           "type": "choice",
           "_note": "Prices: Skyler, Dec 23. Take \"soon\" off a top after its test print passes.",
           "choices": [
             { "id": "lily",  "label": "Folded lily",   "delta": 0 },
-            { "id": "morel", "label": "Printed morel", "delta": 500, "soon": true, "hidden": true }
+            { "id": "morel", "label": "Printed morel", "delta": 500, "soon": true, "hidden": true },
+            {
+              "id": "cube",
+              "label": "Cube",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            },
+            {
+              "id": "octa",
+              "label": "Octahedron",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            },
+            {
+              "id": "dodeca",
+              "label": "Dodecahedron",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            },
+            {
+              "id": "icosa",
+              "label": "Icosahedron",
+              "delta": 0,
+              "soon": true,
+              "preview": true,
+              "customizerOnly": true
+            }
+          ]
+        },
+        {
+          "id": "petals",
+          "label": "Petal pattern",
+          "type": "choice",
+          "customizerOnly": true,
+          "_note": "The bordered patterns of hyphi/origami-generative and Stargazer 2 of hyphi/lily-petal-patterns (Skyler, Dec 29). The morel pattern is dropped. No price is set, so all but Plain can be viewed and not ordered.",
+          "choices": [
+            {
+              "id": "plain",
+              "label": "Plain",
+              "delta": 0,
+              "default": true
+            },
+            {
+              "id": "cells",
+              "label": "Cells",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "veins",
+              "label": "Leaf veins",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "streams",
+              "label": "Streams",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "drops",
+              "label": "Drops",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "triangles",
+              "label": "Triangles",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            },
+            {
+              "id": "stargazer",
+              "label": "Stargazer",
+              "delta": 0,
+              "soon": true,
+              "preview": true
+            }
           ]
         },
         {
@@ -110,9 +361,9 @@
           "_note": "Prices: Skyler, Dec 23. Take \"soon\" off the stamens after the bench test passes.",
           "choices": [
             { "id": "double",  "label": "Double-ended filament",    "delta": 0 },
-            { "id": "single",  "label": "Single-ended filament",    "delta": 0 },
+            { "id": "single",  "label": "Single-ended filament",    "delta": 0, "only": { "topper": ["lily"] } },
             { "id": "rgb",     "label": "5 mm color-cycling LED",   "delta": 0 },
-            { "id": "stamens", "label": "Fairy light stamens",      "delta": 1000, "soon": true, "preview": true }
+            { "id": "stamens", "label": "Fairy light stamens",      "delta": 1000, "soon": true, "preview": true, "only": { "topper": ["lily"] } }
           ]
         }
       ]
@@ -167,7 +418,7 @@
       "options": [
         {
           "id": "solid",
-          "label": "Bloom shape",
+          "label": "Charm",
           "type": "choice",
           "preview": "solid",
           "note": "From the V2 LED flex layouts. One LED per face; edge length sized to fit the stem.",
@@ -176,7 +427,8 @@
             { "id": "cube",   "label": "Cube",         "meta": "6 faces · 6 LEDs · 23 mm edge", "delta": 0 },
             { "id": "octa",   "label": "Octahedron",   "meta": "8 faces · 8 LEDs · 28 mm edge", "delta": 0 },
             { "id": "dodeca", "label": "Dodecahedron", "meta": "12 faces · 12 LEDs · 14 mm edge", "delta": 0, "default": true },
-            { "id": "icosa",  "label": "Icosahedron",  "meta": "20 faces · 20 LEDs · 21 mm edge",  "delta": 0 }
+            { "id": "icosa",  "label": "Icosahedron",  "meta": "20 faces · 20 LEDs · 21 mm edge",  "delta": 0 },
+            { "id": "lily",   "label": "Lily",         "meta": "1 LED", "delta": 0, "soon": true, "preview": true, "customizerOnly": true }
           ]
         }
       ]

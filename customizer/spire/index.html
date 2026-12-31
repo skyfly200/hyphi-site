@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../shared/stage.css">
   <style>
     /* a quiet button, as Details on the other pages */
-    #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+    #details { margin-right: 0; } #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
     .cz-row > span:first-child { flex: none; width: 3.4rem; font-size: .9rem; color: var(--muted); }
     .cz-row input { min-height: 40px; }
     .cz-row[hidden] { display: none; }
@@ -34,6 +34,12 @@
     <img src="/products/hyphi-mark.svg" alt="">
     <span class="nav-wordmark">Hyphi</span>
   </a>
+  <div class="cz-switch">
+    <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Spire<span data-icon="down"></span></button></h1>
+    <ul class="cz-menu" id="product-menu" hidden>
+        <li><a href="/customizer/spire/" aria-current="page"><span class="sr-only">Hyphi </span>Spire</a></li>
+    </ul>
+  </div>
 </nav>
 
 <main class="cz-stage is-loading" id="stage">
@@ -41,18 +47,11 @@
   <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Spire. Tap the column to switch the light on and off. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
 
   <header class="cz-hero" id="hero">
-    <div class="cz-switch">
-      <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Spire<span data-icon="down"></span></button></h1>
-      <ul class="cz-menu" id="product-menu" hidden>
-          <li><a href="/customizer/smart-sprout/"><span class="sr-only">Hyphi </span>Sprout</a></li>
-          <li><a href="/customizer/glowflora-home/"><span class="sr-only">Hyphi </span>Planter</a></li>
-          <li><a href="/customizer/glowflora-clip/"><span class="sr-only">Hyphi </span>Stem</a></li>
-          <li><a href="/customizer/spire/" aria-current="page"><span class="sr-only">Hyphi </span>Spire</a></li>
-      </ul>
-    </div>
     <div class="cz-acts">
-      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="fit"></span><span>Whole view</span></button>
-      <button type="button" class="cz-act" id="take-apart"><span data-icon="apart"></span><span>Take apart</span></button>
+      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="reset"></span><span>Recenter</span></button>
+      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
+      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
     </div>
     <p class="sr-only" id="status" role="status"></p>
   </header>
@@ -62,7 +61,7 @@
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group">
       <legend>Shape</legend>
-      <select id="shape" aria-label="Shape"></select>
+      <select id="shape" data-title="Shape" aria-label="Shape"></select>
     </fieldset>
     <fieldset class="cz-group">
       <legend>Star 1</legend>
@@ -81,16 +80,15 @@
       <div class="cz-row"><span aria-hidden="true">Height</span><input type="range" id="height" aria-label="Height of the column"><output id="height-out" for="height"></output></div>
       <div class="cz-row"><span aria-hidden="true">Width</span><input type="range" id="extra" aria-label="Width of the column"><output id="extra-out" for="extra"></output></div>
     </fieldset>
-    <fieldset class="cz-group">
-      <legend>Light</legend>
-      <select id="light" aria-label="Light"></select>
+    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="lights-panel" hidden><select id="light" data-title="Light" aria-label="Light"></select>
       <div class="cz-row" id="hue-row" hidden><span aria-hidden="true">Color</span><input type="range" id="hue" aria-label="Color of the light"><output id="hue-out" for="hue"></output></div>
-    </fieldset>
+    </div>
     <div class="cz-buy">
       <span class="sr-only">Size with the base, an estimate:</span>
       <span class="cz-price" id="price"></span>
+      <button type="button" id="details" aria-expanded="false">Details</button>
       <button type="button" id="print-file">Print file</button>
-      <button type="button" id="share"></button>
     </div>
     <p class="cz-hint" id="note" role="status"></p>
   </section>

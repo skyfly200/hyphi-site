@@ -42,6 +42,14 @@ test('unknown keys and bad values are dropped, never stored', () => {
   for (const raw of [null, 'x', [], 5]) assert.deepEqual(cleanDesign(ctx, 'smart-sprout', raw).settings, {});
 });
 
+test('a choice that got another name is kept under its new name', () => {
+  const kept = (slug, raw) => cleanDesign(ctx, slug, raw).settings;
+  assert.deepEqual(kept('smart-sprout', { solid: 'lily', design: 'nylon', petals: 'loops' }), { solid: 'lily', design: 'plain', petals: 'drops' });
+  assert.equal(kept('glow-flora-home', { petals: 'ripples' }).petals, 'streams');
+  assert.equal(kept('smart-sprout', { design: 'constructor' }).design, undefined);
+  assert.equal(cleanDesign(ctx, 'smart-sprout', { design: 'column' }).details[0].text, 'Diamond');
+});
+
 test('numbers are rounded, seeds are trimmed, a bad hex seed has no fingerprint', () => {
   const d = cleanDesign(ctx, 'glow-flora-home', { size: '3.14159', depth: 0, seed: '  fern\u0000 ' });
   assert.deepEqual(d.settings, { seed: 'fern', size: 3.1, depth: 0 });
@@ -68,7 +76,7 @@ test('the seed is on the receipt line; long settings stay out of Stripe metadata
   const open = { ...catalog, products: catalog.products.map(p => ({ ...p, status: 'preorder' })) };
   const items = [{ slug: 'smart-sprout', qty: 1, options: { solid: 'icosa' }, design: { ...sprout, seed: '🍄'.repeat(100) } }];
   const [line] = attachDesigns({ schema, catalog: open }, priceCart(open, items), items);
-  assert.match(line.description, /^Bloom shape: Icosahedron · Seed: 🍄/u);
+  assert.match(line.description, /^Charm: Icosahedron · Seed: 🍄/u);
   for (const v of Object.values(checkoutParams(open, [line], 'https://hyphi.test').metadata)) assert.ok(v.length <= 500);
 });
 
@@ -94,7 +102,7 @@ for (const [slug, dir] of Object.entries(PAGES)) {
     const [, keys, used] = app.match(/hashState\(state, \{([^}]*)\}, "([^"]+)"\)/);
     assert.equal(used, slug);
     assert.deepEqual([...keys.matchAll(/(\w+): "/g)].map(m => m[1]).filter(k => k !== 'mode').sort(), spec.fields.map(f => f.key).sort());
-    const source = app + read(`customizer/${dir}/index.html`) + read('customizer/shared/sizes.js');
+    const source = app + read(`customizer/${dir}/index.html`) + read('customizer/shared/sizes.js') + read('customizer/shared/cover.js') + read('customizer/shared/petals.js') + read('customizer/shared/polytope.js');
     for (const f of spec.fields.filter(x => x.kind === 'choice')) {
       for (const v of Object.keys(f.values)) assert.match(source, new RegExp(`(["']${v}["']|\\b${v}: [\\[{"])`), `${f.key}=${v}`);
     }
@@ -120,4 +128,14 @@ test('a light that is not on sale yet stays in a saved design, but can never be 
   assert.equal(settings.light, 'stamens');
   assert.equal(settings.topper, undefined, 'the model has no morel to show');
   assert.throws(() => priceCart(catalog, [{ slug: 'glow-flora-clip', qty: 1, options: { light: 'stamens' } }]), /isn't ready yet/);
+});
+
+test('a saved closed shape never keeps a light that does not fit it', () => {
+  for (const light of ['single', 'stamens']) {
+    const d = cleanDesign({ schema, catalog }, 'glow-flora-clip', { topper: 'cube', light });
+    assert.equal(d.settings.light, 'double');
+    assert.equal(d.details.find(x => x.key === 'light').text, 'Double-ended filament');
+    assert.equal(d.id, cleanDesign({ schema, catalog }, 'glow-flora-clip', { topper: 'cube', light: 'double' }).id);
+  }
+  assert.equal(cleanDesign({ schema, catalog }, 'glow-flora-clip', { topper: 'cube', light: 'rgb' }).settings.light, 'rgb');
 });

@@ -3,7 +3,9 @@
 // project files, hyphi/spire-customizer/light-core). Nothing is printed or measured yet: every size here is an ESTIMATE. Units are mm, z up, table at 0.
 import * as THREE from "three";
 import { $, fillSelect, hashState, loadGlb, glowTexture, GLOW, setupShare, createStage } from "../shared/stage.js";
-import { createStepper, outInOrder } from "../shared/stepper.js";
+import { createDetails } from "../shared/details.js";
+import { outInOrder } from "../shared/stepper.js";
+import { createExplore, createLights } from "../shared/panels.js";
 import { BASE_TOP, SEAT, FLOOR, FOOT, CORE, AT, STRIP_LEDS, LIGHTS, WARM, OLD_COLORS, spiralFor, spiralAt, rainbow, nameOf } from "./lights.js";
 import { SHAPES, RANGE, STEEP, INSIDE, startOf, shapeOf, oldSecond, radiusAt, width, steepest, columnMesh, printFile } from "./column.js";
 
@@ -11,7 +13,6 @@ import { SHAPES, RANGE, STEEP, INSIDE, startOf, shapeOf, oldSecond, radiusAt, wi
 const SOCKET = 21.95;                                       // radius of the round hole in the base
 const LIP = 3;                                              // height of the ring above the base
 let spiral = spiralFor(RANGE.height[3]);                   // the light for the column's height
-const ROOM = { on: 0.2, off: 0.75 };                       // how bright it is around the light: dusk while it is on
 
 const HUE = [0, 355, 5, 330];                               // of the color light, in degrees: least, most, step, start
 
@@ -97,16 +98,13 @@ const chipMat = new THREE.MeshBasicMaterial();
 
 // ---------------------------------------------------------------- stage
 const stage = createStage({
-  hotspots: { column: { also: ["lights"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; paintLight(); stage.refreshInfo(); } } },
+  hotspots: { column: { also: ["lights"], hint: () => (state.power ? "Turn light off" : "Turn light on"), run: () => { state.power = !state.power; paintLight(); stage.refreshInfo(); } } },
   partInfo: PART_INFO, state, explodeAt: outInOrder(STEPS, PART_INFO),
-  floor: [120, 120, 0], side: new THREE.Vector3(0.45, -0.95, 0.3),
+  heart: "column", room: { on: [0.2, 0.2], off: [0.75, 0.75] }, floor: [120, 120, 0], side: new THREE.Vector3(0.45, -0.95, 0.3),
   // the place of the price on the other pages: here, how big the whole light is
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: `About ${Math.round((58 * baseSize(state)) / 10)} × ${Math.round((FOOT + state.height) / 10)} cm` }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
-const room = [[scene, "environmentIntensity", scene.environmentIntensity]];
-scene.traverse((o) => { if (o.isLight) room.push([o, "intensity", o.intensity]); });
-
 /** the color of the light at this part of its height */
 const colorAt = (t) => (state.light === "warm" ? new THREE.Color(WARM) : new THREE.Color().setHSL((state.light === "rainbow" ? rainbow(t) : state.hue) / 360, 1, 0.5));
 function paintLight() {
@@ -121,7 +119,7 @@ function paintLight() {
   for (let i = 0; i < 2 * STRIP_LEDS; i++) chips.setColorAt(i, on ? colorAt((i % STRIP_LEDS) / (STRIP_LEDS - 1)).lerp(new THREE.Color(1, 1, 1), 0.35) : new THREE.Color(0xc9c6d2));
   chips.instanceColor.needsUpdate = true;
   halos.forEach((h) => { h.visible = on; h.material.color.copy(colorAt(h.userData.t)).multiplyScalar(0.55); });
-  for (const [o, key, full] of room) o[key] = full * (state.power ? ROOM.on : ROOM.off);
+  stage.room(on);
   markDirty();
 }
 
@@ -261,7 +259,15 @@ $("light").onchange = () => { state.light = $("light").value; state.power = true
 ["min", "max", "step"].forEach((name, i) => $("hue").setAttribute(name, HUE[i]));
 $("hue").oninput = () => { state.hue = Number($("hue").value); state.power = true; showHue(); paintLight(); };
 $("hue").onchange = hash.write;
-createStepper({ stage, state, steps: STEPS });
+createExplore({ stage, state, steps: STEPS, names: ["", "the column"], tags: () => details, shell: () => [wall] });
+createLights({ stage, on: () => state.power, flip: () => { state.power = !state.power; paintLight(); } });
+const details = createDetails({ stage, items: [
+  { name: "Column", text: "One thin wall, twisted from two stars that you set yourself.", at: ["column"], from: [0.45, -0.95, 0.3], more: () => [`This one is about ${Math.round(state.height / 10)} cm high and ${(width(state) / 10).toFixed(1)} cm wide.`, "It is made to be 3D printed in one piece."] },
+  { name: "Light", text: "Two spirals of light on a slim core shine through the wall, from the foot to the top.", inside: true, from: [0.45, -0.95, 0.3],
+    at: () => { parts.lights.group.updateWorldMatrix(true, false); return [new THREE.Vector3(0, 0, (spiral.low + spiral.high) / 2).applyMatrix4(parts.lights.group.matrixWorld)]; },
+    trace: () => { const a = new THREE.Vector3().subVectors(stage.camera.position, stage.controls.target), side = new THREE.Vector3(-a.y, a.x, 0).normalize(); return [[[-1, FLOOR], [1, FLOOR], [1, spiral.top], [-1, spiral.top]].map(([s, z]) => new THREE.Vector3(0, 0, z).addScaledVector(side, s * (AT + 1)).applyMatrix4(parts.lights.group.matrixWorld))]; } },
+  { name: "Base", text: "Holds the column in a ring. The column lifts off.", at: ["base"], from: [0.45, -0.95, 0.22] },
+] });
 setupShare($("share"), { write: hash.write, shared() {} });     // the shop's database has no Spire, so nothing is sent there
 $("print-file").onclick = () => {
   const a = document.createElement("a");

@@ -109,7 +109,7 @@ export function petalLamp(m, stage, geometry) {
     renderer.render(drawing, eye);
     renderer.setRenderTarget(null);
     renderer.setClearColor(color, alpha);
-  });
+  }, drawing, eye);
   document.getElementById("canvas").addEventListener("webglcontextrestored", () => { stale = true; });
 
   return m.userData.lamp = {

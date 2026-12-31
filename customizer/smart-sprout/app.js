@@ -26,8 +26,8 @@ const SHAPE_FALLBACK = [
   ["tetra", "Tetrahedron", "4 faces · 4 LEDs"], ["cube", "Cube", "6 faces · 6 LEDs"], ["octa", "Octahedron", "8 faces · 8 LEDs"],
   ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"], ["lily", "Lily", "1 LED"],
 ];
-const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
-const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xa3202c] };
+const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7a4dff], ember: ["Ember", 0xff6b35] };
+const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7a4dff], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xc01c2e] };
 // The four printed sleeves. Heat shrink and nylon are for the Stem and the Planter (Skyler, Dec 29); a link from before that opens the plain sleeve.
 const STEM_DESIGNS = { leaves: "Leaves", column: "Diamond", ribs: "Flowing ribs", plain: "Plain" };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
@@ -86,7 +86,7 @@ const writeHash = hash.write;
 
 // ---------------------------------------------------------------- stage
 const caseMat = cuttable(new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 }));
-const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000 }));
+const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000, flatShading: true }));      // flat: the file says nothing about its faces, and without that the logo came out black
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
 // A folded lily in place of the ornament, on a small sheet. It has one light, not the LED on each face of the ornaments.
@@ -99,8 +99,8 @@ let through = 0;                                             // 1 while the char
 let cutOpen = 0;                                             // 1 while you look inside
 const stage = createStage({
   // click the bloom on the model to switch the lights on and off
-  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
-    clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() } },
+  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
+    clip: { hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() } },
   partInfo: PART_INFO,
   heart: "ornament", room: { on: [0.42, 0.6], off: [1, 1.05] },
   // the main board is only drawn when you can see into the case
@@ -193,6 +193,23 @@ const clip = makeClip(nickel());
   mount.traverse((m) => { if (m.isMesh) parts.clip.materials.add(m.material); });
   parts.clip.ready = true;
 }
+/**
+ * The collar at the foot of the stem has a slit of 0.65 mm, on the side of the front, so that it goes round the wires. Here the light of the case
+ * shone out through it, so a plug closes it. The plug is wider than the slit and lies 0.012 mm over the collar: no light gets past its edges.
+ */
+function closeSlit(stem) {
+  let collar = null;
+  stem.traverse((o) => { if (o.isMesh && /base/i.test(o.name)) collar = o; });
+  if (!collar) return;
+  const outside = [[5.25, 4.5], [6.1, 4.5], [6.2, 3], [7.36, 3], [7.38, 3.24], [7.66, 3.24], [8.01, 3.01], [8.05, 3], [8.4, 2.96], [8.75, 2.88], [9.1, 2.78], [9.45, 2.68], [9.8, 2.62], [10.15, 2.6], [12.15, 2.6]].map(([z, r]) => [z - LID_TOP, r + 0.012]);
+  const fill = new THREE.LatheGeometry([[1.95, outside[0][0]], ...outside.map(([z, r]) => [r, z]), [1.95, outside.at(-1)[0]], [1.95, outside[0][0]]].map(([r, z]) => new THREE.Vector2(r, z)), 6, -0.2, 0.4);
+  fill.rotateX(Math.PI / 2);
+  const plug = new THREE.Mesh(fill, collar.material);
+  plug.name = "slit";
+  // the edge of its foot slopes in below, and the light in the case lit that slope through the lid: a ring down to the lid covers it
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(3.26, 3.26, 0.31, 64, 1, true).rotateX(Math.PI / 2).translate(0, 0, 7.53 - LID_TOP), collar.material);
+  for (const m of [plug, foot]) { m.position.copy(stem.position); parts.stem.group.add(m); }
+}
 const toggleClip = clipHand(clip, state, markDirty);
 async function loadStaticParts() {
   const [stem, base, usb, power] = await Promise.all([...["stem", "slide_base", "usb_cover", "button"].map(glb), loadStem()]);
@@ -206,6 +223,7 @@ async function loadStaticParts() {
   button = power;
   parts.shell.group.add(button);
   own(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.roughness = 0.5; } });
+  closeSlit(stem);
   paintStem();
   own(base, "base", (m) => { cuttable(m).color.setHex(0x2c2c34); m.roughness = 0.7; });
   own(usb, "usb", (m) => cuttable(m));

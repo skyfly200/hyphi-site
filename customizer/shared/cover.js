@@ -6,7 +6,7 @@
 import * as THREE from "three";
 
 export const COVERS = { shrink: "Heat shrink", nylon: "Braided nylon" };
-export const COVER_COLORS = { black: ["Black", 0x15151a], white: ["White", 0xe6e3da], gray: ["Gray", 0x74777d], green: ["Dark green", 0x2c3a2e], blue: ["Blue", 0x1c4fa6], violet: ["Violet", 0x783cc2], red: ["Red", 0xa3202c], orange: ["Orange", 0xd9621a], yellow: ["Yellow", 0xe0b51c] };
+export const COVER_COLORS = { black: ["Black", 0x15151a], white: ["White", 0xe6e3da], gray: ["Gray", 0x74777d], green: ["Dark green", 0x2c3a2e], blue: ["Blue", 0x1c4fa6], violet: ["Violet", 0x8238dc], red: ["Red", 0xc01c2e], orange: ["Orange", 0xd9621a], yellow: ["Yellow", 0xe0b51c] };
 /** entries for fillSelect */
 export const coverColors = (colors = COVER_COLORS) => Object.entries(colors).map(([id, [label, hex]]) => [id, label, false, `#${hex.toString(16).padStart(6, "0")}`]);
 const NYLON_WALL = 0.51, SHRINK_WALL = 0.4;               // mm; the stems are drawn with heat shrink this thick over their wires

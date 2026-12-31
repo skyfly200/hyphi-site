@@ -101,7 +101,14 @@ export function makeField(sel) {
   field.className = "cz-field"; title.className = "cz-name"; if (!dots) title.htmlFor = sel.id;
   title.textContent = sel.dataset.title || sel.getAttribute("aria-label");
   sel.before(field);
-  field.append(title, sel);
+  field.append(title);
+  if (sel.dataset.tag) {                                     // a tiny paper tag, tied to the title. It is only a word: nothing to press
+    const tag = document.createElement("span"), paper = document.createElement("i");
+    tag.className = "cz-new"; paper.textContent = sel.dataset.tag;
+    tag.append(paper);
+    field.append(tag);
+  }
+  field.append(sel);
   const count = () => [...sel.options].filter((o) => !o.disabled).length;
   if (!dots) {
     const own = { draw() { field.hidden = count() < 2; }, sync() {}, get count() { return count(); } };      // one choice is no choice

@@ -1,7 +1,0 @@
-<!DOCTYPE html>
-<meta charset="utf-8"><meta name="robots" content="noindex"><title>Width check (temporary)</title>
-<style>body{margin:0;background:#000;display:flex;gap:20px}iframe{border:0;width:390px;height:800px}iframe:not([title^=page]){display:none!important}</style>
-<body><script>
-// Temporary, for the draft only: customizers at the width of a phone. ?p=glowflora-home,spire
-for (const p of (new URLSearchParams(location.search).get("p") ?? "glowflora-clip").split(",")) if (["glowflora-clip", "glowflora-home", "smart-sprout", "spire"].includes(p)) { const f = document.createElement("iframe"); f.src = `/customizer/${p}/${location.hash}`; f.title = `page ${p}`; document.body.append(f); }
-</script></body>

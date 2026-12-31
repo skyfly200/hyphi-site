@@ -280,8 +280,8 @@ test('the metal clip: the same one on the Stem and the Sprout, on its tape, clea
     assert.ok(Math.abs(long.boundingBox.max.z - long.boundingBox.min.z - 47.5) < 0.6, 'as long as in the Blender model');
     if (name === 'smart-sprout') { const floor = scene.children.find(m => m.isMesh).position.z; assert.ok(size.min.z > floor && size.min.z < floor + 2, `it stands on the floor: ${size.min.z}, ${floor}`); }
     // a tap opens it, and another one closes it
-    const prong = metal[1].parent, tap = p.doc.querySelectorAll('.cz-keys button').find(b => /the clip/.test(b.textContent));
-    assert.match(tap.textContent, /Open the clip/);
+    const prong = metal[1].parent, tap = p.doc.querySelectorAll('.cz-keys button').find(b => /clip$/.test(b.textContent));
+    assert.match(tap.textContent, /Open clip/);
     tap.click(); await until(() => prong.rotation.x > 0.39, 'open', 5000);
     scene.updateMatrixWorld(true); assert.ok(range(metal[1])[0] > lo, `${name}: the lever stops before the case`);
     tap.click(); await until(() => prong.rotation.x === 0, 'shut', 5000);
@@ -391,9 +391,9 @@ test('the bar: one tab open at a time, a tab only where there is a choice, and t
 
 test('each choice has its own title: a dropdown, or for colors a row of dots with the name of the picked one', async () => {
   const titles = {
-    'glowflora-clip': { Charm: ['Shape', 'Petal pattern', 'Finish', 'Color'], Light: ['Kind of light'], Stem: ['Length', 'Cover', 'Color'], Case: ['Color', 'Edge', 'Backs: pick one or more'] },
-    'glowflora-home': { Seed: [], Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Petal pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { Seed: [], Charm: ['Shape', 'Petal pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
+    'glowflora-clip': { Charm: ['Shape', 'Pattern', 'Finish', 'Color'], Light: ['Kind of light'], Stem: ['Length', 'Cover', 'Color'], Case: ['Color', 'Edge', 'Backs: pick one or more'] },
+    'glowflora-home': { Seed: [], Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { Seed: [], Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Pattern', 'Color'] },
   };
   for (const [page, tabs] of Object.entries(titles)) {
     const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '' }), groups = p.doc.querySelectorAll('.cz-group');
@@ -497,7 +497,7 @@ test('the printed cup holds the flower on the Stem and on each branch of the Pla
   await caseReady(p);
   const { calyx, stem, flower } = p.stage.parts;
   await until(() => calyx.group.children[0].visible, 'the cup', 20000);
-  const bend = p.doc.querySelectorAll('.cz-keys button').find(b => /Bend the stem/.test(b.textContent));
+  const bend = p.doc.querySelectorAll('.cz-keys button').find(b => /Bend stem/.test(b.textContent));
   for (const cover of ['shrink', 'nylon']) for (const len of ['120', '40']) {
     p.set('cover', cover); p.set('len', len, 'input'); await tick(60);
     for (let i = 0; i < 5; i++) {
@@ -567,7 +567,7 @@ test('each customizer shows the Hyphi loader until its picture is ready, and nev
   assert.equal(p.$('stage').classList.contains('is-loading'), false, 'the page shows once the case is there');
 });
 
-test('the lily has depth on all three products: round panels, fold shadows, and light through the folds', async () => {
+test('the lily has depth on all three products: fold shadows, and light through the folds', async () => {
   for (const [page, part, set] of [['glowflora-clip', 'flower', []], ['glowflora-home', 'blooms', []], ['smart-sprout', 'ornament', [['solid', 'lily']]]]) {
     const p = await openCustomizer(page, page === 'smart-sprout' ? { worker: await growing() } : {}), T = p.stage.THREE;
     for (const [id, value] of set) p.set(id, value);
@@ -581,10 +581,11 @@ test('the lily has depth on all three products: round panels, fold shadows, and 
     // it glows from inside
     p.stage.scene.updateMatrixWorld(true); p.stage.scene.onBeforeRender?.(null, p.stage.scene, p.stage.camera);
     assert.ok(sh.fragmentShader.includes('uLilyLevel * lilyCast * lilyCast') && sh.uniforms.uLilyLevel.value > 0 && Math.max(...m.emissive.toArray()) > 0, `${page}: lit`);
-    // which way the faces turn: not at all in most of the open petals, and clearly beside the folds
-    const { data } = m.aoMap.image, turn = [];
-    for (let i = 0; i < data.length; i += 4) turn.push(Math.hypot(data[i + 2] - 128, data[i + 3] - 128));
-    assert.ok(turn.filter((x) => x < 3).length > turn.length / 5 && turn.filter((x) => x > 40).length > turn.length / 50, `${page}: ${turn.filter((x) => x < 3).length / turn.length}, ${turn.filter((x) => x > 40).length / turn.length}`);
+    // the faces are flat: no drawn curve on them (Skyler, Dec 30: "pressed a little bit flatter", "more squared off")
+    const { data } = m.aoMap.image;
+    let turn = 0;
+    for (let i = 0; i < data.length; i += 4) turn = Math.max(turn, Math.abs(data[i + 2] - 128), Math.abs(data[i + 3] - 128));
+    assert.ok(turn < 3, `${page}: ${turn}`);
   }
 });
 
@@ -679,10 +680,10 @@ test('the room gets darker when the light goes on and brighter when it goes off,
     await tick(700);
     const room = () => { let sum = scene.environmentIntensity; scene.children.forEach(o => { if (o.isHemisphereLight || o.isDirectionalLight) { sum += o.intensity; assert.ok(o.color.r >= o.color.b, `${page}: warm`); } }); return sum; };
     const lit = room();
-    p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the lights? off/.test(b.textContent)).click();
+    p.doc.querySelectorAll('.cz-keys button').find(b => /Turn lights off/.test(b.textContent)).click();
     await until(() => room() > lit * 1.4, `${page}: brighter`, 3000);
     await tick(700);
-    p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the lights? on/.test(b.textContent)).click();
+    p.doc.querySelectorAll('.cz-keys button').find(b => /Turn lights on/.test(b.textContent)).click();
     await until(() => Math.abs(room() - lit) < 0.01, `${page}: as before`, 3000);
   }
 });
@@ -693,4 +694,14 @@ test('every color of a light lights the flower about as well', async () => {
   const all = [[1, 0, 0.06], [0, 1, 0.08], [0.02, 0.02, 1], [1, 0.72, 0], [0, 0.5, 1], [0.42, 0, 1], [0.78, 0.9, 1]].map((c) => seen(...c));
   assert.ok(Math.max(...all) / Math.min(...all) < 4, all.map((v) => v.toFixed(2)).join());        // red, green and blue differ 10 times at the same power
   assert.equal(evenly(new Color(0)), 1);
+});
+
+test('a hint on the model is three words at most and starts with what it does', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const page of ['glowflora-clip', 'glowflora-home', 'smart-sprout', 'spire']) {
+    const code = await readFile(new URL(`../customizer/${page}/app.js`, import.meta.url), 'utf8');
+    const hints = [...code.matchAll(/hint: \(\) => ([^,\n]+)/g)].flatMap(m => [...m[1].matchAll(/"([^"]+)"/g)].map(t => t[1]));
+    assert.ok(hints.length, page);
+    for (const h of hints) { assert.ok(h.split(' ').length <= 3, `${page}: ${h}`); assert.match(h, /^(Turn|Open|Close|Bend) /, page); }
+  }
 });

@@ -35,8 +35,8 @@
           "_todo": "Each new filament color must pass a hinge crack test before it is added (Skyler, Dec 12).",
           "choices": [
             { "id": "white", "label": "White", "swatch": "#f4efe6", "delta": 0 },
-            { "id": "red",   "label": "Red",   "swatch": "#c8202f", "delta": 0 },
-            { "id": "pink",  "label": "Pink",  "swatch": "#f2a7b8", "delta": 0 },
+            { "id": "red",   "label": "Red",   "swatch": "#df1a2f", "delta": 0 },
+            { "id": "pink",  "label": "Pink",  "swatch": "#ff86b8", "delta": 0 },
             {
               "id": "gray",
               "label": "Gray",
@@ -49,7 +49,7 @@
             {
               "id": "green",
               "label": "Green",
-              "swatch": "#4f9e86",
+              "swatch": "#30a87f",
               "delta": 0,
               "soon": true,
               "preview": true,
@@ -58,7 +58,7 @@
             {
               "id": "violet",
               "label": "Violet",
-              "swatch": "#7a55c0",
+              "swatch": "#7c48d8",
               "delta": 0,
               "soon": true,
               "preview": true,
@@ -224,7 +224,7 @@
             {
               "id": "violet",
               "label": "Violet",
-              "swatch": "#783cc2",
+              "swatch": "#8238dc",
               "delta": 0,
               "soon": true,
               "preview": true
@@ -232,7 +232,7 @@
             {
               "id": "red",
               "label": "Red",
-              "swatch": "#a3202c",
+              "swatch": "#c01c2e",
               "delta": 0,
               "soon": true,
               "preview": true
@@ -299,7 +299,7 @@
         },
         {
           "id": "petals",
-          "label": "Petal pattern",
+          "label": "Pattern",
           "type": "choice",
           "customizerOnly": true,
           "_note": "The bordered patterns of hyphi/origami-generative and Stargazer 2 of hyphi/lily-petal-patterns (Skyler, Dec 29). The morel pattern is dropped. No price is set, so all but Plain can be viewed and not ordered.",

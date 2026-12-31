@@ -524,3 +524,14 @@ To test by hand on a phone: movement and heat with each backdrop, the ripple fro
 - **3D memory:** the backdrop gives its memory back when the product loses its own. A page that the browser keeps for the Back button gives back both, and loads again.
 - **Lily:** `shared/lily-fold.js` is version 8 (project files, `hyphi/lily-model/site-lily-v8`): thin round folds and a seam down each petal. It has 39,399 triangles, before 38,350. Do not run `scripts/flat-tips.mjs` or `scripts/make-lily.mjs` on it.
 - **Lights of closed shapes:** only the lily has the single-ended filament and the fairy lights. The rule is `"only"` in `products/catalog.json`, read by `products/offered.js`. The page, the price check and the saved designs all use it.
+
+## The picture without 3D, and small fixes (Dec 30, 2026)
+
+- **Without WebGL** (`shared/flat.js`, all four pages): the processor draws the same scene into a 2D canvas. All choices show, and you can turn the product. The page draws a rough picture while something moves, and a fine one after it. The fine one is made in parts of 24 ms, so the page does not stop. A light that changes color goes in slow steps.
+- **It leaves out:** the mirror in the floor, the moving backdrops, the grain of the print, the rainbow of the holographic finishes, and the ripple.
+- **A 3D picture that is lost:** if it does not come back in 4 seconds, this picture takes its place.
+- **When you change a shader:** the light of the product is worked out in `lightUp()` too. Change it there as well.
+- **Lily:** `shared/lily-fold.js` is version 9 (project files, `hyphi/lily-model/site-lily-v9`): the outer panels of the body are flatter.
+- **Hints:** three words at most. A test checks it.
+
+To test by hand: open a customizer in a browser with WebGL switched off, on a phone and on a computer.

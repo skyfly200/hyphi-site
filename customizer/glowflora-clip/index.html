@@ -49,12 +49,6 @@
     <p class="sr-only" id="status" role="status"></p>
   </header>
 
-  <div class="cz-buy cz-float" id="buy" role="group" aria-label="Randomize and order">
-    <span class="cz-price" id="price"></span>
-    <button type="button" id="random"><span data-icon="shuffle"></span>Randomize all</button>
-    <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
-  </div>
-
   <section class="cz-dock cz-has-cards" id="dock" aria-label="Your Hyphi Stem">
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
@@ -86,6 +80,11 @@
     </fieldset>
     <div class="cz-panel" id="explore-panel" hidden></div>
     <div class="cz-panel" id="lights-panel" hidden></div>
+    <div class="cz-buy" id="buy" role="group" aria-label="Randomize and order">
+      <button type="button" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+      <span class="cz-price" id="price"></span>
+      <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+    </div>
     <p class="cz-hint" id="cart-reason" role="status"></p>
   </section>
 </main>

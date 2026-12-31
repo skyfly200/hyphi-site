@@ -467,6 +467,10 @@ function faceColour(i, n, t, out) {
   return out.setRGB(1, 1, 1);
 }
 const LAMP_POWER = 4, THROUGH = 1.5;                        // how strong the lamp in the lily is, and how much of it comes through the petals (by eye)
+/** The light that falls on the case, mostly white: in the full color of the lights a gray case looked green. The windows and the logo keep the color. */
+const CALM = 0.8;
+function calm(c) { const y = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; return c.lerp(tmpWhite.setRGB(y, y, y), CALM); }
+const tmpWhite = new THREE.Color();
 function updateLights(t) {
   stage.room(state.power);
   userColour.set(state.colour);
@@ -490,14 +494,15 @@ function updateLights(t) {
     s.visible = on;
   }
   if (n && !isLily()) avg.multiplyScalar(1 / n);
-  ornLight.color.copy(avg);
+  calm(ornLight.color.copy(avg));
   ornLight.intensity = on ? (isLily() ? 0 : 900) * k * (1 - 0.96 * cutOpen) : 0;
   const glow = on && state.caseGlow;
   faceColour(0, 1, t, tmp);
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);
+  calm(caseLight.color);
   caseLight.intensity = glow ? 500 * k * (1 - 0.97 * cutOpen) : 0;
   caseMat.emissive.copy(caseLight.color).multiply(caseMat.color).multiplyScalar(glow ? 0.12 * k : 0);      // light through plastic takes the color of the plastic, so a gray case stays gray
-  logoMat.emissive.copy(caseLight.color).multiplyScalar(on ? 0.9 * k : 0);
+  logoMat.emissive.copy(state.effect === "seed" ? avg : tmp).multiplyScalar(on ? 0.9 * k : 0);
   inside.light();
   markDirty();
 }
@@ -517,6 +522,8 @@ function fillPetals() {
   fillSelect($("petals"), isLily() ? Object.entries(PETALS) : [], state.petals);
   fillSelect($("petal-colour"), isLily() && state.petals !== "stargazer" ? filamentEntries("smart-sprout", "petalcolor", PETAL_COLORS, switches) : [], state.petalColour);
 }
+/** The studio light is a little warm, and a gray case looked brown in it. This takes that much warmth out of the color, so that the picture matches the roll. */
+function paintCase() { const { color } = caseMat; color.setHex(CASE_COLOURS[state.caseColour][1]); color.setRGB(color.r * 0.93, color.g, Math.min(1, color.b * 1.13), THREE.LinearSRGBColorSpace); }
 function fillColours() {
   fillSelect($("case-colour"), filamentEntries("smart-sprout", "case", CASE_COLOURS, switches), state.caseColour);
   fillSelect($("stem-colour"), filamentEntries("smart-sprout", "stem", STEM_COLOURS, switches), state.stemColour);
@@ -528,7 +535,7 @@ $("solid").onchange = () => { state.solid = $("solid").value; fillPetals(); writ
 $("pattern").onchange = () => { state.pattern = state.opattern = $("pattern").value; writeHash(); growCase(); growOrnament(); };
 $("design").onchange = () => { state.design = $("design").value; loadStem().catch((err) => showError("That stem did not load.", err, () => location.reload())); writeHash(); stage.refreshInfo(); };
 $("stem-colour").onchange = () => { state.stemColour = $("stem-colour").value; paintStem(); writeHash(); stage.refreshInfo(); };
-$("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
+$("case-colour").onchange = () => { state.caseColour = $("case-colour").value; paintCase(); writeHash(); markDirty(); };
 setupShare($("share"), hash);
 setupRandom({ stage, also: () => seedBox.set(randomSeed()) });
 
@@ -624,7 +631,7 @@ fillSelect($("pattern"), [["auto", "Surprise"], ...["voronoi", "pebbles", "hypha
 fillSelect($("design"), Object.entries(STEM_DESIGNS), state.design);
 availability().then((a) => { switches = a.filaments; fillPetals(); fillColours(); stage.refreshInfo(); });
 fillSelect($("effect"), EFFECTS, state.effect);
-caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]);
+paintCase();
 $("seed").value = state.seed;
 stage.refreshInfo();
 setupCart();

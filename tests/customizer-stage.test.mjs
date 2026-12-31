@@ -425,7 +425,7 @@ test('the Planter and the Sprout have the cards too: every level of every part, 
       }
     }
     // the price is not in the bar: it floats at the top
-    assert.ok(!p.$('dock').contains(p.$('price')));
+    assert.ok(p.$('dock').contains(p.$('random')));
     // the picked pattern, pressed again, is the next look of the seed
     press(p, page === 'smart-sprout' ? 'Case' : 'Pot', 'Pattern');
     const at = cards().find(b => b.getAttribute('aria-checked') === 'true'), look = Number(p.$('look').value);
@@ -774,7 +774,7 @@ test('the box that the draft host lays over the bottom of the page takes no taps
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const html = readFileSync(new URL(`../customizer/${slug}/index.html`, import.meta.url), 'utf8');
     assert.match(html, /class="cz-act" id="details"[^>]*><span data-icon="info">/, slug);
-    assert.match(html, /id="buy"[\s\S]*id="random"[\s\S]*id="add-cart"/, slug);
+    assert.match(html, /id="dock"[\s\S]*id="buy"[\s\S]*id="random"[\s\S]*id="add-cart"[\s\S]*<\/section>/, `${slug}: Randomize all and the order button are in the bar at the bottom`);
   }
 });
 

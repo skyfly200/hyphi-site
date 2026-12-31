@@ -400,11 +400,10 @@ export function createStage(o) {
   // The product has the screen between the title and the bar. Shift the projection so its middle sits in the middle of that.
   function freeRect() {
     const W = canvas.clientWidth, H = canvas.clientHeight, { top } = canvas.getBoundingClientRect();
-    const buy = $("buy")?.getBoundingClientRect();       // the price can float on its own, under the title
-    const y0 = Math.max((buy?.height ? buy.bottom : $("hero").getBoundingClientRect().bottom) - top, 0) + 4;
+    // on a phone the buttons stand in a column at the side: the product stays beside them, and starts right under the logo
+    const hero = $("hero").getBoundingClientRect(), acts = $("hero").querySelector(".cz-acts")?.getBoundingClientRect(), column = acts && acts.height > acts.width;
+    const y0 = Math.max((column ? hero.top : hero.bottom) - top, 0) + 4;
     const bar = $("dock").getBoundingClientRect(), beside = bar.left > W * 0.4;     // on a phone on its side the bar is beside the product
-    // buttons that stand in a column at the side: the product stays beside them
-    const acts = buy?.height ? $("hero").querySelector(".cz-acts")?.getBoundingClientRect() : null, column = acts && acts.height > acts.width;
     return { x0: 0, y0, x1: beside ? bar.left : column ? acts.left : W, y1: beside ? H : Math.max(y0 + 120, Math.min(H, bar.top - top - 8)), W, H };
   }
   function applyViewOffset() {

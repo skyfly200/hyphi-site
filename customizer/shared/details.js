@@ -122,7 +122,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
   }
   /** the names can follow the picked options */
   function label() {
-    for (const t of tags) { const name = words(t.item.name); if (t.pill.textContent !== name) { t.pill.textContent = name; t.wide = 0; } }
+    for (const t of tags) { const name = words(t.item.name); if (t.pill.textContent !== name) { t.pill.textContent = name; t.wide = 0; if (small) t.b.setAttribute("aria-label", name); } }
     stale = true;
     stage.markDirty();
   }

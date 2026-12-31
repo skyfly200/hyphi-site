@@ -168,6 +168,7 @@ test('Info: a dot on each part, a tap says what it is under the buttons, and the
     dot.click(); await tick(60);
     assert.ok(said().startsWith(`${name} `) && said().length > name.length + 20, said());
     assert.deepEqual([tags.filter(t => t.getAttribute('aria-pressed') === 'true'), p.$('detail-close').style.visibility, at()], [[dot], '', was]);
+    assert.equal(dot.getAttribute('aria-label'), name, 'a screen reader says its name');
     assert.doesNotMatch(said(), /bluetooth|\bble\b|morel/i);
   }
   p.$('detail-close').click(); assert.equal(said(), 'Tap a dot.');

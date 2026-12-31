@@ -129,3 +129,13 @@ test('a light that is not on sale yet stays in a saved design, but can never be 
   assert.equal(settings.topper, undefined, 'the model has no morel to show');
   assert.throws(() => priceCart(catalog, [{ slug: 'glow-flora-clip', qty: 1, options: { light: 'stamens' } }]), /isn't ready yet/);
 });
+
+test('a saved closed shape never keeps a light that does not fit it', () => {
+  for (const light of ['single', 'stamens']) {
+    const d = cleanDesign({ schema, catalog }, 'glow-flora-clip', { topper: 'cube', light });
+    assert.equal(d.settings.light, 'double');
+    assert.equal(d.details.find(x => x.key === 'light').text, 'Double-ended filament');
+    assert.equal(d.id, cleanDesign({ schema, catalog }, 'glow-flora-clip', { topper: 'cube', light: 'double' }).id);
+  }
+  assert.equal(cleanDesign({ schema, catalog }, 'glow-flora-clip', { topper: 'cube', light: 'rgb' }).settings.light, 'rgb');
+});

@@ -4,6 +4,7 @@
 // The flower, stem, light top, calyx, battery holder, coin cell and alligator clip are drawn here from the assembly steps,
 // the photos and Skyler's notes (Dec 17). The holder is a stock black CR2032 holder with a slide switch and red and black leads.
 // Units are mm, z up. The front of the light faces -y.
+import { isOffered } from "../../products/offered.js";
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
 import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
@@ -58,9 +59,9 @@ const SHEEN = 0.75;               // how strong the rainbow of a holographic fin
 // Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the color-cycling LED is a 5 mm through-hole part.
 const LIGHTS = [
   { id: "double", label: "Double-ended filament", color: 0xffb35c },
-  { id: "single", label: "Single-ended filament", color: 0xff9a3c },
+  { id: "single", label: "Single-ended filament", color: 0xff9a3c, only: { topper: ["lily"] } },
   { id: "rgb", label: "5 mm color-cycling LED", color: 0xff3030, animated: true },
-  { id: "stamens", label: "Fairy light stamens", color: 0xffc98a },
+  { id: "stamens", label: "Fairy light stamens", color: 0xffc98a, only: { topper: ["lily"] } },
 ];
 const TOPPER_FALLBACK = [{ id: "lily", label: "Folded lily" }];
 // the same list as products/catalog.json, for before the catalog loads: body colour, then the logo and name (accent)
@@ -142,6 +143,9 @@ function checkChoices() {
     if (!(o.id in state) || o.choices.some((c) => c.id === state[o.id] && (!c.soon || c.preview))) continue;
     fix(o.id, (o.choices.find((c) => c.default && !c.soon) ?? o.choices.find((c) => !c.soon) ?? o.choices[0]).id);
   }
+  // a closed shape has no place for some lights
+  const lights = choices("light", LIGHTS);
+  if (!isOffered(lights.find((c) => c.id === state.light), state)) fix("light", lights.find((c) => !c.soon && isOffered(c, state)).id);
   return fixed;
 }
 const writeHash = hash.write;
@@ -254,6 +258,7 @@ const grainTex = (() => {
   t.channel = 1;
   return t;
 })();
+petalMat.bumpMap = grainTex;
 
 // What each step of Take apart takes off, one part at a time. A part stays where it was moved. The holder with the stem core stays put.
 const STEPS = [[], ["flower"], ["led"], ["calyx"], ["stem"], ["clip"], ["tape"], ["back"], ["switch"], ["front"], ["holderFlap"], ["battery"]];
@@ -974,14 +979,13 @@ function applyFlower() {
   const f = state.finish;
   // a holographic plate prints plain gloss; its design only shows where the light catches it
   petalMat.roughness = f === "textured" ? 0.88 : 0.3;
-  petalMat.clearcoat = f === "textured" ? 0 : 0.8;
+  // The gloss and the grain are always there, and only their strength changes: with one of them left out, the graphics card has to build another program.
+  petalMat.clearcoat = f === "textured" ? 1e-4 : 0.8;
   petalMat.clearcoatRoughness = 0.12;
   const { uHolo, uHoloDesign } = petalMat.userData.holo, design = holoDesign();
   uHolo.value = design >= 0 ? SHEEN : 0;
   uHoloDesign.value = Math.max(0, design);
-  petalMat.bumpMap = f === "textured" ? grainTex : null;
-  petalMat.bumpScale = 1.2;
-  petalMat.needsUpdate = true;
+  petalMat.bumpScale = f === "textured" ? 1.2 : 0;
   applyGlow();
 }
 const BLACK = new THREE.Color(0);
@@ -1029,7 +1033,7 @@ function applyGlow() {
 // ---------------------------------------------------------------- UI
 function fillOptions() {
   for (const [id, fallback] of [["color", COLOR_FALLBACK], ["finish", FINISH_FALLBACK], ["topper", TOPPER_FALLBACK], ["petals", PETALS_FALLBACK], ["case", CASE_FALLBACK], ["edge", EDGE_FALLBACK], ["back", BACK_FALLBACK], ["cover", COVER_FALLBACK], ["covercolor", COVER_COLOR_FALLBACK], ["light", LIGHTS]]) {
-    fillSelect($(id), (id === "petals" && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback)), state[id]);      // only the lily has petals, and Stargazer has its own colors
+    fillSelect($(id), (id === "petals" && isPolytope()) || (id === "color" && state.petals === "stargazer" && !isPolytope()) ? [] : choiceEntries(choices(id, fallback).filter((c) => isOffered(c, state))), state[id]);      // only the lily has petals, and Stargazer has its own colors
   }
   redraw.hidden = !GROWN.includes(state.petals);
   drawBacks();
@@ -1038,7 +1042,7 @@ function fillOptions() {
 $("color").onchange = () => { state.color = $("color").value; applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("finish").onchange = () => { state.finish = $("finish").value; applyFlower(); writeHash(); stage.refreshInfo(); };
 const showTopper = () => applyTopper().catch((err) => showError("That top did not load.", err, showTopper));
-$("topper").onchange = () => { state.topper = $("topper").value; fillOptions(); showTopper(); writeHash(); syncBuy(); };
+$("topper").onchange = () => { state.topper = $("topper").value; if (checkChoices()) buildLight(); fillOptions(); showTopper(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };
 $("petals").onchange = () => { state.petals = $("petals").value; fillOptions(); applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
 // the same pattern, drawn anew: another flower with it
 const redraw = document.createElement("button");
@@ -1172,6 +1176,12 @@ createExplore({
   faded(v) { gone = v; lamp.stop(1 - v); },
 });
 createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lightName()}. The switch is on the case.` });
+
+stage.warm(() => {
+  const nylon = stemMat.clone();
+  paintCover(nylon, "nylon", 0x15151a);
+  return [nylon, ledMat, tipMat, chipMat, dropMat, epoxyMat, dieMat, tabMat, legMat, polyFrame, polyWindow];
+});
 
 // ---------------------------------------------------------------- start
 readHash();

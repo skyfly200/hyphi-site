@@ -213,9 +213,13 @@ function studioEnvironment(renderer) {
 
 /** Without WebGL the picture stays empty, but options, share link, saved design and cart still work. */
 function createRenderer(canvas) {
-  try {
-    return new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  } catch {
+  // a browser that is short of memory can refuse the smooth edges, and still give a plain picture
+  for (const how of [{ antialias: true }, { antialias: false, powerPreference: "low-power" }]) {
+    try {
+      return new THREE.WebGLRenderer({ canvas, alpha: true, ...how });
+    } catch { /* the next one */ }
+  }
+  {
     const none = () => {};
     return { missing: true, shadowMap: {}, debug: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
   }
@@ -254,6 +258,11 @@ export function createStage(o) {
   const scene = new THREE.Scene();
   if (!renderer.missing) scene.environment = studioEnvironment(renderer);
   // the graphics driver can drop the picture (a sleeping laptop): three.js sets itself up again, the baked light does not
+  // A browser keeps only a few 3D pictures alive. So the backdrop gives way to the product, and a page that you leave gives its pictures back:
+  // the browser may keep that page for the Back button, and then it starts again.
+  canvas.addEventListener("webglcontextlost", () => backdrop?.destroy());
+  addEventListener("pagehide", (e) => { if (e.persisted && !renderer.missing) { backdrop?.destroy(); renderer.forceContextLoss(); } });
+  addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
   canvas.addEventListener("webglcontextrestored", () => {
     scene.environment?.dispose();
     scene.environment = studioEnvironment(renderer);
@@ -335,7 +344,10 @@ export function createStage(o) {
     fade.position.z = floorZ;
     fadeScene.add(fade);
   }
-  const underFloor = [new THREE.Plane(new THREE.Vector3(0, 0, -1), floorZ)];
+  // One plane cuts the mirrored product at the floor. The product itself is drawn with the same plane, far above it: without a plane, the graphics card
+  // would need a second program for each material, and building programs is what makes a page stand still.
+  const FAR_UP = 1e5, cut = new THREE.Plane(new THREE.Vector3(0, 0, -1), FAR_UP);
+  renderer.clippingPlanes = [cut];
 
   const device = new THREE.Group();
   device.rotation.z = o.yaw ?? 0;          // turn the product so its front faces the start view
@@ -409,7 +421,8 @@ export function createStage(o) {
       $("busy-text").textContent = text; $("busy").hidden = false;
     } else if (--busyCount <= 0) {
       busyCount = 0; $("busy").hidden = true; startShimmer?.();
-      whole();
+      if (built()) whole(); else building.then(whole);      // the loader stays until the product can be drawn
+      if (!wholeNow) setTimeout(warmUp, 1500);
       wholeNow = true;
       clearTimeout(readyTimer);
       readyTimer = setTimeout(() => { readyTimer = 0; if ($("error").hidden) announce("The picture is ready."); }, 400);
@@ -935,9 +948,9 @@ export function createStage(o) {
       device.scale.z = -1;
       device.position.z = 2 * floorZ - pz;
       floorShadow.visible = false;
-      renderer.clippingPlanes = underFloor;
+      cut.constant = floorZ;
       renderer.render(scene, camera);
-      renderer.clippingPlanes = [];
+      cut.constant = FAR_UP;
       device.scale.z = 1;
       device.position.z = pz;
       floorShadow.visible = true;
@@ -946,7 +959,38 @@ export function createStage(o) {
     }
     renderer.render(scene, camera);
   }
+  // The graphics card builds a program for each new kind of material, and a picture that needs one makes the page stand still until it is there:
+  // up to 15 seconds on Skyler's computer. So the programs are built first, beside the page, and the old picture stays until they are ready.
+  const known = new WeakMap(), SLOWEST = 20000;
+  let building = null;
+  function build() {
+    const mine = Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, SLOWEST))]).catch(() => {}), all = Promise.all([building, mine]).then(() => { if (building === all) building = null; dirty = true; });
+    building = all;
+  }
+  // three.js draws a see-through material with two sides in two passes, and counts its version up for each: that is not a change
+  const versionOf = (m) => (m.transparent && m.side === THREE.DoubleSide && !m.forceSinglePass ? "two passes" : m.version);
+  function built() {
+    if (renderer.missing) return true;
+    let fresh = false;
+    scene.traverse((q) => {
+      for (const m of Array.isArray(q.material) ? q.material : q.material ? [q.material] : []) if (known.get(m) !== versionOf(m)) { known.set(m, versionOf(m)); fresh = true; }
+    });
+    if (fresh) build();
+    return !building;
+  }
+  /** What a later click needs: list() gives the materials that are not on the product yet, or that turn see-through later. It is asked once, soon after the start. */
+  const later = [], warm = (list) => later.push(list);
+  const seeThrough = (m) => Object.assign(Object.create(m), { transparent: true });      // the same material, for a program of its own
+  function warmUp() {
+    if (renderer.missing || !renderer.extensions.has("KHR_parallel_shader_compile")) return;      // without it, building ahead would stop the page too
+    const box = new THREE.BoxGeometry(), g = new THREE.Group();
+    for (const m of new Set(later.splice(0).flatMap((list) => list()))) { patchShimmer(m); g.add(new THREE.Mesh(box, m), new THREE.Mesh(box, seeThrough(m))); }
+    warmed.push(g);
+    renderer.compileAsync(g, camera, scene).catch(() => {});      // the picture does not wait for these
+  }
+  const warmed = [];                      // kept, so that three.js keeps the programs
   const first = [], drawn = [];          // run before and after each new picture
+  let held = 0;
   function frame(t) {
     requestAnimationFrame(frame);
     if (document.hidden) return;
@@ -966,6 +1010,11 @@ export function createStage(o) {
     if (controls.update()) dirty = true;
     if (o.animated?.()) { o.tick?.(t); dirty = true; }
     if (!dirty) return;
+    if (!built()) {
+      held ||= t;
+      if (t - held < SLOWEST) return;                      // whatever is slow there: a late picture is better than none
+    }
+    held = 0;
     dirty = false;
     render();
     startBackdrop();
@@ -975,7 +1024,7 @@ export function createStage(o) {
   const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
-    busy, busyText, showError, clearError,
+    busy, busyText, showError, clearError, warm,
     applyExplode, refit, look, frameAt, view, setView, screenBox, toScreen, surface, inWorld, stands, sees, freeRect, room, onBeforeDraw: (fn) => first.push(fn), onDraw: (fn) => drawn.push(fn), onInfo: (fn) => { told.push(fn); fn(); }, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
     get backdrop() { return backdrop; },

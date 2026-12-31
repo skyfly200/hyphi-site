@@ -133,7 +133,9 @@ export function createBackdrop({ canvas, calm, free, flower, on = true, id = pic
     frame = requestAnimationFrame(step);
   }
   function stop() {                                                   // back to the plain studio
+    if (gone) return;
     gone = true;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext?.();            // its memory is free for the product at once
     cancelAnimationFrame(frame);
     removeEventListener("resize", layout);
     document.removeEventListener("visibilitychange", run);

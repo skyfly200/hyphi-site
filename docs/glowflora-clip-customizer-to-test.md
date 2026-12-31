@@ -517,3 +517,10 @@ This part replaces the part "Blocked" about shadows above.
 - **Lines about sale:** the lines that said when a choice opens are gone. "Coming soon" stays, and these choices still cannot be ordered.
 
 To test by hand on a phone: movement and heat with each backdrop, the ripple from a tap on each part, and each light with the room on and off.
+
+## Freezes, the new lily and the lights of closed shapes (Dec 30, 2026)
+
+- **Freezes:** the graphics card builds a program for each new kind of material. This stopped the page for up to 15 seconds at the first click on a finish or a pattern (measured on Skyler's computer). `built()` in `shared/stage.js` now builds the programs beside the page, and the old picture stays until they are ready. `warm()` builds what later clicks need. The mirrored product uses the same programs as the product. Do not add or remove `bumpMap` or `clearcoat` of a material with a click: change its strength.
+- **3D memory:** the backdrop gives its memory back when the product loses its own. A page that the browser keeps for the Back button gives back both, and loads again.
+- **Lily:** `shared/lily-fold.js` is version 8 (project files, `hyphi/lily-model/site-lily-v8`): thin round folds and a seam down each petal. It has 39,399 triangles, before 38,350. Do not run `scripts/flat-tips.mjs` or `scripts/make-lily.mjs` on it.
+- **Lights of closed shapes:** only the lily has the single-ended filament and the fairy lights. The rule is `"only"` in `products/catalog.json`, read by `products/offered.js`. The page, the price check and the saved designs all use it.

@@ -1,4 +1,5 @@
 // Links, saved designs and the catalog, through the real customizer pages.
+import { isOffered } from '../products/offered.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -39,6 +40,8 @@ test('every choice in the catalog can be picked, saved, found again and shared',
         price += c.delta ?? 0;
         p.set(o.id, c.id);
       }
+      const light = product.options.find(o => o.id === 'light')?.choices.find(c => c.id === want.light);
+      if (light && !isOffered(light, want)) { want.light = 'double'; price -= light.delta ?? 0; p.set('light', 'double'); }      // a closed shape doesn't offer it
       if (want.petals && !['lily', 'morel'].includes(want.topper)) want.petals = 'plain';      // a polytope has no petals, and no row for them
       const shows = () => ({ picked: Object.fromEntries(product.options.map(o => [o.id, p.$(o.id).value || want[o.id]])), price: p.$('price').textContent });
       const expected = { picked: want, price: `$${(price / 100).toFixed(2)}` };

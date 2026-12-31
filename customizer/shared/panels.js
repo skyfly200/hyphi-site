@@ -55,6 +55,7 @@ const GHOST = 0.16, FADE = 450;                              // how much of a se
  * @param {{fits: () => boolean, open: (on: boolean) => Promise | void}} [o.cut]   the page can cut the product open
  */
 export function createExplore({ stage, state, steps, names, first, shell, faded, inside, tags, cut }) {
+  stage.warm(() => shell().flat().filter((m) => m.isMaterial));      // so that the first see-through view comes at once
   const was = new Map();                                     // material -> how it was before it turned see-through
   let fade = 0, run = 0, mode = "solid";
   function setFade(v) {

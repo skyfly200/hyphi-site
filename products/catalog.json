@@ -1,5 +1,5 @@
 {
-  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be bought; with \"preview\": true too, the 3D customizer can show it. With \"hidden\": true no page shows it. \"why\" is what the customizer says while such a choice is picked. An option with \"customizerOnly\": true is not on the product page.",
+  "_readme": "Single source of truth for prices and options. The checkout function re-prices every cart from this file, so the browser can never set a price. Amounts are in cents. Anything with \"placeholder\": true still needs Skyler's real value before launch. A choice with \"soon\": true is shown but cannot be bought; with \"preview\": true too, the 3D customizer can show it. With \"hidden\": true no page shows it. An option with \"customizerOnly\": true is not on the product page. A choice with \"only\" is offered only with these choices of another option (see products/offered.js).",
   "currency": "usd",
   "testMode": true,
   "enabled": true,
@@ -361,9 +361,9 @@
           "_note": "Prices: Skyler, Dec 23. Take \"soon\" off the stamens after the bench test passes.",
           "choices": [
             { "id": "double",  "label": "Double-ended filament",    "delta": 0 },
-            { "id": "single",  "label": "Single-ended filament",    "delta": 0 },
+            { "id": "single",  "label": "Single-ended filament",    "delta": 0, "only": { "topper": ["lily"] } },
             { "id": "rgb",     "label": "5 mm color-cycling LED",   "delta": 0 },
-            { "id": "stamens", "label": "Fairy light stamens",      "delta": 1000, "soon": true, "preview": true }
+            { "id": "stamens", "label": "Fairy light stamens",      "delta": 1000, "soon": true, "preview": true, "only": { "topper": ["lily"] } }
           ]
         }
       ]

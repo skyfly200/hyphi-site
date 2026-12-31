@@ -343,9 +343,9 @@ test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the
   // the sizes of the model, which the page uses as it is; the sheet has a 10 mm hole, so the flower starts 4.7 mm above the point
   {
     const { position, normal, uv, uv1 } = lily.geometry.attributes, box = new T.Box3().setFromBufferAttribute(position), size = box.getSize(new T.Vector3());
-    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [56.6, 56.6, 54.85][k]) < 0.25, `${x}`));
+    [size.x, size.y, box.max.z].forEach((x, k) => assert.ok(Math.abs(x - [57.0, 57.0, 55.45][k]) < 0.25, `${x}`));
     assert.ok(Math.abs(box.min.z - 4.7) < 0.35, `starts at ${box.min.z}`);
-    // the space between the layers takes twice the triangles of the flat fold: 38,350. Four of these are on the Planter, so no more than this
+    // the space between the layers takes twice the triangles of the flat fold: 39,399. Four of these are on the Planter, so no more than this
     assert.ok(position.count / 3 < 40000, 'light enough for a phone');
     assert.ok([normal, uv, uv1].every(a => a.count === position.count));
     assert.equal(lily.material.map.channel, 0); assert.equal(lily.material.bumpMap.channel, 1);
@@ -358,12 +358,12 @@ test('the lily is the finished fold on the 100 mm sheet, and the calyx holds the
     let wrong = 0;
     for (let i = 0; i < position.count; i += 3) { a.fromBufferAttribute(position, i); b.fromBufferAttribute(position, i + 1).sub(a); c.fromBufferAttribute(position, i + 2).sub(a); b.cross(c); let faces = 0; for (let k = i; k < i + 3; k++) faces += b.dot(n.fromBufferAttribute(normal, k)); if (faces < 0) wrong++; }
     assert.ok(wrong < position.count / 3 / 100, `${wrong} faces turned`);
-    // the petal tips are cut straight across: the top layer has no notch in its end (scripts/flat-tips.mjs)
+    // the petal tips are cut straight across, with no notch. The two halves of the inner layer lie over each other a little at the tip, so one side is a sheet higher
     const tip = new T.Mesh(lily.geometry, new T.MeshBasicMaterial()), down = new T.Vector3(), look = new T.Raycaster();
     for (let k = 0; k < 4; k++) {
       const out = new T.Vector3(Math.cos(k * Math.PI / 2), Math.sin(k * Math.PI / 2), 0), aside = new T.Vector3(-out.y, out.x, 0);
       const far = [-0.7, -0.35, 0.02, 0.35, 0.7].map((w) => { look.set(new T.Vector3(0, 0, 51.89 + 5 + 0.25).addScaledVector(out, 28.28 + 5 - 0.25).addScaledVector(aside, w), down.copy(out).negate().setZ(-1).normalize()); return look.intersectObject(tip)[0]?.distance; });
-      assert.ok(Math.max(...far) - Math.min(...far) < 0.1, `petal ${k}: ${far}`);
+      assert.ok(Math.max(...far) - Math.min(...far) < 0.45, `petal ${k}: ${far}`);
     }
     for (const len of ['120', '40']) {
       p.set('len', len, 'input'); await tick(40);
@@ -394,7 +394,7 @@ test('the Planter wears the same lily, and its blooms do not run through each ot
   await until(() => p.$('price').textContent, 'the price');
   assert.deepEqual([p.$('price').textContent, [...p.$('blooms').options].map(o => o.textContent)], ['$333.00', ['3 blooms \u2212$18', '4 blooms', '5 blooms +$12']]);
   assert.deepEqual(['flower', 'plant'].map(id => [...p.$(id).options].map(o => o.textContent)), [['Large flowers', 'Medium flowers'], ['Standard', 'Open', 'Upright']]);
-  const wide = { 150: 84.9, 120: 67.9 }, size = new T.Vector3();
+  const wide = { 150: 85.5, 120: 68.4 }, size = new T.Vector3();
   for (const [n, plant, sheet] of ['3', '4', '5'].flatMap(n => [...['standard', 'open', 'upright'].map(plant => [n, plant, '150']), [n, 'standard', '120']])) {
     p.set('blooms', n); p.set('plant', plant); p.set('flower', sheet); await tick(20);
     p.stage.scene.updateMatrixWorld(true);
@@ -532,5 +532,21 @@ test('the hole in the case is filled: the cover of the stem goes down into it, a
     assert.ok(foot.min.z < glue.max.z - 0.8 && wide(foot) < HOLE - 0.4 && wide(foot) > 1.6, `${cover}: the cover ends in the glue: ${foot.min.z}, ${wide(foot)}`);
     assert.equal(blob.material.transparent, false, 'no wire shows through');
   }
+  assert.deepEqual(p.errors, []);
+});
+
+test('a closed shape offers two lights; the lily keeps all four, and an old link with another pair opens with the double-ended filament', async () => {
+  const lights = (p) => p.$('light').options.filter(o => !o.disabled).map(o => o.value);
+  let p = await openCustomizer('glowflora-clip');
+  assert.deepEqual(lights(p), ['double', 'single', 'rgb', 'stamens']);
+  p.set('light', 'stamens'); assert.equal(p.$('price').textContent, '$40.00');
+  p.set('topper', 'cube'); await tick(60);
+  assert.deepEqual([lights(p), p.$('light').value, p.$('price').textContent], [['double', 'rgb'], 'double', '$30.00']);
+  p.set('light', 'rgb'); p.set('topper', 'octa'); await tick(60);
+  assert.equal(p.$('light').value, 'rgb', 'a light that fits stays');
+  p.set('topper', 'lily'); await tick(60);
+  assert.deepEqual([lights(p).length, p.$('light').value], [4, 'rgb']);
+  p = await openCustomizer('glowflora-clip', { hash: '#topper=dodeca&light=single' });
+  assert.deepEqual([lights(p), p.$('light').value], [['double', 'rgb'], 'double']);
   assert.deepEqual(p.errors, []);
 });

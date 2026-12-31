@@ -1,6 +1,8 @@
 // Server-side pricing. The browser sends only {slug, qty, options}; every
 // amount below comes from products/catalog.json, never from the request.
 
+import { isOffered } from '../../../products/offered.js';
+
 export const BUYABLE = new Set(['available', 'preorder']);
 
 export class CartError extends Error {
@@ -39,12 +41,16 @@ export function priceLine(catalog, item) {
     unit += choice.delta ?? 0;
     chosen.push({ option, choice });
   }
+  const picks = Object.fromEntries(chosen.map(({ option, choice }) => [option.id, choice.id]));
+  for (const { option, choice } of chosen) {
+    if (!isOffered(choice, picks)) throw new CartError(`${choice.label} doesn't fit this design. Pick another ${option.label.toLowerCase()}.`);
+  }
 
   return {
     product,
     qty,
     unitAmount: unit,
-    options: Object.fromEntries(chosen.map(({ option, choice }) => [option.id, choice.id])),
+    options: picks,
     description: chosen.map(({ option, choice }) => `${option.label}: ${choice.label}`).join(' · '),
   };
 }

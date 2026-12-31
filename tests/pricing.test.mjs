@@ -34,7 +34,13 @@ test('the Stem price follows its light and flower top; what is not ready cannot 
   const clip = ready.products.find(p => p.slug === 'glow-flora-clip');
   for (const c of clip.options.flatMap(o => o.choices)) delete c.soon;
   const adds = (id, choice) => clip.options.find(o => o.id === id).choices.find(c => c.id === choice).delta;
-  assert.equal(stem({ topper: 'morel', light: 'stamens' }, ready).unitAmount, 3000 + adds('topper', 'morel') + adds('light', 'stamens'));
+  assert.equal(stem({ topper: 'morel', light: 'rgb' }, ready).unitAmount, 3000 + adds('topper', 'morel') + adds('light', 'rgb'));
+  assert.equal(stem({ topper: 'lily', light: 'stamens' }, ready).unitAmount, 3000 + adds('light', 'stamens'));
+  // a closed shape takes only the double-ended filament and the color-cycling LED (Skyler, Dec 30)
+  for (const topper of ['cube', 'octa', 'dodeca', 'icosa', 'morel']) {
+    for (const light of ['double', 'rgb']) assert.ok(stem({ topper, light }, ready));
+    for (const light of ['single', 'stamens']) assert.throws(() => stem({ topper, light }, ready), /doesn't fit this design/);
+  }
 });
 
 test('client-sent prices are ignored', () => {

@@ -7,6 +7,7 @@
 // The browser's settings are never trusted: cleanDesign() keeps only known keys
 // with allowed values. The id is a hash of the content, so saving is safe to
 // repeat and a stored row never changes.
+import { isOffered } from '../../../products/offered.js';
 import { createHash } from 'node:crypto';
 import { seedDigest, toHex } from '../../../customizer/src/seed.js';
 import { lookSeed } from '../../../customizer/shared/look.js';
@@ -81,6 +82,14 @@ export function cleanDesign({ schema, catalog }, slug, raw = {}, options = {}) {
     if (!v) continue;
     settings[field.key] = v.value;
     details.push({ key: field.key, label: v.label, text: v.text, role: field.kind === 'option' ? 'option' : field.role });
+  }
+  // a choice that is not offered with the others, such as fairy lights in a closed shape, becomes the usual one
+  for (const field of spec.fields.filter(f => f.kind === 'option')) {
+    const choice = product.options?.find(o => o.id === field.key)?.choices.find(c => c.id === settings[field.key]);
+    if (isOffered(choice, settings)) continue;
+    const usual = product.options.find(o => o.id === field.key).choices.find(c => !c.soon && isOffered(c, settings)), v = fieldValue(field, usual.id, product);
+    settings[field.key] = v.value;
+    details.find(d => d.key === field.key).text = v.text;
   }
   return {
     id: designId(slug, spec.engine, settings),

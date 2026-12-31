@@ -737,6 +737,7 @@ createExplore({
   stage, state, steps: STEPS, names: STEP_NAMES, tags: () => details, first: needBoard, inside: needBoard,
   shell: () => [petalMat, polyFrame, polyWindow, ...Object.values(POT), FRAME.collar, bandMat, [FRAME.frame, 0.3]],
 });
+stage.warm(() => { const nylon = stemMat.clone(); paintCover(nylon, "nylon", 0x15151a); return [nylon]; });
 createLights({
   stage, on: () => state.power, flip: () => { state.power = !state.power; updateLights(performance.now()); },
   sliders: [

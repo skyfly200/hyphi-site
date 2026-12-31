@@ -15,6 +15,8 @@ body.cz { overscroll-behavior: none; }
 
 /* These pages have no frames of their own. On a draft preview, Netlify adds one with its own toolbar, which covers the price and the cart button on a phone. */
 iframe { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+/* The box round that frame lies over the bottom 48 pixels and takes the taps, also when the frame itself can't be seen. */
+body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !important; }
 
 /* nav floats over the stage */
 .cz nav { justify-content: flex-start; padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
@@ -194,8 +196,8 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-seed input::-webkit-inner-spin-button, .cz-seed input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .cz-buy { display: flex; align-items: center; gap: .6rem; padding-top: .6rem; border-top: 1px solid var(--hair); }
 .cz-price { font-size: 1.15rem; font-weight: 500; }
-.cz-buy a, #details { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; padding: 0 .4rem; border: 0; background: none; font-size: .9rem; color: var(--muted); text-decoration: underline; }
-.cz-buy a:hover, #details:hover { color: var(--text); }
+.cz-buy a, :where(.cz-buy) #details { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; padding: 0 .4rem; border: 0; background: none; font-size: .9rem; color: var(--muted); text-decoration: underline; }
+.cz-buy a:hover, :where(.cz-buy) #details:hover { color: var(--text); }
 /* says something only when there is something to say, and takes no room until then */
 .cz-hint { font-size: .8rem; color: #b4b4cc; line-height: 1.45; text-align: center; }
 .cz-hint:not(:empty) { padding-top: .4rem; }
@@ -238,10 +240,13 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-has-cards .cz-group:not([hidden]) { padding-top: 0; }
 .cz-has-cards .cz-group select { display: none; }           /* the cards are the choices; the selects only hold the values */
 
-/* the price, Details and the button float on their own: a bar at the top */
+/* the price, Randomize all and the button float on their own: a bar at the top */
 .cz-float { position: absolute; z-index: 23; left: 50%; top: 4.4rem; transform: translateX(-50%); gap: .35rem; padding: .25rem .3rem .25rem 1.1rem; border: 1px solid var(--hair); border-radius: 999px; background: var(--glass); backdrop-filter: blur(18px); white-space: nowrap; }
-.cz-float .cz-price:empty { display: none; }              /* no price shown: Details comes first (prices in stage.js) */
+.cz-float .cz-price:empty { display: none; }              /* no price shown: Randomize all comes first (prices in stage.js) */
 .cz-float:has(> .cz-price:empty) { padding-left: .5rem; }
+#random { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; margin-right: auto; padding: 0 .6rem; border: 0; background: none; font-size: .9rem; }
+#random:hover { color: #fff; }
+#random svg { display: block; width: 20px; height: 20px; color: var(--mint); }
 .cz-float #add-cart { min-height: 40px; border-radius: 999px; padding: 0 1.1rem; }
 
 /* Explore and Lights: an open panel takes the place of the tabs, the choices and the price */
@@ -337,6 +342,12 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
   .cz-stage:has(> .cz-float) > .cz-hero { top: 7.7rem; }
   .cz-stage:has(> .cz-float) .cz-acts { flex-direction: column; }
   .cz-stage:has(> .cz-float) #whole-view { order: 1; }      /* Recenter comes in at the end, so the others stay where they are */
+}
+/* a short phone: the buttons down the side stand closer together */
+@media (max-width: 720px) and (max-height: 700px) {
+  .cz-stage:has(> .cz-float) .cz-acts { gap: .1rem; }
+  .cz-act span:first-child { width: 38px; height: 38px; }
+  .cz-act { gap: .05rem; min-height: 0 !important; font-size: .7rem !important; }
 }
 /* a small phone: all the tabs in one row */
 @media (max-width: 400px) {

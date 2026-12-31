@@ -7,6 +7,7 @@
 import { isOffered } from "../../products/offered.js";
 import * as THREE from "three";
 import { createDetails } from "../shared/details.js";
+import { setupRandom } from "../shared/random.js";
 import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
@@ -1079,6 +1080,7 @@ function applyCase() {
 }
 $("light").onchange = () => { state.light = $("light").value; cycleFrom = performance.now(); buildLight(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };
 setupShare($("share"), hash);
+setupRandom({ stage, also() { if (GROWN.includes(state.petals) && !isPolytope()) { state.look = String(1 + Math.floor(Math.random() * 999)); applyFlower(); writeHash(); } } });
 
 // ---------------------------------------------------------------- details, on the model itself
 // Facts from the product page, the print files and the assembly steps, and only what is settled there.

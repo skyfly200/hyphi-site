@@ -751,3 +751,29 @@ test('no price shows on any customizer while they are hidden, and one switch bri
     } finally { prices.shown = false; }
   }
 });
+
+test('Randomize all: a new pick for every choice and a new seed, the old design one step Back, and a second press adds no step', async () => {
+  for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    const p = await openCustomizer(slug, { blocked: true });
+    await until(() => p.$('add-cart').textContent !== 'Add to cart' || !p.$('add-cart').disabled, `${slug} to be ready`);
+    const names = [...p.$('dock').querySelectorAll('.cz-group select')].filter((n) => n.id !== 'face');
+    const seen = new Set(), before = location.hash;
+    p.$('random').click();
+    assert.notEqual(location.hash, before, slug);
+    assert.equal(history.steps, 1, 'the design from before is a step Back');
+    for (let i = 0; i < 12; i++) { p.$('random').click(); seen.add(location.hash); for (const n of names) assert.ok(!n.options.length || [...n.options].some((o) => o.value === n.value) || n.id === 'pattern', `${slug} ${n.id} ${n.value}`); }
+    assert.ok(seen.size > 10, `${slug}: ${seen.size} different designs in 12`);
+    assert.equal(history.steps, 1, 'pressing on and on adds no steps');
+    assert.deepEqual([p.$('error').hidden, p.$('error-text').textContent], [false, "This browser can't show 3D pictures. You can still pick options and save your design."], slug);
+  }
+});
+
+test('the box that the draft host lays over the bottom of the page takes no taps, and Info is a round button beside the product', () => {
+  const css = readFileSync(new URL('../customizer/shared/stage.css', import.meta.url), 'utf8');
+  assert.match(css, /body > div\[data-netlify-site-id\][^{]*\{ display: none !important; \}/);
+  for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    const html = readFileSync(new URL(`../customizer/${slug}/index.html`, import.meta.url), 'utf8');
+    assert.match(html, /class="cz-act" id="details"[^>]*><span data-icon="info">/, slug);
+    assert.match(html, /id="buy"[\s\S]*id="random"[\s\S]*id="add-cart"/, slug);
+  }
+});

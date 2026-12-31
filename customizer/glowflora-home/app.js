@@ -18,6 +18,7 @@ import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createDetails } from "../shared/details.js";
+import { setupRandom } from "../shared/random.js";
 import { stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
@@ -748,6 +749,7 @@ $("top").onchange = () => { state.top = $("top").value; fillFlower(); writeHash(
 for (const id of ["petals", "paper"]) $(id).onchange = () => { state[id] = $(id).value; fillFlower(); applyFlower(); writeHash(); stage.refreshInfo(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
+setupRandom({ stage, skip: (id) => id === "face" || (id === "pattern" && seedPicks()), also: () => seedBox.set(randomSeed()) });
 
 // see-through: the charms and the pot fade, so you see the frame, the board with its LEDs, and the battery
 createExplore({

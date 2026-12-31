@@ -223,7 +223,7 @@ export async function openPage(path, { hash = '', disk = new Map(), blocked = fa
     Event: class { constructor(type, o = {}) { this.type = type; this.bubbles = !!o.bubbles; } },
     CustomEvent: class { constructor(type, o = {}) { this.type = type; this.detail = o.detail; } },
     location: { hash, pathname: `/${path}/`, search: '?debug', href: `https://hyphi.test/${path}/${hash}`, reload: () => { reloads++; }, assign: (u) => { globalThis.location.went = u; } },
-    History: class { replaceState(state, _, url) { this.state = state; location.hash = url.startsWith('#') ? url : ''; } },
+    History: class { replaceState(state, _, url) { this.state = state; location.hash = url.startsWith('#') ? url : ''; } pushState(state) { this.state = state; this.steps = (this.steps ?? 0) + 1; } },
     localStorage: blocked ? { getItem: refuse, setItem: refuse } : { getItem: k => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, String(v)) },
     Worker: class {
       constructor(url) { this.url = String(url); workers.push(this); }

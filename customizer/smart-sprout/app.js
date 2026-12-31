@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
+import { setupRandom } from "../shared/random.js";
 import { outInOrder } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { SPROUT } from "../shared/sizes.js";
@@ -506,6 +507,7 @@ $("design").onchange = () => { state.design = $("design").value; loadStem().catc
 $("stem-colour").onchange = () => { state.stemColour = $("stem-colour").value; paintStem(); writeHash(); stage.refreshInfo(); };
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; caseMat.color.setHex(CASE_COLOURS[state.caseColour][1]); writeHash(); markDirty(); };
 setupShare($("share"), hash);
+setupRandom({ stage, also: () => seedBox.set(randomSeed()) });
 
 // the main board is only fetched when you can see it, or a while after the page has opened
 async function needBoard() {

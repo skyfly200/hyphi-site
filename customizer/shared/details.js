@@ -141,7 +141,7 @@ export function createDetails({ stage, items, button = $("details"), opened, clo
     layer.hidden = bar.hidden = !open;
     dock.classList.toggle("is-details", open);
     button.setAttribute("aria-expanded", String(open));
-    if (opened) opened(open); else button.textContent = open ? "Close" : "Details";
+    if (opened) opened(open); else if (!button.classList.contains("cz-act")) button.textContent = open ? "Close" : "Details";      // an icon keeps its name
     fresh();
     looked = -1;
     if (open) {

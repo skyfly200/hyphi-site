@@ -162,7 +162,7 @@ test('Details: six tags that say what each part does, one line in the bar with a
   p.$('details').click(); await tick(900);
   const names = ['Charm', 'Posable stem', 'Switch', 'Case', 'Battery', 'Swappable back'];
   assert.deepEqual(tags.map(t => t.textContent), names);
-  assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').textContent, p.$('details').getAttribute('aria-expanded')], [false, false, 'Close', 'true']);
+  assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').getAttribute('aria-expanded')], [false, false, 'true']);
   assert.match(said(), /^Charm A folded lily/);
   assert.equal(p.$('whole-view').hidden, true, 'the whole product shows');
   p.$('detail-back').click();
@@ -189,7 +189,7 @@ test('Details: six tags that say what each part does, one line in the bar with a
   p.win.dispatchEvent({ type: 'keydown', key: 'ArrowRight' });
   assert.match(said(), /^Switch /);
   p.win.dispatchEvent({ type: 'keydown', key: 'Escape' }); await tick(800);
-  assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').textContent, document.activeElement.id], [true, true, 'Details', 'details']);
+  assert.deepEqual([p.doc.querySelector('.cz-tags').hidden, p.$('details-bar').hidden, p.$('details').getAttribute('aria-expanded'), document.activeElement.id], [true, true, 'false', 'details']);
   assert.equal(at(), was, 'the same view');
   assert.equal(location.hash, link, 'the same design');
   // the tags follow the picked options
@@ -257,9 +257,9 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
   assert.deepEqual([layer.hidden, p.$('details-bar').hidden, back.opacity], [true, true, 1]);
   // Details opens from Explore, and Explore from Details
   p.$('explore').click(); chip('See-through').click(); await tick(700); p.$('details').click(); await tick(900);
-  assert.deepEqual([layer.hidden, p.$('details-bar').hidden, p.$('explore-panel').hidden, p.$('details').textContent], [false, false, true, 'Close']);
+  assert.deepEqual([layer.hidden, p.$('details-bar').hidden, p.$('explore-panel').hidden, p.$('details').getAttribute('aria-expanded')], [false, false, true, 'true']);
   p.$('explore').click(); await tick(300);
-  assert.deepEqual([layer.hidden, p.$('details-bar').hidden, p.$('details').textContent], [true, true, 'Details']);
+  assert.deepEqual([layer.hidden, p.$('details-bar').hidden, p.$('details').getAttribute('aria-expanded')], [true, true, 'false']);
   assert.deepEqual(p.errors, []);
 });
 

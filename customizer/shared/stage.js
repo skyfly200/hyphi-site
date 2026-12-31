@@ -12,6 +12,7 @@ import { workerClient, latestOnly } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
 import { blocks } from "./sight.js";
 import { createBackdrop } from "./backdrop.js";
+import { createFlat } from "./flat.js";
 import { lineup } from "../../products/lineup.js";
 
 export const $ = (id) => document.getElementById(id);
@@ -211,7 +212,7 @@ function studioEnvironment(renderer) {
   return tex;
 }
 
-/** Without WebGL the picture stays empty, but options, share link, saved design and cart still work. */
+/** Without WebGL the processor draws the picture (flat.js), and options, share link, saved design and cart work as always. */
 function createRenderer(canvas) {
   // a browser that is short of memory can refuse the smooth edges, and still give a plain picture
   for (const how of [{ antialias: true }, { antialias: false, powerPreference: "low-power" }]) {
@@ -219,10 +220,7 @@ function createRenderer(canvas) {
       return new THREE.WebGLRenderer({ canvas, alpha: true, ...how });
     } catch { /* the next one */ }
   }
-  {
-    const none = () => {};
-    return { missing: true, shadowMap: {}, debug: {}, setPixelRatio: none, setClearColor: none, setSize: none, clear: none, clearDepth: none, render: none };
-  }
+  return createFlat(canvas);
 }
 
 // ---------------------------------------------------------------- stage
@@ -260,10 +258,26 @@ export function createStage(o) {
   // the graphics driver can drop the picture (a sleeping laptop): three.js sets itself up again, the baked light does not
   // A browser keeps only a few 3D pictures alive. So the backdrop gives way to the product, and a page that you leave gives its pictures back:
   // the browser may keep that page for the Back button, and then it starts again.
-  canvas.addEventListener("webglcontextlost", () => backdrop?.destroy());
+  canvas.addEventListener("webglcontextlost", () => {
+    backdrop?.destroy();
+    clearTimeout(gone);
+    gone = setTimeout(standIn, 4000);                        // it mostly comes back at once. If not, the processor draws the picture
+  });
+  let gone = 0, back = null;
+  function standIn() {
+    if (back || renderer.missing) return;
+    const flat = createFlat(canvas);
+    if (!flat.flat) return;
+    const { setSize } = renderer;
+    Object.assign(renderer, { missing: true, flat: true, picture: flat.picture, setSize: flat.setSize });
+    back = () => { back = null; Object.assign(renderer, { missing: false, flat: false, setSize }); flat.remove(); };
+    resize();
+  }
   addEventListener("pagehide", (e) => { if (e.persisted && !renderer.missing) { backdrop?.destroy(); renderer.forceContextLoss(); } });
   addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
   canvas.addEventListener("webglcontextrestored", () => {
+    clearTimeout(gone);
+    back?.();
     scene.environment?.dispose();
     scene.environment = studioEnvironment(renderer);
     resize();
@@ -449,7 +463,7 @@ export function createStage(o) {
     $("error").hidden = true;
     all.forEach((again) => again());
   };
-  if (renderer.missing) showError("This browser can't show 3D pictures. You can still pick options and save your design.", new Error("WebGL is not available"));
+  if (renderer.missing && !renderer.flat) showError("This browser can't show 3D pictures. You can still pick options and save your design.", new Error("WebGL is not available"));
 
   // ---------------------------------------------------------------- take apart
   function applyExplode() {
@@ -938,6 +952,32 @@ export function createStage(o) {
   reduceMotion.addEventListener("change", () => { controls.enableDamping = !reduceMotion.matches; });
 
   // ---------------------------------------------------------------- loop
+  // Without a graphics card (flat.js) a picture takes some time: a rough one while something moves, as rough as this device needs, and a fine one after it.
+  let coarse = 1, fine = 0, work = null, spent = 0, next = 0, seenOnce = false;      // dots for one pixel of the page; when the fine one is due; the fine one, half done, and its ms
+  function renderFlat(t) {
+    const now = performance.now();
+    if (dirty) {
+      dirty = false;
+      work = null;                                           // what it shows is old
+      if (!device.visible) return;                         // the loader is there
+      first.forEach((fn) => fn());
+      for (const _ of renderer.picture(scene, camera, coarse, 1));
+      const took = performance.now() - now;
+      if (seenOnce) coarse = Math.min(1, Math.max(0.35, coarse * Math.sqrt(Math.min(1.5, Math.max(0.4, 45 / took)))));      // the first one also reads the shapes
+      seenOnce = true;
+      fine = performance.now() + 140;
+      drawn.forEach((fn) => fn());
+      return;
+    }
+    // a light that changes its color does so in slow steps, so that the page stays quick
+    if (!work && !fine && t > next && o.animated?.()) { o.tick?.(t); dirty = false; fine = 1; }
+    if (fine && t > fine) { fine = 0; spent = 0; first.forEach((fn) => fn()); work = renderer.picture(scene, camera, Math.min(devicePixelRatio, 1.5), 2); }
+    if (!work) return;
+    let done = false;
+    while (!done && performance.now() - now < 24) done = work.next().done;
+    spent += performance.now() - now;
+    if (done) { work = null; next = t + Math.max(500, 3 * spent); drawn.forEach((fn) => fn()); }
+  }
   function render() {
     first.forEach((fn) => fn());
     renderer.clear();
@@ -1008,6 +1048,7 @@ export function createStage(o) {
       if (k >= 1) goes = null;
     }
     if (controls.update()) dirty = true;
+    if (renderer.missing && renderer.flat) { renderFlat(t); return; }
     if (o.animated?.()) { o.tick?.(t); dirty = true; }
     if (!dirty) return;
     if (!built()) {

@@ -86,7 +86,7 @@ const writeHash = hash.write;
 
 // ---------------------------------------------------------------- stage
 const caseMat = cuttable(new THREE.MeshStandardMaterial({ color: CASE_COLOURS.sage[1], roughness: 0.6, metalness: 0.0, emissive: 0x000000 }));
-const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000 }));
+const logoMat = cuttable(new THREE.MeshStandardMaterial({ color: 0xe9e4f6, roughness: 0.5, emissive: 0x000000, flatShading: true }));      // flat: the file says nothing about its faces, and without that the logo came out black
 const frameWalls = { uWalls: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, uDeep: { value: 0 } };
 const frameMat = cuttable(new THREE.MeshStandardMaterial({ color: 0x3a3d3c, roughness: 0.55 }), frameWalls);
 // A folded lily in place of the ornament, on a small sheet. It has one light, not the LED on each face of the ornaments.

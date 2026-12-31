@@ -37,6 +37,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-stage:not(.is-loading) .cz-load p { animation: none; }
 @media (prefers-reduced-motion: reduce) { .cz-stage > *, .cz-stage:not(.is-loading) > .cz-load { transition: none; } }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.cz-flat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
 
 :where(.cz) button, :where(.cz) select, :where(.cz) input[type="text"], :where(.cz) input[type="number"] {

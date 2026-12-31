@@ -130,7 +130,11 @@ class Element extends Target {
     return { left: 0, top: this.id === 'dock' ? 650 : 0, right: 1300, bottom: this.id === 'hero' ? 100 : 850, width: 1300, height: 850 };
   }
   getContext(kind) {
-    return kind !== '2d' ? null : { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, putImageData() {}, createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }) };
+    // the picture without 3D (flat.js) takes time, so a test asks for it: globalThis.flatPicture = (image) => {} gets each picture
+    if (kind !== '2d' || (this.id === 'canvas' && !globalThis.flatPicture)) return null;
+    const blank = (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+    return { canvas: this, createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {}, drawImage() {}, getImageData: (x, y, w, h) => blank(w, h), createImageData: blank,
+      putImageData: (image) => { if (this.id === 'canvas') globalThis.flatPicture(image); } };
   }
   matches(sel) { return sel.split(',').some(s => matches(this, s.trim())); }
   closest(sel) { for (let n = this; n; n = n.parentElement) if (n.matches(sel)) return n; return null; }

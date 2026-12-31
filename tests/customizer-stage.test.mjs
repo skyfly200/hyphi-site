@@ -567,7 +567,7 @@ test('each customizer shows the Hyphi loader until its picture is ready, and nev
   assert.equal(p.$('stage').classList.contains('is-loading'), false, 'the page shows once the case is there');
 });
 
-test('the lily has depth on all three products: round panels, fold shadows, and light through the folds', async () => {
+test('the lily has depth on all three products: fold shadows, and light through the folds', async () => {
   for (const [page, part, set] of [['glowflora-clip', 'flower', []], ['glowflora-home', 'blooms', []], ['smart-sprout', 'ornament', [['solid', 'lily']]]]) {
     const p = await openCustomizer(page, page === 'smart-sprout' ? { worker: await growing() } : {}), T = p.stage.THREE;
     for (const [id, value] of set) p.set(id, value);
@@ -581,10 +581,11 @@ test('the lily has depth on all three products: round panels, fold shadows, and 
     // it glows from inside
     p.stage.scene.updateMatrixWorld(true); p.stage.scene.onBeforeRender?.(null, p.stage.scene, p.stage.camera);
     assert.ok(sh.fragmentShader.includes('uLilyLevel * lilyCast * lilyCast') && sh.uniforms.uLilyLevel.value > 0 && Math.max(...m.emissive.toArray()) > 0, `${page}: lit`);
-    // which way the faces turn: not at all in most of the open petals, and clearly beside the folds
-    const { data } = m.aoMap.image, turn = [];
-    for (let i = 0; i < data.length; i += 4) turn.push(Math.hypot(data[i + 2] - 128, data[i + 3] - 128));
-    assert.ok(turn.filter((x) => x < 3).length > turn.length / 5 && turn.filter((x) => x > 40).length > turn.length / 50, `${page}: ${turn.filter((x) => x < 3).length / turn.length}, ${turn.filter((x) => x > 40).length / turn.length}`);
+    // the faces are flat: no drawn curve on them (Skyler, Dec 30: "pressed a little bit flatter", "more squared off")
+    const { data } = m.aoMap.image;
+    let turn = 0;
+    for (let i = 0; i < data.length; i += 4) turn = Math.max(turn, Math.abs(data[i + 2] - 128), Math.abs(data[i + 3] - 128));
+    assert.ok(turn < 3, `${page}: ${turn}`);
   }
 });
 

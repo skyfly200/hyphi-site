@@ -11,6 +11,7 @@ test('the change date is empty or a real day', () => {
   if (!names.changed) return;
   assert.match(names.changed, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(new Date(`${names.changed}T00:00:00Z`).toISOString().slice(0, 10), names.changed);
+  assert.ok(page.includes(`datetime="${names.changed}"`), 'the page has the same day');
 });
 
 for (const [slug, { old, new: next }] of Object.entries(names.products)) {

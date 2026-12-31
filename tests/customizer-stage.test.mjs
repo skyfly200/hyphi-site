@@ -789,7 +789,7 @@ test('the USB cover of the Sprout opens and hangs on its strap, and the main boa
   const open = box();
   assert.ok(open.max.x > shut.max.x + 6 && open.min.z < shut.min.z, `it hangs outside and lower: ${[open.max.x, open.min.z]}`);
   assert.ok(Math.abs(open.min.x - shut.min.x) < 0.1 || open.min.x > shut.min.x - 0.1, 'the pin stays in its hole');
-  key().click(); await until(() => key().textContent === 'Open USB cover' && box().max.distanceTo(shut.max) < 1e-4, 'the cover to close', 20000);
+  key().click(); await until(() => key().textContent === 'Open USB cover' && box().max.distanceTo(shut.max) < 1e-4 && box().min.distanceTo(shut.min) < 1e-4, 'the cover to close', 20000);
   for (const [a, b] of [[box().min, shut.min], [box().max, shut.max]]) assert.ok(a.distanceTo(b) < 1e-4, 'back where it was');
   key().click(); await until(() => key().textContent === 'Close USB cover', 'the cover to open again', 20000);
   p.$('explore').click(); await until(() => box().max.distanceTo(shut.max) < 1e-3, 'Explore to shut it');

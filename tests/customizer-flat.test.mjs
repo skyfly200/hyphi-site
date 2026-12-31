@@ -25,7 +25,8 @@ const open = async (page, o) => {
   if (page === 'spire') { p = await openPage('customizer/spire', o); await import('../customizer/spire/app.js'); Object.defineProperty(p, 'stage', { get: () => globalThis.__stage }); }      // it has no shop
   else p = await openCustomizer(page, o);
   globalThis.devicePixelRatio = 1.5;                         // so that the fine picture is larger than a rough one
-  if (page !== 'glowflora-home') await until(() => p.$('busy').hidden && Object.values(p.stage.parts).every((q) => q.ready), 'the parts', 20000);
+  if (page === 'smart-sprout') { await until(() => p.stage.parts.usb.ready, 'the cover', 20000); p.stage.device.visible = true; }      // nothing grows its case here
+  else if (page !== 'glowflora-home') await until(() => p.$('busy').hidden && Object.values(p.stage.parts).every((q) => q.ready), 'the parts', 20000);
   await tick(900);
   return p;
 };
@@ -55,6 +56,18 @@ test('the picture without 3D: the light of the product lights it, and goes out',
   await tick(1600);
   const off = look(await rest(p));
   assert.ok(lit.color[0] - lit.color[2] > off.color[0] - off.color[2] + 3, `warm light: ${lit.color} against ${off.color}`);
+});
+
+test('the picture without 3D: the USB cover of the Sprout is drawn where it is, open or shut', async () => {
+  const p = await open('smart-sprout', { hash: '#d=1.cube.moss.a.a.gray.natural' }), key = () => p.$('lights-panel').querySelectorAll('.cz-opens button').find((b) => /USB cover$/.test(b.textContent));
+  p.$('lights').click(); key().click();
+  await until(() => key().textContent === 'Close USB cover', 'the cover to open', 20000); await tick(900);
+  const wide = (await rest(p)).data.slice();
+  key().click(); await until(() => key().textContent === 'Open USB cover', 'the cover to shut', 20000); await tick(900);
+  const shut = (await rest(p)).data;
+  let changed = 0;
+  for (let i = 0; i < wide.length; i += 4) if (Math.abs(wide[i] - shut[i]) + Math.abs(wide[i + 3] - shut[i + 3]) > 60) changed++;
+  assert.ok(changed > 3000, `${changed} dots changed`);
 });
 
 for (const page of ['glowflora-home', 'spire']) test(`without 3D, ${page} shows as a picture too`, async () => {

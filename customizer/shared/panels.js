@@ -171,12 +171,14 @@ export function createExplore({ stage, state, steps, names, first, shell, faded,
  * @param {{label: string, get: () => number, set: (v: number) => void, shown?: () => boolean}[]} [o.sliders]   0 to 1
  * @param {() => string} [o.note]       one line, for a light with nothing else to set
  * @param {{label: () => string, run: () => void, off?: () => boolean}[]} [o.opens]   the parts that open, a button for each. run also turns the product, so that you see it
+ * @param {() => void} [o.shut]         shuts them: when you leave Control after you worked one there
  */
-export function createLights({ stage, on, flip, sliders = [], note, opens = [] }) {
+export function createLights({ stage, on, flip, sliders = [], note, opens = [], shut }) {
   const knob = node("button", { type: "button", id: "power", className: "cz-switch-knob" }, node("span", { textContent: "On" }), node("i"));
   knob.setAttribute("role", "switch"); knob.setAttribute("aria-label", "Lights");
   knob.onclick = () => { flip(); stage.refreshInfo(); };
-  const { box, toggle } = createPanel("lights", "Lights", null, knob);
+  let worked = false;                                        // a part was opened from here, and the view turned to it
+  const { box, toggle } = createPanel("lights", "Lights", (open) => { if (!open && worked) { worked = false; shut?.(); stage.look(null); } }, knob);
   const fields = [...box.querySelectorAll("select")].map(makeField);
   const rows = sliders.map(({ label, get, set, shown }) => {
     const id = `lights-${label.toLowerCase()}`, input = node("input", { type: "range", id, min: 0, max: 100, step: 5, value: Math.round(get() * 100) }), out = node("output");
@@ -194,7 +196,7 @@ export function createLights({ stage, on, flip, sliders = [], note, opens = [] }
   if (line) box.append(line);
   const moves = opens.map((o) => {
     const b = node("button", { type: "button", className: "cz-chip" });
-    b.onclick = async () => { await o.run(); stage.refreshInfo(); };
+    b.onclick = async () => { worked = true; await o.run(); stage.refreshInfo(); };
     return { ...o, b };
   });
   if (moves.length && hasModes()) box.append(node("div", { className: "cz-opens" }, ...moves.map(({ b }) => b)));

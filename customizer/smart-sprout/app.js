@@ -563,6 +563,7 @@ createLights({
     { label: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => { stage.look(["shell", "base", "usb", "clip"], [0.75, -1, -0.15]); return toggleClip(); } },
     { label: () => (usbHand.open ? "Close USB cover" : "Open USB cover"), run: () => toggleUsb(!usbHand.open, true) },
   ],
+  shut() { usbHand.to(0); if (state.clipOpen > 0.5) toggleClip(); },
 });
 
 $("explore").addEventListener("click", () => usbHand.to(0));         // Explore starts from a Sprout that is shut

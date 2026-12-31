@@ -833,4 +833,6 @@ test('three modes, one at a time: Customize, Control and Explore, and nothing fl
   p.$('lights').click(); press('Open battery door').click();
   await until(() => press('Close battery door') && press('Close back'), 'the back and then the door', 20000);
   press('Close back').click(); await until(() => press('Open back') && press('Open battery door'), 'both shut', 20000);
+  press('Open back').click(); await until(() => press('Close back') && !p.$('whole-view').hidden, 'the back again', 20000);
+  p.$('customize').click(); await until(() => p.$('whole-view').hidden && press('Open back'), 'Customize to shut it and show the whole Stem again', 20000);
 });

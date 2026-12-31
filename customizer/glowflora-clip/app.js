@@ -1197,7 +1197,7 @@ createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lig
   { label: () => (doorHand.open ? "Close battery door" : "Open battery door"), run: () => openDoor() },
   { label: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), off: () => backs.on !== "clip" || backHand.open, run: () => { stage.look(["front", "back", "switch"], [-0.8, 1, 0.42]); return toggleClip(); } },
   { label: () => "Bend stem", run: () => { stage.look(null); bendStem(); } },
-] });
+], shut() { openBack(false, false); if (state.clipOpen > 0.5) toggleClip(); } });
 
 // Explore starts from a Stem that is shut
 $("explore").addEventListener("click", () => { if (backHand.open) openBack(false, false); });

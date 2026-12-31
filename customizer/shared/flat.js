@@ -107,8 +107,9 @@ function finer(g) {
 }
 /** The same shape with flat faces, for a material that asks for them. */
 function faceted(g) {
-  const lists = (g.userData.flat ??= {});
-  if (!lists.faceted) { lists.faceted = g.index ? g.toNonIndexed() : g.clone(); lists.faceted.userData = {}; lists.faceted.computeVertexNormals(); }
+  const lists = (g.userData.flat ??= {}), { version } = g.attributes.position;
+  if (!lists.faceted || lists.facetedAt !== version) { lists.facetedAt = version;      // its points can move: the USB cover of the Sprout opens
+    lists.faceted = g.index ? g.toNonIndexed() : g.clone(); lists.faceted.userData = {}; lists.faceted.computeVertexNormals(); }
   return lists.faceted;
 }
 const shapeOf = (mesh, m) => (uniformsOf(m).uCastAt && !m.map ? finer(mesh.geometry) : m.flatShading ? faceted(mesh.geometry) : mesh.geometry);

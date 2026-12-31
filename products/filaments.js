@@ -35,14 +35,19 @@ export const ROLLS = {
   "prusament-pvb-green": roll("Prusament", "Bright Green Transparent", "PVB", "PVB", "glossy", "#6fcf5a", "estimate", true, [13]),
   "ninjaflex-black": roll("NinjaTek", "Black", "TPU", "NinjaFlex 85A", "matte", "#26262b", "estimate", true, [20]),
   "inland-tpu-green": roll("Inland", "Green, see-through", "TPU", "TPU 95A", "glossy", "#4fae6b", "estimate", true, [21]),
-  // on the way, or on the shopping list: switch them on when they are here
-  "protopasta-purple": roll("Protopasta", "Galactic Empire Purple", "HTPLA", "Metallic", "glitter", "#553389", "estimate", false, [], "Ordered Dec 29. Dark, see-through purple with silver flecks"),
-  "protopasta-teal": roll("Protopasta", "Mermaid's Tale Teal", "HTPLA", "Metallic", "glitter", "#1b7f86", "estimate", false, [], "Ordered Dec 29"),
-  "protopasta-red": roll("Protopasta", "Hearthrob Red", "HTPLA", "Metallic", "glitter", "#a51a2b", "estimate", false, [], "Ordered Dec 29"),
-  "protopasta-pink": roll("Protopasta", "Pretty in Pink", "HTPLA", "Pearl", "pearl", "#f09cbc", "estimate", false, [], "Ordered Dec 29"),
+  // on the way (see COMING), or on the shopping list: switch them on when they are here
+  "protopasta-purple": roll("Protopasta", "Galactic Empire Purple", "HTPLA", "Metallic", "glitter", "#553389", "estimate", false, [25], "Shipped Dec 30. Dark, see-through purple with silver flecks"),
+  "protopasta-teal": roll("Protopasta", "Mermaid's Tale Teal", "HTPLA", "Metallic", "glitter", "#1b7f86", "estimate", false, [26], "Shipped Dec 30"),
+  "protopasta-red": roll("Protopasta", "Hearthrob Red", "HTPLA", "Metallic", "glitter", "#a51a2b", "estimate", false, [27], "Shipped Dec 30"),
+  "protopasta-pink": roll("Protopasta", "Pretty in Pink", "HTPLA", "Pearl", "pearl", "#f09cbc", "estimate", false, [28], "Shipped Dec 30"),
   "inland-black": roll("Inland", "Black", "PLA", "PLA Basics", "satin", "#1c1c22", "estimate", false, [], "On the shopping list"),
   "inland-orange": roll("Inland", "Orange", "PLA", "PLA", "satin", "#ff6b35", "estimate", false, [], "On the shopping list"),
 };
+
+/** Rolls that are ours but have not arrived. They count as out until the admin page switches them on. */
+export const COMING = ["protopasta-purple", "protopasta-teal", "protopasta-red", "protopasta-pink"];
+/** Where a roll is, in words for the admin page. */
+export const placeOf = (id, switches = {}) => (hasRoll(id, switches) ? "In stock" : COMING.includes(id) && !(id in switches) ? "On the way" : "Out");
 
 /** A strand with colors side by side: which one you see changes from place to place. By eye, from the names of the colors. The hex of the roll is their mean. */
 export const STRANDS = { "inland-mystic": ["#b8703f", "#7b4fa3", "#3f9270"] };

@@ -1,7 +1,7 @@
 // The filament library: every color that is printed has a roll, looks like it, and can't be ordered while the roll is out.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ROLLS, PRINTED, colorOf, hasRoll, inStock, withStock } from '../products/filaments.js';
+import { COMING, ROLLS, PRINTED, placeOf, colorOf, hasRoll, inStock, withStock } from '../products/filaments.js';
 import { priceLine } from '../netlify/functions/lib/pricing.mjs';
 import { filamentSwitches, setFilament } from '../netlify/functions/lib/filaments.mjs';
 import { readJson, openCustomizer, until, tick } from './helpers/page.mjs';
@@ -25,6 +25,14 @@ test('a switch goes before the library, and a case needs both of its rolls', () 
   assert.equal(inStock('glow-flora-clip', 'case', 'gray-white', { 'inland-white': false }), false);
   assert.equal(inStock('glow-flora-clip', 'finish', 'glossy'), true, 'no filament makes a finish');
   assert.equal(inStock('glow-flora-home', 'pot', 'terracotta', every(true)), false, 'no roll at all');
+});
+
+test('a roll on the way is in the library, and its colors wait until it is here', () => {
+  for (const id of COMING) { assert.equal(placeOf(id), 'On the way', id); assert.equal(hasRoll(id), false, id); assert.equal(placeOf(id, { [id]: true }), 'In stock', id); }
+  assert.equal(placeOf('protopasta-pink', { 'protopasta-pink': false }), 'Out', 'it came, and ran out');
+  assert.equal(inStock('smart-sprout', 'petalcolor', 'pink'), false);
+  assert.equal(inStock('smart-sprout', 'petalcolor', 'pink', { 'protopasta-pink': true }), true);
+  assert.deepEqual([placeOf('inland-gray'), placeOf('inland-black')], ['In stock', 'Out']);
 });
 
 test('the switch of the admin page is saved for rolls of the library only', async () => {

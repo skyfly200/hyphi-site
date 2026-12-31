@@ -444,7 +444,7 @@
           columns: [
             { label: 'Color', cell: (r) => h('span', { className: 'roll' }, swatch({ swatch: r.hex }), r.name) },
             { label: 'Type', cell: (r) => r.material },
-            { label: 'Stock', cell: (r) => (r.here ? 'In stock' : 'Out') },
+            { label: 'Stock', cell: (r) => library.placeOf(r.id, filaments) },
             { label: 'Maker', wide: true, cell: (r) => r.maker },
             { label: 'Used on', wide: true, cell: (r) => used(r.id) },
           ],
@@ -452,7 +452,7 @@
             h('p', { className: 'sub' }, [r.maker, r.line, r.material, r.sheet.length ? `roll ${r.sheet.join(' and ')} on your sheet` : null].filter(Boolean).join(' · ')),
             r.note ? h('p', { className: 'sub' }, r.note) : null,
             h('p', { className: 'sub' }, r.from === 'photo' ? 'Color read from a photo of your print.' : 'Color is an estimate.'),
-            h('div', { className: 'row' }, action(r.here ? 'It ran out' : 'It is in stock', async () => { await api('filaments', { id: r.id, inStock: !r.here }); await show(); return `${r.name} is ${r.here ? 'out' : 'in stock'}`; }, { primary: !r.here })),
+            h('div', { className: 'row' }, action(r.here ? 'It ran out' : library.placeOf(r.id, filaments) === 'On the way' ? 'It arrived' : 'It is in stock', async () => { await api('filaments', { id: r.id, inStock: !r.here }); await show(); return `${r.name} is ${r.here ? 'out' : 'in stock'}`; }, { primary: !r.here })),
           ],
         }),
       ];

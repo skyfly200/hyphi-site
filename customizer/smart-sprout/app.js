@@ -12,6 +12,7 @@ import { coverColors } from "../shared/cover.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { aimCast, castLily, castWindows, panelOf } from "../shared/light-cast.js";
+import { petalLamp, evenly } from "../shared/lamp.js";
 import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { cornerEnd, jointGeometry, lilyEnd } from "../shared/joint.js";
 import { edgeBars } from "../shared/seams.js";
@@ -101,6 +102,7 @@ const stage = createStage({
   hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
     clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() } },
   partInfo: PART_INFO,
+  heart: "ornament", room: { on: [0.42, 0.6], off: [1, 1.05] },
   // the main board is only drawn when you can see into the case
   explodeAt: (id, t) => ({ ...inOrder(id, t), visible: id !== "board" || t > 0 || cutOpen > 0 || through > 0 }),
   state,
@@ -110,6 +112,8 @@ const stage = createStage({
   describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { scene, parts, busy, busyText, showError, clearError, applyExplode, refit } = stage;
+const lamp = petalLamp(petalMat, stage, LILY.geometry);
+lamp.place(30, 1.4);
 const markDirty = stage.markDirty;
 plainIfItFails(stage);
 parts.shell.materials.add(caseMat);
@@ -323,7 +327,6 @@ function buildOrnament() {
   g.add(holder);
   g.position.copy(parts.ornament.home);
   holder.add(ornLight);
-  ornLight.position.set(0, 0, isLily() ? 32 : 0);
   parts.ornament.home.set(STEM_X, STEM_Y, LID_TOP + SPROUT.corner);
   parts.ornament.ready = true;
   applyExplode();
@@ -408,7 +411,9 @@ function faceColour(i, n, t, out) {
   }
   return out.setRGB(1, 1, 1);
 }
+const LAMP_POWER = 4, THROUGH = 1.5;                        // how strong the lamp in the lily is, and how much of it comes through the petals (by eye)
 function updateLights(t) {
+  stage.room(state.power);
   userColour.set(state.colour);
   const n = ornFaces?.length ?? 0;
   const on = state.power;
@@ -417,17 +422,21 @@ function updateLights(t) {
   for (const m of parts.ornament.materials) {
     if (m.userData.face == null) continue;
     faceColour(m.userData.face, n, t, tmp);
-    m.emissive.copy(tmp).multiplyScalar(1.3 * k);
+    m.emissive.copy(tmp).multiplyScalar(1.3 * k * evenly(tmp, 2));
     avg.add(tmp);
   }
-  if (isLily()) { faceColour(0, 1, t, avg); petalMat.emissive.copy(avg).multiplyScalar(k); }
+  if (isLily()) {
+    faceColour(0, 1, t, avg);
+    petalMat.emissive.copy(avg).multiplyScalar(THROUGH * k * evenly(avg));
+    lamp.light([avg], LAMP_POWER * k * evenly(avg));
+  }
   for (const s of ledSprites) {
     s.material.color.copy(s.userData.glass?.emissive ?? avg).multiplyScalar(0.8 - 0.45 * cutOpen);
     s.visible = on;
   }
   if (n && !isLily()) avg.multiplyScalar(1 / n);
   ornLight.color.copy(avg);
-  ornLight.intensity = on ? (isLily() ? 130 : 900) * k * (1 - 0.96 * cutOpen) : 0;
+  ornLight.intensity = on ? (isLily() ? 0 : 900) * k * (1 - 0.96 * cutOpen) : 0;
   const glow = on && state.caseGlow;
   faceColour(0, 1, t, tmp);
   caseLight.color.copy(state.effect === "seed" ? avg : tmp);

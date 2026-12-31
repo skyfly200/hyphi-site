@@ -502,3 +502,18 @@ Skyler said that the clip did not look like the real one, and that the Sprout ha
 ## The gaps on the lily's panels are out again (Dec 29, late, draft)
 
 Skyler: "That's not what I meant. I meant gaps in the other direction". So the gaps on the face of the lily are gone. The curved panels, the shadows of the folds and the light stay as they were. The space between the layers that lie on each other comes with the next lily model.
+
+## Light, ripple, backdrops and the stem hole (Dec 30, 2026)
+
+This part replaces the part "Blocked" about shadows above.
+
+- **Lamp in the flower** (`shared/lamp.js`): the light in the heart of the lily lights only the petals of its own flower, and only where it can see them. What it sees is drawn once for each place of the lamp (1024 x 1024 pixels) and kept. Before, the Stem drew a shadow for each new picture, and the Planter and the Sprout had no shadow, so light and reflections went through petals.
+- **Colors:** `evenly()` gives dim colors, such as blue and red, more power. All colors light the flower about as well.
+- **Room** (`stage.js`, `room` in each `app.js`): the room gets darker when the light goes on. With the light off, it looks as it did with the light on before. The lamps of the room are a little warm.
+- **Ripple:** a click sends the rainbow of the shimmer out from the place of the click. A key press starts it in the middle of the part. There is no ripple with reduced motion.
+- **Hover:** the edges of the part shine. Its light does not change.
+- **Backdrops** (`shared/backdrop.js`): one of six slow pictures, at random for each page. `SPEED` sets how fast they move. `?backdrop=6` to `11` shows one, `?backdrop=0` shows none.
+- **Hole of the stem:** the hole in the case (V8 and V9) is 5.0 mm wide. The wires (2.2 mm in our drawing) with two walls of heat shrink (0.4 to 0.48 mm) come to 3.0 to 3.2 mm. The stem is drawn at 3.3 mm, before at 3.0 mm. No real stem was measured. The heat shrink goes 1.7 mm down into the hole, into a blob of hot glue. The glue stays on the holder when the model comes apart.
+- **Lines about sale:** the lines that said when a choice opens are gone. "Coming soon" stays, and these choices still cannot be ordered.
+
+To test by hand on a phone: movement and heat with each backdrop, the ripple from a tap on each part, and each light with the room on and off.

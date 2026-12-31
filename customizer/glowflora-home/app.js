@@ -9,6 +9,7 @@ import * as THREE from "three";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
+import { petalLamp, evenly } from "../shared/lamp.js";
 import { petalsNow, PETALS, patterned, inFlower, hexOf } from "../shared/petals.js";
 import { BRANCH_END, CALYX_SEAT, loadCalyx } from "../shared/calyx.js";
 import { cornerEnd, jointGeometry, layAlong } from "../shared/joint.js";
@@ -186,6 +187,7 @@ const stage = createStage({
   partInfo: Object.fromEntries(PARTS.map((id) => [id, {}])),      // explodeAt says where they go
   state,
   floor: [260, 260, -0.2],
+  heart: "blooms", room: { on: [0.55, 0.75], off: [1, 1.05] },
   yaw: Math.PI,                    // port to the back
   explodeAt,
   animated: () => animated() || holo?.due(),
@@ -193,6 +195,8 @@ const stage = createStage({
   describe: () => ({ status: `Lights ${state.power ? "on" : "off"}`, price: catalogProduct?.price ? `$${(priceOf(catalogProduct, state) / 100).toFixed(2)}` : "" }),
 });
 const { parts, busy, busyText, showError, clearError, applyExplode, refit, markDirty } = stage;
+const lamp = petalLamp(petalMat, stage, LILY.geometry);
+lamp.place(30, 1.4);                                       // in the heart of each flower, as in light-cast.js
 plainIfItFails(stage);
 holo = holoLight({ canvas: $("canvas"), controls: stage.controls }, () => state.blooms > 0);
 const call = workerClient(new URL("./pattern-worker.js", import.meta.url), (e) => showError("The pattern engine could not start in this browser.", e));
@@ -461,7 +465,6 @@ function buildBlooms() {
   for (const b of parts.blooms.group.children) for (const m of [...b.children]) if (m.material === petalMat || m.material === polyFrame || m.material === polyWindow) b.remove(m);   // shared by the blooms: keep its shape
   clear(parts.blooms.group);
   for (const c of [...parts.stems.group.children]) if (c.userData.branches) { clear(c); parts.stems.group.remove(c); }
-  for (const l of bloomLights) l.removeFromParent();
   bloomLights.length = bloomSprites.length = 0;
   const n = Number(state.blooms);
   const branches = new THREE.Group();
@@ -519,12 +522,7 @@ function buildBlooms() {
       cup.quaternion.copy(b.quaternion);
       parts.blooms.group.add(cup);
     }
-    // the light sits in the cone and shines up and out of the flower, not back through it
-    const light = new THREE.SpotLight(0xffffff, 0, 90 * k, 1.4, 1, 1);
-    light.position.copy(tip).addScaledVector(dir, (point + 28) * k);
-    light.target.position.copy(tip).addScaledVector(dir, 100 * k);
-    parts.blooms.group.add(light, light.target);
-    bloomLights.push(light);
+    bloomLights.push(new THREE.Color(0));                  // the light in the heart of this flower
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ...GLOW }));
     sp.position.copy(tip).addScaledVector(dir, (point + 40) * k);
     sp.scale.setScalar(18 * k);
@@ -599,7 +597,9 @@ function effectColour(zone, i, n, t, out) {
   }
   return out.setRGB(1, 1, 1);
 }
+const LAMP_POWER = 5, THROUGH = 1.7;                        // how strong the lamp in a flower is, and how much of it comes through the petals (by eye)
 function updateLights(t) {
+  stage.room(state.power);
   zoneColour.f.set(state.zones.f.colour);
   zoneColour.r.set(state.zones.r.colour);
   const on = state.power;
@@ -608,14 +608,14 @@ function updateLights(t) {
   const avgF = new THREE.Color();
   bloomLights.forEach((l, i) => {
     effectColour("f", i, bloomLights.length, t, tmp);
-    l.color.copy(tmp);
-    l.intensity = polytope ? 0 : 40 * kf;                    // a polytope is closed: its light only shows through its windows
+    l.copy(tmp).multiplyScalar(evenly(tmp));                 // every color lights its flower about as well
     bloomSprites[i].material.color.copy(tmp).multiplyScalar(0.6 * kf);
     bloomSprites[i].visible = kf > 0 && !polytope;
-    avgF.add(tmp);
+    avgF.add(l);
   });
   if (bloomLights.length) avgF.multiplyScalar(1 / bloomLights.length);
-  petalMat.emissive.copy(avgF).multiplyScalar(0.65 * kf);
+  petalMat.emissive.copy(avgF).multiplyScalar(THROUGH * kf);
+  if (bloomLights.length) lamp.light(bloomLights, LAMP_POWER * kf);
   polyWindow.emissive.copy(avgF).multiplyScalar(0.9 * kf);
   // base ring
   const kr = on ? state.zones.r.bright : 0;

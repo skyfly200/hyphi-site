@@ -10,6 +10,7 @@ import { BACKS, BACK_IDS, backsOf, createBacks } from "./backs.js";
 import { LILY, plainMap } from "../shared/lily.js";
 import { plainIfItFails, foldLook } from "../shared/lily-look.js";
 import { CAST, castLily, castWindows, aimCast } from "../shared/light-cast.js";
+import { petalLamp, evenly } from "../shared/lamp.js";
 import { CLIP, clipHand, makeClip, nickel } from "../shared/clip.js";
 import { CALYX_SEAT, loadCalyx } from "../shared/calyx.js";
 import { cornerEnd, jointGeometry, layAlong } from "../shared/joint.js";
@@ -29,7 +30,10 @@ const CASE_Z = 20;              // centre of the round case, in the world
 // centimeters", Dec 23; it varies with where the lily is mounted and how far up the wires are twisted). Old links and
 // saved designs, made before this choice, open at the default.
 const STEM_MIN = 40, STEM_MAX = 120, STEM_STEP = 10, STEM_DEFAULT = 120;
-const STEM_R = 1.5;             // heat shrink over the aluminium wire and the LED leads
+// Heat shrink over the aluminium wire and the LED leads. The bundle is 2.2 mm wide and two walls of heat shrink add 0.8 to 1 mm, so the real one is
+// 3.0 to 3.2 mm on paper. It is drawn at 3.3 mm, to fill more of the 5 mm hole in the case (Skyler, Dec 30). Not measured on a real stem.
+const STEM_R = 1.65;
+const HOLE_IN = 1.7;            // the cover of the stem goes this far down into the hole (mm), below the place where the stem starts to count
 // Cover V8 CAD: the case lies face down in x-y, the round body centred on the origin, the neck and
 // the stem hole at +y, the front (logo) face at z = -0.8 and the back at z = +8.6.
 // Stand it up: neck up, logo to the front (-y). The x axis turns over so this stays a rotation.
@@ -51,7 +55,6 @@ const POSE_BEND = { straight: 0, curve: 0.5, s: 0.55, droop: 0.6, ship: 1 };
 const POSE_CYCLE = ["curve", "s", "droop", "straight", "ship"];
 const nextPose = () => POSE_CYCLE[(POSE_CYCLE.indexOf(state.pose) + 1) % POSE_CYCLE.length];
 const SHEEN = 0.75;               // how strong the rainbow of a holographic finish is, where it shows
-const ROOM = 0.45;                // how bright it is around the Stem: dusk, so the glow and the case both show
 // Light tops that fit inside the flower. Filaments are flexible strips with solder tabs; the color-cycling LED is a 5 mm through-hole part.
 const LIGHTS = [
   { id: "double", label: "Double-ended filament", color: 0xffb35c },
@@ -159,18 +162,17 @@ const redMat = new THREE.MeshStandardMaterial({ color: 0xc4231f, roughness: 0.5 
 const blackMat = new THREE.MeshStandardMaterial({ color: 0x1e1e22, roughness: 0.5 });
 const alMat = new THREE.MeshStandardMaterial({ color: 0xc9ccd2, roughness: 0.35, metalness: 0.85 });
 const glueMat = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.3, transparent: true, opacity: 0.85 });
+const blobMat = new THREE.MeshPhysicalMaterial({ color: 0xe4dfd0, roughness: 0.42, clearcoat: 0.7, clearcoatRoughness: 0.25 });      // hot glue in the hole: cloudy, so nothing shows through
 const stemMat = new THREE.MeshStandardMaterial({ color: 0x15151a, roughness: 0.45, side: THREE.DoubleSide });   // open tubes: you can look in
 const calyxMat = stemMat.clone();
 /**
  * A lit body: brightest where you look straight into it, darker toward its outline, where its gloss catches the room.
- * Its own lamp (the spot light) sits inside it and does not light it from outside.
  */
 function glowing(m, edge, power) {
   m.userData.glow = { edge, power };
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
-      totalEmissiveRadiance *= mix(${edge.toFixed(2)}, 1.0, pow(saturate(abs(dot(normal, normalize(vViewPosition)))), ${power.toFixed(2)}));`)
-      .replace("#include <lights_fragment_begin>", THREE.ShaderChunk.lights_fragment_begin.replace("#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )", "#if 0"));
+      totalEmissiveRadiance *= mix(${edge.toFixed(2)}, 1.0, pow(saturate(abs(dot(normal, normalize(vViewPosition)))), ${power.toFixed(2)}));`);
   };
   m.customProgramCacheKey = () => `glow ${edge} ${power}`;
   return m;
@@ -273,7 +275,7 @@ const stage = createStage({
   explodeAt,
   state,
   floor: [160, 120, -0.2],
-  shadows: true,
+  heart: "flower", room: { on: [0.28, 0.5], off: [0.62, 1.15] },
   // from a little above: you look into the flower, at the light, and the soft box above shines along the back petal
   side: new THREE.Vector3(0.35, -0.75, 0.95),
   sides: { front: new THREE.Vector3(0.62, -0.95, 0.55) },     // the case and its logo, from lower down
@@ -549,6 +551,22 @@ const cellPivot = new THREE.Group();     // turns about CAD x at the hinge: the 
   glue.scale.set(0.9, 1.6, 1.1);
   glue.position.set(-12.3, 11.6, 3.6);
   cs.add(glue);
+  // A blob of hot glue fills the hole of the case round the stem. It holds on to the wires, so it stays on the holder when the stem or the case comes off.
+  // It is a little uneven, and its top stays under the edge of the hole.
+  {
+    const rise = [[0, 20.1], [1.6, 20.15], [2.25, 20.6], [2.44, 21.1], [2.44, 21.6], [2.36, 21.95], [2.1, 22.12], [1.75, 22.3], [1.3, 22.42], [0, 22.42]];
+    const g = new THREE.LatheGeometry(new THREE.SplineCurve(rise.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(36).map((v) => v.set(Math.max(0, v.x), v.y)), 48), at = g.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i), z = at.getZ(i), a = Math.atan2(z, x), up = Math.max(0, at.getY(i) - 21.5);
+      const lump = 0.5 * Math.sin(2 * a + 0.6) + 0.35 * Math.sin(3 * a + 2.1) + 0.15 * Math.sin(7 * a);
+      at.setY(i, at.getY(i) + 0.22 * lump * Math.min(1, up * 2) * Math.min(1, Math.hypot(x, z)));
+    }
+    g.computeVertexNormals();
+    const blob = new THREE.Mesh(g, blobMat);
+    blob.name = "blob";
+    blob.position.set(-8, 0, 3.5);
+    cs.add(blob);
+  }
   parts.holder.group.add(cs);
   parts.holder.ready = true;
 }
@@ -593,12 +611,13 @@ const toggleClip = clipHand(clip, state, markDirty);
 // inside the cone, so the light sits in the mouth of the flower, where you can see it.
 const FLOWER_UP = 1;                                     // the flower group sits this far above the tip of the stem
 const POINT = -CALYX_SEAT.stem - FLOWER_UP;               // and the closed point of the lily this far up the group: the stem ends in its cup, just inside the flower
-const LIGHT_UP = 22 + POINT;                                   // the light sits this far above the flower group: 22 mm up the lily
+const LIGHT_FROM = 22;                                   // the light starts this far up the lily (mm)
+const LIGHT_UP = LIGHT_FROM + POINT;                      // and this far above the flower group
 const lightUp = () => (isPolytope() ? 0 : LIGHT_UP);     // a polytope is only 32 mm high, so its light starts at the stem
 const flowerGroup = new THREE.Group(), lily = new THREE.Mesh(LILY.geometry, petalMat);
 lily.position.z = POINT;
 flowerGroup.add(lily);
-const dress = patterned(petalMat, () => markDirty());
+const dress = patterned(petalMat, () => markDirty()), lamp = petalLamp(petalMat, stage, LILY.geometry);
 // a polytope in place of the lily: its frame has the color of the flower, and its white windows take the light
 const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow = castWindows(new THREE.MeshStandardMaterial({ color: WINDOW, roughness: 0.5 }));
 const polytope = new THREE.Group();
@@ -614,7 +633,6 @@ async function applyTopper() {
   shapeOn = shape && { id, windows: shape.windows, end: cornerEnd([shape.panels, shape.windows], { hole: HOLE * POLYTOPE_K, up: CORNER }) };
   polytope.position.z = CORNER - FLOWER_UP;
   if (shape) polytope.add(new THREE.Mesh(shape.frame, polyFrame), new THREE.Mesh(shape.windows, polyWindow));
-  polytope.traverse((o) => { if (o.isMesh) o.receiveShadow = false; });
   lily.visible = !shape;
   buildLight();
   buildStem();
@@ -793,7 +811,7 @@ function buildLight() {
     lightBody.add(die);
   }
   lightBody.traverse((o) => { o.renderOrder = 1; });          // after the see-through petals, so the light stays clear behind them
-  [lamp.position.z, lamp.angle] = CAST[L.id].spot;
+  lamp.place(LIGHT_FROM + CAST[L.id].spot[0], ...CAST[L.id].spot.slice(1));
   petalMat.userData.cast.light(L.id);
   if (shapeOn) aimCast(polyWindow, CAST[L.id], shapeOn.windows, FLOWER_UP - CORNER);
   joinLight();
@@ -807,21 +825,9 @@ function buildLight() {
 const LAMP = {
   double: { tip: 21.5, heart: 14, side: [9, 0.12], bare: [30, 0.16], down: [30, 0.45] },
   single: { tip: 28, heart: 16, side: [8, 0.12], bare: [32, 0.16], down: [26, 0.45] },
-  rgb: { tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], strength: 2.4 },
+  rgb: { tip: 24, heart: 22.6, side: [9, 0.35], bare: [22, 0.45], down: [38, 0.8], strength: 1.6 },
   stamens: { side: [5.5, 0.35], bare: [9, 0.4], down: [9, 0.4] },
 };
-const lamp = new THREE.SpotLight(0xffb35c, 0, 90, 1.4, 1, 1);
-lamp.target.position.set(0, 0, 60);
-lamp.castShadow = true;
-lamp.shadow.mapSize.set(512, 512);
-lamp.shadow.camera.near = 1;
-lamp.shadow.bias = -0.003;
-lamp.shadow.normalBias = 0.15;
-lamp.shadow.radius = 3;
-const PETAL_SHADE = 0.75;                                    // thin petals let some of it by
-lamp.shadow.intensity = PETAL_SHADE;
-ledGroup.add(lamp, lamp.target);
-flowerGroup.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
 let gone = 0;                                                // how far the charm has faded, for the see-through view: 0 to 1
 const glowSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: softGlow, color: 0x000000, ...GLOW }));
 ledGroup.add(glowSprite);
@@ -835,6 +841,7 @@ function aimGlow(camera) {
   const into = Math.max(0, toEye.dot(ledAxis)) ** 8;       // 1 straight down into the light, under a third from 30 degrees off
   const apart = clamp01(flowerAt.setFromMatrixPosition(flowerGroup.matrixWorld).distanceTo(ledAt) / 25 - lightUp() / 25), off = Math.max(gone, apart);      // the flower is taken off, or faded out
   petalMat.emissive.copy(inFlower).multiplyScalar(1 - apart);
+  lamp.light([lampColor], 1 - apart);
   polyWindow.emissive.copy(inFlower).multiplyScalar(0.4 * (1 - apart));      // 0.4: the mean glow of its windows
   const shut = isPolytope() ? off : 1;                       // a polytope is closed: its light only shows through its windows
   const mix = (k) => { const a = side[k] + (bare[k] - side[k]) * off; return a + (down[k] - a) * into; };
@@ -906,6 +913,11 @@ function buildStem() {
   const r = stemR();
   stemMesh = new THREE.Mesh(braidTube(new THREE.TubeGeometry(curve, 120, r, 20, false), stemLen(), r), stemMat);
   stemMesh.userData.core = curve;
+  // the end of it in the hole of the case, down in the glue
+  const foot = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, HOLE_IN + 0.1, 24, 1, true), r > STEM_R ? calyxMat : stemMat), wide = r > STEM_R ? r + 0.2 : r;
+  foot.rotation.x = Math.PI / 2; foot.scale.set(wide, 1, wide);
+  foot.position.copy(pts[0]); foot.position.z -= HOLE_IN / 2 - 0.05;
+  stemMesh.add(foot);
   if (r > STEM_R) {                                      // a short piece of heat shrink holds the lower end of the sleeve; the calyx holds the upper end
     const low = new THREE.CatmullRomCurve3(Array.from({ length: 9 }, (_, i) => curve.getPointAt(((i / 8) * 10) / stemLen())));
     stemMesh.add(new THREE.Mesh(new THREE.TubeGeometry(low, 16, r + 0.2, 20, false), calyxMat));
@@ -972,13 +984,11 @@ function applyFlower() {
   petalMat.needsUpdate = true;
   applyGlow();
 }
-const baseLights = [];
-scene.traverse((o) => { if (o.isLight && !o.isPointLight) baseLights.push([o, o.intensity]); });
 const BLACK = new THREE.Color(0);
 const hsl = new THREE.Color();
 // The color-cycling LED, as in Skyler's video of it (Dec 28): it starts on red, holds each color, then fades straight into the next one with no dark
 // gap. One round takes about 41 seconds. It has three chips, red, green and blue; the numbers are how bright each one is.
-const CYCLE = { hold: 3, fade: 2.83, colors: [[1, 0.02, 0.02], [0, 1, 0.08], [0.02, 0.02, 1], [1, 0.72, 0], [0, 0.5, 1], [0.42, 0, 1], [0.78, 0.9, 1]].map((c) => new THREE.Color().setRGB(...c)) };
+const CYCLE = { hold: 3, fade: 2.83, colors: [[1, 0, 0.06], [0, 1, 0.08], [0.02, 0.02, 1], [1, 0.72, 0], [0, 0.5, 1], [0.42, 0, 1], [0.78, 0.9, 1]].map((c) => new THREE.Color().setRGB(...c)) };
 let cycleFrom = performance.now();                         // it starts again each time it is switched on, like the real one
 function cycleNow(t) {
   const { hold, fade, colors } = CYCLE, at = (Math.max(0, t - cycleFrom) / 1000 / (hold + fade)) % colors.length, i = Math.floor(at);
@@ -991,10 +1001,11 @@ function lightNow(t) {
   return reduceMotion.matches ? CYCLE.colors[0] : cycleNow(t);
 }
 const inFlower = new THREE.Color(0);                       // the light that the charm gets from inside
+const lampColor = new THREE.Color(0);                      // the light of the lamp on the petals it sees
+const LAMP_POWER = 6.5, THROUGH = 5.2, PALE = new THREE.Color(0xfff0d8);                    // how strong the lamp is, and how much of it comes through the petals (by eye)
 const glare = new THREE.Color(0);                          // the colour of the glare, black while the light is off
 function paintGlow(t = performance.now()) {
-  const on = state.power, { strength = 1 } = LAMP[lightOf().id];
-  const color = lightNow(t);
+  const on = state.power, color = lightNow(t), strength = (LAMP[lightOf().id].strength ?? 1) * evenly(color);
   const lit = (c, m, k) => c.copy(on ? m : BLACK).multiplyScalar(on ? k : 0);
   // The LED itself is a small, very bright point. What is around it stays low enough to keep its colour and its shape.
   lit(ledMat.emissive, color, 3.6);
@@ -1003,14 +1014,15 @@ function paintGlow(t = performance.now()) {
   lit(dropMat.emissive, color, 0.7);
   lit(dieMat.emissive, color, 9);
   lit(epoxyMat.emissive, color, 0.8);
-  lit(inFlower, color, 1.5 * strength);
   lit(glare, color, 1);
-  lamp.intensity = on && !isPolytope() ? 36 * strength : 0;
-  lamp.color.copy(color);
+  // the plastic spreads the light of a filament, so on the petals it looks paler than the filament itself
+  if (lightOf().id !== "rgb") color.lerp(PALE, 0.22);
+  lit(inFlower, color, THROUGH * strength);
+  lit(lampColor, color, isPolytope() ? 0 : LAMP_POWER * strength);
   markDirty();
 }
 function applyGlow() {
-  for (const [l, i] of baseLights) l.intensity = i * ROOM;
+  stage.room(state.power);
   paintGlow();
 }
 
@@ -1079,8 +1091,8 @@ const onCase = (part, list) => () => { const { group } = parts[part]; group.upda
 const slider = new THREE.Box3();
 const BACK_SAYS = {
   clip: ["A clip for bags, costumes, tents and gear. The back slides off, so you can swap it.", "Tap the clip to open it."],
-  magnet: ["A magnet in place of the clip, for things made of steel.", "This back is a drawing: it opens once one is made and priced."],
-  blank: ["Nothing on it, for your own way to wear it.", "It is the slimmest one. It opens once it has a price."],
+  magnet: ["A magnet in place of the clip, for things made of steel."],
+  blank: ["Nothing on it, for your own way to wear it.", "It is the slimmest one."],
 };
 // a back you only looked at goes away again with the tags
 details = createDetails({ stage, closed: () => { if (!backsOf(state.back).includes(backs.on)) showBack(true); }, items: [
@@ -1110,7 +1122,7 @@ let sale = { on: false, text: "Add to cart" };
 function syncBuy(now = sale) {
   sale = now;
   const waits = (catalogProduct?.options ?? []).map((o) => o.choices.find((c) => c.id === state[o.id])).filter((c) => c?.soon), soon = waits.length > 0;
-  if (sale.on) $("cart-reason").textContent = waits.find((c) => c.why)?.why ?? "";
+  if (sale.on) $("cart-reason").textContent = "";
   $("add-cart").disabled = !sale.on || soon;
   $("add-cart").textContent = soon && sale.text !== "Sold out" ? "Coming soon" : sale.text;
 }
@@ -1157,7 +1169,7 @@ async function setupCart() {
 createExplore({
   stage, state, steps: STEPS, names: STEP_NAMES, tags: () => details,
   shell: () => [petalMat, polyFrame, polyWindow, caseMat, inlayMat, backMat, flapMat, [holderMat, 0.3]],
-  faded(v) { gone = v; lamp.shadow.intensity = PETAL_SHADE * (1 - v); },
+  faded(v) { gone = v; lamp.stop(1 - v); },
 });
 createLights({ stage, on: () => state.power, flip: flipLight, note: () => `${lightName()}. The switch is on the case.` });
 

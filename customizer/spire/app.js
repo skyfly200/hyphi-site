@@ -17,7 +17,6 @@ const PITCH = 13, STALK = 93.5;                             // distance between 
 const STALKS = [[0, 0], ...[0, 1, 2, 3, 4, 5].map((i) => [PITCH * Math.cos((i * Math.PI) / 3), PITCH * Math.sin((i * Math.PI) / 3)])];
 // the string has a light every 100 mm. A stalk takes 200 mm of it, so each has one low light and one high one
 const LEDS = STALKS.flatMap(([x, y], i) => { const low = 16 + ((i * 11) % 27); return [[x + 0.9, y, SOCKET.floor + low], [x - 0.9, y, SOCKET.floor + 2 * STALK - 100 - low]]; }).map((p) => new THREE.Vector3(...p));
-const ROOM = { on: 0.3, off: 0.75 };                       // how bright it is around the light: dusk while it is on
 
 // example colors: which colors Skyler's three strings have is not noted
 const LIGHTS = { warm: ["Warm white", 0xffb066], amber: ["Amber", 0xff7a1c], pink: ["Pink", 0xff4f8b], violet: ["Violet", 0x8a5cff], blue: ["Blue", 0x3f8cff] };
@@ -78,20 +77,17 @@ const haloMat = new THREE.SpriteMaterial({ map: glowTexture, color: 0x000000, ..
 const stage = createStage({
   hotspots: { column: { also: ["lights"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { state.power = !state.power; paintLight(); stage.refreshInfo(); } } },
   partInfo: PART_INFO, state, explodeAt: outInOrder(STEPS, PART_INFO),
-  floor: [120, 120, 0], side: new THREE.Vector3(0.45, -0.95, 0.3),
+  heart: "column", room: { on: [0.3, 0.3], off: [0.75, 0.75] }, floor: [120, 120, 0], side: new THREE.Vector3(0.45, -0.95, 0.3),
   // the place of the price on the other pages: here, how big the whole light is
   describe: () => ({ status: `Light ${state.power ? "on" : "off"}`, price: `About ${Math.round((58 * baseSize(state)) / 10)} × ${Math.round((FOOT + state.height) / 10)} cm` }),
 });
 const { scene, parts, busy, showError, applyExplode, refit, markDirty } = stage;
-const room = [[scene, "environmentIntensity", scene.environmentIntensity]];
-scene.traverse((o) => { if (o.isLight) room.push([o, "intensity", o.intensity]); });
-
 function paintLight() {
   const c = new THREE.Color(state.power ? LIGHTS[state.light][1] : 0);
   glow.uLed.value.copy(c);
   ledMat.emissive.copy(c).multiplyScalar(5);
   haloMat.color.copy(c);
-  for (const [o, key, full] of room) o[key] = full * (state.power ? ROOM.on : ROOM.off);
+  stage.room(state.power);
   markDirty();
 }
 

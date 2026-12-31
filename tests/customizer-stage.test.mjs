@@ -649,3 +649,48 @@ test('the name of the product stands in the logo line, right after Hyphi, and op
     assert.equal(html.match(/id="product-switch"/g).length, 1);
   }
 });
+
+test('a click sends the rainbow out from the place you clicked, and a drag does not', async () => {
+  const p = await openCustomizer('glowflora-clip');
+  THREE = p.stage.THREE;
+  await caseReady(p);
+  p.stage.controls.enabled = false;
+  const shim = [...p.stage.parts.stem.materials][0].userData.shim, { uRipple: { value: from }, uRippleHow: { value: how } } = shim, at = stemOnScreen(p)[1], ray = new THREE.Raycaster();
+  assert.ok(Object.values(p.stage.parts).every(q => [...q.materials].every(m => !m.userData.shim || m.userData.shim.uRipple === shim.uRipple)), 'one ripple for the whole product');
+  assert.equal(how.z, 0);
+  ray.setFromCamera(new THREE.Vector2((at.clientX / 1300) * 2 - 1, 1 - (at.clientY / 850) * 2), p.stage.camera);
+  tap(p, at); await tick(120);
+  assert.ok(how.z > 0 && ray.ray.distanceToPoint(from) < 0.5, 'it starts under the finger');
+  const near = how.x; await tick(200);
+  assert.ok(how.x > near, 'and runs outward');
+  await until(() => how.z === 0, 'the end of the ripple', 4000);
+  pointer(p, 'pointerdown', at); pointer(p, 'pointermove', { ...at, clientX: at.clientX + 90, buttons: 1 }); pointer(p, 'pointerup', { ...at, clientX: at.clientX + 90 }); await tick(80);
+  assert.equal(how.z, 0, 'a drag is not a click');
+  // a key press starts it in the middle of the part
+  p.doc.querySelectorAll('.cz-keys button').find(b => /clip/.test(b.textContent)).click(); await tick(100);
+  const box = new THREE.Box3().setFromObject(p.stage.parts.clip.group);
+  assert.ok(how.z > 0 && box.expandByScalar(6).containsPoint(from));
+  assert.deepEqual(p.errors, []);
+});
+
+test('the room gets darker when the light goes on and brighter when it goes off, on the Stem, Planter and Sprout', async () => {
+  for (const page of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    const p = await openCustomizer(page, page === 'smart-sprout' ? { worker: await growing() } : {}), { scene } = p.stage;
+    await tick(700);
+    const room = () => { let sum = scene.environmentIntensity; scene.children.forEach(o => { if (o.isHemisphereLight || o.isDirectionalLight) { sum += o.intensity; assert.ok(o.color.r >= o.color.b, `${page}: warm`); } }); return sum; };
+    const lit = room();
+    p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the lights? off/.test(b.textContent)).click();
+    await until(() => room() > lit * 1.4, `${page}: brighter`, 3000);
+    await tick(700);
+    p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the lights? on/.test(b.textContent)).click();
+    await until(() => Math.abs(room() - lit) < 0.01, `${page}: as before`, 3000);
+  }
+});
+
+test('every color of a light lights the flower about as well', async () => {
+  const { evenly } = await import('../customizer/shared/lamp.js'), { Color } = await import('../customizer/vendor/three/three.module.js');
+  const seen = (r, g, b) => { const c = new Color().setRGB(r, g, b), k = evenly(c); return k * (0.2126 * r + 0.7152 * g + 0.0722 * b); };
+  const all = [[1, 0, 0.06], [0, 1, 0.08], [0.02, 0.02, 1], [1, 0.72, 0], [0, 0.5, 1], [0.42, 0, 1], [0.78, 0.9, 1]].map((c) => seen(...c));
+  assert.ok(Math.max(...all) / Math.min(...all) < 4, all.map((v) => v.toFixed(2)).join());        // red, green and blue differ 10 times at the same power
+  assert.equal(evenly(new Color(0)), 1);
+});

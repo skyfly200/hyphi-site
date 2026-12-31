@@ -243,7 +243,8 @@ test('in Explore the tags float over what is see-through or taken off, a tap say
   chip('Solid').click(); await tick(700);
   assert.deepEqual([layer.hidden, back.transparent, back.opacity, back.depthWrite, parts.clip.group.visible], [true, false, 1, true, true], 'as before, with the picked back');
   for (let i = 0; i < 3; i++) { p.$('apart-more').click(); await tick(500); }
-  await tick(6500); // a tag that has to pass another one is still sliding at 4.5 s on a slow computer
+  // a tag that has to pass another one slides slowly on a busy computer: wait until they all stand still
+  for (let was = '', i = 0; i < 60; i++) { await tick(500); const now = JSON.stringify(spots(tags)); if (now === was && i > 5) break; was = now; }
   assert.equal(layer.hidden, false); tidy(tags, 'three parts off');
   p.$('explore').click(); await tick(1200);
   assert.deepEqual([layer.hidden, p.$('details-bar').hidden, back.opacity], [true, true, 1]);
@@ -268,7 +269,7 @@ test('Backs: pick one or more; the arms bend out, the back slides off the bottom
   const material = [...parts.back.materials][0], sh = { uniforms: {}, vertexShader: '', fragmentShader: '' }; material.onBeforeCompile(sh);
   chips()[1].click();
   assert.deepEqual([picked(), p.$('add-cart').disabled, p.$('add-cart').textContent, /\.cm(\.|$)/.test(location.hash.replace(/&m=.*/, ''))], [['Clip back', 'Magnet back'], true, 'Coming soon', true]);
-  assert.match(p.$('cart-reason').textContent, /priced/);
+  assert.equal(p.$('cart-reason').textContent, '', '"Coming soon" says enough');
   for (let i = 0; i < 260 && (i < 60 || low.at(-1) !== 0 || arms.at(-1) || parts.clip.group.visible); i++) { await tick(20); low.push(Number((parts.back.group.position.z - home.z).toFixed(3))); arms.push(sh.uniforms.uArms.value); if (parts.clip.group.visible) assert.deepEqual(parts.clip.group.position.toArray().map(v => v.toFixed(2)), parts.back.group.position.toArray().map(v => v.toFixed(2)), 'the clip goes with its back'); }
   assert.ok(Math.max(...arms) > 1.4 && Math.max(...arms) < 1.5, 'the arms bend 1.45 mm, more than the 1.3 mm of the catch');
   assert.ok(low.every((z, i) => z > -0.01 || arms[i] > 1.4 || z < -2.9), 'the back only slides in its rails while the arms are out');
@@ -291,19 +292,27 @@ test('the light shines up and out of the flower, its petals block it, and the gl
   await ready(p);
   const petals = [], flower = p.stage.parts.flower.group;
   flower.traverse(m => { if (m.isMesh) petals.push(m); });
-  assert.ok(petals.length && petals.every(m => m.castShadow && m.receiveShadow));
+  const lamp = petals[0].material.userData.lamp, { uLampAt, uLampCone, uLampColor } = lamp.uniforms, bright = () => uLampColor.value[0].r + uLampColor.value[0].g + uLampColor.value[0].b;
+  // it finds its place in the shader of three.js, once, and no other lamp gets to the petals from inside the case
+  {
+    const sh = { uniforms: {}, vertexShader: T.ShaderLib.physical.vertexShader, fragmentShader: T.ShaderLib.physical.fragmentShader };
+    petals[0].material.onBeforeCompile(sh, p.stage.renderer);
+    for (const piece of ['float lampSees( vec3 p )', 'RE_Direct( lampLight']) assert.equal(sh.fragmentShader.split(piece).length, 2, piece);
+    assert.ok(!sh.fragmentShader.includes('NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )') && !sh.fragmentShader.includes('NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'));
+  }
   const power = p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the light/.test(b.textContent));
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
-    const { group } = light(p), lamps = [], at = new T.Vector3(), to = new T.Vector3(), up = new T.Vector3();
+    const { group } = light(p), lamps = [], at = new T.Vector3(), up = new T.Vector3();
     scene.updateMatrixWorld(true);
+    scene.onBeforeRender(null, scene, p.stage.camera);
     scene.traverse(o => { if (o.isPointLight || o.isSpotLight) lamps.push(o); });
-    assert.equal(lamps.length, 1, 'one light, and none that shines all round through the walls');
-    const [lamp] = lamps;
-    assert.ok(lamp.isSpotLight && lamp.castShadow && lamp.intensity > 0);
-    lamp.target.getWorldPosition(to).sub(lamp.getWorldPosition(at)).normalize();
+    assert.equal(lamps.length, 0, 'none that shines all round through the walls');
+    assert.ok(bright() > 0 && uLampAt.value.x === 0 && uLampAt.value.z > 30 && uLampAt.value.z < 50, `${id}: in the heart of the lily`);
+    assert.ok(uLampCone.value.x > 0 && uLampCone.value.y > uLampCone.value.x, `${id}: nothing behind it`);
+    group.getWorldPosition(at);
     up.set(0, 0, 1).transformDirection(group.matrixWorld);
-    assert.ok(to.dot(up) > 0.999 && lamp.angle < Math.PI / 2, `${id}: up along the light, nothing behind it`);
+    at.addScaledVector(up, uLampAt.value.z - 22);
     // the glare, from the side and straight down
     const glare = (dir) => {
       const cam = new T.PerspectiveCamera(30, 1, 1, 4000), out = [];
@@ -321,8 +330,8 @@ test('the light shines up and out of the flower, its petals block it, and the gl
   assert.ok(petals[0].material.emissive.r > 0);
   power.click();
   const { group } = light(p);
-  assert.equal(group.children.find(o => o.isSpotLight).intensity, 0);
   scene.onBeforeRender(null, scene, p.stage.camera);
+  assert.equal(bright(), 0);
   assert.equal(petals[0].material.emissive.getHex(), 0);
   group.traverse(o => { for (const c of [o.material?.emissive, o.isSprite && o.material.color]) if (c) assert.equal(c.getHex(), 0); });
 });
@@ -427,13 +436,13 @@ test('each light falls in its own way in the lily and in a polytope, with the sa
   const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { CAST, panelOf, aimCast, castWindows } = await import('../customizer/shared/light-cast.js');
   await ready(p); await until(() => p.$('busy').hidden, 'the lily');
   const petals = p.stage.parts.flower.group.children[0].children[0].material, { uLilyCast, uLilyPick, uLilyLevel } = petals.userData.cast.uniforms, { data } = uLilyCast.value.image, seen = new Set();
-  let lamp; p.stage.parts.led.group.traverse(o => { if (o.isSpotLight) lamp = o; });
+  const { uLampAt, uLampCone } = petals.userData.lamp.uniforms;
   // every piece finds its place in the shader of three.js, once
   const compiled = (m, lib) => { const sh = { uniforms: {}, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader }; m.onBeforeCompile(sh, p.stage.renderer); return sh; };
   assert.equal(compiled(petals, T.ShaderLib.physical).fragmentShader.split('totalEmissiveRadiance *= diffuseColor.rgb * ( uLilyLevel').length, 2);
   for (const [k, id] of ['double', 'single', 'rgb', 'stamens'].entries()) {
     p.set('light', id); await tick(20);
-    assert.deepEqual([uLilyPick.value.toArray(), [lamp.position.z, lamp.angle]], [[0, 1, 2, 3].map(i => +(i === k)), CAST[id].spot]);
+    assert.deepEqual([uLilyPick.value.toArray(), uLampAt.value.z, uLampCone.value.x], [[0, 1, 2, 3].map(i => +(i === k)), 22 + CAST[id].spot[0], Math.cos(CAST[id].spot[1])]);
     let sum = 0; for (let i = k; i < data.length; i += 4) sum += (data[i] / 255) ** 2;
     const mean = (sum / (data.length / 4)) * uLilyLevel.value;
     assert.ok(mean > 0.05 && mean < 0.2, `${id}: ${mean.toFixed(3)}`);
@@ -460,13 +469,12 @@ test('each light falls in its own way in the lily and in a polytope, with the sa
 test('the see-through Stem: a hint of the charm stays, a new color keeps the view, and its shade fades with it', async () => {
   const p = await openCustomizer('glowflora-clip'), group = p.stage.parts.flower.group.children[0], [lily] = group.children;
   await ready(p); await until(() => p.$('busy').hidden, 'the lily');
-  let lampLight; p.stage.parts.led.group.traverse(o => { if (o.isSpotLight) lampLight = o; });
-  const shade = lampLight.shadow.intensity, chip = (name) => p.$('explore-panel').querySelectorAll('.cz-chip').find(b => b.textContent === name);
-  const solid = () => assert.deepEqual([group.visible, lily.material.opacity, lily.material.transparent, lily.material.depthWrite, lampLight.shadow.intensity], [true, 1, false, true, shade]);
+  const { uLampStop } = lily.material.userData.lamp.uniforms, shade = uLampStop.value, chip = (name) => p.$('explore-panel').querySelectorAll('.cz-chip').find(b => b.textContent === name);
+  const solid = () => assert.deepEqual([group.visible, lily.material.opacity, lily.material.transparent, lily.material.depthWrite, uLampStop.value], [true, 1, false, true, shade]);
   solid();
   p.$('explore').click(); chip('See-through').click(); await tick(700);
   assert.ok(group.visible && lily.material.transparent && lily.material.opacity > 0.1 && lily.material.opacity < 0.3, 'a hint of the charm stays');
-  assert.ok(lampLight.shadow.intensity < shade * 0.5, 'and hardly any shade of it');
+  assert.ok(uLampStop.value < shade * 0.5, 'and hardly any shade of it');
   p.set('color', [...p.$('color').options].filter(o => !o.disabled)[1].value); await tick(20);
   assert.ok(lily.material.opacity < 0.3);
   assert.equal(light(p).group.visible, true, 'the light stays');
@@ -509,5 +517,20 @@ test('the holographic finishes: plain gloss with one of four designs, a light go
   // a link from before the designs had names still opens a holographic flower
   const old = await openCustomizer('glowflora-clip', { hash: '#color=pink&finish=holographic' });
   assert.deepEqual([old.$('finish').value, old.$('color').value], ['holo-waves', 'pink']);
+  assert.deepEqual(p.errors, []);
+});
+
+test('the hole in the case is filled: the cover of the stem goes down into it, and a blob of glue stays on the holder', async () => {
+  const p = await openCustomizer('glowflora-clip'), T = p.stage.THREE, { stem, holder } = p.stage.parts, HOLE = 2.5, TOP = 42.9;
+  await ready(p);
+  for (const [cover, color, length] of [['shrink', 'black', '120'], ['shrink', 'white', '40'], ['nylon', 'blue', '80']]) {
+    p.set('cover', cover); p.set('covercolor', color); p.set('len', length); await tick(60);
+    p.stage.scene.updateMatrixWorld(true);
+    let blob; holder.group.traverse(o => { if (o.name === 'blob') blob = o; });
+    const glue = new T.Box3().setFromObject(blob), foot = new T.Box3().setFromObject(stem.group.children[0].children[0]), wide = (b) => Math.max(b.max.x - b.min.x, b.max.y - b.min.y) / 2;
+    assert.ok(glue.max.z < TOP && glue.max.z > TOP - 1 && wide(glue) <= HOLE, `${cover}: in the hole, under its edge: ${glue.max.z}, ${wide(glue)}`);
+    assert.ok(foot.min.z < glue.max.z - 0.8 && wide(foot) < HOLE - 0.4 && wide(foot) > 1.6, `${cover}: the cover ends in the glue: ${foot.min.z}, ${wide(foot)}`);
+    assert.equal(blob.material.transparent, false, 'no wire shows through');
+  }
   assert.deepEqual(p.errors, []);
 });

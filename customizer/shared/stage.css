@@ -134,9 +134,9 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 }
 .cz-new::before { content: ''; position: absolute; left: -.42rem; top: 50%; width: .75rem; height: .62rem; border: solid #cbb98d; border-width: 1px 0 0 1px; border-radius: 80% 0 0 0; }
 @media (min-width: 700px) {
-  .cz-new { left: auto; right: calc(100% + .45rem); bottom: 52%; transform: rotate(-12deg); transform-origin: 100% 100%; }
+  .cz-new { left: auto; right: calc(100% - .4rem); bottom: calc(50% + .5rem); transform: rotate(-12deg); transform-origin: 100% 100%; }
   .cz-new i { padding: .13rem .6rem .1rem .32rem; background: radial-gradient(circle at calc(100% - .33rem) 50%, #17181d .1rem, transparent .13rem) #f0dcae; clip-path: polygon(0 0, calc(100% - .26rem) 0, 100% 30%, 100% 70%, calc(100% - .26rem) 100%, 0 100%); }
-  .cz-new::before { left: auto; right: -.42rem; border-width: 1px 1px 0 0; border-radius: 0 80% 0 0; }
+  .cz-new::before { left: auto; right: -.18rem; width: .5rem; height: .72rem; border-width: 1px 1px 0 0; border-radius: 0 80% 0 0; }
 }
 .cz-field > .cz-row, .cz-field > .cz-chips { grid-column: 2; min-width: 0; width: 100%; max-width: none; margin: 0; }
 .cz-now { grid-area: 2 / 1; font-size: .8rem; line-height: 1.25; }                          /* the name of the picked color, under the title */

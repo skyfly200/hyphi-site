@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openCustomizer, tick, until } from './helpers/page.mjs';
 
 const ready = (p) => until(() => p.stage.parts.clip.ready && p.$('busy').hidden, 'the case', 20000);
-const bend = (p) => p.doc.querySelectorAll('.cz-keys button').find(b => /Bend the stem/.test(b.textContent)).click();
+const bend = (p) => p.doc.querySelectorAll('.cz-keys button').find(b => /Bend stem/.test(b.textContent)).click();
 /** the light's group, its fixed meshes and its joints, in its own coordinates */
 function light(p) {
   const group = p.stage.parts.led.group.children[0], [body, joints] = group.children;
@@ -300,7 +300,7 @@ test('the light shines up and out of the flower, its petals block it, and the gl
     for (const piece of ['float lampSees( vec3 p )', 'RE_Direct( lampLight']) assert.equal(sh.fragmentShader.split(piece).length, 2, piece);
     assert.ok(!sh.fragmentShader.includes('NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )') && !sh.fragmentShader.includes('NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )'));
   }
-  const power = p.doc.querySelectorAll('.cz-keys button').find(b => /Switch the light/.test(b.textContent));
+  const power = p.doc.querySelectorAll('.cz-keys button').find(b => /Turn lights/.test(b.textContent));
   for (const id of ['double', 'single', 'rgb', 'stamens']) {
     p.set('light', id);
     const { group } = light(p), lamps = [], at = new T.Vector3(), up = new T.Vector3();

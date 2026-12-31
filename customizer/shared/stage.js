@@ -166,7 +166,7 @@ function unpack(m) {
 /** Copy link button: keeps the design in the URL. */
 export function setupShare(button, hash) {
   const [icon, word] = button.children;
-  const say = (name, text, is) => { icon.innerHTML = svg(name); word.textContent = text; button.title = is; button.setAttribute("aria-label", is); };
+  const say = (name, text, is) => { icon.innerHTML = svg(name); word.textContent = text; button.setAttribute("aria-label", is); };
   say("share", "Share", "Share: copy the link to this design");
   button.onclick = async () => {
     hash.write();
@@ -174,7 +174,7 @@ export function setupShare(button, hash) {
     let done = true;
     try { await navigator.clipboard.writeText(location.href); } catch { done = false; }
     if (done) say("check", "Copied", "Link copied"); else say("share", "Not copied", "The link was not copied. Copy it from the address bar");
-    announce(button.title);
+    announce(button.getAttribute("aria-label"));
     setTimeout(() => say("share", "Share", "Share: copy the link to this design"), 2500);
   };
 }
@@ -241,8 +241,8 @@ function createRenderer(canvas) {
  * @param {() => {status: string, price?: string}} o.describe  what screen readers hear about the light, and the price
  * @param {(id, t) => ({offset: number[], visible: boolean})} [o.explodeAt]  a page's own take-apart (for example in steps);
  *        without it every part moves along its partInfo explode vector times t
- * @param {Record<string, {hint: () => string, run: () => void, also?: string[]}>} [o.hotspots]  parts you work on the
- *        model itself: hovering one shows its hint and a click (or a tap) runs it. A tap close to a part counts too. also: other parts that do the same, for a bigger target
+ * @param {Record<string, {hint: () => string, says?: () => string, run: () => void, also?: string[]}>} [o.hotspots]  parts you work on the
+ *        model itself: hovering one shows its hint (three words at most; says: more for screen readers) and a click (or a tap) runs it. A tap close to a part counts too. also: other parts that do the same, for a bigger target
  */
 export function createStage(o) {
   const { partInfo, state } = o;
@@ -753,8 +753,7 @@ export function createStage(o) {
   // Every hotspot has a button for keyboards and screen readers. The buttons are hidden until one takes the focus,
   // so the screen shows only the model.
   const spotButtons = {};
-  // "Click to open the clip" on the model is "Open the clip" on its button
-  const keyLabel = (id) => { const t = o.hotspots[id].hint().replace(/^(Click|Tap) to /, ""); return t[0].toUpperCase() + t.slice(1); };
+  const keyLabel = (id) => (o.hotspots[id].says ?? o.hotspots[id].hint)();
   /** from: where on the model you clicked. A key press has no place, so it starts in the middle of the part. */
   function runSpot(id, from = middleOf(id)) {
     ripple(from);
@@ -963,8 +962,9 @@ export function createStage(o) {
   // up to 15 seconds on Skyler's computer. So the programs are built first, beside the page, and the old picture stays until they are ready.
   const known = new WeakMap(), SLOWEST = 20000;
   let building = null;
+  const others = [[fadeScene, camera]];       // small scenes of their own, such as the shade of a lamp
   function build() {
-    const mine = Promise.race([renderer.compileAsync(scene, camera), new Promise((done) => setTimeout(done, SLOWEST))]).catch(() => {}), all = Promise.all([building, mine]).then(() => { if (building === all) building = null; dirty = true; });
+    const mine = Promise.race([Promise.all([renderer.compileAsync(scene, camera), ...others.splice(0).map(([s, eye]) => renderer.compileAsync(s, eye))]), new Promise((done) => setTimeout(done, SLOWEST))]).catch(() => {}), all = Promise.all([building, mine]).then(() => { if (building === all) building = null; dirty = true; });
     building = all;
   }
   // three.js draws a see-through material with two sides in two passes, and counts its version up for each: that is not a change
@@ -1025,7 +1025,7 @@ export function createStage(o) {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
     busy, busyText, showError, clearError, warm,
-    applyExplode, refit, look, frameAt, view, setView, screenBox, toScreen, surface, inWorld, stands, sees, freeRect, room, onBeforeDraw: (fn) => first.push(fn), onDraw: (fn) => drawn.push(fn), onInfo: (fn) => { told.push(fn); fn(); }, resize, refreshInfo,
+    applyExplode, refit, look, frameAt, view, setView, screenBox, toScreen, surface, inWorld, stands, sees, freeRect, room, onBeforeDraw: (fn, scene, eye) => { first.push(fn); if (scene) others.push([scene, eye]); }, onDraw: (fn) => drawn.push(fn), onInfo: (fn) => { told.push(fn); fn(); }, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
     get backdrop() { return backdrop; },
   };

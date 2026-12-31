@@ -44,12 +44,13 @@ export function createBackdrop({ canvas, calm, free, flower, on = true, id = pic
   Object.assign(view.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none", opacity: "0", transition: still.matches ? "none" : "opacity 1.2s" });
   canvas.before(view);
 
-  let gl = null, at = null, coarse = 0, frozen = false, frame = 0, last = 0, t = 0, lit = on ? 1 : 0, gone = false;
+  let gl = null, beside = null, program = null, at = null, coarse = 0, frozen = false, frame = 0, last = 0, t = 0, lit = on ? 1 : 0, gone = false;
 
   function start() {
     gl = view.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
     if (!gl) return false;
-    const program = gl.createProgram();
+    beside = gl.getExtension("KHR_parallel_shader_compile");
+    program = gl.createProgram();
     for (const [kind, text] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, fragment(id)]]) {
       const shader = gl.createShader(kind);
       gl.shaderSource(shader, text);
@@ -57,6 +58,10 @@ export function createBackdrop({ canvas, calm, free, flower, on = true, id = pic
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
+    return true;
+  }
+  /** The program is built: get it ready to draw. */
+  function use() {
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
@@ -70,7 +75,7 @@ export function createBackdrop({ canvas, calm, free, flower, on = true, id = pic
 
   /** Sizes and places. Only at the start and when the window changes: the bar grows and shrinks with its tabs, and the picture must not jump with it. */
   function layout() {
-    if (!gl || gone) return;
+    if (!at || gone) return;
     const W = canvas.clientWidth, H = canvas.clientHeight;
     if (!W || !H) return;
     const k = Math.min(picture.scale * COARSER[coarse], Math.sqrt(MOST_PIXELS / (W * H)));
@@ -129,7 +134,7 @@ export function createBackdrop({ canvas, calm, free, flower, on = true, id = pic
   }
   /** Draw on while something changes; else the last picture stays, and nothing runs. */
   function run() {
-    if (frame || gone || !gl || document.hidden || (!moving() && lit === target())) return;
+    if (frame || gone || !at || document.hidden || (!moving() && lit === target())) return;
     frame = requestAnimationFrame(step);
   }
   function stop() {                                                   // back to the plain studio
@@ -143,32 +148,44 @@ export function createBackdrop({ canvas, calm, free, flower, on = true, id = pic
     view.remove();
   }
 
-  let ok = false;
-  try {
-    ok = start();
-    if (ok) {
-      layout();
-      while (cost() > BUDGET && !frozen) {
-        if (coarse < COARSER.length - 1) { coarse++; layout(); } else frozen = true;       // too slow even then: one still picture
+  /** The first picture. */
+  function begin() {
+    let ok = false;
+    try {
+      ok = use();
+      if (ok) {
+        layout();
+        while (cost() > BUDGET && !frozen) {
+          if (coarse < COARSER.length - 1) { coarse++; layout(); } else frozen = true;     // too slow even then: one still picture
+        }
+        ok = !gl.getError();
       }
-      ok = !gl.getError();
-    }
-  } catch { ok = false; }
+    } catch { ok = false; }
+    if (!ok) { stop(); return false; }
+    addEventListener("resize", layout);
+    document.addEventListener("visibilitychange", run);
+    still.addEventListener("change", run);
+    requestAnimationFrame(() => { view.style.opacity = "1"; });
+    last = performance.now();
+    run();
+    return true;
+  }
+  // Building the program can take many seconds the first time, so where the browser can build it beside the page, the page does not wait for it.
+  let ok = false;
+  try { ok = start(); } catch { ok = false; }
   if (!ok) { stop(); return none; }
   view.addEventListener("webglcontextlost", stop);
-  addEventListener("resize", layout);
-  document.addEventListener("visibilitychange", run);
-  still.addEventListener("change", run);
-  requestAnimationFrame(() => { view.style.opacity = "1"; });
-  last = performance.now();
-  run();
+  if (!beside) { if (!begin()) return none; } else {
+    const look = () => { if (!gone) { if (gl.getProgramParameter(program, beside.COMPLETION_STATUS_KHR)) begin(); else setTimeout(look, 60); } };
+    look();
+  }
 
   return {
     id, name: picture.name, layout, destroy: stop,
     /** Follow the light: the room is a little brighter without it. */
     light(now) {
       on = !!now;
-      if (still.matches && !gone) { lit = target(); draw(); } else run();
+      if (still.matches && at && !gone) { lit = target(); draw(); } else run();
     },
     get still() { return !moving(); },
   };

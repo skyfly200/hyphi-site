@@ -23,7 +23,7 @@ import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, paintCover } from "../shar
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { outInOrder, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, createStage } from "../shared/stage.js";
+import { $, reduceMotion, fillSelect, choiceEntries, priceOf, hashState, soldOut, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -47,7 +47,7 @@ const SWITCH = { x: 3, travel: 1.55 };      // the slider: the middle of its slo
 const BACK_Y = 8.6;               // world y of the flat back of the case
 
 // ---------------------------------------------------------------- options
-const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#c8202f" }, { id: "pink", label: "Pink", swatch: "#f2a7b8" }];
+const COLOR_FALLBACK = [{ id: "white", label: "White", swatch: "#f4efe6" }, { id: "red", label: "Red", swatch: "#df1a2f" }, { id: "pink", label: "Pink", swatch: "#ff86b8" }];
 const FINISH_FALLBACK = [{ id: "textured", label: "Textured" }, { id: "glossy", label: "Glossy" }, { id: "holo-shards", label: "Holo shards" }, { id: "holo-stars", label: "Holo stars" }, { id: "holo-swirl", label: "Holo swirl" }, { id: "holo-waves", label: "Holo waves" }];
 const POSES = [["straight", "Straight"], ["curve", "Gentle curve"], ["s", "S curve"], ["droop", "Nodding"], ["ship", "Bent to ship (90°)"]];
 const POSE_IDS = POSES.map(([id]) => id);
@@ -286,11 +286,11 @@ const stage = createStage({
   sides: { front: new THREE.Vector3(0.62, -0.95, 0.55) },     // the case and its logo, from lower down
   // work the clip and the switch on the model: hover shows what a click does, a click or tap does it
   hotspots: {
-    clip: { off: () => backs?.on !== "clip", hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() },
+    clip: { off: () => backs?.on !== "clip", hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() },
     // the flower and the case work the switch too: the switch itself is only 10 mm wide
-    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Click to switch the light off" : "Click to switch the light on"), run: () => { flipLight(); stage.refreshInfo(); } },
+    switch: { also: ["flower", "led", "front", "back"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { flipLight(); stage.refreshInfo(); } },
     // the stem: each click bends it to the next pose (a preview; the pose is not part of the order)
-    stem: { also: ["calyx"], hint: () => `Click to bend the stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
+    stem: { also: ["calyx"], hint: () => "Bend stem", says: () => `Bend stem: ${POSES.find(([id]) => id === nextPose())[1].toLowerCase()}`, run: () => { state.pose = nextPose(); state.bend = String(POSE_BEND[state.pose]); buildStem(); refit(false); } },
   },
   animated: () => (state.power && !!lightOf().animated && !reduceMotion.matches) || holo?.due(),
   tick: (t) => { holo?.step(); paintGlow(t); },
@@ -1046,8 +1046,8 @@ $("topper").onchange = () => { state.topper = $("topper").value; if (checkChoice
 $("petals").onchange = () => { state.petals = $("petals").value; fillOptions(); applyFlower(); writeHash(); stage.refreshInfo(); syncBuy(); };
 // the same pattern, drawn anew: another flower with it
 const redraw = document.createElement("button");
-redraw.type = "button"; redraw.id = "petals-new"; redraw.className = "cz-own-control"; redraw.textContent = "New";
-redraw.setAttribute("aria-label", "New drawing of this pattern"); redraw.title = "New drawing of this pattern";
+redraw.type = "button"; redraw.id = "petals-new"; redraw.className = "cz-own-control"; redraw.innerHTML = svg("reset");
+redraw.setAttribute("aria-label", "Draw this pattern again, a new one"); redraw.title = "Redraw pattern";
 $("petals").after(redraw);
 redraw.onclick = () => {
   state.look = String((Number(state.look) % MAX_LOOK) + 1);

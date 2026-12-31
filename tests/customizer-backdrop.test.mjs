@@ -5,12 +5,12 @@ import { PICTURES, fragment } from '../customizer/shared/backdrop-pictures.js';
 
 let frames, listeners, store, draws, reduced, slow, canvas;
 /** A page with one canvas. gl: "ok", "none" or "bad" (a shader that does not link). */
-function page({ gl = 'ok', search = '', still = false, ms = 1 } = {}) {
+function page({ gl = 'ok', search = '', still = false, ms = 1, beside = null } = {}) {
   frames = []; listeners = {}; store ??= new Map(); draws = []; reduced = { matches: still, on: [], addEventListener(_, f) { this.on.push(f); }, removeEventListener() { this.on = []; } }; slow = ms;
   let now = 1000, given = {};
   const target = { addEventListener: (t, f) => (listeners[t] ??= []).push(f), removeEventListener: (t, f) => { listeners[t] = (listeners[t] ?? []).filter((x) => x !== f); } };
   const fake = () => new Proxy({}, { get: (_, k) => ({
-    getProgramParameter: () => gl !== 'bad', getError: () => 0, getAttribLocation: () => 0, getUniformLocation: (_p, n) => n,
+    getProgramParameter: (_p, n) => (n === 'built' ? beside.built : gl !== 'bad'), getError: () => 0, getExtension: (n) => (/parallel/.test(n) && beside ? { COMPLETION_STATUS_KHR: 'built' } : null), getAttribLocation: () => 0, getUniformLocation: (_p, n) => n,
     uniform1f: (n, v) => { given[n] = v; }, uniform2f: (n, ...v) => { given[n] = v; }, uniform4f: (n, ...v) => { given[n] = v; },
     drawArrays: () => { draws.push({ ...given }); }, readPixels: () => { now += slow; },
   })[k] ?? (/^[A-Z_0-9]+$/.test(String(k)) ? k : () => ({})) });
@@ -49,6 +49,14 @@ test('without WebGL2, with a shader that fails or after a lost context, the grey
   const p = page(), b = createBackdrop({ canvas, id: 6 });
   p.siblings[0].on.webglcontextlost();
   assert.equal(p.siblings.length, 0); b.light(false); b.layout(); p.run(0.2); assert.equal(frames.length, 0);
+});
+test('a browser that builds shaders beside the page is not kept waiting, and the picture comes when its shader is ready', async () => {
+  const beside = { built: false }, p = page({ beside }), b = createBackdrop({ canvas, id: 7 });
+  b.light(false); b.layout(); p.run(0.2);
+  assert.equal(draws.length, 0); assert.equal(p.siblings.length, 1);
+  beside.built = true; await new Promise((r) => setTimeout(r, 150)); p.run(0.2);
+  assert.ok(draws.length > 0);
+  for (const end of [() => page({ beside, gl: 'bad' })]) { const q = end(); createBackdrop({ canvas, id: 7 }); assert.equal(q.siblings.length, 0, 'a shader that fails: the studio stays'); }
 });
 test('it draws at most 20 times a second, and stands still in a hidden tab without a jump after it', () => {
   const p = page(); createBackdrop({ canvas, id: 11 });

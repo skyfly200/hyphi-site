@@ -238,7 +238,7 @@ Skyler: "I don't really like how there's so many layers of scrollable buttons as
 - **Colors are dots.** You see the color itself, and the name of the picked color is beside the title. The colors of the Stem's case are a dropdown, because each one is a pair (case and logo).
 - **Backs of the Stem** stay as buttons with a box, because you can pick more than one.
 - **Solid, See-through and Cut open** in Explore stay as buttons. They change the view, not the design.
-- **Stem, petal pattern:** the button New draws the same pattern again. Before, you had to push the picked pattern a second time.
+- **Stem, petal pattern:** the round arrow beside "Pattern" draws the same pattern again. "New" is only a small tag on the title.
 - "(soon)" is now in words in the dropdown. A color that is not on sale yet has a dashed ring.
 - Links, saved designs, prices and what can be ordered did not change.
 - **Code:** `makeField` in `customizer/shared/dock.js`. The title is `data-title` on the select, and `data-dots` makes a row of colors.

@@ -11,7 +11,7 @@ export const PETALS = { plain: "Plain", cells: "Cells", veins: "Leaf veins", str
 const WERE = { ripples: "streams", loops: "drops" };
 export const petalsNow = (id) => (Object.hasOwn(WERE, id) ? WERE[id] : id);
 /** The colors of a flower: those of the Stem in the catalog. */
-export const PETAL_COLORS = { white: ["White", 0xf4efe6], pink: ["Pink", 0xf2a7b8], red: ["Red", 0xc8202f], green: ["Green", 0x4f9e86], violet: ["Violet", 0x7a55c0], gray: ["Gray", 0x6f6f73] };
+export const PETAL_COLORS = { white: ["White", 0xf4efe6], pink: ["Pink", 0xff86b8], red: ["Red", 0xdf1a2f], green: ["Green", 0x30a87f], violet: ["Violet", 0x7c48d8], gray: ["Gray", 0x6f6f73] };
 /** a color number as "#rrggbb" */
 export const hexOf = (n) => `#${n.toString(16).padStart(6, "0")}`;
 const WHITE = "#f4efe6", GRAY = "#6f6f73";

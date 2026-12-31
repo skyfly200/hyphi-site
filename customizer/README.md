@@ -41,10 +41,11 @@ The case and the ornament come live from the worker. The fixed parts are placed 
 A preview. Spire is not in the catalog, so the page has no price and no cart. It is hidden: its switch is on the admin page, under Products (`products/lineup.json`).
 
 - `column.js`: the shape, with all shape settings of the script, from the Gaudí column script in the sketchbook. Its first lines say what differs from the script. It also writes the print file.
-- `app.js`: the page. The lights shine through the wall in a small shader; there is no light map.
-- `models/base.glb`: the base of the tube light design, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.
+- `lights.js`: the light. A slim core has two spiral grooves, and takes two 300 mm warm filaments or two 300 mm pieces of thin addressable strip. A taller column gets the same length with fewer turns.
+- `app.js`: the page. The light shines through the wall in a small shader, worked out from the spiral itself; there is no light map. On the screen the colors look as bright as warm white. In the hand they are about half as bright (estimate), because the strip must stay cool.
+- `models/base.glb`: the base, from project files `hyphi/spire-customizer/light-core`, with `scripts/make-spire-base.mjs`. The ring between the base and the column is drawn in `app.js`, because each foot outline needs its own.
 
-All sizes are estimates from the tube light drawings: nothing is printed or measured. Change `INSIDE` in `column.js` when the real tubes and lights are measured.
+All sizes are estimates: nothing is printed or measured.
 
 ## Details, the tags on the model (Dec 29)
 

@@ -64,7 +64,7 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-switch { position: relative; font-size: 1.5rem; }
 .cz-title { margin: 0; font: inherit; }
 .cz-title button {
-  display: inline-flex; align-items: center; gap: .15rem; min-height: 44px; padding: 0 .3rem 0 .25rem; border: 0; background: none;
+  display: inline-flex; align-items: center; gap: .15rem; min-height: 44px; padding: 0 .3rem 0 .55rem; border: 0; background: none;
   font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 1em; letter-spacing: .12em; line-height: 1; text-transform: uppercase; white-space: nowrap;
 }
 .cz-title button:hover { color: #fff; }
@@ -121,7 +121,23 @@ iframe { display: none !important; visibility: hidden !important; opacity: 0 !im
 .cz-field > select:hover { background-color: var(--row-hover); }
 .cz-field > select option { background: #1c1d23; color: var(--text); }
 .cz-field > select[hidden], .cz-field > button[hidden] { display: none; }
-.cz-field > button { grid-area: 1 / 1; justify-self: end; min-height: 44px; padding: 0 .1rem; border: 0; background: none; font-size: .8rem; color: var(--mint); text-decoration: underline; }   /* beside the title */
+/* a small button beside the title: draw the pattern again */
+.cz-field > button { grid-area: 1 / 1; justify-self: end; display: grid; place-items: center; width: 40px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
+.cz-field > button:hover { color: var(--text); }
+.cz-field > button svg { width: 19px; height: 19px; }
+/* a tiny paper tag, tied to the title with a string: just above the title on a phone, off to the left of it where there is room */
+.cz-field { position: relative; }
+.cz-new { position: absolute; left: .55rem; bottom: calc(50% + .72rem); transform: rotate(-8deg); transform-origin: 0 100%; pointer-events: none; }
+.cz-new i {
+  display: block; padding: .13rem .32rem .1rem .6rem; font-style: normal; font-size: .56rem; font-weight: 600; line-height: 1.1; letter-spacing: .04em; color: #2a2115;
+  background: radial-gradient(circle at .33rem 50%, #17181d .1rem, transparent .13rem) #f0dcae; clip-path: polygon(.26rem 0, 100% 0, 100% 100%, .26rem 100%, 0 70%, 0 30%);
+}
+.cz-new::before { content: ''; position: absolute; left: -.42rem; top: 50%; width: .75rem; height: .62rem; border: solid #cbb98d; border-width: 1px 0 0 1px; border-radius: 80% 0 0 0; }
+@media (min-width: 700px) {
+  .cz-new { left: auto; right: calc(100% + .45rem); bottom: 52%; transform: rotate(-12deg); transform-origin: 100% 100%; }
+  .cz-new i { padding: .13rem .6rem .1rem .32rem; background: radial-gradient(circle at calc(100% - .33rem) 50%, #17181d .1rem, transparent .13rem) #f0dcae; clip-path: polygon(0 0, calc(100% - .26rem) 0, 100% 30%, 100% 70%, calc(100% - .26rem) 100%, 0 100%); }
+  .cz-new::before { left: auto; right: -.42rem; border-width: 1px 1px 0 0; border-radius: 0 80% 0 0; }
+}
 .cz-field > .cz-row, .cz-field > .cz-chips { grid-column: 2; min-width: 0; width: 100%; max-width: none; margin: 0; }
 .cz-now { grid-area: 2 / 1; font-size: .8rem; line-height: 1.25; }                          /* the name of the picked color, under the title */
 .cz-colors > .cz-name { align-self: end; }

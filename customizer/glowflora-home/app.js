@@ -79,7 +79,7 @@ const FACES = [["both", "Side and top"], ["side", "Side"], ["top", "Top"]];
 const BLOOM_FALLBACK = [["3", "3 blooms"], ["4", "4 blooms"], ["5", "5 blooms"]];
 const POT_FALLBACK = { black: ["Matte black", "#1b1b22"], terracotta: ["Terracotta", "#c4693f"] };
 // the colors of the flowers, all with an iridescent finish
-const PAPERS = { white: ["White", 0xf4f1ff], pink: ["Pink", 0xffc4e6], violet: ["Violet", 0xc9b6ff], gold: ["Gold", 0xffe2a8], gray: ["Gray", 0x6f6f73], red: ["Red", 0xd02034], green: ["Green", 0x4f9e86] };
+const PAPERS = { white: ["White", 0xf4f1ff], pink: ["Pink", 0xff9ccf], violet: ["Violet", 0xa883ff], gold: ["Gold", 0xffd98e], gray: ["Gray", 0x6f6f73], red: ["Red", 0xe5182f], green: ["Green", 0x30a87f] };
 const TOPS = { lily: "Lily", ...POLYTOPES };               // a polytope is drawn as big as the flowers: an estimate, nobody has made one
 const EFFECTS = [["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"], ["music", "Music"]];
 
@@ -183,7 +183,7 @@ const polyFrame = new THREE.MeshStandardMaterial({ roughness: 0.6 }), polyWindow
 let holo = null;                                    // the light that shows the iridescent petals
 const stage = createStage({
   // click the blooms on the model to switch the lights on and off
-  hotspots: { blooms: { also: ["stems"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
+  hotspots: { blooms: { also: ["stems"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } } },
   partInfo: Object.fromEntries(PARTS.map((id) => [id, {}])),      // explodeAt says where they go
   state,
   floor: [260, 260, -0.2],

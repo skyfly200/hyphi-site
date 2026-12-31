@@ -14,6 +14,8 @@ async function file(path, as) {
 let ready = null;
 const load = () => (ready ??= Promise.all([initManifold(Module), file("../assets/v4.2/manifest.json", "json"), file("./models/case-skin.bin", "arrayBuffer"), file("./models/case-cut.bin", "arrayBuffer")]).then(([wasm, manifest, plain, data]) => {
   const [points, triangles] = new Uint32Array(data, 0, 2), skin = readSkin(plain);
+  // the manifest still has the wide foot of the first stem. The collar of this one is 6.3 mm wide, and gets the same thin plain rim as the button
+  manifest.top.keepouts[1] = [-1.1, 0, 3.25];
   return { wasm, manifest, skin, fine: fineSkin(skin), cut: solid(wasm, 3, new Float32Array(data, 8, points * 3), Uint32Array.from(new Uint16Array(data, 8 + points * 12, triangles * 3))) };
 }).catch((err) => { ready = null; throw err; }));
 function solid(wasm, numProp, vertProperties, triVerts) {

@@ -26,8 +26,8 @@ const SHAPE_FALLBACK = [
   ["tetra", "Tetrahedron", "4 faces · 4 LEDs"], ["cube", "Cube", "6 faces · 6 LEDs"], ["octa", "Octahedron", "8 faces · 8 LEDs"],
   ["dodeca", "Dodecahedron", "12 faces · 12 LEDs"], ["icosa", "Icosahedron", "20 faces · 20 LEDs"], ["lily", "Lily", "1 LED"],
 ];
-const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7b5cfa], ember: ["Ember", 0xff6b35] };
-const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7b5cfa], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xa3202c] };
+const CASE_COLOURS = { sage: ["Sage", 0x9fb8a4], bone: ["Bone", 0xe6e0d2], charcoal: ["Charcoal", 0x34363a], violet: ["Violet", 0x7a4dff], ember: ["Ember", 0xff6b35] };
+const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", 0x26262b], mint: ["Mint", 0x3dffc0], violet: ["Violet", 0x7a4dff], green: ["Dark green", 0x2c3a2e], red: ["Red", 0xc01c2e] };
 // The four printed sleeves. Heat shrink and nylon are for the Stem and the Planter (Skyler, Dec 29); a link from before that opens the plain sleeve.
 const STEM_DESIGNS = { leaves: "Leaves", column: "Diamond", ribs: "Flowing ribs", plain: "Plain" };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
@@ -99,8 +99,8 @@ let through = 0;                                             // 1 while the char
 let cutOpen = 0;                                             // 1 while you look inside
 const stage = createStage({
   // click the bloom on the model to switch the lights on and off
-  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Click to switch the lights off" : "Click to switch the lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
-    clip: { hint: () => (state.clipOpen > 0.5 ? "Click to close the clip" : "Click to open the clip"), run: () => toggleClip() } },
+  hotspots: { ornament: { also: ["shell"], hint: () => (state.power ? "Turn lights off" : "Turn lights on"), run: () => { state.power = !state.power; updateLights(performance.now()); stage.refreshInfo(); } },
+    clip: { hint: () => (state.clipOpen > 0.5 ? "Close clip" : "Open clip"), run: () => toggleClip() } },
   partInfo: PART_INFO,
   heart: "ornament", room: { on: [0.42, 0.6], off: [1, 1.05] },
   // the main board is only drawn when you can see into the case
@@ -193,6 +193,22 @@ const clip = makeClip(nickel());
   mount.traverse((m) => { if (m.isMesh) parts.clip.materials.add(m.material); });
   parts.clip.ready = true;
 }
+/**
+ * The collar at the foot of the stem has a slit of 0.65 mm, on the side of the front, so that it goes round the wires. On the print you see a dark line.
+ * Here the light of the case shone out through it, so it is filled to 0.02 mm under the outside: a line stays, but nothing shows through.
+ */
+function closeSlit(stem) {
+  let collar = null;
+  stem.traverse((o) => { if (o.isMesh && /base/i.test(o.name)) collar = o; });
+  if (!collar) return;
+  const outside = [[5.25, 4.5], [6.1, 4.5], [6.2, 3], [7.6, 3], [8.05, 3], [8.4, 2.96], [8.75, 2.88], [9.1, 2.78], [9.45, 2.68], [9.8, 2.62], [10.15, 2.6], [12.15, 2.6]].map(([z, r]) => [z - LID_TOP, r - 0.02]);
+  const fill = new THREE.LatheGeometry([[1.95, outside[0][0]], ...outside.map(([z, r]) => [r, z]), [1.95, outside.at(-1)[0]], [1.95, outside[0][0]]].map(([r, z]) => new THREE.Vector2(r, z)), 4, -0.16, 0.32);
+  fill.rotateX(Math.PI / 2);
+  const plug = new THREE.Mesh(fill, collar.material);
+  plug.name = "slit";
+  plug.position.copy(stem.position);
+  parts.stem.group.add(plug);
+}
 const toggleClip = clipHand(clip, state, markDirty);
 async function loadStaticParts() {
   const [stem, base, usb, power] = await Promise.all([...["stem", "slide_base", "usb_cover", "button"].map(glb), loadStem()]);
@@ -206,6 +222,7 @@ async function loadStaticParts() {
   button = power;
   parts.shell.group.add(button);
   own(stem, "stem", (m) => { cuttable(m); if (/ninjaflex|tpu/i.test(m.name)) { m.userData.stemBody = true; m.roughness = 0.5; } });
+  closeSlit(stem);
   paintStem();
   own(base, "base", (m) => { cuttable(m).color.setHex(0x2c2c34); m.roughness = 0.7; });
   own(usb, "usb", (m) => cuttable(m));

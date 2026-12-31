@@ -20,6 +20,7 @@
     #details { margin-right: 0; } #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
     .cz-row > span:first-child { flex: none; width: 3.4rem; font-size: .9rem; color: var(--muted); }
     .cz-row input { min-height: 40px; }
+    .cz-row[hidden] { display: none; }
     #print-file:hover { color: var(--text); }
   </style>
   <script type="importmap">
@@ -80,7 +81,9 @@
       <div class="cz-row"><span aria-hidden="true">Width</span><input type="range" id="extra" aria-label="Width of the column"><output id="extra-out" for="extra"></output></div>
     </fieldset>
     <div class="cz-panel" id="explore-panel" hidden></div>
-    <div class="cz-panel" id="lights-panel" hidden><select id="light" data-title="Color" data-dots aria-label="Color of the light"></select></div>
+    <div class="cz-panel" id="lights-panel" hidden><select id="light" data-title="Light" aria-label="Light"></select>
+      <div class="cz-row" id="hue-row" hidden><span aria-hidden="true">Color</span><input type="range" id="hue" aria-label="Color of the light"><output id="hue-out" for="hue"></output></div>
+    </div>
     <div class="cz-buy">
       <span class="sr-only">Size with the base, an estimate:</span>
       <span class="cz-price" id="price"></span>

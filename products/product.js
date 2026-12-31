@@ -2,7 +2,8 @@
  *
  * Photos: each <li data-src="images/02.jpg" data-label="Lit at night"> in .thumbs
  * is one photo slot. Drop a file at that path and it shows up; until then the
- * slot renders as a dashed placeholder naming the file it expects.
+ * slot renders as a dashed placeholder naming the file it expects. data-alt says
+ * what the photo shows, for people who cannot see it.
  *
  * 3D: set data-model="models/<name>.glb" on .media and a "3D" toggle appears.
  * <model-viewer> is only loaded from the CDN the first time someone opens it.
@@ -26,9 +27,9 @@
   }
 
   // Render an image, or a placeholder slot if the file is missing.
-  function picture(src, label, eager) {
+  function picture(src, label, eager, alt) {
     const img = new Image();
-    img.alt = label ? `${title}: ${label}` : title;
+    img.alt = alt ?? (label ? `${title}: ${label}` : title);
     img.decoding = 'async';
     if (!eager) img.loading = 'lazy';
     const wrap = document.createDocumentFragment();
@@ -42,9 +43,9 @@
 
   function show(i) {
     current = i;
-    const { src, label } = items[i].dataset;
+    const { src, label, alt } = items[i].dataset;
     stage.querySelectorAll('img, .slot, model-viewer').forEach(el => el.remove());
-    stage.prepend(picture(src, label, true));
+    stage.prepend(picture(src, label, true, alt));
     items.forEach((li, j) => li.querySelector('button').setAttribute('aria-current', String(j === i)));
     setMode('photo');
   }
@@ -53,7 +54,7 @@
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.setAttribute('aria-label', li.dataset.label || `Photo ${i + 1}`);
-    btn.append(picture(li.dataset.src, li.dataset.label, false));
+    btn.append(picture(li.dataset.src, li.dataset.label, false, ''));   // the button has the name
     btn.addEventListener('click', () => show(i));
     li.append(btn);
   });

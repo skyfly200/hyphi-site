@@ -164,6 +164,8 @@ nav {
   list-style: none;
 }
 
+.photo-note { margin-top: .7rem; font-size: .78rem; line-height: 1.5; color: var(--sub); }
+
 .thumbs button {
   position: relative;
   display: block;
@@ -341,7 +343,10 @@ nav {
 .more-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.2rem; }
 
 .more-card {
-  display: block;
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  grid-template-rows: auto 1fr;
+  column-gap: 1.3rem;
   padding: 1.4rem 1.6rem;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -351,6 +356,15 @@ nav {
 }
 
 .more-card:hover { border-color: var(--accent); background: var(--panel); }
+
+.more-card img {
+  grid-row: 1 / 3;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 4px;
+}
 
 .more-card h3 {
   font-family: 'Bebas Neue', sans-serif;

@@ -785,6 +785,46 @@ test('Randomize all: a new pick for every choice and a new seed, the old design 
   }
 });
 
+test('Randomize all reaches every option of every choice in the bar, so a new one can not be left out', async () => {
+  const KNOWN = ['seed', 'seed-random', 'look-prev', 'look', 'look-next', 'seed-picks', 'len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
+  for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    const p = await openCustomizer(slug, { blocked: true });
+    await until(() => p.$('add-cart').textContent !== 'Add to cart' || !p.$('add-cart').disabled, `${slug} to be ready`);
+    const selects = [...p.$('dock').querySelectorAll('.cz-group select')], offered = new Map(selects.map((n) => [n.id, new Set()])), came = new Map(selects.map((n) => [n.id, new Set()]));
+    for (const n of p.$('dock').querySelectorAll('.cz-group input, .cz-group button')) if (n.id) assert.ok(KNOWN.includes(n.id), `${slug}: does Randomize all change #${n.id}?`);
+    const note = () => { for (const n of selects) for (const o of n.options) if (!o.disabled) offered.get(n.id).add(o.value); };
+    const missing = () => selects.flatMap((n) => [...offered.get(n.id)].filter((v) => !came.get(n.id).has(v)).map((v) => `${n.id}=${v}`));
+    const lengths = new Set(), seeds = new Set(), tops = new Set();
+    note();
+    for (let i = 0; i < 600 && (i < 40 || missing().length); i++) {
+      const was = new Map(selects.map((n) => [n.id, n.value]));
+      p.$('random').click();
+      note();
+      for (const n of selects) if (n.options.length) came.get(n.id).add(n.value);
+      if (slug === 'glowflora-home') { for (const face of ['top', 'side']) { p.set('face', face); came.get('face').add(face); if (face === 'top') tops.add(p.$('pattern').value); else came.get('pattern').add(p.$('pattern').value); } came.get('face').add('both'); }
+      if (slug === 'smart-sprout') for (const id of ['solid', 'design', 'pattern']) assert.notEqual(p.$(id).value, was.get(id), `press ${i}: ${id} is a new one each time`);
+      if (p.$('len')) lengths.add(p.$('len').value);
+      if (p.$('seed')) seeds.add(p.$('seed').value);
+    }
+    assert.deepEqual(missing(), [], slug);
+    if (p.$('len')) assert.equal(lengths.size, 9, 'every length');
+    if (p.$('seed')) assert.ok(seeds.size > 30, 'a new seed each time');
+    if (slug === 'glowflora-home') assert.ok(tops.size > 4, 'the top gets its own pattern');
+  }
+});
+
+test('Sprout: the charm changes with Randomize all while the case is still growing, also when you press again and again', async () => {
+  const p = await openCustomizer('smart-sprout'), from = p.jobs.length;
+  await tick(20);
+  p.$('random').click();
+  await tick(20);
+  const now = p.jobs.slice(from), charm = now.filter(([, m]) => m.type === 'ornament-preview'), shell = p.jobs.filter(([, m]) => m.type === 'case');
+  assert.ok(charm.length <= 1, 'many changes at once are one job');
+  const all = p.jobs.filter(([, m]) => m.type === 'ornament-preview');
+  assert.ok(all.length && shell.length);
+  for (const [w] of all) for (const [v] of shell) assert.notEqual(w, v, 'the charm does not stand in line behind the case');
+});
+
 test('the box that the draft host lays over the bottom of the page takes no taps, and the order button is in the bar', () => {
   const css = readFileSync(new URL('../customizer/shared/stage.css', import.meta.url), 'utf8');
   assert.match(css, /body > div\[data-netlify-site-id\][^{]*\{ display: none !important; \}/);

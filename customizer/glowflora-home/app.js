@@ -18,7 +18,7 @@ import { HOLE, POLYTOPES, WINDOW, loadPolytope } from "../shared/polytope.js";
 import { COVERS, COVER_COLORS, NYLON_MORE, braidTube, coverColors, paintCover } from "../shared/cover.js";
 import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { createDetails } from "../shared/details.js";
-import { setupRandom } from "../shared/random.js";
+import { oneOf, openIn, setupRandom } from "../shared/random.js";
 import { partOut, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { availability } from "../../products/availability.js";
@@ -751,7 +751,11 @@ $("top").onchange = () => { state.top = $("top").value; fillFlower(); writeHash(
 for (const id of ["petals", "paper"]) $(id).onchange = () => { state[id] = $(id).value; fillFlower(); applyFlower(); writeHash(); stage.refreshInfo(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
-setupRandom({ stage, skip: (id) => id === "face" || (id === "pattern" && seedPicks()), also: () => seedBox.set(randomSeed()) });
+setupRandom({ stage, skip: (id) => id === "face" || id === "pattern", also() {
+  // the side and the top each get a pattern, half of the time the same one. If the seed picks them, the new seed does it
+  if (!seedPicks()) { const all = openIn($("pattern")); state.sidePattern = oneOf(all.filter((v) => v !== picked("side"))); state.topPattern = Math.random() < 0.5 ? state.sidePattern : oneOf(all); syncPattern(); }
+  seedBox.set(randomSeed());
+} });
 
 // see-through: the charms and the pot fade, so you see the frame, the board with its LEDs, and the battery
 createExplore({

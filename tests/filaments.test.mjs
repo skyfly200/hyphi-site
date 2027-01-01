@@ -66,7 +66,9 @@ test('the cards say what is out, a new visitor starts with colors that are there
   p = await openCustomizer('glowflora-clip', { filaments: out, hash: link });
   await until(() => p.$('add-cart').textContent === 'Out of stock', 'the case of the link');
   assert.equal(p.$('case').value, 'white');
-  for (let i = 0; i < 15; i++) { p.$('random').click(); assert.ok(!p.$('color').selectedOptions[0]?.textContent.endsWith('(out)') && !p.$('case').selectedOptions[0].textContent.endsWith('(out)'), 'Randomize all leaves them out'); }
+  const seen = new Set();
+  for (let i = 0; i < 400 && !seen.has('pink'); i++) { p.$('random').click(); seen.add(p.$('color').value); }
+  assert.ok(seen.has('pink'), 'Randomize all picks them too, and the order button says it');
 });
 
 test('the Sprout has no charcoal: old links open in the nearest color that is a real roll, and its gray is the gray of the roll', async () => {

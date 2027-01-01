@@ -96,6 +96,7 @@ class Element extends Target {
   get textContent() { return this.own + this.children.map(c => c.textContent).join(''); }
   set textContent(v) { this.own = String(v); this.children = []; }
   set innerHTML(html) { this.children = []; this.own = ''; parse(html, this); }
+  get min() { return this.attrs.min ?? ''; } get max() { return this.attrs.max ?? ''; } get step() { return this.attrs.step ?? ''; } set min(v) { this.attrs.min = String(v); } set max(v) { this.attrs.max = String(v); } set step(v) { this.attrs.step = String(v); }
   get firstElementChild() { return this.children[0]; } get firstChild() { return this.children[0]; }
   get lastElementChild() { return this.children.at(-1); }
   get ownerDocument() { return document; }

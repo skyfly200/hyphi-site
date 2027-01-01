@@ -160,7 +160,10 @@ plainIfItFails(stage);
 parts.shell.materials.add(caseMat);
 parts.ornament.materials.add(frameMat);
 parts.ornament.materials.add(petalMat);
-const call = workerClient(new URL("./worker.js", import.meta.url), (e) => showError("The 3D engine could not start in this browser.", e));
+const engineError = (e) => showError("The 3D engine could not start in this browser.", e);
+const call = workerClient(new URL("./worker.js", import.meta.url), engineError);
+/** The charm has a worker of its own. The case takes much longer to grow, and the charm stood in line behind it: on a phone it kept its old shape while you pressed Randomize all. */
+const callCharm = workerClient(new URL("../web/worker.js", import.meta.url), engineError);
 const STEP_WORDS = { "texture maps": "Growing the texture", "cutting the top": "Cutting the top pattern" };
 
 // ---------------------------------------------------------------- static parts (GLB)
@@ -342,7 +345,7 @@ scene.add(caseLight);
 const growOrnament = latestOnly(async (fresh) => {
   busy("Growing the bloom");
   try {
-    const r = await call("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: isLily() ? SHAPES.octa : SHAPES[state.solid], pattern: isLily() ? "none" : state.opattern });
+    const r = await callCharm("ornament-preview", { seed: lookSeed(seedValue(), state.look), shape: isLily() ? SHAPES.octa : SHAPES[state.solid], pattern: isLily() ? "none" : state.opattern });
     if (!fresh()) return;
     clearError(growOrnament);
     ornFaces = isLily() ? r.faces.slice(0, 1) : r.faces;    // the lily has one light, in the first color of the seed

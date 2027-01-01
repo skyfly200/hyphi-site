@@ -56,6 +56,7 @@ test('calls made during a run become one more run, and the old result is not fre
   const runs = [];
   const run = latestOnly(async (fresh) => { const r = { }; runs.push(r); await tick(5); r.fresh = fresh(); });
   const first = run();
+  await tick(1);
   for (let i = 0; i < 9; i++) run();
   await first;
   assert.deepEqual(runs, [{ fresh: false }, { fresh: true }]);
@@ -68,7 +69,7 @@ test('Sprout: one dropped download, then Try again grows it and takes the messag
   const copies = new Map();
   let drop = true, line = Promise.resolve();
   const answer = (w, m) => {
-    copies.has(w) || copies.set(w, runWorker('customizer/smart-sprout/worker.js').then((ask) => {
+    copies.has(w) || copies.set(w, line = line.then(() => runWorker(w.url.endsWith('web/worker.js') ? 'customizer/web/worker.js' : 'customizer/smart-sprout/worker.js')).then((ask) => {
       const net = globalThis.fetch;
       globalThis.fetch = async (url, init) => {
         if (drop && /case-skin\.bin/.test(url?.url ?? String(url))) { drop = false; throw new TypeError('Failed to fetch'); }
@@ -88,14 +89,14 @@ test('Sprout: one dropped download, then Try again grows it and takes the messag
     await until(() => p.$('error').hidden && p.$('busy').hidden, 'the case', 60000);
   } finally { console.error = quiet; }
   assert.equal(p.$('error').hidden, true);
-  assert.equal(p.workers.length, 2);
+  assert.equal(p.workers.length, 3, 'the charm has its own, and the case got a new one');
 });
 
 test('Sprout: when the worker cannot start, the spinner stops and Try again shows', async () => {
   const p = await openCustomizer('smart-sprout');
   const quiet = console.error;
   console.error = () => {};
-  p.workers.at(-1).onerror({ message: 'Failed to load module script' });
+  for (const w of [...p.workers]) w.onerror({ message: 'Failed to load module script' });
   await tick(20);
   console.error = quiet;
   assert.equal(p.$('error').hidden, false);

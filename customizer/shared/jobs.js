@@ -43,7 +43,7 @@ export function workerClient(url, onStartError) {
 
 /**
  * Run fn one at a time. Calls made while it runs become one more run at the end, so ten quick clicks grow two
- * pictures and not ten. fn gets fresh(): false once a newer run is waiting, so an old result is not shown.
+ * pictures and not ten. It starts after the code that called it is done: Randomize all makes many changes at once, and they are one run. fn gets fresh(): false once a newer run is waiting, so an old result is not shown.
  */
 export function latestOnly(fn) {
   let running = false, again = false;
@@ -51,7 +51,7 @@ export function latestOnly(fn) {
     if (running) { again = true; return; }
     running = true;
     try {
-      do { again = false; await fn(() => !again); } while (again);
+      do { await null; again = false; await fn(() => !again); } while (again);
     } finally {
       running = false;
     }

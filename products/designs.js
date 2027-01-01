@@ -41,6 +41,7 @@
     },
     /** Tell the shop's database about a design. Never waits, never shows an error. */
     send(slug, settings, source) {
+      if (window.HyphiBase) return;   // an unlisted address has no shop behind it
       try {
         fetch('/api/designs', {
           method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },

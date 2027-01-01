@@ -74,7 +74,7 @@ export async function soldOut(slug) {
 }
 /** The catalog as the shop sells it today: the colors of the filament library, and which of them are out. */
 export async function loadCatalog() {
-  const [catalog, { filaments }] = await Promise.all([fetch("/products/catalog.json", { cache: "no-cache" }).then((r) => r.json()), availability()]);
+  const [catalog, { filaments }] = await Promise.all([fetch(`${globalThis.HyphiBase ?? ""}/products/catalog.json`, { cache: "no-cache" }).then((r) => r.json()), availability()]);
   return withStock(catalog, filaments);
 }
 /**
@@ -955,7 +955,7 @@ export function createStage(o) {
   if (arrow) arrow.hidden = true;
   lineup().then((list) => {
     const menu = $("product-menu"), here = menu.querySelector("a"), at = here.getAttribute("href");
-    const rows = list.filter((p) => p.customizer !== at).map((p) => {
+    const rows = list.filter((p) => !p.customizer.endsWith(at)).map((p) => {
       const a = document.createElement("a");
       a.href = p.customizer;
       a.textContent = p.name.replace(/^Hyphi /, "") + (p.shown ? "" : " (hidden)");

@@ -80,3 +80,12 @@ still has the round buttons.
 - `shared/details.js`: the tags, their lines and the bar text. A page calls `createDetails({ stage, items })`. An item has a name, one line of text, more text, and the parts it is about. On a page with modes the tags are dots, there can be more than six, and an item with no place now has no dot. The Spire still has the tags with names. It can also have a dashed outline (`trace`) for a thing inside, and a button (`act`).
 - `shared/sight.js`: finds if a mesh is between the camera and a place on the model.
 - `glowflora-clip/backs.js`: the three backs of the Stem and how they swap.
+
+## The unlisted address for friends
+
+The live site shows this branch's customizers under a hard to guess folder, `/<word>/customizer/`. Rules in `_redirects` of the **main** branch pass that folder on to the deploy preview of this branch, so each push here shows there after its build. The address stays the same.
+
+- `products/place.js` notices the folder (`window.HyphiBase`) and adds the class `is-shared`: no cart, no order button, no price, and links that stay inside the folder.
+- Keep the addresses of files in the customizer pages relative (`../../products/...`), and put `HyphiBase` before an address in a script. `tests/place.test.mjs` checks this.
+- `"friends": false` in `products/lineup.json` leaves a product out there.
+- When this branch goes live, point those rules at the live folders (`/customizer/:splat 200`), so that old links keep working.

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
-  <script src="/products/analytics.js"></script>
+  <script src="../products/analytics.js"></script>
+  <script src="../products/place.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Customize yours · Hyphi</title>
@@ -12,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/products/product.css">
+  <link rel="stylesheet" href="../products/product.css">
   <style>
     .lineup { max-width: 60rem; margin: 0 auto; padding: 7rem 1.25rem 4rem; }
     .lineup h1 { margin: 0 0 .75rem; }
@@ -29,7 +30,7 @@
 
 <nav>
   <a class="nav-logo" href="/">
-    <img src="/products/hyphi-mark.svg" alt="">
+    <img src="../products/hyphi-mark.svg" alt="">
     <span class="nav-wordmark">Hyphi</span>
   </a>
 </nav>
@@ -42,7 +43,7 @@
 </main>
 
 <script type="module">
-  import { lineup } from "/products/lineup.js";
+  import { lineup } from "../products/lineup.js";
   const list = await lineup();
   const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
   document.getElementById("lineup").append(...list.map((p) => el("li", {}, el("a", { href: p.customizer },

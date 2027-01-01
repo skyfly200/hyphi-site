@@ -13,8 +13,9 @@
  * That event is the hook for the 3D viewer (swapModel/swapTexture) later.
  */
 (() => {
-  const CATALOG_URL = '/products/catalog.json';
-  const SCHEMA_URL = '/products/design-schema.json';
+  const BASE = window.HyphiBase ?? '';   // products/place.js
+  const CATALOG_URL = `${BASE}/products/catalog.json`;
+  const SCHEMA_URL = `${BASE}/products/design-schema.json`;
   const CHECKOUT_PAGE = '/checkout/';
   const CART_KEY = 'hyphi-cart-v1';
   // The "email me updates" box in the cart. Unticked by default; /checkout/ reads it.
@@ -407,5 +408,5 @@
     if (document.body.dataset.clearCart != null) cart.clear();
   }
 
-  init();
+  if (!BASE) init();   // under an unlisted address there is no cart and nothing to order
 })();

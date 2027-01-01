@@ -604,7 +604,7 @@ test('each customizer shows the Hyphi loader until its picture is ready, and nev
   const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
   for (const dir of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const page = read(`customizer/${dir}/index.html`);
-    assert.match(page, /<main class="cz-stage is-loading" id="stage">\s*<div class="cz-load"><img src="\/brand\/motion\/hyphi-loader\.svg"/, dir);
+    assert.match(page, /<main class="cz-stage is-loading" id="stage">\s*<div class="cz-load"><img src="(?:\/|\.\.\/\.\.\/)brand\/motion\/hyphi-loader\.svg"/, dir);
   }
   assert.match(read('customizer/shared/stage.css'), /\.is-loading > :not\(\.cz-load\) \{ visibility: hidden/);
   assert.match(read('brand/motion/hyphi-loader.svg'), /prefers-reduced-motion:reduce/);

@@ -2,6 +2,13 @@
 /w/clip    https://wiki.hyphi.art/glowflora/clip  301
 /w/sprout  https://wiki.hyphi.art/sprout/          301
 
+# Old product names people may type. Temporary (302) because the product pages may move.
+/name-changes    /names/                     301
+/glowflora       /names/#glowflora           302
+/glowflora-clip  /products/glow-flora-clip/  302
+/glowflora-home  /products/glow-flora-home/  302
+/smart-sprout    /products/smart-sprout/     302
+
 # An unlisted address for friends: the customizers of the draft site (claude/site-preview), always its newest version.
 # It is not linked from any page and its pages say noindex. Product pages and the Spire are not part of it.
 /glow-exbe67rh                                /glow-exbe67rh/customizer/  302

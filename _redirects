@@ -8,3 +8,14 @@
 /glowflora-clip  /products/glow-flora-clip/  302
 /glowflora-home  /products/glow-flora-home/  302
 /smart-sprout    /products/smart-sprout/     302
+
+# An unlisted address for friends: the customizers of the draft site (claude/site-preview), always its newest version.
+# It is not linked from any page and its pages say noindex. Product pages and the Spire are not part of it.
+/glow-exbe67rh                                /glow-exbe67rh/customizer/  302
+/glow-exbe67rh/customizer/spire/*             /glow-exbe67rh/customizer/  302
+/glow-exbe67rh/products/glow-flora-clip/*     /glow-exbe67rh/customizer/  302
+/glow-exbe67rh/products/glow-flora-home/*     /glow-exbe67rh/customizer/  302
+/glow-exbe67rh/products/smart-sprout/*        /glow-exbe67rh/customizer/  302
+/glow-exbe67rh/customizer/*    https://deploy-preview-22--hyphi.netlify.app/customizer/:splat    200
+/glow-exbe67rh/products/*      https://deploy-preview-22--hyphi.netlify.app/products/:splat      200
+/glow-exbe67rh/brand/motion/*  https://deploy-preview-22--hyphi.netlify.app/brand/motion/:splat  200

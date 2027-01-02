@@ -259,5 +259,5 @@ for (const [kind, draw] of Object.entries(KINDS)) if (!only || only === kind) {
   await draw();
   console.log(kind, names.size - before, 'pictures', ((Date.now() - t0) / 1000).toFixed(1), 's');
 }
-if (!only) for (const f of readdirSync(out)) if (!names.has(f) && f !== 'seed.webp') rmSync(new URL(f, out));       // seed.webp, the die of Fingerprint, is not made here: three patterns on its sides
+if (!only) for (const f of readdirSync(out)) if (!names.has(f)) rmSync(new URL(f, out));
 process.exit(0);

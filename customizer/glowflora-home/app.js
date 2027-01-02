@@ -23,7 +23,7 @@ import { partOut, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { availability } from "../../products/availability.js";
 import { ROLLS } from "../../products/filaments.js";
-import { $, asWork, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, asWork, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookSteps, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
@@ -192,7 +192,7 @@ function cardOf(id, value) {
   const is = { ...state, [id]: value }, pattern = id === "pattern" ? value : $("pattern").value || "cellular";
   const charm = () => (is.top !== "lily" ? `shape-${is.top}-${is.paper}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.paper}`), pot = () => `pot-${pattern}-${is.pot}`, plant = () => `stems-${is.plant}-${is.blooms}`;
   const cover = () => `../../glowflora-clip/cards/cover-${is.cover}-${is.covercolor}`;
-  const name = { seeds: () => "seed", pot, pattern: () => `pattern-${pattern}-${is.pot}`, face: () => `face-${value}-${is.pot}`, top: charm, petals: charm, paper: charm, flower: () => `size-${is.flower}`, blooms: plant, plant, cover, covercolor: cover }[id]();
+  const name = { pot, pattern: () => `pattern-${pattern}-${is.pot}`, face: () => `face-${value}-${is.pot}`, top: charm, petals: charm, paper: charm, flower: () => `size-${is.flower}`, blooms: plant, plant, cover, covercolor: cover }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }
 const stage = createStage({
@@ -679,7 +679,8 @@ function fillOptions() {
 }
 
 const regrow = () => { syncSize(); syncPattern(); writeHash(); stage.refreshInfo(); growPattern(); applyFlower(); };
-const seedBox = seedInput(state, () => stage.together(() => { looks.reset(); regrow(); }));
+/** a new seed: every pattern grows anew */
+const newSeed = () => { state.seed = randomSeed(); looks.reset(); regrow(); };
 // The pattern of the side and of the top: the same one, or one each. The seed only shapes them; in links from before Jan 1 it can pick them too (BY_SEED), until the visitor picks one.
 const picked = (face) => optionFor(face) ?? "none";
 /** What the seed picked becomes the visitor's own pick. */
@@ -749,7 +750,7 @@ setupRandom({ stage, skip: (id) => id === "face" || id === "pattern", also() {
   state.sidePattern = oneOf(all.filter((v) => v !== picked("side")));
   state.topPattern = Math.random() < 0.5 ? state.sidePattern : oneOf(all);
   syncPattern();
-  seedBox.set(randomSeed());
+  newSeed();
 } });
 
 // see-through: the charms and the pot fade, so you see the frame, the board with its LEDs, and the battery
@@ -861,7 +862,6 @@ fillOptions();
 fillFlower();
 applyFlower();
 applyPot();
-seedBox.show();
 stage.refreshInfo();
 setupCart();
 stage.start();

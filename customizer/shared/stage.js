@@ -10,7 +10,7 @@ import { hashState } from "./design-state.js";
 import { setupCards } from "./cards.js";
 import { fillSelect, setupDock } from "./dock.js";
 import { asWork, latestOnly, settled, workerClient } from "./jobs.js";
-import { cleanSeed, seedProblem } from "./seed-check.js";
+import { cleanSeed } from "./seed-check.js";
 import { blocks } from "./sight.js";
 import { createBackdrop } from "./backdrop.js";
 import { createFlat } from "./flat.js";
@@ -106,37 +106,6 @@ export function lookSteps(state, max, changed) {
   const go = (n) => { state.look = String(Math.min(max, Math.max(1, Math.round(n) || 1))); };
   go(Number(state.look));
   return { reset: () => go(1), next() { go((Number(state.look) % max) + 1); changed(); } };
-}
-/** A seed that the page made itself. Its box stays empty then: a long code says nothing to a visitor. */
-const isCode = (seed) => /^0x[0-9a-f]{16}$/.test(seed);
-/**
- * The seed box. A seed is used once the visitor pauses or leaves the box. One that can't grow is not used or saved:
- * the box says why and the design keeps its last seed.
- */
-export function seedInput(state, grow) {
-  const box = $("seed"), note = document.createElement("p");
-  note.id = "seed-note";
-  note.className = "cz-hint cz-problem";
-  note.setAttribute("role", "status");
-  box.closest(".cz-own-layer").append(note);
-  box.setAttribute("aria-describedby", "seed-note");
-  let timer = 0, typed = false;
-  const say = (text) => { note.textContent = text; box.setAttribute("aria-invalid", String(!!text)); };
-  const use = () => {
-    clearTimeout(timer);
-    if (!typed) return;
-    typed = false;
-    if (!box.value.trim()) { say(""); if (!isCode(state.seed)) { state.seed = randomSeed(); grow(); } return; }       // no word: a pattern of its own again
-    const problem = seedProblem(box.value);
-    say(problem && `${problem} The picture still shows your last word.`);
-    if (problem || cleanSeed(box.value) === cleanSeed(state.seed)) return;
-    state.seed = box.value;
-    grow();
-  };
-  box.addEventListener("input", () => { typed = true; clearTimeout(timer); timer = setTimeout(use, 600); });
-  box.addEventListener("change", use);
-  const show = () => { box.value = isCode(state.seed) ? "" : state.seed; };
-  return { show, set(seed) { clearTimeout(timer); typed = false; state.seed = seed; show(); say(""); grow(); } };
 }
 export function geometryOf(m, matrix) {
   const geo = new THREE.BufferGeometry();

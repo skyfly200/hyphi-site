@@ -120,7 +120,7 @@ export function designProblem(ctx, slug, raw = {}, options = {}) {
   const { seed } = design.settings;
   if (!seed) return `${design.name} needs a seed. Open it in 3D, pick a seed and add it to your cart again.`;
   const problem = seedProblem(seed);
-  return problem ? `${design.name}: ${problem} Open it in 3D, change the word and add it to your cart again.` : null;
+  return problem ? `${design.name}: ${problem} Open it in 3D, press Randomize all and add it to your cart again.` : null;
 }
 
 /**

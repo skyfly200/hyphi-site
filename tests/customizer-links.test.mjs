@@ -121,18 +121,11 @@ test('hostile links open a working page and save nothing broken', async () => {
   }
 });
 
-test('a typed seed that cannot grow is explained and never saved', async () => {
+test('a link with a seed that cannot grow opens with a new one, which is saved', async () => {
   for (const [name, slug, other] of [['glowflora-home', 'glow-flora-home', ['pot', 'terracotta']], ['smart-sprout', 'smart-sprout', ['solid', 'cube']]]) {
-    const p = await openCustomizer(name, { hash: '#seed=moss' });
-    p.set('seed', '0xhello', 'input');
-    await tick(650);
-    assert.match(p.$('seed-note').textContent, /0 to 9 and a to f/);
-    assert.equal(p.$('seed').getAttribute('aria-invalid'), 'true');
+    const p = await openCustomizer(name, { hash: '#seed=0xhello' });
     p.set(...other);
-    assert.equal(p.saved(slug).current.settings.seed, 'moss');
-    p.set('seed', '0xbeef', 'input', 'change');       // leaving the box uses it at once
-    assert.equal(p.$('seed-note').textContent, '');
-    assert.equal(p.saved(slug).current.settings.seed, '0xbeef');
+    assert.match(p.saved(slug).current.settings.seed, /^0x[0-9a-f]{16}$/);
     assert.deepEqual(p.errors, []);
   }
 });
@@ -152,7 +145,7 @@ test('your own design opens without a word; a friend\'s link gets one small butt
   let p = await openCustomizer('smart-sprout', { disk, hash: '#seed=my-work' });
   p.set('solid', 'cube');
   p = await openCustomizer('smart-sprout', { disk });
-  assert.equal(p.$('seed').value, 'my-work');
+  assert.equal(saved(p).current.settings.seed, 'my-work');
   assert.equal(own(p), undefined);
   assert.doesNotMatch(p.doc.body.textContent, /still here|start fresh/i);
   p = await openCustomizer('smart-sprout', { disk, hash: '#d=1.icosa.friend.a.a.sage.natural.1&m=c' });
@@ -196,8 +189,6 @@ test('the Planter: the side and the top have their own pattern, and a link where
   const disk = newDisk(), picks = (p) => { const { sp, tp } = p.saved('glow-flora-home').current.settings; return [sp, tp]; };
   let p = await openCustomizer('glowflora-home', { disk });
   assert.deepEqual([p.$('face').value, p.$('pattern').value, ...picks(p)], ['both', 'cellular', 'cellular', 'cellular']);
-  p.set('seed', 'another'); await tick(20);
-  assert.deepEqual(picks(p), ['cellular', 'cellular'], 'a new seed keeps the picked pattern');
   p.set('pattern', 'voronoi');
   assert.deepEqual(picks(p), ['voronoi', 'voronoi']);
   p.set('face', 'top');
@@ -372,8 +363,7 @@ test('the seed of a piece grows its petals: each flower of the Planter its own, 
   assert.deepEqual([0, 1, 2, 3].map(i => flower(first, i)), [0, 1, 2, 3].map(i => flower(again, i)), 'a link opens the same flowers');
   const at = new Set(); home.stage.parts.blooms.group.traverse(o => { if (o.material?.map && o.material.aoMap) at.add(o.geometry.attributes.flower?.array[0] ?? 0); });
   assert.deepEqual([...at].sort(), [0, 1, 2, 3]);
-  home.set('seed', 'another');
-  assert.notEqual(flower(await ready(home, first)), flower(first));
+  assert.notEqual(flower(await ready(await openCustomizer('glowflora-home', { hash: '#seed=another&petals=cells' }))), flower(first));
   const sprout = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss&petals=cells' });
   assert.equal(flower(await ready(sprout)), flower(first), 'the same seed, the same flower');
   // the Stem has no seed: its first flower is the approved drawing, and an old link still opens that one

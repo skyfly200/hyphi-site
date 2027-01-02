@@ -417,8 +417,8 @@ test('the bar of the Spire: one tab open at a time, and only where there is a ch
 
 test('the Planter and the Sprout have the cards too: every level of every part, with a picture that is there for each choice', async () => {
   const levels = {
-    'glowflora-home': { Fingerprint: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { Fingerprint: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
+    'glowflora-home': { Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
   };
   for (const [page, parts] of Object.entries(levels)) {
     const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '#seed=moss' });
@@ -427,7 +427,6 @@ test('the Planter and the Sprout have the cards too: every level of every part, 
     assert.deepEqual(names(), Object.keys(parts), page); here();
     for (const [part, choices] of Object.entries(parts)) {
       press(p, part);
-      if (!choices) { assert.deepEqual([names().length, p.$('seeds').hidden, document.activeElement], [0, false, p.doc.querySelector('.cz-back')], 'the word has only its box, and opening it brings up no keyboard'); continue; }
       assert.deepEqual(names(), choices, `${page} ${part}`); here();
       for (const choice of choices) {
         press(p, part, choice); here();
@@ -786,7 +785,7 @@ test('Randomize all: a new pick for every choice and a new seed, the old design 
 });
 
 test('Randomize all reaches every option of every choice in the bar, so a new one can not be left out', async () => {
-  const KNOWN = ['seed', 'len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
+  const KNOWN = ['len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const p = await openCustomizer(slug, { blocked: true });
     await until(() => p.$('add-cart').textContent !== 'Add to cart' || !p.$('add-cart').disabled, `${slug} to be ready`);
@@ -804,28 +803,22 @@ test('Randomize all reaches every option of every choice in the bar, so a new on
       if (slug === 'glowflora-home') { for (const face of ['top', 'side']) { p.set('face', face); came.get('face').add(face); if (face === 'top') tops.add(p.$('pattern').value); else came.get('pattern').add(p.$('pattern').value); } came.get('face').add('both'); }
       if (slug === 'smart-sprout') for (const id of ['solid', 'design', 'pattern']) assert.notEqual(p.$(id).value, was.get(id), `press ${i}: ${id} is a new one each time`);
       if (p.$('len')) lengths.add(p.$('len').value);
-      if (p.$('seed')) { assert.equal(p.$('seed').value, '', 'no long code in the box'); seeds.add(/0x[0-9a-f]{16}/.exec(location.hash)[0]); }
+      if (slug !== 'glowflora-clip') seeds.add(/0x[0-9a-f]{16}/.exec(location.hash)[0]);
     }
     assert.deepEqual(missing(), [], slug);
     if (p.$('len')) assert.equal(lengths.size, 9, 'every length');
-    if (p.$('seed')) assert.ok(seeds.size > 30, 'a new seed each time');
+    if (slug !== 'glowflora-clip') assert.ok(seeds.size > 30, 'a new seed each time');
     if (slug === 'glowflora-home') assert.ok(tops.size > 4, 'the top gets its own pattern');
   }
 });
 
-test('Randomize all is a small button with only its picture, beside the cards, and the word has a box and nothing else', async () => {
+test('Randomize all is a small button with only its picture, beside the cards, and nobody has to see the seed', async () => {
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const p = await openCustomizer(slug, { blocked: true }), dice = p.$('random');
     assert.deepEqual([dice.textContent.trim(), dice.getAttribute('aria-label'), dice.parentElement.className, dice.parentElement.children[0]], ['', 'Randomize all', 'cz-deck', dice], slug);
     assert.doesNotMatch(p.$('dock').textContent, /\bseed/i, slug);
     assert.doesNotMatch(readFileSync(new URL(`../customizer/${slug}/app.js`, import.meta.url), 'utf8'), /text: [^\n]*your seed/, slug);
-    if (!p.$('seeds')) { assert.equal(slug, 'glowflora-clip', 'the Stem grows from no word'); continue; }
-    assert.equal(p.$('seeds').querySelectorAll('input, button, label').length, 1, slug);
-    const of = () => p.saved ? location.hash : '', code = of();
-    assert.equal(p.$('seed').value, '', slug);
-    p.set('seed', 'moss'); assert.match(location.hash, /\.moss\./);
-    p.set('seed', ''); assert.match(location.hash, /0x[0-9a-f]{16}/, 'an empty box is a pattern of its own again');
-    assert.notEqual(location.hash, code);
+    assert.ok(!p.$('seed') && !p.$('dock').querySelector('input[type=text]'), `${slug}: no box for a word`);
   }
 });
 
@@ -839,15 +832,13 @@ test('A new design shows in one go: until all of it is there, the picture and th
     await until(() => p.stage.device.visible && p.$('busy').hidden, `${slug}: ready`, 60000); await tick(900);
     let pictures = 0; p.stage.onDraw(() => pictures++);
     const cards = () => [...p.$('dock').querySelectorAll('.cz-card img')].map((n) => n.src).join();
-    for (const go of [() => p.$('random').click(), ...(p.$('seed') ? [() => p.set('seed', 'moss')] : [])]) {
-      const were = cards(), from = p.jobs.length;
-      pictures = 0; go();
-      assert.ok(growing() && p.stage.growing, `${slug}: the loader turns`);
-      if (p.$('seed')) { await until(() => p.jobs.length > from, `${slug}: the work`); await tick(20); }
-      while (p.stage.growing) { assert.equal(pictures, 0, `${slug}: no half design`); assert.equal(cards(), were, `${slug}: nor its cards`); await tick(5); }
-      await until(() => !growing(), `${slug}: the new one`, 20000);
-      assert.ok(pictures > 0 && p.$('busy').hidden, slug);
-    }
+    const were = cards(), from = p.jobs.length;
+    pictures = 0; p.$('random').click();
+    assert.ok(growing() && p.stage.growing, `${slug}: the loader turns`);
+    if (slug !== 'glowflora-clip') { await until(() => p.jobs.length > from, `${slug}: the work`); await tick(20); }
+    while (p.stage.growing) { assert.equal(pictures, 0, `${slug}: no half design`); assert.equal(cards(), were, `${slug}: nor its cards`); await tick(5); }
+    await until(() => !growing(), `${slug}: the new one`, 20000);
+    assert.ok(pictures > 0 && p.$('busy').hidden, slug);
     assert.ok(p.$('error').hidden, slug);
   }
   delete globalThis.flatPicture;

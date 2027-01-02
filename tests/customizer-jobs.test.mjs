@@ -107,16 +107,16 @@ test('Sprout: when the worker cannot start, the spinner stops and Try again show
   assert.deepEqual(p.jobs.slice(asked).map(([, m]) => m.type).sort(), ['case', 'ornament-preview'], 'both jobs run again');
 });
 
-test('Sprout: ten quick words grow two pictures, not ten', async () => {
+test('Sprout: ten quick changes grow two pictures, not ten', async () => {
   const p = await openCustomizer('smart-sprout');
   const count = () => p.jobs.filter(([, m]) => m.type === 'case').length;
   assert.equal(count(), 1);
-  for (let i = 0; i < 10; i++) { p.set('seed', `word ${i}`); }
+  for (let i = 0; i < 10; i++) p.set('pattern', i % 2 ? 'hyphae' : 'contours');
   assert.equal(count(), 1, 'the first is still running');
   const [w, m] = p.jobs.find(([, x]) => x.type === 'case');
   w.onmessage({ data: { id: m.id, type: 'error', message: 'old' } });
   await tick(5);
   assert.equal(count(), 2);
-  assert.equal(p.jobs.findLast(([, x]) => x.type === 'case')[1].seed, 'word 9');
+  assert.equal(p.jobs.findLast(([, x]) => x.type === 'case')[1].pattern, 'hyphae');
   assert.doesNotMatch(p.$('error-text').textContent, /texture did not grow/, 'the old failure is not shown');
 });

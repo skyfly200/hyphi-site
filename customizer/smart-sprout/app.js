@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { availability } from "../../products/availability.js";
 import { hexNumber } from "../../products/filaments.js";
-import { $, asWork, reduceMotion, randomSeed, fillSelect, choiceEntries, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
+import { $, asWork, reduceMotion, randomSeed, fillSelect, choiceEntries, lookSteps, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
 import { hand } from "../shared/hand.js";
@@ -124,7 +124,7 @@ function cardOf(id, value) {
   const is = { ...state, [{ "petal-colour": "petalColour", "stem-colour": "stemColour", "case-colour": "caseColour" }[id] ?? id]: value };
   const charm = () => (is.solid !== "lily" ? `shape-${is.solid}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.petalColour}`), stem = () => `stem-${is.design}-${is.stemColour}`;
   const box = (near) => `${near ? "pattern" : "case"}-${is.pattern === "reaction" ? "auto" : is.pattern}-${is.caseColour}`;      // old links can hold "reaction"
-  const name = { seeds: () => "seed", solid: charm, petals: charm, "petal-colour": charm, design: stem, "stem-colour": stem, pattern: () => box(true), "case-colour": () => box(false) }[id]();
+  const name = { solid: charm, petals: charm, "petal-colour": charm, design: stem, "stem-colour": stem, pattern: () => box(true), "case-colour": () => box(false) }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }
 let openUsb = () => {};
@@ -528,7 +528,8 @@ let catalogProduct = null;
 const seedValue = () => cleanSeed(state.seed) || "hyphi";
 
 const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); paintPetals(); };
-const seedBox = seedInput(state, () => stage.together(() => { looks.reset(); regrow(); }));
+/** a new seed: every pattern grows anew */
+const newSeed = () => { state.seed = randomSeed(); looks.reset(); regrow(); };
 let switches = {};                                          // the filament switches of the shop
 /** the pattern and the color of the petals: only for the lily, and Stargazer has its own colors */
 function fillPetals() {
@@ -550,7 +551,7 @@ $("design").onchange = () => { state.design = $("design").value; loadStem().catc
 $("stem-colour").onchange = () => { state.stemColour = $("stem-colour").value; paintStem(); writeHash(); stage.refreshInfo(); };
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; paintCase(); writeHash(); markDirty(); };
 setupShare($("share"), hash);
-setupRandom({ stage, also: () => seedBox.set(randomSeed()) });
+setupRandom({ stage, also: newSeed });
 
 // the main board is only fetched when you can see it, or a while after the page has opened
 async function needBoard() {
@@ -669,7 +670,6 @@ fillSelect($("design"), Object.entries(STEM_DESIGNS), state.design);
 availability().then((a) => { switches = a.filaments; fillPetals(); fillColours(); stage.refreshInfo(); });
 fillSelect($("effect"), EFFECTS, state.effect);
 paintCase();
-seedBox.show();
 stage.refreshInfo();
 setupCart();
 stage.start();

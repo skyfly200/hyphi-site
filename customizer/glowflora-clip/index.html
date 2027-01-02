@@ -54,6 +54,12 @@
     </div>
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+    <fieldset class="cz-group">
+      <legend>Shuffle</legend>
+      <div class="cz-own-layer" data-title="Shuffle" id="seeds">
+        <button type="button" class="cz-random" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+      </div>
+    </fieldset>
     <fieldset class="cz-group" data-view="flower">
       <legend>Charm</legend>
       <select id="topper" data-title="Shape" aria-label="Charm shape"></select>
@@ -82,8 +88,7 @@
     </fieldset>
     <div class="cz-panel" id="explore-panel" hidden><button type="button" id="details"></button></div>
     <div class="cz-panel" id="lights-panel" hidden></div>
-    <div class="cz-buy" id="buy" role="group" aria-label="Randomize, share and order">
-      <button type="button" class="cz-quiet" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+    <div class="cz-buy" id="buy" role="group" aria-label="Share and order">
       <button type="button" class="cz-quiet" id="share"><span data-icon="share"></span><span>Share</span></button>
       <span class="cz-price" id="price"></span>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>

@@ -1,5 +1,5 @@
 // The three modes of a customizer, as three buttons on top of the bar. One mode shows at a time, so that each view has only what you need there:
-//   Customize   what your product looks like: the cards, Randomize all, Share and the order button. The page starts here
+//   Customize   what your product looks like: the cards (the first one has Randomize all), Share and the order button. The page starts here
 //   Control     what you do with the real thing: its lights, and the parts that open (#lights-panel, createLights)
 //   Explore     how it is made: how you see it, Info with a dot on each part, and Take apart (#explore-panel, createExplore, createDetails)
 // The buttons are #customize, #lights and #explore; the panels and the dots are in panels.js and details.js. A page without .cz-modes has round buttons.

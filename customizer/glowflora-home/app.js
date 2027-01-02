@@ -790,7 +790,7 @@ const details = createDetails({ stage, items: [
     more: ["3D printed in PLA, a plastic made from plants.", "They can glow in one color, fade, chase or follow a beat."] },
   { name: "Stems", text: "The side stems branch off one main stem, like a small bouquet.", at: ["stems"], from: [0.62, -0.95, 0.3],
     more: () => [`Covered in ${state.cover === "nylon" ? "braided nylon" : "heat shrink"}, in a color you pick.`] },
-  { name: "Patterned pot", text: "Its pattern grows from your seed.", show: ["shell", "lid", "nut", "band"], at: round(58), from: [0.62, -0.95, 0.5],
+  { name: "Patterned pot", text: "Its pattern grows from your word.", show: ["shell", "lid", "nut", "band"], at: round(58), from: [0.62, -0.95, 0.5],
     more: ["The side and the top can each have their own pattern.", "About 12 cm wide."] },
   { name: "Glow ring", text: "Twelve LEDs light the foot of the pot and the table round it.", show: ["shell", "band"], at: round(7, "band"), from: [0.62, -0.95, 0.12],
     more: ["Each LED has its own color, so the light can move round the pot."] },

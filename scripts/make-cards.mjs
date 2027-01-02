@@ -261,5 +261,5 @@ for (const [kind, draw] of Object.entries(KINDS)) if (!only || only === kind) {
   await draw();
   console.log(kind, names.size - before, 'pictures', ((Date.now() - t0) / 1000).toFixed(1), 's');
 }
-if (!only) for (const f of readdirSync(out)) if (!names.has(f)) rmSync(new URL(f, out));
+if (!only) for (const f of readdirSync(out)) if (!names.has(f) && f !== 'shuffle.webp') rmSync(new URL(f, out));       // shuffle.webp: four pictures of the Stem in one, put together by hand
 process.exit(0);

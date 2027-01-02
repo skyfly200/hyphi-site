@@ -55,7 +55,7 @@ the Stem, the Planter and the Sprout is printed from (a Stem case has two rolls)
 read colors from there, so change a color or add a roll only there.
 
 - **Stock:** the switch of a roll is on the admin page, under Products, Filament (table `filament_stock`, migration 013). It goes before `stock` in the file.
-- **Out of stock:** the color still shows, with "Out of stock" on its card, and can't be ordered. Randomize all leaves it out. A new visitor to the Stem starts with colors that are there; a saved or shared design keeps its own.
+- **Out of stock:** the color still shows, with "Out of stock" on its card, and can't be ordered. Randomize all can pick it too. A new visitor to the Stem starts with colors that are there; a saved or shared design keeps its own.
 - **Colors:** `from: "photo"` was read from Skyler's print of that roll. `from: "estimate"` is by eye: replace it when there is a print to look at.
 - Heat shrink and nylon are not filament, so `customizer/shared/cover.js` keeps those colors.
 - After a color changes, draw the cards again: `node scripts/make-cards.mjs <page>`.
@@ -65,7 +65,7 @@ read colors from there, so change a color or add a roll only there.
 The bar at the bottom has three modes (`shared/modes.js`), so each view shows only what you need there. Only Recenter floats over the product. The Spire
 still has the round buttons.
 
-- **Customize:** the cards, then **Randomize all** (`shared/random.js`: every choice and the seed; Back in the browser returns the design from before), Share and the order button.
+- **Customize:** the cards, the first one is **Shuffle** with **Randomize all** and the word that the patterns grow from (`shared/random.js`: every choice and the seed; Back in the browser returns the design from before), Share and the order button.
 - **Control:** the lights, and a button for each part that opens or moves (`opens` of `createLights`). The parts also work with a tap on the model, in every mode.
 - **Explore:** three buttons, and each does one thing (`createExplore`):
   - **How you see it:** each press is the next one: Solid, See-through, Cut open (only the Sprout with 12 sides), Wireframe (`shared/wire.js`).

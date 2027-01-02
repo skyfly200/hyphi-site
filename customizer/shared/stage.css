@@ -237,6 +237,11 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
   .cz-pic { height: 74px; }
 }
 .cz-own-layer { width: 100%; max-width: 32rem; margin: 0 auto; }
+/* Randomize all is in the Shuffle part (Skyler, Jan 1), as its first and largest button */
+.cz-random { display: flex; align-items: center; justify-content: center; gap: .5rem; width: min(100%, 20rem); min-height: 48px; margin: .2rem auto .35rem; border: 1px solid var(--mint); border-radius: 999px; background: rgba(61, 255, 192, .14); font-size: 1rem; }
+.cz-random:hover { background: rgba(61, 255, 192, .24); }
+.cz-random svg { display: block; width: 22px; height: 22px; color: var(--mint); }
+.cz-or { display: block; margin: 0 0 .3rem; font-size: .82rem; color: var(--muted); text-align: center; }
 .cz-has-cards .cz-group:not([hidden]) { padding-top: 0; }
 .cz-has-cards .cz-group select { display: none; }           /* the cards are the choices; the selects only hold the values */
 
@@ -247,7 +252,7 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-modes button:hover { color: var(--text); }
 .cz-modes button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: var(--text); }
 
-/* the last line of the bar: Randomize all, Share and the order button. On the first level only: a choice has its own line on top */
+/* the last line of the bar: Share and the order button. On the first level only: a choice has its own line on top */
 .cz-has-cards .cz-buy { gap: .3rem; padding: 0; border-top: 0; min-height: 44px; margin-bottom: -.35rem; }
 .cz-has-cards.is-in .cz-buy, .cz-has-cards.is-details .cz-buy { display: none; }
 .cz-quiet { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .4rem; border: 0; background: none; font-size: .88rem; white-space: nowrap; }

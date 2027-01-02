@@ -55,10 +55,12 @@
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
     <fieldset class="cz-group">
-      <legend>Seed</legend>
-      <div class="cz-own-layer" data-title="Seed" id="seeds">
+      <legend>Shuffle</legend>
+      <div class="cz-own-layer" data-title="Shuffle" id="seeds">
+        <button type="button" class="cz-random" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+        <label class="cz-or" for="seed">Or type a word to grow your own</label>
         <div class="cz-row cz-seed">
-          <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200" aria-label="Seed: any word or name grows its own pattern">
+          <input id="seed" type="text" spellcheck="false" autocomplete="off" maxlength="200" aria-label="Any word or name grows its own pattern">
           <button type="button" id="seed-random">New</button>
           <button type="button" id="look-prev" aria-label="Previous look">&minus;</button>
           <input id="look" type="number" min="1" max="9999" step="1" value="1" inputmode="numeric" aria-label="Look">
@@ -84,8 +86,7 @@
     </fieldset>
     <div class="cz-panel" id="explore-panel" hidden><button type="button" id="details"></button></div>
     <div class="cz-panel" id="lights-panel" hidden><select id="effect" data-title="Mode" aria-label="Light mode"></select></div>
-    <div class="cz-buy" id="buy" role="group" aria-label="Randomize, share and order">
-      <button type="button" class="cz-quiet" id="random"><span data-icon="shuffle"></span>Randomize all</button>
+    <div class="cz-buy" id="buy" role="group" aria-label="Share and order">
       <button type="button" class="cz-quiet" id="share"><span data-icon="share"></span><span>Share</span></button>
       <span class="cz-price" id="price"></span>
       <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>

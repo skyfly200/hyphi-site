@@ -50,7 +50,7 @@ test('a piece that grows from a seed needs one that can grow', () => {
   assert.equal(designProblem(ctx, 'smart-sprout', { seed: 'moss' }), null);
   assert.match(designProblem(ctx, 'smart-sprout', {}), /Hyphi Sprout needs a seed/);
   assert.match(designProblem(ctx, 'smart-sprout', undefined), /needs a seed/);
-  assert.match(designProblem(ctx, 'glow-flora-home', { seed: '0xzz' }), /Hyphi Planter: A seed that starts with 0x/);
+  assert.match(designProblem(ctx, 'glow-flora-home', { seed: '0xzz' }), /Hyphi Planter: A word that starts with 0x/);
   assert.match(designProblem(ctx, 'smart-sprout', { seed: 'x'.repeat(201) }), /needs a seed/);
   assert.equal(designProblem(ctx, 'glow-flora-clip', {}), null, 'the Stem has no seed');
   assert.equal(designProblem(ctx, 'constructor', {}), null);

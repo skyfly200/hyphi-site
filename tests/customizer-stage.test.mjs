@@ -366,7 +366,7 @@ test('the product is large and in the middle in every view, clear of the title a
     await tick(800);
     wellPlaced(p, null, `${name}: whole`);
     const paths = { 'glowflora-clip': [[['Charm', 'Pattern'], ['flower']], [['Light'], ['flower']], [['Stem', 'Color'], ['stem']], [['Case', 'Color'], ['front', 'back']]],
-      'glowflora-home': [[['Seed'], ['shell', 'lid', 'base', 'band']], [['Pot', 'Pattern'], ['shell', 'lid', 'base', 'band']], [['Charm', 'Color'], ['blooms']], [['Stem', 'Cover'], ['stems', 'blooms']]],
+      'glowflora-home': [[['Pot', 'Pattern'], ['shell', 'lid', 'base', 'band']], [['Charm', 'Color'], ['blooms']], [['Stem', 'Cover'], ['stems', 'blooms']]],
       'smart-sprout': [[['Charm'], ['ornament']], [['Stem', 'Design'], ['stem']]] }[name];
     for (const [path, ids] of paths) {
       press(p, ...path); await tick(800);
@@ -417,8 +417,8 @@ test('the bar of the Spire: one tab open at a time, and only where there is a ch
 
 test('the Planter and the Sprout have the cards too: every level of every part, with a picture that is there for each choice', async () => {
   const levels = {
-    'glowflora-home': { Seed: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { Seed: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
+    'glowflora-home': { Shuffle: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { Shuffle: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
   };
   for (const [page, parts] of Object.entries(levels)) {
     const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '#seed=moss' });
@@ -427,7 +427,7 @@ test('the Planter and the Sprout have the cards too: every level of every part, 
     assert.deepEqual(names(), Object.keys(parts), page); here();
     for (const [part, choices] of Object.entries(parts)) {
       press(p, part);
-      if (!choices) { assert.deepEqual([names().length, p.$('seeds').hidden, document.activeElement], [0, false, p.$('seed-random')], 'the seed keeps its box, and opening it brings up no keyboard'); continue; }
+      if (!choices) { assert.deepEqual([names().length, p.$('seeds').hidden, document.activeElement], [0, false, p.$('random')], 'Randomize all comes first, the word keeps its box, and opening it brings up no keyboard'); continue; }
       assert.deepEqual(names(), choices, `${page} ${part}`); here();
       for (const choice of choices) {
         press(p, part, choice); here();
@@ -786,7 +786,7 @@ test('Randomize all: a new pick for every choice and a new seed, the old design 
 });
 
 test('Randomize all reaches every option of every choice in the bar, so a new one can not be left out', async () => {
-  const KNOWN = ['seed', 'seed-random', 'look-prev', 'look', 'look-next', 'seed-picks', 'len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
+  const KNOWN = ['random', 'seed', 'seed-random', 'look-prev', 'look', 'look-next', 'seed-picks', 'len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const p = await openCustomizer(slug, { blocked: true });
     await until(() => p.$('add-cart').textContent !== 'Add to cart' || !p.$('add-cart').disabled, `${slug} to be ready`);
@@ -813,6 +813,21 @@ test('Randomize all reaches every option of every choice in the bar, so a new on
   }
 });
 
+test('Randomize all is in the first part, Shuffle, and customers never read the word seed', async () => {
+  for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    const p = await openCustomizer(slug, { blocked: true });
+    assert.equal(p.doc.querySelector('.cz-card .cz-label').textContent, 'Shuffle', slug);
+    assert.ok(p.$('seeds').hidden && !p.$('buy').contains(p.$('random')), slug);
+    press(p, 'Shuffle');
+    assert.ok(!p.$('seeds').hidden && p.$('seeds').contains(p.$('random')), slug);
+    const before = location.hash;
+    p.$('random').click(); p.$('random').click();
+    assert.ok(location.hash !== before && !p.$('seeds').hidden, `${slug}: the view stays, for the next press`);
+    assert.doesNotMatch(p.$('dock').textContent, /\bseed/i, slug);
+    assert.doesNotMatch(readFileSync(new URL(`../customizer/${slug}/app.js`, import.meta.url), 'utf8'), /text: [^\n]*your seed/, slug);
+  }
+});
+
 test('Sprout: the charm changes with Randomize all while the case is still growing, also when you press again and again', async () => {
   const p = await openCustomizer('smart-sprout'), from = p.jobs.length;
   await tick(20);
@@ -830,7 +845,7 @@ test('the box that the draft host lays over the bottom of the page takes no taps
   assert.match(css, /body > div\[data-netlify-site-id\][^{]*\{ display: none !important; \}/);
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const html = readFileSync(new URL(`../customizer/${slug}/index.html`, import.meta.url), 'utf8');
-    assert.match(html, /id="dock"[\s\S]*id="buy"[\s\S]*id="random"[\s\S]*id="add-cart"[\s\S]*<\/section>/, `${slug}: Randomize all and the order button are in the bar at the bottom`);
+    assert.match(html, /id="dock"[\s\S]*<legend>Shuffle<\/legend>[\s\S]*id="random"[\s\S]*id="buy"[\s\S]*id="add-cart"[\s\S]*<\/section>/, `${slug}: Randomize all and the order button are in the bar at the bottom`);
   }
 });
 

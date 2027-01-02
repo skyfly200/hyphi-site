@@ -38,7 +38,7 @@ const STEM_COLOURS = { natural: ["Natural white", 0xf2f0ea], black: ["Black", he
 // The four printed sleeves. Heat shrink and nylon are for the Stem and the Planter (Skyler, Dec 29); a link from before that opens the plain sleeve.
 const STEM_DESIGNS = { leaves: "Leaves", column: "Diamond", ribs: "Flowing ribs", plain: "Plain" };
 const PATTERN_NAMES = { voronoi: "Voronoi", pebbles: "Pebbles", hyphae: "Hyphae", contours: "Contours", truchet: "Truchet", moire: "Moire", reaction: "Reaction", none: "Clear windows" };
-const EFFECTS = [["seed", "Seed colors"], ["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"]];
+const EFFECTS = [["seed", "Design colors"], ["solid", "One color"], ["breathe", "Breathe"], ["rainbow", "Rainbow"], ["chase", "Chase"], ["sparkle", "Sparkle"]];
 const CASE_PATTERNS = ["auto", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire", "reaction"];
 const WINDOW_PATTERNS = ["auto", "none", "voronoi", "pebbles", "hyphae", "contours", "truchet", "moire"];
 
@@ -597,10 +597,10 @@ const seen = (id, off = false) => () => (parts[id].ready && parts[id].group.visi
 const details = createDetails({ stage, items: [
   { name: "Charm", at: ["ornament"], from: [0.62, -0.95, 0.4],
     text: () => (isLily() ? "A small folded lily that glows from the inside." : `A glowing ${SHAPES[state.solid].toLowerCase()}. Each of its ${FACES_OF[state.solid]} panels has its own LED.`),
-    more: () => [isLily() ? "It has one light, in a color from your seed." : "So every panel can have its own color.", "The light reacts to sound and motion."] },
+    more: () => [isLily() ? "It has one light, in a color from your design." : "So every panel can have its own color.", "The light reacts to sound and motion."] },
   { name: "Bendable stem", text: "Two aluminum wires inside hold it the way you bend it.", at: ["stem"], from: [0.62, -0.95, 0.25],
     more: () => [`This one has the ${STEM_DESIGNS[state.design].toLowerCase()} design.`, "Pick another design and color under Stem."] },
-  { name: "Grown case", text: "The texture on it grows from your seed.", show: ["shell", "base", "usb"], from: [0.62, -0.95, 0.75],
+  { name: "Grown case", text: "The texture on it grows from your word.", show: ["shell", "base", "usb"], from: [0.62, -0.95, 0.75],
     at: () => { const all = stage.surface(["shell"], 160).map((p) => ({ p, w: stage.inWorld(p) })), box = new THREE.Box3().setFromPoints(all.map(({ w }) => w)), front = new THREE.Vector3(box.min.x * 0.45, box.min.y, (box.min.z + box.max.z) / 2); return all.sort((a, b) => a.w.distanceToSquared(front) - b.w.distanceToSquared(front)).filter((_, i) => i % 5 === 0).map(({ p }) => p); },        // its side wall, clear of the button
     more: ["Inside are two microphones, a motion sensor and a rechargeable battery."] },
   { name: "Power button", text: "Switches your Sprout on and off.", show: ["shell", "base", "usb"], from: [0.3, -0.7, 1],

@@ -12,7 +12,7 @@ export const cleanSeed = (s) => cleanText(cleanText(s).slice(0, MAX_SEED));
 /** Why nothing can grow from this seed, in words for the visitor, or "" when it is fine. */
 export function seedProblem(seed) {
   const s = cleanText(seed);
-  return /^0x/i.test(s) && !/^0x[0-9a-f]*$/i.test(s) ? "A seed that starts with 0x can only have 0 to 9 and a to f after it." : "";
+  return /^0x/i.test(s) && !/^0x[0-9a-f]*$/i.test(s) ? "A word that starts with 0x can only have 0 to 9 and a to f after it." : "";
 }
 /** The seed to use from a link or a saved design, or "" when it can't grow. */
 export const usableSeed = (seed) => (seed == null || seedProblem(seed) ? "" : cleanSeed(seed));

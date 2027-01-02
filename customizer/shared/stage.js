@@ -134,7 +134,7 @@ export function seedInput(state, grow) {
     if (!typed) return;
     typed = false;
     const problem = seedProblem(box.value);
-    say(problem && `${problem} The picture still shows your last seed.`);
+    say(problem && `${problem} The picture still shows your last word.`);
     if (problem || cleanSeed(box.value) === cleanSeed(state.seed)) return;
     state.seed = box.value;
     grow();

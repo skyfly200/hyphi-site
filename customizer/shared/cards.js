@@ -90,7 +90,7 @@ export function setupCards(dock, onView, { picture, press }) {
       grid.style.setProperty("--row", perRow(cards.length)); grid.style.setProperty("--all", cards.length);
       grid.setAttribute("role", choice && !choice.many ? "radiogroup" : "group");
       head.hidden = !part;
-      dock.classList.toggle("is-in", !!part);               // Randomize all and the order button are on the first level only
+      dock.classList.toggle("is-in", !!part);               // Share and the order button are on the first level only
       title.textContent = !part ? "Parts" : choice ? titleOf(part, choice) + (choice.many ? ": pick one or more" : "") : part.name;
       const [up] = above();
       back.setAttribute("aria-label", up ? `Back to ${up.name}` : "Back to all parts");

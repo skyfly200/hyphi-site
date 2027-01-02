@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="4in" height="6in" viewBox="0 0 400 600" font-family="sans-serif">
+  <rect width="400" height="600" fill="#fff"/><rect x="8" y="8" width="384" height="584" fill="none" stroke="#000" stroke-width="3"/>
+  <text x="200" y="70" font-size="34" font-weight="700" text-anchor="middle">SAMPLE LABEL</text>
+  <text x="200" y="104" font-size="16" text-anchor="middle">Not postage. 4 x 6 inches.</text>
+  <path d="M8 130H392M8 400H392" stroke="#000" stroke-width="3"/>
+  <text x="30" y="230" font-size="20">Robin Sample<tspan x="30" dy="28">100 Example Street</tspan><tspan x="30" dy="28">Sampletown, CO 00000</tspan></text>
+  <text x="200" y="510" font-size="20" text-anchor="middle">The barcode goes here</text>
+</svg>

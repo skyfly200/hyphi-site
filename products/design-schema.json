@@ -1,0 +1,60 @@
+{
+  "_readme": "What a saved customer design holds, per product. netlify/functions/lib/designs.mjs checks every design against this file before it is stored. Keys match the customizer's link (/customizer/<name>/#key=value). kind 'option' is a priced choice from catalog.json. role 'build' is needed to make the piece; role 'preview' is shown in the customizer but is not part of the order. Change 'engine' when a generator change would draw a different shape from the same settings, and never reuse an old value. 'fingerprint' is the seed domain of the pattern whose fingerprint the customizer shows; the server computes the same one.",
+  "version": 1,
+  "products": {
+    "smart-sprout": {
+      "engine": "smart-sprout-v4.2+seed-v2",
+      "fingerprint": "smartsprout.top.v2|",
+      "fields": [
+        { "key": "solid", "kind": "option" },
+        { "key": "seed", "kind": "seed", "label": "Seed", "role": "build" },
+        { "key": "look", "kind": "number", "label": "Look", "role": "build", "min": 1, "max": 9999, "decimals": 0 },
+        { "key": "pattern", "kind": "choice", "label": "Case texture", "role": "build", "values": { "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire", "reaction": "Reaction" } },
+        { "key": "opattern", "kind": "choice", "label": "Window pattern", "role": "build", "values": { "auto": "Chosen by the seed", "none": "Clear windows", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "moire": "Moire" } },
+        { "key": "case", "kind": "choice", "label": "Case color", "role": "preview", "values": { "gray": "Gray", "white": "White", "green": "Green", "blue": "Blue", "purple": "Purple", "black": "Black", "orange": "Orange" }, "was": { "sage": "green", "bone": "white", "charcoal": "gray", "violet": "purple", "ember": "orange" } },
+        { "key": "stem", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "natural": "Natural white", "black": "Black", "green": "Green" }, "was": { "mint": "green", "violet": "natural", "red": "natural" } },
+        { "key": "design", "kind": "choice", "label": "Stem design", "role": "build", "values": { "leaves": "Leaves", "column": "Diamond", "ribs": "Flowing ribs", "plain": "Plain" }, "was": { "shrink": "plain", "nylon": "plain" } },
+        { "key": "petals", "kind": "choice", "label": "Pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "streams": "Streams", "drops": "Drops", "triangles": "Triangles", "stargazer": "Stargazer" }, "was": { "ripples": "streams", "loops": "drops" } },
+        { "key": "petalcolor", "kind": "choice", "label": "Petal color", "role": "preview", "values": { "white": "White", "pink": "Pink", "red": "Red", "green": "Green", "violet": "Violet", "gray": "Gray" } }
+      ]
+    },
+    "glow-flora-home": {
+      "engine": "glowflora-home-v2s-e6d3+seed-v2",
+      "fingerprint": "glowflorahome.side.v1|",
+      "fields": [
+        { "key": "blooms", "kind": "option" },
+        { "key": "pot", "kind": "option" },
+        { "key": "seed", "kind": "seed", "label": "Seed", "role": "build" },
+        { "key": "look", "kind": "number", "label": "Look", "role": "build", "min": 1, "max": 9999, "decimals": 0 },
+        { "key": "sp", "kind": "choice", "label": "Side pattern", "role": "build", "values": { "any": "Picked by the seed", "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "cellular": "Cellular automata", "moire": "Moire ripples", "panels": "Rippled panels", "petals": "Petals", "none": "Smooth" } },
+        { "key": "tp", "kind": "choice", "label": "Top pattern", "role": "build", "values": { "any": "Picked by the seed", "auto": "Chosen by the seed", "voronoi": "Voronoi", "pebbles": "Pebbles", "hyphae": "Hyphae", "contours": "Contours", "truchet": "Truchet", "cellular": "Cellular automata", "moire": "Moire ripples", "panels": "Rippled panels", "petals": "Petals", "none": "Smooth" } },
+        { "key": "size", "kind": "number", "label": "Pattern size", "role": "build", "min": 2, "max": 5, "decimals": 1, "unit": "x" },
+        { "key": "depth", "kind": "number", "label": "Groove depth", "role": "build", "min": 0, "max": 1.2, "decimals": 1, "unit": " mm" },
+        { "key": "paper", "kind": "choice", "label": "Charm color", "role": "preview", "values": { "white": "White", "pink": "Pink", "red": "Red", "green": "Green", "violet": "Violet", "gray": "Gray" }, "was": { "gold": "white" } },
+        { "key": "flower", "kind": "choice", "label": "Charm size", "role": "build", "values": { "150": "Large, 150 mm sheet", "120": "Medium, 120 mm sheet" } },
+        { "key": "plant", "kind": "choice", "label": "Stem shape", "role": "build", "values": { "standard": "Standard", "open": "Open", "upright": "Upright" } },
+        { "key": "cover", "kind": "choice", "label": "Stem cover", "role": "preview", "values": { "shrink": "Heat shrink", "nylon": "Braided nylon" } },
+        { "key": "covercolor", "kind": "choice", "label": "Stem color", "role": "preview", "values": { "black": "Black", "white": "White", "gray": "Gray", "green": "Dark green", "blue": "Blue", "violet": "Violet", "red": "Red", "orange": "Orange", "yellow": "Yellow" } },
+        { "key": "top", "kind": "choice", "label": "Flower shape", "role": "preview", "values": { "lily": "Lily", "tetra": "Tetrahedron", "cube": "Cube", "octa": "Octahedron", "dodeca": "Dodecahedron", "icosa": "Icosahedron" } },
+        { "key": "petals", "kind": "choice", "label": "Pattern", "role": "preview", "values": { "plain": "Plain", "cells": "Cells", "veins": "Leaf veins", "streams": "Streams", "drops": "Drops", "triangles": "Triangles", "stargazer": "Stargazer" }, "was": { "ripples": "streams", "loops": "drops" } }
+      ]
+    },
+    "glow-flora-clip": {
+      "engine": "glowflora-clip-cover-v8",
+      "fields": [
+        { "key": "color", "kind": "option" },
+        { "key": "finish", "kind": "option" },
+        { "key": "light", "kind": "option" },
+        { "key": "topper", "kind": "option" },
+        { "key": "case", "kind": "option" },
+        { "key": "edge", "kind": "option" },
+        { "key": "back", "kind": "option" },
+        { "key": "cover", "kind": "option" },
+        { "key": "covercolor", "kind": "option" },
+        { "key": "petals", "kind": "option" },
+        { "key": "len", "kind": "number", "label": "Stem length", "role": "build", "min": 40, "max": 120, "decimals": 0, "unit": " cm", "scale": 0.1, "default": 120, "receipt": true },
+        { "key": "look", "kind": "number", "label": "Petal look", "role": "preview", "min": 2, "max": 9999, "decimals": 0 }
+      ]
+    }
+  }
+}

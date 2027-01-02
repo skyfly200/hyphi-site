@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Print bench - Hyphi</title>
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="stylesheet" href="./bench.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<main id="main">
+  <h1>Print bench</h1>
+  <section id="gate" hidden>
+    <p id="gate-say">Checking your sign-in</p>
+    <p><a href="/admin/">Sign in on the shop admin page</a>, then come back here.</p>
+  </section>
+  <div id="app" hidden>
+    <div class="panel">
+      <div class="scroll">
+        <details id="design"><summary>Open a design</summary>
+          <div>
+            <label for="saved">Saved designs</label>
+            <select id="saved"><option value="">Loading</option></select>
+            <label for="link">Or paste a design link</label>
+            <input id="link" type="text" autocomplete="off" spellcheck="false">
+            <p id="link-say" class="small" role="status"></p>
+            <ul id="parts"></ul>
+          </div>
+        </details>
+        <div class="f sel"><label for="maker">Generator</label><select id="maker"></select></div>
+        <div class="f sel" id="preset-row"><label for="preset">Start from</label><select id="preset"></select></div>
+        <div id="controls"></div>
+        <details id="adv"><summary>Advanced</summary><div id="advanced"></div></details>
+      </div>
+      <div class="out">
+        <p id="msg" class="small" role="status">Loading</p>
+        <p id="warn" class="warn" role="alert" hidden></p>
+        <div class="dl"><button type="button" id="d3mf" class="primary" disabled>Download 3MF</button><button type="button" id="dstl" disabled>Download STL</button></div>
+      </div>
+    </div>
+    <div class="stage">
+      <canvas id="c" aria-label="Preview of the part. Drag to turn it." role="img"></canvas>
+      <div class="views" id="views"><button type="button" id="v-plate" aria-pressed="true">Plate</button><button type="button" id="v-cut" aria-pressed="false">Cut open</button></div>
+    </div>
+  </div>
+</main>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

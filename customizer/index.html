@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="../products/analytics.js"></script>
+  <script src="../products/place.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Customize yours · Hyphi</title>
+  <meta name="description" content="Design your own Hyphi light in 3D.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../products/product.css">
+  <style>
+    .lineup { max-width: 60rem; margin: 0 auto; padding: 7rem 1.25rem 4rem; }
+    .lineup h1 { margin: 0 0 .75rem; }
+    .lineup .intro { max-width: 38rem; margin: 0 0 1.75rem; color: var(--sub); line-height: 1.7; }
+    .lineup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+    .lineup a { display: block; border: 1px solid var(--border, rgba(255,255,255,.14)); border-radius: 16px; overflow: hidden; color: inherit; text-decoration: none; }
+    .lineup a:hover, .lineup a:focus-visible { border-color: currentColor; }
+    .lineup img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: rgba(255,255,255,.04); }
+    .lineup span { display: flex; justify-content: space-between; gap: 1rem; padding: .9rem 1rem; font-size: 1.05rem; }
+    .lineup small { opacity: .7; }
+  </style>
+</head>
+<body>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="../products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+</nav>
+
+<main class="lineup">
+  <h1>Customize <strong>yours</strong></h1>
+  <p class="intro">Our designs are grown by code, so yours can be one of a kind. Pick a light, then play with its shape and colors.</p>
+  <ul id="lineup"></ul>
+  <p id="none" role="status">Looking for the products.</p>
+</main>
+
+<script type="module">
+  import { lineup } from "../products/lineup.js";
+  const list = await lineup();
+  const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  document.getElementById("lineup").append(...list.map((p) => el("li", {}, el("a", { href: p.customizer },
+    el("img", { src: p.picture, alt: "", loading: "lazy" }),
+    el("span", {}, p.name, ...(p.shown ? [] : [el("small", {}, "Hidden")]))))));
+  document.getElementById("none").textContent = list.length ? "" : "The first one opens soon.";
+</script>
+</body>
+</html>

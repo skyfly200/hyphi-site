@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Built by scripts/blog.mjs from blog/posts/. Change the post, not this page. -->
+  <script src="/products/analytics.js"></script>
+  <script src="/blog/drafts.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Folding the lily, part 1: the problem - Hyphi</title>
+  <meta name="description" content="I can fold this lily by hand. Getting a computer to fold it took a lot longer. This is the first part of how we worked it out." />
+  <meta name="robots" content="noindex">
+  <link rel="canonical" href="https://hyphi.art/blog/lily-fold-1/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hyphi">
+  <meta property="og:title" content="Folding the lily, part 1: the problem">
+  <meta property="og:description" content="I can fold this lily by hand. Getting a computer to fold it took a lot longer. This is the first part of how we worked it out.">
+  <meta property="og:url" content="https://hyphi.art/blog/lily-fold-1/">
+  <meta property="og:image" content="https://hyphi.art/blog/img/lily-cup-photo-and-model.jpg">
+  <meta property="og:image:alt" content="Two pictures side by side. On the left, a photo of a white printed sheet folded into an open cup with tall and short points. On the right, the same shape as a gray 3D model.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" type="application/rss+xml" title="Hyphi blog" href="/blog/feed.xml">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/products/product.css">
+  <link rel="stylesheet" href="/blog/blog.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/#products">Products</a></li>
+    <li><a href="/blog/">Blog</a></li>
+    <li><a href="https://wiki.hyphi.art" target="_blank" rel="noopener">Wiki</a></li>
+  </ul>
+</nav>
+
+<main id="main" tabindex="-1" class="blog">
+  <article data-draft>
+    <p class="when">Draft</p>
+    <h1>Folding the lily, part 1: the problem</h1>
+    <figure class="lead-picture"><img src="/blog/img/lily-cup-photo-and-model.jpg" width="1126" height="558" alt="Two pictures side by side. On the left, a photo of a white printed sheet folded into an open cup with tall and short points. On the right, the same shape as a gray 3D model."></figure>
+<p>Every Hyphi lily starts as a flat square sheet. It's 3D printed, with thin lines where the plastic bends. Fold it the right way and you get a flower.</p>
+<p>I can do that with my hands. What I didn't have, for a long time, was a 3D model of the folded flower. I wanted one for the website, for videos, and as a base for new designs. So in December we set out to make one that folds the way the real sheet does.</p>
+<h2>Why not just simulate it?</h2>
+<p>That was the first try: give a physics simulator the sheet and let it fold. The layers went straight through each other, and the tricky folds jammed. A simulator doesn't know which layer goes on top, or which fold comes first.</p>
+<p>Next we tried it backwards, starting from the folded flower and opening it up. In the folded flower many layers lie almost flat against each other, and tiny errors put them in the wrong order.</p>
+<p>Then we let a solver find its own way from the flat sheet. It stopped with parts of the flower 12 to 34 mm away from where they should be. The sheet is only 100 mm wide, so that's not a lily.</p>
+<h2>Too many ways to start</h2>
+<p>The problem is the flat sheet itself. When everything is flat, every crease can go up or down, and lots of those choices look fine at first. My hands know which one makes a flower. The solver had no way to pick.</p>
+<p>Guessing didn't help either. At one point there were three possible orders for the next folds. Two of them would have torn the paper.</p>
+<h2>What changed</h2>
+<p>We stopped asking the computer to find the fold. Instead we treated the sheet as stiff panels on hinges, solved the finished shape first, and worked out each stage before it exactly. It also turned out that you only need to solve one eighth of the flower.</p>
+<p>That's part 2.</p>
+<p class="ask"><b>Skyler, your words go here:</b> Who is &quot;we&quot; in this series? The modeling was done with AI and checked against your folds and photos. Do you want a line that says so?</p>
+<p>Skyler</p>
+<p class="credit">Left: a real printed sheet, halfway through the fold. Right: the 3D model at the same point.</p>
+  </article>
+  <p class="not-out">This post isn't out yet.</p>
+  <p class="after"><a href="/blog/">All posts</a> <a href="/#signup">Get the big news by email</a></p>
+</main>
+
+<footer>
+  <a href="/">← Hyphi home</a>
+  <a href="/blog/feed.xml">RSS</a>
+  <span>© 2026 Hyphi</span>
+</footer>
+
+</body>
+</html>

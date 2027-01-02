@@ -1,6 +1,6 @@
 # Hyphi email template
 
-`newsletter.html` is the "Join the Glow" newsletter template for the Mailchimp audience the site's sign-up forms feed. It uses the site's palette (`#0a0a0f` background, `#ff6b35` orange, `#7b5cfa` violet) and fonts (Bebas Neue, DM Sans, DM Mono).
+`newsletter.html` is the "Join the Glow" newsletter template (built for Mailchimp; email now goes through Brevo, see `brevo/README.md`) for the audience the site's sign-up forms feed. It uses the site's palette (`#0a0a0f` background, `#ff6b35` orange, `#7b5cfa` violet) and fonts (Bebas Neue, DM Sans, DM Mono).
 
 Images live in `img/` and are referenced at `https://hyphi.art/email/img/...`, so they load once this folder is deployed to Netlify. The `sample-*.jpg` files are crops of the product photos for the example issue; swap them per campaign.
 
@@ -21,7 +21,7 @@ Images live in `img/` and are referenced at `https://hyphi.art/email/img/...`, s
 | Hero image | 1200×800 source shown at 536px. |
 | Feature story | Tag, headline with an orange italic phrase, body, "Read more" link. Copy the `<tr>` to add stories. |
 | Product cards | Two cards side by side; they stack on phones. Images are 540×540. |
-| Smart Sprout block | Wrapped in `*|IF:PRODUCT=smart-sprout|*`, so only people who signed up from that page see it. Change the slug to target `glow-flora-clip` or `glow-flora-home`, or delete the IF lines to show it to everyone. |
+| Hyphi Sprout block | Wrapped in `*|IF:PRODUCT=smart-sprout|*`, so only people who signed up from that page see it. Change the slug to target `glow-flora-clip` or `glow-flora-home`, or delete the IF lines to show it to everyone. |
 | For builders | Emoji icon list (OWLS, open hardware, right to repair). |
 | Join the Glow | Callout asking readers to forward or share the sign-up link. |
 | Footer | Links, tagline, and the address (`*|LIST:ADDRESSLINE|*`), preferences and unsubscribe links Mailchimp requires. |

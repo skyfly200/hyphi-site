@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Shape a Hyphi Spire in 3D · Hyphi</title>
+  <meta name="description" content="Twist the column of a Hyphi Spire into your own shape and see it lit, in 3D.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="/brand/motion/hyphi-loader.svg">
+  <link rel="stylesheet" href="/products/product.css">
+  <link rel="stylesheet" href="../shared/stage.css">
+  <style>
+    /* a quiet button, as Details on the other pages */
+    #details { margin-right: 0; } #print-file { margin-right: auto; padding: 0 .4rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+    .cz-row > span:first-child { flex: none; position: relative; width: 4.6rem; font-size: .9rem; color: var(--muted); }
+    .cz-group > .cz-field { grid-template-columns: 4.6rem minmax(0, 1fr); column-gap: .4rem; }
+    .at-limit > span:first-child::after { content: "Print limit"; position: absolute; left: 0; top: 100%; font-size: .72rem; line-height: 1; color: var(--focus); white-space: nowrap; }
+    .cz-row input { min-height: 40px; }
+    .cz-row[hidden] { display: none; }
+    #print-file:hover { color: var(--text); }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body class="cz">
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="/products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <div class="cz-switch">
+    <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Spire<span data-icon="down"></span></button></h1>
+    <ul class="cz-menu" id="product-menu" hidden>
+        <li><a href="/customizer/spire/" aria-current="page"><span class="sr-only">Hyphi </span>Spire</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="cz-stage is-loading" id="stage">
+  <div class="cz-load"><img src="/brand/motion/hyphi-loader.svg" width="96" height="96" alt=""><p>Still loading. If this stays, refresh the page.</p></div>
+  <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Spire. Tap the column to switch the light on and off. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
+
+  <header class="cz-hero" id="hero">
+    <div class="cz-acts">
+      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="reset"></span><span>Recenter</span></button>
+      <button type="button" class="cz-act" id="explore"><span data-icon="search"></span><span>Explore</span></button>
+      <button type="button" class="cz-act" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <button type="button" class="cz-act" id="lights"><span data-icon="sun"></span><span>Lights</span></button>
+    </div>
+    <p class="sr-only" id="status" role="status"></p>
+  </header>
+
+  <section class="cz-dock" id="dock" aria-label="Your Hyphi Spire">
+    <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+    <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+    <fieldset class="cz-group">
+      <legend>Shape</legend>
+      <select id="shape" data-title="Style" aria-label="Style"></select>
+      <div class="cz-row"><span aria-hidden="true">Points</span><input type="range" id="points" aria-label="Points"><output id="points-out" for="points"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Depth</span><input type="range" id="depth" aria-label="Depth of the ridges"><output id="depth-out" for="depth"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Twist</span><input type="range" id="twist" aria-label="Twist"><output id="twist-out" for="twist"></output></div>
+    </fieldset>
+    <fieldset class="cz-group">
+      <legend>Second star</legend>
+      <div class="cz-row"><span aria-hidden="true">Points</span><input type="range" id="points2" aria-label="Second star, points"><output id="points2-out" for="points2"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Depth</span><input type="range" id="depth2" aria-label="Second star, depth"><output id="depth2-out" for="depth2"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Twist</span><input type="range" id="twist2" aria-label="Second star, twist"><output id="twist2-out" for="twist2"></output></div>
+    </fieldset>
+    <fieldset class="cz-group">
+      <legend>More shape</legend>
+      <div class="cz-row"><span aria-hidden="true">Round</span><input type="range" id="round" aria-label="Roundness of the ridges"><output id="round-out" for="round"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Taper</span><input type="range" id="taper" aria-label="Taper, foot wider than top"><output id="taper-out" for="taper"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Swell</span><input type="range" id="swell" aria-label="Swell, middle wider than ends"><output id="swell-out" for="swell"></output></div>
+    </fieldset>
+    <fieldset class="cz-group">
+      <legend>Size</legend>
+      <div class="cz-row"><span aria-hidden="true">Height</span><input type="range" id="height" aria-label="Height of the column"><output id="height-out" for="height"></output></div>
+      <div class="cz-row"><span aria-hidden="true">Width</span><input type="range" id="extra" aria-label="Width of the column"><output id="extra-out" for="extra"></output></div>
+    </fieldset>
+    <div class="cz-panel" id="explore-panel" hidden></div>
+    <div class="cz-panel" id="lights-panel" hidden><select id="light" data-title="Light" aria-label="Light"></select>
+      <div class="cz-row" id="hue-row" hidden><span aria-hidden="true">Color</span><input type="range" id="hue" aria-label="Color of the light"><output id="hue-out" for="hue"></output></div>
+    </div>
+    <div class="cz-buy">
+      <span class="sr-only">Size with the base, an estimate:</span>
+      <span class="cz-price" id="price"></span>
+      <button type="button" id="details" aria-expanded="false">Details</button>
+      <button type="button" id="print-file">Print file</button>
+    </div>
+    <p class="cz-hint" id="note" role="status"></p>
+  </section>
+</main>
+
+<script src="/products/designs.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

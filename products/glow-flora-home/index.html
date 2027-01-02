@@ -1,19 +1,21 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-  <script async src="https://www.googletagmanager.com/gtag/js?id=G-E33048QPGB"></script>
-  <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-
-    gtag('config', 'G-E33048QPGB');
-  </script>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="/products/analytics.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Hyphi Planter - Hyphi</title>
   <meta name="description" content="A pot of glowing lilies for your shelf or desk." />
+  <link rel="canonical" href="https://hyphi.art/products/glow-flora-home/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Hyphi">
+  <meta property="og:title" content="Hyphi Planter - Hyphi">
+  <meta property="og:description" content="A pot of glowing lilies for your shelf or desk.">
+  <meta property="og:url" content="https://hyphi.art/products/glow-flora-home/">
+  <meta property="og:image" content="https://hyphi.art/products/glow-flora-home/images/render-01.jpg">
+  <meta property="og:image:alt" content="3D render: four folded white lilies growing from a patterned terracotta pot with a band of violet light at its foot">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/x-icon" href="../../favicon.ico">
   <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
   <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
@@ -23,8 +25,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="../product.css">
+  <link rel="stylesheet" href="../badges.css">
 </head>
 <body>
+
+<a class="skip-link" href="#main">Skip to content</a>
 
 <nav>
   <a class="nav-logo" href="../../">
@@ -39,7 +44,7 @@
   </ul>
 </nav>
 
-<main class="product">
+<main id="main" tabindex="-1" class="product" data-product="glow-flora-home">
   <!--
     PHOTOS: each <li> below is one photo slot. Drop a file at its data-src path
     (relative to this page) and it appears; missing files show a placeholder.
@@ -69,27 +74,38 @@
         <li>Comes with WLED installed, on an ESP32</li>
         <li>Change the lights over Wi-Fi, from your phone or computer</li>
         <li>Runs on one rechargeable 18650 battery</li>
-        <li>Open hardware, with the <a href="https://oshwlab.com/skyfly200/glow-flora-home" target="_blank" rel="noopener">circuit board files on OSHWLab</a></li>
+        <li>Open hardware, with the circuit board files on OSHWLab</li>
     </ul>
 
     <h2>Specs</h2>
-    <table class="specs">
+    <table class="specs" aria-label="Specs">
       <tbody>
-        <tr><th>Controller</th><td>ESP32 (Seeed Xiao S3)</td></tr>
-        <tr><th>LEDs</th><td>WS2812B addressable</td></tr>
-        <tr><th>Firmware</th><td>WLED</td></tr>
-        <tr><th>Power</th><td>18650 Li-ion × 1</td></tr>
-        <tr><th>Runtime</th><td><span class="tbd">TBD</span></td></tr>
-        <tr><th>Size</th><td><span class="tbd">TBD</span></td></tr>
+        <tr><th scope="row">Controller</th><td>ESP32 (Seeed Xiao S3)</td></tr>
+        <tr><th scope="row">LEDs</th><td>WS2812B addressable</td></tr>
+        <tr><th scope="row">Firmware</th><td>WLED</td></tr>
+        <tr><th scope="row">Power</th><td>18650 Li-ion × 1</td></tr>
+        <tr><th scope="row">Runtime</th><td><span class="tbd">TBD</span></td></tr>
+        <tr><th scope="row">Size</th><td><span class="tbd">TBD</span></td></tr>
       </tbody>
     </table>
 
     <div class="actions">
-      <a class="btn-primary" href="../../#signup" data-signup="glow-flora-home">Get updates</a>
+      <a class="btn-primary" href="/customizer/glowflora-home/" data-customize="glow-flora-home" hidden>Customize in 3D</a>
+      <a class="btn-ghost" href="../../?interest=glow-flora-home#signup" data-signup="glow-flora-home">Get updates</a>
       <a class="btn-ghost" href="/w/gfhome" target="_blank">Docs on the wiki</a>
+      <a class="btn-ghost" href="https://oshwlab.com/skyfly200/glow-flora-home" target="_blank" rel="noopener">Design files on OSHWLab</a>
     </div>
   </div>
 </main>
+
+<!--
+  PRODUCT VIDEO: drop the rendered film at /media/hyphi-product.mp4 (poster at
+  /media/hyphi-product.jpg). Point data-src at a product-specific file to override.
+-->
+<section class="video-section" aria-label="Product video">
+  <h2>See it glow</h2>
+  <div class="video-slot" data-src="/media/hyphi-product.mp4" data-poster="/media/hyphi-product.jpg" data-label="Hyphi Planter film"></div>
+</section>
 
 <div class="divider"></div>
 
@@ -103,9 +119,14 @@
 
 <footer>
   <a href="../../">← Hyphi home</a>
-  <span>© 2025 Hyphi</span>
+  <a href="/blog/">Blog</a>
+  <span>© 2026 Hyphi</span>
 </footer>
 
 <script src="../product.js"></script>
+<script src="../video-slot.js"></script>
+<script src="../designs.js"></script>
+<script src="../shop.js"></script>
+<script src="../badges.js"></script>
 </body>
 </html>

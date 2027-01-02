@@ -1,0 +1,12 @@
+{
+  "name": "hyphi-site",
+  "private": true,
+  "type": "module",
+  "description": "hyphi.art static site plus the shop's Netlify Functions. No dependencies on purpose: no build step.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
+    "db:migrate": "node db/migrate.mjs",
+    "admin:invite": "node db/admin-invite.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

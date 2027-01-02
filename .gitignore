@@ -1,1 +1,5 @@
 .claude/worktrees/stupefied-pasteur/.claude/settings.local.json
+.netlify/
+.env
+node_modules/
+db/imports/

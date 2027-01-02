@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google Analytics (G-E33048QPGB): see products/analytics.js -->
+  <script src="../../products/analytics.js"></script>
+  <script src="../../products/place.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Customize Hyphi Sprout in 3D · Hyphi</title>
+  <meta name="description" content="Design your own Hyphi Sprout in 3D. Pick a shape, grow its patterns, and try the lights.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="../../brand/motion/hyphi-loader.svg">
+  <link rel="stylesheet" href="../../products/product.css">
+  <link rel="stylesheet" href="../shared/stage.css">
+  <script type="importmap">
+    { "imports": { "three": "../vendor/three/three.module.js", "three/addons/": "../vendor/three/addons/" } }
+  </script>
+</head>
+<body class="cz">
+
+<nav>
+  <a class="nav-logo" href="/">
+    <img src="../../products/hyphi-mark.svg" alt="">
+    <span class="nav-wordmark">Hyphi</span>
+  </a>
+  <div class="cz-switch">
+    <h1 class="cz-title"><button type="button" id="product-switch" aria-expanded="false" aria-controls="product-menu"><span class="sr-only">Hyphi </span>Sprout<span data-icon="down"></span></button></h1>
+    <ul class="cz-menu" id="product-menu" hidden>
+        <li><a href="/customizer/smart-sprout/" aria-current="page"><span class="sr-only">Hyphi </span>Sprout</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="cz-stage is-loading" id="stage">
+  <div class="cz-load"><img src="../../brand/motion/hyphi-loader.svg" width="96" height="96" alt=""><p>Still loading. If this stays, refresh the page.</p></div>
+  <canvas id="canvas" role="img" aria-label="3D view of your Hyphi Sprout. Tap the bloom to switch the lights. Drag to turn it, pinch or scroll to zoom, or use the arrow, plus and minus keys." tabindex="0"></canvas>
+
+  <header class="cz-hero" id="hero">
+    <div class="cz-acts">
+      <button type="button" class="cz-act" id="whole-view" hidden><span data-icon="reset"></span><span>Recenter</span></button>
+    </div>
+    <p class="sr-only" id="status" role="status"></p>
+  </header>
+
+  <section class="cz-dock cz-has-cards" id="dock" aria-label="Your Hyphi Sprout">
+    <div class="cz-modes" role="group" aria-label="Mode">
+      <button type="button" id="customize" aria-pressed="true">Customize</button>
+      <button type="button" id="lights" aria-pressed="false">Control</button>
+      <button type="button" id="explore" aria-pressed="false">Explore</button>
+    </div>
+    <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
+    <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
+    <button type="button" class="cz-dice" id="random" aria-label="Randomize all" title="Randomize all"><span data-icon="shuffle"></span></button>
+    <button type="button" class="cz-dice" id="regrow" aria-label="New patterns" title="New patterns"><span data-icon="grow"></span></button>
+    <fieldset class="cz-group" data-view="ornament">
+      <legend>Charm</legend>
+      <select id="solid" data-title="Shape" aria-label="Charm shape"></select>
+      <select id="petals" data-title="Pattern" aria-label="Charm pattern"></select>
+      <select id="petal-colour" data-title="Color" data-dots aria-label="Petal color"></select>
+    </fieldset>
+    <fieldset class="cz-group" data-view="stem joint collar">
+      <legend>Stem</legend>
+      <select id="design" data-title="Design" aria-label="Stem design"></select>
+      <select id="stem-colour" data-title="Color" data-dots aria-label="Stem color"></select>
+    </fieldset>
+    <fieldset class="cz-group">
+      <legend>Case</legend>
+      <select id="case-colour" data-title="Color" data-dots aria-label="Case color"></select>
+      <select id="pattern" data-title="Pattern" aria-label="Pattern"></select>
+    </fieldset>
+    <div class="cz-panel" id="explore-panel" hidden><button type="button" id="details"></button></div>
+    <div class="cz-panel" id="lights-panel" hidden><select id="effect" data-title="Mode" aria-label="Light mode"></select></div>
+    <div class="cz-buy" id="buy" role="group" aria-label="Share and order">
+      <button type="button" class="cz-quiet" id="share"><span data-icon="share"></span><span>Share</span></button>
+      <span class="cz-price" id="price"></span>
+      <button type="button" id="add-cart" class="cz-primary" aria-describedby="cart-reason" disabled>Add to cart</button>
+    </div>
+    <p class="cz-hint" id="cart-reason" role="status"></p>
+  </section>
+</main>
+
+<script src="../../products/designs.js"></script>
+<script src="../../products/shop.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

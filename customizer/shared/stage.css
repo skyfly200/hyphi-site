@@ -1,0 +1,403 @@
+/* Full-page 3D customizer. Tokens come from /products/product.css (Hyphi dark theme). */
+:root {
+  --mint: #3dffc0;
+  --focus: #ffb38f;
+  --glass: rgba(28, 29, 35, 0.78);
+  --row: rgba(255, 255, 255, 0.05);
+  --row-hover: rgba(255, 255, 255, 0.09);
+  --hair: rgba(255, 255, 255, 0.08);
+  --muted: #a3a5b3;
+  --field: #707090;     /* outline of the boxes you type or pick in: 3:1 on the bar */
+}
+
+html, body.cz { height: 100%; overflow: hidden; }
+body.cz { overscroll-behavior: none; }
+
+/* These pages have no frames of their own. On a draft preview, Netlify adds one with its own toolbar, which covers the price and the cart button on a phone. */
+iframe { display: none !important; visibility: hidden !important; opacity: 0 !important; pointer-events: none !important; }
+/* The box round that frame lies over the bottom 48 pixels and takes the taps, also when the frame itself can't be seen. */
+body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !important; }
+
+/* nav floats over the stage */
+.cz nav { justify-content: flex-start; padding: 1rem 1.25rem; background: none; backdrop-filter: none; pointer-events: none; }
+.cz nav > * { pointer-events: auto; }
+.cz nav .cart-btn { margin: 0 -.5rem 0 auto; }
+
+/* studio: a soft grey sweep, brightest behind the product, like a photo studio. It stays a dark grey at the edges, so a black stem still shows. */
+.cz-stage {
+  position: fixed; inset: 0;
+  background: radial-gradient(ellipse 67% 67% at 50% 45%, #454650, #1a1a1d);
+}
+/* While the page gets ready: the Hyphi loader alone. The rest is laid out but not shown, so nothing jumps when it appears. */
+.cz-stage > * { transition: opacity .35s; }
+.is-loading > :not(.cz-load) { visibility: hidden; opacity: 0; }
+.cz-load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.cz-stage:not(.is-loading, .is-growing) > .cz-load { visibility: hidden; opacity: 0; transition: opacity .35s, visibility 0s .35s; }
+.cz-load img { width: 96px; height: 96px; }
+.cz-load p { position: absolute; top: calc(50% + 80px); padding: 0 1rem; color: var(--muted); font-size: .9rem; text-align: center; visibility: hidden; animation: cz-late 0s 12s forwards; }
+@keyframes cz-late { to { visibility: visible; } }
+.cz-stage:not(.is-loading) .cz-load p { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cz-stage > *, .cz-stage:not(.is-loading) > .cz-load { transition: none; } }
+#canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+.cz-flat { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+#canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
+
+:where(.cz) button, :where(.cz) select, :where(.cz) input[type="text"], :where(.cz) input[type="number"] {
+  font: inherit; font-size: .9rem; color: var(--text); background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--r); min-height: 44px; padding: 0 .9rem;
+}
+:where(.cz) select, :where(.cz) input[type="text"], :where(.cz) input[type="number"] { border-color: var(--field); }
+:where(.cz) button { cursor: pointer; font-weight: 400; }
+:where(.cz) button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--accent); }
+:where(.cz) button:disabled, :where(.cz) button[aria-disabled="true"] { cursor: not-allowed; color: #9a9ab4; border-style: dashed; }
+.cz :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cz input[type="text"] { flex: 1; min-width: 0; }
+.cz input[type="number"] { width: 6rem; }
+.cz input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
+.cz-primary { background: var(--accent) !important; border-color: var(--accent) !important; color: #0a0a0f !important; font-weight: 500 !important; }
+.cz-primary:disabled { background: transparent !important; color: #9a9ab4 !important; border-color: var(--border) !important; }
+
+/* over the product: the few things to do with the model */
+.cz-hero {
+  position: absolute; z-index: 22; top: 4.6rem; left: 1.25rem; right: 1.25rem; pointer-events: none;
+  display: flex; align-items: center; justify-content: flex-end; gap: .5rem;
+}
+.cz-hero > * { pointer-events: auto; }
+/* The name of the product comes right after the name in the logo, in the same letters and on the same line: "Hyphi Stem". It opens the other products. */
+.cz-switch { position: relative; font-size: 1.5rem; }
+.cz-title { margin: 0; font: inherit; }
+.cz-title button {
+  display: inline-flex; align-items: center; gap: .15rem; min-height: 44px; padding: 0 .3rem 0 .55rem; border: 0; background: none;
+  font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 1em; letter-spacing: .12em; line-height: 1; text-transform: uppercase; white-space: nowrap;
+}
+.cz-title button:hover { color: #fff; }
+.cz-title svg { display: block; width: 20px; height: 20px; color: var(--muted); transition: transform .2s; }
+.cz-title button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.cz-menu {
+  position: absolute; top: 100%; left: 0; margin-top: .4rem; min-width: 15rem; list-style: none; padding: .35rem;
+  background: var(--glass); border: 1px solid var(--hair); border-radius: 14px; backdrop-filter: blur(18px); z-index: 40;
+}
+.cz-menu[hidden] { display: none; }
+.cz-menu a {
+  display: flex; align-items: center; min-height: 44px; padding: 0 .9rem; border-radius: 10px;
+  color: var(--text); text-decoration: none; font-size: .95rem;
+}
+.cz-menu a:hover { background: var(--row-hover); }
+.cz-menu a[aria-current="page"] { color: var(--mint); }
+.cz-acts { position: relative; display: flex; gap: .35rem; }
+/* a round button with its name under it */
+.cz-act { flex: none; display: grid; justify-items: center; gap: .15rem; width: 58px; padding: 0 !important; border: 0 !important; background: none !important; font-size: .76rem !important; color: var(--muted) !important; white-space: nowrap; }
+.cz-act span:first-child { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--glass); border: 1px solid var(--hair); backdrop-filter: blur(12px); color: var(--text); }
+.cz-act:hover span:first-child { border-color: rgba(255, 255, 255, .3); }
+.cz-act svg { display: block; width: 22px; height: 22px; }
+.cz-act[aria-expanded="true"] { color: var(--mint) !important; }
+.cz-act[aria-expanded="true"] span:first-child { border-color: var(--mint); color: var(--mint); background: rgba(61, 255, 192, .18); }
+#whole-view[hidden] { display: none; }              /* Recenter: only after the view has moved. It comes in at the left, so the others stay where they are */
+/* only with someone else's link open: the way back to your own design */
+.cz-own { position: absolute; top: 0; left: 0; padding: 0 !important; border: 0 !important; background: none !important; color: var(--focus) !important; }
+.cz-own:hover { text-decoration: underline; }
+
+/* the one bar: tabs, the choices of the open tab, the price. Always open. */
+.cz-dock {
+  position: absolute; z-index: 30; left: 50%; bottom: 1rem; transform: translateX(-50%); width: min(620px, calc(100vw - 2rem));
+  padding: .35rem 1rem .75rem; background: var(--glass); border: 1px solid var(--hair); border-radius: 20px; backdrop-filter: blur(18px);
+}
+.cz-tabs { display: flex; justify-content: safe center; gap: .25rem; overflow-x: auto; scrollbar-width: none; }
+.cz-tabs::-webkit-scrollbar, .cz-chips::-webkit-scrollbar { display: none; }
+.cz-tabs button { flex: none; padding: 0 .75rem; border: 0; border-radius: 0; background: none; color: var(--muted); position: relative; }
+.cz-tabs button:hover { color: var(--text); }
+.cz-tabs button[aria-selected="true"] { color: var(--text); }
+.cz-tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: .75rem; right: .75rem; bottom: 6px; height: 2px; border-radius: 1px; background: var(--mint); }
+.cz-tabs button:focus-visible, .cz-chip:focus-visible { outline-offset: -2px; }
+.cz-tabs button[hidden], .cz-group[hidden] { display: none; }
+.cz-group { border: 0; min-width: 0; margin: 0 -.4rem; padding: .3rem .4rem .75rem; }
+/* one column: each choice on a line of its own, its title at the left and what you pick at the right, all the same width */
+.cz-group:not([hidden]) { display: flex; flex-direction: column; align-items: center; gap: .35rem; }
+.cz-group > .cz-row, .cz-field { width: 100%; max-width: 32rem; }
+.cz-field { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; column-gap: .5rem; }
+.cz-field[hidden] { display: none; }
+.cz-name { grid-area: 1 / 1; font-size: .85rem; line-height: 1.25; color: var(--muted); }
+.cz-field > select {
+  grid-column: 2; width: 100%; min-width: 0; height: 44px; padding: 0 1.6rem 0 .65rem; font-size: .9rem; text-overflow: ellipsis; color-scheme: dark; cursor: pointer; appearance: none; -webkit-appearance: none;
+  background: var(--row) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23a3a5b3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .35rem center / 18px;
+}
+.cz-field > select:hover { background-color: var(--row-hover); }
+.cz-field > select option { background: #1c1d23; color: var(--text); }
+.cz-field > select[hidden], .cz-field > button[hidden] { display: none; }
+/* a small button beside the title: draw the pattern again */
+.cz-field > button { grid-area: 1 / 1; justify-self: end; display: grid; place-items: center; width: 40px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--muted); }
+.cz-field > button:hover { color: var(--text); }
+.cz-field > button svg { width: 19px; height: 19px; }
+/* a tiny paper tag, tied to the title with a string: just above the title on a phone, off to the left of it where there is room */
+.cz-field { position: relative; }
+.cz-new { position: absolute; left: .55rem; bottom: calc(50% + .72rem); transform: rotate(-8deg); transform-origin: 0 100%; pointer-events: none; }
+.cz-new i {
+  display: block; padding: .13rem .32rem .1rem .6rem; font-style: normal; font-size: .56rem; font-weight: 600; line-height: 1.1; letter-spacing: .04em; color: #2a2115;
+  background: radial-gradient(circle at .33rem 50%, #17181d .1rem, transparent .13rem) #f0dcae; clip-path: polygon(.26rem 0, 100% 0, 100% 100%, .26rem 100%, 0 70%, 0 30%);
+}
+.cz-new::before { content: ''; position: absolute; left: -.42rem; top: 50%; width: .75rem; height: .62rem; border: solid #cbb98d; border-width: 1px 0 0 1px; border-radius: 80% 0 0 0; }
+@media (min-width: 700px) {
+  .cz-new { left: auto; right: calc(100% - .4rem); bottom: calc(50% + .5rem); transform: rotate(-12deg); transform-origin: 100% 100%; }
+  .cz-new i { padding: .13rem .6rem .1rem .32rem; background: radial-gradient(circle at calc(100% - .33rem) 50%, #17181d .1rem, transparent .13rem) #f0dcae; clip-path: polygon(0 0, calc(100% - .26rem) 0, 100% 30%, 100% 70%, calc(100% - .26rem) 100%, 0 100%); }
+  .cz-new::before { left: auto; right: -.18rem; width: .5rem; height: .72rem; border-width: 1px 1px 0 0; border-radius: 0 80% 0 0; }
+}
+.cz-field > .cz-row, .cz-field > .cz-chips { grid-column: 2; min-width: 0; width: 100%; max-width: none; margin: 0; }
+.cz-now { grid-area: 2 / 1; font-size: .8rem; line-height: 1.25; }                          /* the name of the picked color, under the title */
+.cz-colors > .cz-name { align-self: end; }
+.cz-colors > .cz-now { align-self: start; }
+.cz-colors > .cz-chips { grid-row: 1 / 3; }
+.cz-panel > .cz-field { margin: 0 auto .5rem; }
+.cz-group legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }   /* the tab says it */
+.cz-chips[hidden] { display: none; }
+.cz-chips { display: flex; justify-content: safe center; gap: .4rem; overflow-x: auto; scrollbar-width: none; }
+.cz-field > .cz-chips { justify-content: flex-start; }
+.cz-chip {
+  flex: none; display: inline-flex; align-items: center; gap: .5rem; border-radius: 999px; white-space: nowrap;
+  background: var(--row); border-color: transparent;
+}
+.cz-chip.is-soon { border: 1px dashed rgba(255, 255, 255, .28); color: rgba(255, 255, 255, .72); }
+.cz-chip[aria-checked="true"] { border-color: var(--mint); }
+/* more than one can be picked: a small box in front, with a tick */
+.cz-multi { gap: .3rem; }
+.cz-multi .cz-chip { flex: 1 1 auto; justify-content: center; gap: .4rem; padding: 0 .35rem; font-size: .85rem; }
+.cz-multi .cz-chip::before { content: ''; flex: none; width: 16px; height: 16px; border: 1px solid var(--field); border-radius: 4px; }
+.cz-multi .cz-chip[aria-pressed="true"] { border-color: var(--mint); }
+.cz-multi .cz-chip[aria-pressed="true"]::before { border-color: var(--mint); background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230a0a0f' stroke-width='2'/%3E%3C/svg%3E"); }
+/* colors: only dots. The picked one has a ring, and its name is beside the title */
+.cz-dots { flex-wrap: wrap; gap: 0; overflow: visible; }
+.cz-dots .cz-chip { flex: 1 1 26px; min-width: 26px; max-width: 40px; min-height: 44px; padding: 0; justify-content: center; background: none; border: 0; border-radius: 12px; }
+.cz-dots .cz-dot { width: min(28px, 100% - 7px); height: auto; aspect-ratio: 1; }          /* smaller when many stand in one row on a phone */
+.cz-dots .cz-chip.is-soon { border: 0; }
+.cz-dots .cz-chip.is-soon .cz-dot { outline: 1px dashed rgba(255, 255, 255, .45); outline-offset: 2px; }
+.cz-dots .cz-chip[aria-checked="true"] .cz-dot { outline: 2px solid var(--mint); outline-offset: 2px; }
+.cz-dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); }
+/* a row that slides fades at the side where there is more */
+.more-after { mask-image: linear-gradient(to right, #000 calc(100% - 2.2rem), transparent); }
+.more-before { mask-image: linear-gradient(to left, #000 calc(100% - 2.2rem), transparent); }
+.more-before.more-after { mask-image: linear-gradient(to right, transparent, #000 2.2rem, #000 calc(100% - 2.2rem), transparent); }
+/* with a mouse there is no swipe: a thin bar shows that the row moves */
+@media (hover: hover) and (pointer: fine) {
+  .cz-tabs, .cz-chips { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
+  .cz-tabs::-webkit-scrollbar, .cz-chips::-webkit-scrollbar { display: block; height: 6px; }
+}
+/* a wide screen has room for more lines */
+@media (min-width: 721px) and (min-height: 521px) {
+  .cz-dock { width: min(600px, calc(100vw - 2rem)); }
+  .cz-tabs { flex-wrap: wrap; justify-content: center; }
+  .cz-group:not([hidden]) { max-height: min(34vh, 15rem); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .35) transparent; }
+  .cz-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
+}
+.cz-row { display: flex; align-items: center; gap: .4rem; max-width: 32rem; margin: 0 auto; }
+.cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }
+.cz-buy { display: flex; align-items: center; gap: .6rem; padding-top: .6rem; border-top: 1px solid var(--hair); }
+.cz-price { font-size: 1.15rem; font-weight: 500; }
+.cz-buy a, :where(.cz-buy) #details { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; padding: 0 .4rem; border: 0; background: none; font-size: .9rem; color: var(--muted); text-decoration: underline; }
+.cz-buy a:hover, :where(.cz-buy) #details:hover { color: var(--text); }
+/* says something only when there is something to say, and takes no room until then */
+.cz-hint { font-size: .8rem; color: #b4b4cc; line-height: 1.45; text-align: center; }
+.cz-hint:not(:empty) { padding-top: .4rem; }
+.cz-problem { color: var(--focus); }
+
+/* the choices as cards (cards.js): one level on the screen at a time, always the same card */
+.cz-has-cards { padding-top: .6rem; }
+.cz-head { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 44px; margin: -.35rem 0 .15rem; }
+.cz-head[hidden], .cz-cards[hidden], .cz-next[hidden], .cz-own-layer[hidden] { display: none; }
+.cz-head h2 { grid-column: 2; margin: 0; font: inherit; font-weight: 500; font-size: 1rem; text-align: center; }
+.cz-back, .cz-next { padding: 0 !important; border: 0 !important; background: none !important; }
+.cz-back { justify-self: start; display: grid; place-items: center; width: 44px; margin-left: -.5rem; }
+.cz-next { justify-self: end; display: inline-flex; align-items: center; color: var(--muted) !important; font-size: .88rem !important; }
+.cz-next:hover { color: var(--text) !important; }
+.cz-next span, .cz-next svg { display: block; }
+.cz-next svg { width: 20px; height: 20px; }
+.cz-cards { display: grid; grid-template-columns: repeat(var(--row), minmax(0, 8.5rem)); justify-content: center; gap: .5rem; padding-bottom: .3rem; }
+/* Randomize all (Skyler, Jan 1: "I just want the logo for the button, and it should be smaller"): beside the cards, in the middle of their pictures, and on the first level only */
+.cz-deck { display: flex; justify-content: center; gap: .5rem; }
+.cz-deck .cz-cards { flex: 1; min-width: 0; }
+.cz-dices { flex: none; display: flex; flex-direction: column; gap: 3px; }
+.cz-dices.is-one { margin-top: 11px; }
+.cz-dice[hidden], .cz-has-cards.is-in .cz-dices { display: none; }
+.cz-dice { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; height: 44px; margin: 0; padding: 0 !important; border: 1px solid var(--hair); border-radius: 50%; background: rgba(255, 255, 255, .07); }
+.cz-dice:hover { border-color: var(--mint); }
+.cz-dice svg { display: block; width: 22px; height: 22px; color: var(--mint); }
+/* a new design is on its way (together() in stage.js): the loader takes the place of the picture on the button */
+.cz-dock.is-growing .cz-dice.is-pressed { cursor: default; border-color: transparent; background: url("../../brand/motion/hyphi-loader.svg") center / 36px no-repeat; }
+.cz-dock.is-growing .cz-dice.is-pressed span { visibility: hidden; }
+.cz-dock.is-growing .cz-busy { display: none; }
+.cz-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; border-radius: 12px !important; text-align: center; font-size: .78rem !important; line-height: 1.2; }
+.cz-pic { position: relative; display: block; height: 66px; border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); background: radial-gradient(ellipse 75% 75% at 50% 45%, #5d5e69, #33343b); }
+.cz-pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
+.cz-card:is([data-of="finish"], [data-of="pattern"]) img { object-fit: cover; }      /* a close-up fills its card */
+.cz-pic img[hidden] { display: none; }
+.cz-card:hover .cz-pic { border-color: rgba(255, 255, 255, .45); }
+.cz-label { display: block; padding: .3rem 0 0; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; letter-spacing: -.01em; }
+.cz-card .cz-new { left: auto; right: -.2rem; top: -.3rem; bottom: auto; transform: rotate(8deg); }
+.cz-card .cz-new::before { display: none; }
+.cz-note { display: block; color: var(--muted); font-size: .74rem; padding-top: .1rem; }
+.cz-card.is-soon .cz-pic { border: 1px dashed rgba(255, 255, 255, .34); }
+.cz-card[aria-checked="true"] .cz-pic { border: 2px solid var(--mint); }
+.cz-card[aria-checked="true"] .cz-label { color: var(--mint); }
+.cz-card[role="checkbox"] .cz-pic::after { content: ''; position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border: 1px solid var(--field); border-radius: 5px; background: rgba(16, 16, 22, .7); }
+.cz-card[role="checkbox"][aria-checked="true"] .cz-pic::after { border-color: var(--mint); background: var(--mint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%230a0a0f' stroke-width='2'/%3E%3C/svg%3E"); }
+/* a wide screen: all the cards in one row */
+@media (min-width: 721px) and (min-height: 521px) {
+  .cz-has-cards { width: min(900px, calc(100vw - 2rem)); }
+  .cz-deck .cz-cards { flex: 0 1 auto; grid-template-columns: repeat(var(--all), minmax(0, 6.2rem)); }
+  .cz-dices { margin-top: 2px; }
+  .cz-dices.is-one { margin-top: 15px; }
+  .cz-pic { height: 74px; }
+}
+.cz-own-layer { width: 100%; max-width: 32rem; margin: 0 auto; }
+.cz-has-cards .cz-group:not([hidden]) { padding-top: 0; }
+.cz-has-cards .cz-group select { display: none; }           /* the cards are the choices; the selects only hold the values */
+
+/* the three modes, on top of the bar */
+.cz-modes { display: flex; max-width: 26rem; margin: 0 auto .45rem; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .07); }
+.cz-modes button { flex: 1; min-height: 38px; padding: 0 .4rem; border: 0; border-radius: 999px; background: none; font-size: .9rem; color: var(--muted); position: relative; }
+.cz-modes button::after { content: ''; position: absolute; inset: -5px 0; }      /* a finger gets 44 px and more */
+.cz-modes button:hover { color: var(--text); }
+.cz-modes button[aria-pressed="true"] { background: rgba(255, 255, 255, .16); color: var(--text); }
+
+/* the last line of the bar: Share and the order button. On the first level only: a choice has its own line on top */
+.cz-has-cards .cz-buy { gap: .3rem; padding: 0; border-top: 0; min-height: 44px; margin-bottom: -.35rem; }
+.cz-has-cards.is-in .cz-buy, .cz-has-cards.is-details .cz-buy { display: none; }
+.cz-quiet { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; padding: 0 .4rem; border: 0; background: none; font-size: .88rem; white-space: nowrap; }
+.cz-quiet:hover { color: #fff; }
+.cz-quiet svg { display: block; width: 20px; height: 20px; color: var(--mint); }
+.cz-has-cards .cz-price { margin-left: auto; font-size: 1rem; }
+.cz-has-cards #add-cart { min-height: 38px; border-radius: 999px; padding: 0 1rem; font-size: .88rem; white-space: nowrap; }
+.cz-has-cards #add-cart:disabled { padding: 0 .4rem; border: 0; background: none; }      /* nothing to press: only words, such as "Coming soon" */
+
+/* under an unlisted address nothing is for sale (products/place.js) */
+.is-shared #add-cart, .is-shared #cart-reason, .is-shared .cz-price, .is-shared .is-soon .cz-note { display: none; }
+
+/* Control: a button for each part that opens. Explore: the ways to see it, and Info beside them */
+.cz-opens { display: flex; flex-wrap: wrap; justify-content: center; gap: .4rem; padding: .5rem 0 .2rem; }
+.cz-opens button[hidden] { display: none; }
+
+/* Explore and Lights: an open panel takes the place of the tabs, the choices and the price */
+.cz-dock.is-panel > .cz-tabs, .cz-dock.is-panel > .cz-head, .cz-dock.is-panel > .cz-deck, .cz-dock.is-panel > .cz-group, .cz-dock.is-panel > .cz-buy, .cz-dock.is-panel > .cz-hint { display: none; }
+.cz-panel { padding: .25rem 0; }
+.cz-panel[hidden] { display: none; }
+.cz-panel-head { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin-bottom: .3rem; }
+.cz-panel-head h2 { margin: 0 auto 0 .25rem; font: inherit; font-weight: 500; font-size: 1rem; }
+.cz-round { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%; border-color: transparent; background: var(--row); }
+.cz-round:hover { background: var(--row-hover); }
+.cz-round svg { display: block; width: 20px; height: 20px; }
+.cz-round[aria-disabled="true"] { opacity: .4; }
+.cz-apart { display: flex; align-items: center; justify-content: space-between; gap: .75rem; max-width: 30rem; margin: .6rem auto 0; padding-top: .6rem; border-top: 1px solid var(--hair); text-align: center; }
+.cz-apart[hidden], .cz-slide[hidden] { display: none; }
+.cz-apart strong { display: block; font-weight: 500; }
+.cz-apart p { min-height: 2.6em; font-size: .85rem; line-height: 1.3; color: var(--muted); display: grid; place-items: center; }
+.cz-slide { margin-top: .3rem; }
+.cz-slide span { flex: none; width: 7.5rem; font-size: .85rem; color: var(--muted); }
+.cz-slide input[type="range"] { accent-color: var(--mint); }
+.cz-panel-note { padding: .4rem .25rem .6rem; font-size: .9rem; line-height: 1.45; color: var(--muted); text-align: center; }
+/* on or off: a knob that slides */
+.cz-switch-knob { display: inline-flex; align-items: center; gap: .55rem; padding: 0 .3rem; border: 0; background: none; color: var(--muted); }
+.cz-switch-knob span { min-width: 1.6rem; text-align: right; }
+.cz-switch-knob i { position: relative; width: 46px; height: 26px; border-radius: 13px; background: rgba(255, 255, 255, .16); border: 1px solid var(--field); transition: background .2s; }
+.cz-switch-knob i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.cz-switch-knob[aria-checked="true"] i { background: var(--mint); border-color: var(--mint); }
+.cz-switch-knob[aria-checked="true"] i::after { transform: translateX(20px); background: #0a0a0f; }
+
+/* Details: the tabs and choices make room for one line about the open tag; the bar keeps its height */
+.cz-dock.is-details .cz-tabs, .cz-dock.is-details .cz-head, .cz-dock.is-details .cz-deck, .cz-dock.is-details .cz-group { display: none; }
+.cz-details { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 102px; padding: .3rem 0; }
+.cz-details[hidden], .cz-tags[hidden] { display: none; }
+.cz-details > div { flex: 0 1 26rem; text-align: center; }
+.cz-details p { font-size: .95rem; line-height: 1.45; }
+.cz-details strong { display: block; font-weight: 500; color: var(--mint); }
+.cz-details > button { flex: none; display: grid; place-items: center; width: 44px; padding: 0; border-color: transparent; border-radius: 50%; background: none; }
+.cz-details > button[aria-disabled="true"] { opacity: .35; }
+.cz-details svg { display: block; }
+/* Explore: three buttons, and under them what the dot you tapped is about. That line has its room from the start, so the product stays still */
+.cz-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; max-width: 26rem; margin: 0 auto; }
+.cz-tools button { display: grid; justify-items: center; align-content: center; gap: .2rem; min-height: 60px; padding: .3rem .2rem; border: 1px solid transparent; border-radius: 14px; background: var(--row); font-size: .85rem; white-space: nowrap; }
+.cz-tools button:hover { background: var(--row-hover); }
+.cz-tools button[aria-pressed="true"] { border-color: var(--mint); }
+.cz-tools svg { display: block; width: 22px; height: 22px; color: var(--mint); }
+/* in Explore a tag only adds its line under the panel: the tags are right there to tap */
+.cz-dock.is-floating .cz-details { justify-content: center; min-height: 0; padding-top: .6rem; }
+.cz-dock.is-floating .cz-details > button { display: none; }
+#detail-acts { display: flex; justify-content: center; gap: .25rem; }
+#detail-acts button { min-height: 36px; padding: 0 .7rem; border: 0; background: none; font-size: .88rem; color: var(--muted); text-decoration: underline; }
+#detail-acts button:hover { color: var(--text); }
+.cz-tags { position: absolute; inset: 0; z-index: 20; overflow: hidden; pointer-events: none; }
+.cz-tags svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cz-tags line { stroke: rgba(255, 255, 255, .75); }
+.cz-tags line.cz-under { stroke: rgba(12, 12, 16, .55); stroke-width: 3; }       /* so the line also shows on a white case */
+.cz-tags circle { fill: #fff; stroke: rgba(12, 12, 16, .7); }
+.cz-tags circle.cz-hollow { fill: #1c1d23; stroke: #fff; stroke-width: 1.5; }
+.cz-inside { fill: rgba(61, 255, 192, .1); stroke: var(--mint); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.cz-tag { position: absolute; left: 0; top: 0; pointer-events: auto; display: grid; place-items: center; height: 40px; min-height: 40px !important; padding: 0; border: 0; background: none; }
+.cz-tag span { height: 28px; padding: 0 .7rem; border-radius: 999px; background: #1c1d23; border: 1px solid rgba(255, 255, 255, .3); font-size: .82rem; line-height: 26px; white-space: nowrap; }
+.cz-tag[aria-pressed="true"] span { border-color: var(--mint); color: var(--mint); }
+.cz-tag.is-away { pointer-events: none; }
+.cz-tag:focus-visible { opacity: 1 !important; }
+/* as dots: the name shows under the mouse, or when the dot has the focus */
+.is-dots .cz-tag { width: 40px; }
+.is-dots .cz-tag::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid #1c1d23; outline: 1.5px solid #fff; }
+.is-dots .cz-tag.is-inside::before { background: #1c1d23; }
+.is-dots .cz-tag[aria-pressed="true"]::before { background: var(--mint); outline-color: var(--mint); }
+.is-dots .cz-tag span { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); visibility: hidden; }
+.is-dots .cz-tag:focus-visible span { visibility: visible; }
+@media (hover: hover) { .is-dots .cz-tag:hover { z-index: 1; } .is-dots .cz-tag:hover span { visibility: visible; } }
+.is-dots .cz-tag.is-away { visibility: hidden; }
+.is-dots ~ .cz-dock .cz-details { align-items: flex-start; max-width: 26rem; min-height: 5.6em; margin: 0 auto; padding-top: .6rem; }
+.is-dots ~ .cz-dock .cz-details > div { flex: 1; text-align: left; }
+.is-dots ~ .cz-dock .cz-details > button { display: grid; margin-top: -.5rem; }
+
+/* busy and error: on the edge of the bar, clear of the product */
+.cz-busy, .cz-error {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: .5rem; width: max-content; max-width: calc(100vw - 2rem);
+  display: flex; align-items: center; gap: .6rem; padding: .5rem 1rem; border-radius: 999px;
+  background: #1c1d23; border: 1px solid var(--hair); font-size: .85rem;
+}
+.cz-busy[hidden], .cz-error[hidden] { display: none; }
+.cz-error { border-color: #ff7a7a; border-radius: var(--r); z-index: 1; }
+.cz-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border); border-top-color: var(--mint); animation: cz-spin .8s linear infinite; flex: none; }
+@keyframes cz-spin { to { transform: rotate(360deg); } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* the hint that follows the pointer over a part you can click on the model */
+.cz-hot-hint { position: fixed; z-index: 30; pointer-events: none; padding: .3rem .6rem; border-radius: 999px; background: rgba(16, 16, 22, .92); border: 1px solid var(--border); color: var(--text); font: 500 .78rem/1.2 'DM Mono', monospace; white-space: nowrap; }
+/* buttons for what is done on the model itself, for keyboards and screen readers: hidden until one takes the focus */
+.cz-keys { position: absolute; z-index: 40; left: 50%; top: 8rem; transform: translateX(-50%); }
+.cz-keys button:not(:focus) { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cz-keys button:focus { padding: 0 .9rem; border-radius: 999px; background: #1c1d23; border: 1px solid var(--mint); white-space: nowrap; }
+
+/* phone: the bar runs along the bottom edge */
+@media (max-width: 720px) {
+  .cz nav { padding: .6rem .75rem; }
+  .cz-hero { top: 3.8rem; left: 1rem; right: .75rem; }
+  .cz-dock {
+    left: 0; right: 0; bottom: 0; transform: none; width: auto; border-radius: 18px 18px 0 0; border-width: 1px 0 0;
+    padding: .2rem .75rem calc(.6rem + env(safe-area-inset-bottom));
+  }
+  .cz-group:not([hidden]) { max-height: 42vh; overflow-y: auto; }
+  .cz-tabs button { padding: 0 .65rem; }
+  .cz-tabs button[aria-selected="true"]::after { left: .65rem; right: .65rem; }
+}
+@media (max-width: 720px) { .cz-has-cards { padding-top: .5rem; } }
+/* a small phone: all the tabs in one row */
+@media (max-width: 400px) {
+  .cz-tabs { gap: 0; }
+  .cz-tabs button { padding: 0 .48rem; }
+  .cz-tabs button[aria-selected="true"]::after { left: .48rem; right: .48rem; }
+}
+/* the narrowest phones: the three buttons stay clear of the edge */
+@media (max-width: 350px) {
+  .cz-acts { gap: 0; }
+  .cz-act { width: 50px; }
+}
+/* a phone on its side: one row on top, and the bar beside the product */
+@media (max-height: 520px) and (min-width: 600px) {
+  .cz-hero { top: .6rem; left: 17rem; right: 9rem; }
+  .cz-dock { left: auto; right: .5rem; bottom: .5rem; transform: none; width: 340px; border-width: 1px; border-radius: 18px; padding: .2rem .75rem .6rem; }
+  .cz-has-cards { width: 380px; max-height: calc(100vh - 1rem); overflow-y: auto; }
+  .cz-stage:has(> .cz-has-cards) > .cz-hero { right: 400px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cz-title svg, .cz-switch-knob i, .cz-switch-knob i::after { transition: none; }
+  .cz-spinner { animation: none; border-top-color: var(--border); border-color: var(--mint); }
+}

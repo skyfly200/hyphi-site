@@ -48,6 +48,7 @@ const ICONS = {
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.2v5"/><path d="M12 7.9v.1" stroke-width="2.2"/>',
   shuffle: '<path d="M3.5 7h3.2c4.6 0 6 10 10.6 10h3.2M3.5 17h3.2c1.7 0 2.9-1.4 3.9-3.1M13.4 10.1c1-1.7 2.2-3.1 3.9-3.1h3.2M17.8 4.2 20.6 7l-2.8 2.8M17.8 14.2l2.8 2.8-2.8 2.8"/>',
+  grow: '<path d="M12 21v-6.5M12 14.5 7.5 11V6.5M12 14.5l4.5-3.5V7M7.5 11 4 9.5M16.5 11 20 9.8M7.5 6.5 5.5 4M7.5 6.5l2.3-2.3M16.5 7l-2-3M16.5 7l2.3-2.5"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
 };
 export const svg = (name) => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] ?? ""}</svg>`;

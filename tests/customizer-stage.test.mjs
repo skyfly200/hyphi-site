@@ -815,16 +815,33 @@ test('Randomize all reaches every option of every choice in the bar, so a new on
 test('Randomize all is a small button with only its picture, beside the cards, and nobody has to see the seed', async () => {
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const p = await openCustomizer(slug, { blocked: true }), dice = p.$('random');
-    assert.deepEqual([dice.textContent.trim(), dice.getAttribute('aria-label'), dice.parentElement.className, dice.parentElement.children[0]], ['', 'Randomize all', 'cz-deck', dice], slug);
+    assert.deepEqual([dice.textContent.trim(), dice.getAttribute('aria-label'), dice.parentElement.parentElement.className, dice.parentElement.children[0]], ['', 'Randomize all', 'cz-deck', dice], slug);
+    const grow = p.$('regrow');
+    assert.deepEqual([grow.textContent.trim(), grow.getAttribute('aria-label'), grow.parentElement], ['', 'New patterns', dice.parentElement], slug);
     assert.doesNotMatch(p.$('dock').textContent, /\bseed/i, slug);
     assert.doesNotMatch(readFileSync(new URL(`../customizer/${slug}/app.js`, import.meta.url), 'utf8'), /text: [^\n]*your seed/, slug);
     assert.ok(!p.$('seed') && !p.$('dock').querySelector('input[type=text]'), `${slug}: no box for a word`);
   }
 });
 
+test('New patterns: what is grown by code grows anew, every choice stays, and the button is only there when the design has something grown', async () => {
+  const picks = (p) => [...p.$('dock').querySelectorAll('.cz-group select, .cz-group input')].map((n) => `${n.id}=${n.value}`).join();
+  for (const [slug, hash] of [['glowflora-clip', '#petals=veins&color=red'], ['glowflora-home', '#sp=voronoi&tp=none&pot=black'], ['smart-sprout', '#solid=cube&pattern=hyphae']]) {
+    const p = await openCustomizer(slug, { hash, blocked: true }), b = p.$('regrow');
+    await tick(50); p.stage.refreshInfo();
+    assert.equal(b.hidden, false, slug);
+    const were = picks(p), links = new Set([location.hash]);
+    for (let i = 0; i < 5; i++) { b.click(); await tick(5); links.add(location.hash); assert.equal(picks(p), were, `${slug}: the choices stay`); }
+    assert.equal(links.size, 6, `${slug}: another one each time`);
+    assert.equal(history.steps, 1, `${slug}: the design from before is one step Back`);
+    if (slug === 'glowflora-clip') { p.set('petals', 'plain'); assert.ok(b.hidden, 'plain petals have nothing grown'); p.set('petals', 'cells'); assert.ok(!b.hidden); }
+    assert.deepEqual(p.errors, []);
+  }
+});
+
 test('A new design shows in one go: until all of it is there, the picture and the cards stay, and the Hyphi loader turns in place of the button', async () => {
   const css = readFileSync(new URL('../customizer/shared/stage.css', import.meta.url), 'utf8'), loader = readFileSync(new URL('../brand/motion/hyphi-loader.svg', import.meta.url), 'utf8');
-  assert.match(css, /\.is-growing \.cz-dice \{[^}]*hyphi-loader\.svg/);
+  assert.match(css, /\.is-growing \.cz-dice\.is-pressed \{[^}]*hyphi-loader\.svg/);
   assert.ok([20, 30].includes(loader.split('<circle').length - 1), 'the logo has 20 or 30 dots');
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     globalThis.flatPicture = () => {};                       // the picture for a browser without 3D is drawn for real

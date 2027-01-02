@@ -1116,7 +1116,10 @@ function applyCase() {
 }
 $("light").onchange = () => { state.light = $("light").value; cycleFrom = performance.now(); buildLight(); applyGlow(); writeHash(); stage.refreshInfo(); syncBuy(); };
 setupShare($("share"), hash);
-setupRandom({ stage, also() { if (GROWN.includes(state.petals) && !isPolytope()) { state.look = String(1 + Math.floor(Math.random() * 999)); applyFlower(); writeHash(); } } });
+/** only the pattern of the petals is grown here */
+const grows = () => GROWN.includes(state.petals) && !isPolytope();
+const newLook = () => { const was = state.look; do state.look = String(1 + Math.floor(Math.random() * MAX_LOOK)); while (state.look === was); applyFlower(); writeHash(); };
+setupRandom({ stage, also() { if (grows()) newLook(); }, regrow: newLook, grows });
 
 // ---------------------------------------------------------------- details, on the model itself
 // Facts from the product page, the print files and the assembly steps, and only what is settled there.

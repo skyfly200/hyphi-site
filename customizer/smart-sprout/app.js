@@ -551,7 +551,7 @@ $("design").onchange = () => { state.design = $("design").value; loadStem().catc
 $("stem-colour").onchange = () => { state.stemColour = $("stem-colour").value; paintStem(); writeHash(); stage.refreshInfo(); };
 $("case-colour").onchange = () => { state.caseColour = $("case-colour").value; paintCase(); writeHash(); markDirty(); };
 setupShare($("share"), hash);
-setupRandom({ stage, also: newSeed });
+setupRandom({ stage, also: newSeed, regrow: newSeed });
 
 // the main board is only fetched when you can see it, or a while after the page has opened
 async function needBoard() {

@@ -751,7 +751,7 @@ setupRandom({ stage, skip: (id) => id === "face" || id === "pattern", also() {
   state.topPattern = Math.random() < 0.5 ? state.sidePattern : oneOf(all);
   syncPattern();
   newSeed();
-} });
+}, regrow: newSeed, grows: () => state.sidePattern !== "none" || state.topPattern !== "none" || (state.top === "lily" && GROWN.includes(state.petals)) });
 
 // see-through: the charms and the pot fade, so you see the frame, the board with its LEDs, and the battery
 createExplore({

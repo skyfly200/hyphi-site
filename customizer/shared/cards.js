@@ -38,7 +38,7 @@ export function setupCards(dock, onView, { picture, press }) {
   const head = el("div", { className: "cz-head" }, back, title, next), grid = el("div", { className: "cz-cards" });
   grid.setAttribute("aria-labelledby", title.id);
   // Randomize all: a small round button with only its picture, before the first card
-  const deck = el("div", { className: "cz-deck" }, ...[dock.querySelector("#random"), grid].filter(Boolean));
+  const deck = el("div", { className: "cz-deck" }, ...[dock.querySelector("#random") && el("div", { className: "cz-dices" }, ...dock.querySelectorAll(".cz-dice")), grid].filter(Boolean));
   groups[0].before(head, deck);
   for (const { g } of parts) g.hidden = true;
 

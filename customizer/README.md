@@ -65,7 +65,7 @@ read colors from there, so change a color or add a roll only there.
 The bar at the bottom has three modes (`shared/modes.js`), so each view shows only what you need there. Only Recenter floats over the product. The Spire
 still has the round buttons.
 
-- **Customize:** the small round button **Randomize all** (`shared/random.js`: every choice and the seed; Back in the browser returns the design from before. The new design shows in one go, and a small Hyphi loader turns on the button until then: `together()` in `shared/stage.js`, which waits for all that `asWork` or `latestOnly` of `shared/jobs.js` runs), the cards, Share and the order button.
+- **Customize:** the small round button **Randomize all** (`shared/random.js`: every choice and the seed; Back in the browser returns the design from before. The new design shows in one go, and a small Hyphi loader turns on the button until then: `together()` in `shared/stage.js`, which waits for all that `asWork` or `latestOnly` of `shared/jobs.js` runs), under it **New patterns** (only what is grown by code grows anew, the choices stay; not there when nothing is grown), the cards, Share and the order button.
 - **Control:** the lights, and a button for each part that opens or moves (`opens` of `createLights`). The parts also work with a tap on the model, in every mode.
 - **Explore:** three buttons, and each does one thing (`createExplore`):
   - **How you see it:** each press is the next one: Solid, See-through, Cut open (only the Sprout with 12 sides), Wireframe (`shared/wire.js`).

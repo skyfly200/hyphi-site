@@ -2,6 +2,7 @@
 // Each pattern grows from a seed (./petal-grow.js); Stargazer is a drawing. petals/*.bin come from scripts/make-petals.py: small pictures of the
 // flat sheet. panels.bin holds its panels, and the others are the approved drawings, which the Stem shows first.
 // A pattern has the flower's color on its borders and lines, and white windows; a white flower has gray windows. Stargazer has its own colors, by eye.
+import { asWork } from "./jobs.js";
 import * as THREE from "three";
 import { plainMap } from "./lily.js";
 import { growPetals, GROWN } from "./petal-grow.js";
@@ -99,7 +100,7 @@ export function patterned(m, changed) {
   };
   m.customProgramCacheKey = () => `${key()}|petals`;
   let run = 0, worn = "";
-  return async function dress(pattern, color, seeds = null) {
+  return asWork(async (pattern, color, seeds = null) => {
     const id = [pattern, color, ...(GROWN.includes(pattern) && seeds || [])].join(" ");
     if (worn === id) return;
     const mine = ++run, name = Object.hasOwn(PETALS, pattern) && pattern !== "plain" ? pattern : null;
@@ -115,7 +116,7 @@ export function patterned(m, changed) {
     worn = id;
     m.needsUpdate = true;
     changed?.();
-  };
+  });
 }
 /** The shape of flower number i: the same shape, which also tells the shader which sheet it wears. */
 const numbered = new Map();

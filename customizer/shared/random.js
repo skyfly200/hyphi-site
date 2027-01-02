@@ -19,6 +19,10 @@ const say = (n, type) => n.dispatchEvent(new Event(type, { bubbles: true }));
 export function setupRandom({ stage, skip = () => false, also }) {
   let made = null;                                           // the address of the last random design
   $("random").onclick = () => {
+    if (stage.growing) return;                               // the last one is still on its way
+    stage.together(pick);
+  };
+  function pick() {
     if (location.hash !== made) History.prototype.pushState.call(history, history.state, "", location.href);
     for (const n of $("dock").querySelectorAll(".cz-group select, .cz-group input")) {
       if (skip(n.id) || !(n.tagName === "SELECT" || n.type === "range")) continue;
@@ -37,5 +41,5 @@ export function setupRandom({ stage, skip = () => false, also }) {
     stage.refreshInfo();
     stage.look(null);                                        // some choices show their own part; now the whole product
     made = location.hash;
-  };
+  }
 }

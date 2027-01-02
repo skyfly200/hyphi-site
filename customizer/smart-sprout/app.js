@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { availability } from "../../products/availability.js";
 import { hexNumber } from "../../products/filaments.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
+import { $, asWork, reduceMotion, randomSeed, fillSelect, choiceEntries, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
 import { hand } from "../shared/hand.js";
@@ -207,7 +207,7 @@ function fitEnd(ornament) {
   parts.joint.group.add(calyx);
   parts.joint.ready = true;
 }
-async function loadStem() {
+const loadStem = asWork(async () => {
   const id = state.design;
   if (!sleeves.has(id)) sleeves.set(id, glb(`stem_${id}`).then((root) => { root.traverse((o) => { if (o.isMesh) o.material = sleeveMat; }); return root; }).catch((err) => { sleeves.delete(id); throw err; }));
   const root = await sleeves.get(id);
@@ -217,7 +217,7 @@ async function loadStem() {
   sleeve.add(root);
   fitEnd();
   paintStem();
-}
+});
 /** the color of the stem and of its joint */
 function paintStem() {
   const hex = STEM_COLOURS[state.stemColour][1];
@@ -528,7 +528,7 @@ let catalogProduct = null;
 const seedValue = () => cleanSeed(state.seed) || "hyphi";
 
 const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); paintPetals(); };
-const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
+const seedBox = seedInput(state, () => stage.together(() => { looks.reset(); regrow(); }));
 let switches = {};                                          // the filament switches of the shop
 /** the pattern and the color of the petals: only for the lily, and Stargazer has its own colors */
 function fillPetals() {

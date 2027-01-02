@@ -417,8 +417,8 @@ test('the bar of the Spire: one tab open at a time, and only where there is a ch
 
 test('the Planter and the Sprout have the cards too: every level of every part, with a picture that is there for each choice', async () => {
   const levels = {
-    'glowflora-home': { 'Your word': null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { 'Your word': null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
+    'glowflora-home': { Fingerprint: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { Fingerprint: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
   };
   for (const [page, parts] of Object.entries(levels)) {
     const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '#seed=moss' });
@@ -827,6 +827,30 @@ test('Randomize all is a small button with only its picture, beside the cards, a
     p.set('seed', ''); assert.match(location.hash, /0x[0-9a-f]{16}/, 'an empty box is a pattern of its own again');
     assert.notEqual(location.hash, code);
   }
+});
+
+test('A new design shows in one go: until all of it is there, the picture and the cards stay, and the Hyphi loader turns in place of the button', async () => {
+  const css = readFileSync(new URL('../customizer/shared/stage.css', import.meta.url), 'utf8'), loader = readFileSync(new URL('../brand/motion/hyphi-loader.svg', import.meta.url), 'utf8');
+  assert.match(css, /\.is-growing \.cz-dice \{[^}]*hyphi-loader\.svg/);
+  assert.ok([20, 30].includes(loader.split('<circle').length - 1), 'the logo has 20 or 30 dots');
+  for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
+    globalThis.flatPicture = () => {};                       // the picture for a browser without 3D is drawn for real
+    const p = await openCustomizer(slug, await drawn(slug)), growing = () => p.$('dock').classList.contains('is-growing');
+    await until(() => p.stage.device.visible && p.$('busy').hidden, `${slug}: ready`, 60000); await tick(900);
+    let pictures = 0; p.stage.onDraw(() => pictures++);
+    const cards = () => [...p.$('dock').querySelectorAll('.cz-card img')].map((n) => n.src).join();
+    for (const go of [() => p.$('random').click(), ...(p.$('seed') ? [() => p.set('seed', 'moss')] : [])]) {
+      const were = cards(), from = p.jobs.length;
+      pictures = 0; go();
+      assert.ok(growing() && p.stage.growing, `${slug}: the loader turns`);
+      if (p.$('seed')) { await until(() => p.jobs.length > from, `${slug}: the work`); await tick(20); }
+      while (p.stage.growing) { assert.equal(pictures, 0, `${slug}: no half design`); assert.equal(cards(), were, `${slug}: nor its cards`); await tick(5); }
+      await until(() => !growing(), `${slug}: the new one`, 20000);
+      assert.ok(pictures > 0 && p.$('busy').hidden, slug);
+    }
+    assert.ok(p.$('error').hidden, slug);
+  }
+  delete globalThis.flatPicture;
 });
 
 test('Sprout: the charm changes with Randomize all while the case is still growing, also when you press again and again', async () => {

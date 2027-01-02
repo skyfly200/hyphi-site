@@ -26,7 +26,7 @@ import { HOLO, holographic, holoLight } from "../shared/holo.js";
 import { outInOrder, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { ROLLS, colorOf, strandOf } from "../../products/filaments.js";
-import { $, reduceMotion, fillSelect, choiceEntries, priceTag, hashState, soldOut, loadCatalog, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
+import { $, asWork, reduceMotion, fillSelect, choiceEntries, priceTag, hashState, soldOut, loadCatalog, loadGlb, GLOW, setupShare, svg, createStage } from "../shared/stage.js";
 
 // ---------------------------------------------------------------- layout
 const CASE_Z = 20;              // centre of the round case, in the world
@@ -337,7 +337,7 @@ const model = (name) => new URL(`./models/${name}.glb`, import.meta.url).href;
 const backSpace = coverSpace(), edges = new Map();       // the back with each texture that was looked at
 parts.back.group.add(backSpace);
 /** Show the back with the picked texture. The old one stays until the new one is here. */
-async function loadEdge() {
+const loadEdge = asWork(async () => {
   const id = edgeOf();
   if (!edges.has(id)) edges.set(id, loadGlb(model(`back_${id}`)).catch((err) => { edges.delete(id); throw err; }));
   const root = await edges.get(id);
@@ -346,7 +346,7 @@ async function loadEdge() {
   backSpace.clear();
   backSpace.add(root);
   markDirty();
-}
+});
 const switchSlide = new THREE.Group();   // slides along CAD x in the switch channel
 async function loadCase() {
   const [root] = await Promise.all([loadGlb(model("case")), loadEdge()]), cs = coverSpace();
@@ -654,7 +654,7 @@ for (const m of [polyFrame, polyWindow]) parts.flower.materials.add(m);
 const CORNER = -1.5;                                        // the corner of a polytope, from the tip of the stem
 let shapeOn = null;                                        // the polytope that is on the stem
 /** the lily, or the polytope you picked */
-async function applyTopper() {
+const applyTopper = asWork(async () => {
   const id = state.topper, shape = isPolytope() ? await loadPolytope(id, POLYTOPE_K) : null;
   if (id !== state.topper) return;                         // another one was picked meanwhile
   polytope.clear();
@@ -665,7 +665,7 @@ async function applyTopper() {
   buildLight();
   buildStem();
   applyGlow();
-}
+});
 parts.flower.group.add(flowerGroup);
 // The light top in the heart of the flower. It is rebuilt when the light type changes.
 const ledGroup = new THREE.Group();

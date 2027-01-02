@@ -9,7 +9,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { hashState } from "./design-state.js";
 import { setupCards } from "./cards.js";
 import { fillSelect, setupDock } from "./dock.js";
-import { workerClient, latestOnly } from "./jobs.js";
+import { asWork, latestOnly, settled, workerClient } from "./jobs.js";
 import { cleanSeed, seedProblem } from "./seed-check.js";
 import { blocks } from "./sight.js";
 import { createBackdrop } from "./backdrop.js";
@@ -20,7 +20,7 @@ import { colorOf, inStock, withStock } from "../../products/filaments.js";
 
 export const $ = (id) => document.getElementById(id);
 export const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
-export { fillSelect, hashState, workerClient, latestOnly, cleanSeed };
+export { fillSelect, hashState, workerClient, latestOnly, asWork, cleanSeed };
 
 // line icons (24 x 24, stroke only)
 const PETALS = "M12 13C9 10 8.6 6.4 12 3c3.4 3.4 3 7 0 10ZM12 13c-3.6.3-6.6-1.4-8-5 3.8-1 7 .8 8 5ZM12 13c3.6.3 6.6-1.4 8-5-3.8-1-7 .8-8 5ZM12 13v8";
@@ -311,6 +311,7 @@ export function createStage(o) {
   controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   let dirty = true;
+  let still = false, arriving = false, resized = false, designs = 0;      // for together()
   let tween = null;
   controls.addEventListener("change", () => (dirty = true));
 
@@ -414,6 +415,7 @@ export function createStage(o) {
     camera.updateProjectionMatrix();
   }
   function resize(instant = true) {
+    if (still) { resized = true; return; }                 // a new size clears the picture
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
@@ -965,6 +967,7 @@ export function createStage(o) {
 
   // ---------------------------------------------------------------- the light, the price and the picked choices
   function refreshInfo() {
+    if (still || arriving) return;                         // together(): the cards change with the picture
     const d = o.describe?.() ?? {};
     if ($("status").textContent !== (d.status ?? "")) $("status").textContent = d.status ?? "";   // read out when it changes
     $("price").textContent = d.price ?? "";
@@ -1060,6 +1063,29 @@ export function createStage(o) {
   }
   const warmed = [];                      // kept, so that three.js keeps the programs
   const first = [], drawn = [];          // run before and after each new picture
+  /**
+   * Makes a whole new design and shows it in one go (Skyler, Jan 1: "wait till all of the changes are ready"). Until every part of it is there, the picture
+   * and the cards stay as they were, and a small Hyphi loader turns in place of Randomize all. Something that takes very long does not hold up the rest.
+   */
+  const LONGEST = 15000;
+  async function together(change) {
+    if (renderer.missing && !renderer.flat) { change(); return; }      // there is no picture to wait for
+    const mine = ++designs;
+    still = true;
+    $("dock").classList.add("is-growing");
+    change();
+    await Promise.race([settled(), new Promise((done) => setTimeout(done, LONGEST))]);
+    if (mine !== designs) return;                             // another design is on its way: that one shows
+    still = false; arriving = true;
+    if (resized) { resized = false; resize(); }
+    tween = null;
+    refit(true);
+    dirty = true;
+    if (!device.visible) arrived();                        // the page is still loading, or a part of it did not come
+  }
+  /** the first picture of it is there */
+  function arrived() { if (!arriving || still) return; arriving = false; $("dock").classList.remove("is-growing"); refreshInfo(); }
+  drawn.push(arrived);
   let held = 0;
   function frame(t) {
     requestAnimationFrame(frame);
@@ -1077,6 +1103,7 @@ export function createStage(o) {
       setRoom(k < 1 ? from.map((v, i) => v + (to[i] - v) * Math.max(0, k)) : to);
       if (k >= 1) goes = null;
     }
+    if (still) return;                                     // together() is not ready yet
     if (controls.update()) dirty = true;
     if (renderer.missing && renderer.flat) { renderFlat(t); return; }
     if (o.animated?.()) { o.tick?.(t); dirty = true; }
@@ -1095,7 +1122,8 @@ export function createStage(o) {
   const api = {
     THREE, scene, camera, renderer, controls, device, parts,
     markDirty: () => (dirty = true),
-    busy, busyText, showError, clearError, warm,
+    busy, busyText, showError, clearError, warm, together,
+    get growing() { return still; },
     applyExplode, refit, look, frameAt, view, setView, screenBox, toScreen, surface, inWorld, stands, sees, freeRect, room, onBeforeDraw: (fn, scene, eye) => { first.push(fn); if (scene) others.push([scene, eye]); }, onDraw: (fn) => drawn.push(fn), onInfo: (fn) => { told.push(fn); fn(); }, resize, refreshInfo,
     start() { resize(); requestAnimationFrame(frame); },
     get backdrop() { return backdrop; },

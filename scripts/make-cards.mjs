@@ -167,7 +167,7 @@ async function wear(all) {
 const POT = ['shell', 'lid', 'nut', 'base', 'band'], POT_FROM = [0.25, -1, 0.72];
 const lily = { top: 'lily', petals: 'plain', paper: 'white' };
 const PLANTER = {
-  /** the pot in each pattern and color: the cards of Pattern and of Color. And the seed: four patterns at once */
+  /** the pot in each pattern and color: the cards of Pattern and of Color */
   async pot() {
     const colors = list('pot'), found = [];
     page.set('face', 'both');
@@ -182,7 +182,6 @@ const PLANTER = {
         if (pot === 'terracotta') found.push(near);
       }
     }
-    save('seed', four([1, 5, 2, 8].map((i) => found[i])));
   },
   /** where the pattern goes: on the side, on the top, or on both */
   async face() {
@@ -241,7 +240,6 @@ const SPROUT = {
       }
     }
     list('case-colour').forEach((color, i) => save(`pattern-auto-${color}`, four([0, 3, 2, 4].map((k) => found[i][k]))));
-    save('seed', four([[0, 1], [1, 3], [2, 4], [4, 0]].map(([color, k]) => found[color][k])));
   },
   async stem() {
     for (const design of list('design')) for (const color of list('stem-colour')) { page.set('design', design); page.set('stem-colour', color); await tick(120); await until(() => page.$('busy').hidden, 'the stem'); save(`stem-${design}-${color}`, shoot(['stem'], [0.5, -1, 0.3], { zoom: 2.7, up: -0.1, bright: color === 'black' || color === 'green' ? DARK : 1.3 })); }
@@ -261,5 +259,5 @@ for (const [kind, draw] of Object.entries(KINDS)) if (!only || only === kind) {
   await draw();
   console.log(kind, names.size - before, 'pictures', ((Date.now() - t0) / 1000).toFixed(1), 's');
 }
-if (!only) for (const f of readdirSync(out)) if (!names.has(f)) rmSync(new URL(f, out));
+if (!only) for (const f of readdirSync(out)) if (!names.has(f) && f !== 'seed.webp') rmSync(new URL(f, out));       // seed.webp, the die of Fingerprint, is not made here: three patterns on its sides
 process.exit(0);

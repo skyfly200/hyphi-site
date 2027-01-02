@@ -218,10 +218,15 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-dice:hover { border-color: var(--mint); }
 .cz-dice svg { display: block; width: 22px; height: 22px; color: var(--mint); }
 .cz-has-cards.is-in .cz-dice { display: none; }
+/* a new design is on its way (together() in stage.js): the loader takes the place of the picture on the button, or stands beside the title of a choice */
+.cz-dock.is-growing .cz-dice { cursor: default; border-color: transparent; background: url("../../brand/motion/hyphi-loader.svg") center / 36px no-repeat; }
+.cz-dock.is-growing .cz-dice span { visibility: hidden; }
+.cz-dock.is-growing .cz-head h2::after { content: ''; display: inline-block; width: 24px; height: 24px; margin: -4px -30px -6px 6px; background: url("../../brand/motion/hyphi-loader.svg") center / contain no-repeat; }
+.cz-dock.is-growing .cz-busy { display: none; }
 .cz-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; border-radius: 12px !important; text-align: center; font-size: .78rem !important; line-height: 1.2; }
 .cz-pic { position: relative; display: block; height: 66px; border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); background: radial-gradient(ellipse 75% 75% at 50% 45%, #5d5e69, #33343b); }
 .cz-pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
-.cz-card:is([data-of="finish"], [data-of="pattern"], [data-of="seeds"]) img { object-fit: cover; }      /* a close-up fills its card */
+.cz-card:is([data-of="finish"], [data-of="pattern"]) img { object-fit: cover; }      /* a close-up fills its card */
 .cz-pic img[hidden] { display: none; }
 .cz-card:hover .cz-pic { border-color: rgba(255, 255, 255, .45); }
 .cz-label { display: block; padding: .3rem 0 0; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; letter-spacing: -.01em; }

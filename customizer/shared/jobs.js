@@ -47,13 +47,30 @@ export function workerClient(url, onStartError) {
  */
 export function latestOnly(fn) {
   let running = false, again = false;
-  return async function run() {
-    if (running) { again = true; return; }
+  async function all() {
     running = true;
     try {
       do { await null; again = false; await fn(() => !again); } while (again);
     } finally {
       running = false;
     }
+  }
+  return async function run() {
+    if (running) { again = true; return; }
+    await working(all());
   };
+}
+
+/** Work that changes the picture when it is done: files that load, patterns that grow. settled() waits until all of it is there, also what starts meanwhile. */
+const going = new Set();
+export function working(promise) {
+  going.add(promise);
+  const done = () => going.delete(promise);
+  promise.then(done, done);
+  return promise;
+}
+/** fn, with each of its runs as such work */
+export const asWork = (fn) => (...all) => working(fn(...all));
+export async function settled() {
+  do { await null; await Promise.allSettled([...going]); } while (going.size);
 }

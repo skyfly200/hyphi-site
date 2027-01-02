@@ -23,7 +23,7 @@ import { partOut, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { availability } from "../../products/availability.js";
 import { ROLLS } from "../../products/filaments.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, asWork, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
@@ -679,7 +679,7 @@ function fillOptions() {
 }
 
 const regrow = () => { syncSize(); syncPattern(); writeHash(); stage.refreshInfo(); growPattern(); applyFlower(); };
-const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
+const seedBox = seedInput(state, () => stage.together(() => { looks.reset(); regrow(); }));
 // The pattern of the side and of the top: the same one, or one each. The seed only shapes them; in links from before Jan 1 it can pick them too (BY_SEED), until the visitor picks one.
 const picked = (face) => optionFor(face) ?? "none";
 /** What the seed picked becomes the visitor's own pick. */
@@ -728,7 +728,7 @@ function applyFlower() {
   dress(state.petals, color, flowerSeeds()).catch((err) => showError("That pattern did not load.", err, applyFlower));
   markDirty();
 }
-const showTop = async () => {
+const showTop = asWork(async () => {
   const id = state.top;
   try {
     const shape = id === "lily" ? null : await loadPolytope(id);
@@ -738,7 +738,7 @@ const showTop = async () => {
     buildBlooms();
     refit(false);
   } catch (err) { showError("That shape did not load.", err, showTop); }
-};
+});
 $("top").onchange = () => { state.top = $("top").value; fillFlower(); writeHash(); stage.refreshInfo(); showTop(); };
 for (const id of ["petals", "paper"]) $(id).onchange = () => { state[id] = $(id).value; fillFlower(); applyFlower(); writeHash(); stage.refreshInfo(); };
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };

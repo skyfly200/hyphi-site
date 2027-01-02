@@ -192,11 +192,11 @@ test('a sold-out batch cannot be added from any customizer', async () => {
   }
 });
 
-test('the Planter: the side and the top have their own pattern, and the seed picks only when its box is on', async () => {
+test('the Planter: the side and the top have their own pattern, and a link where the seed picks them still opens', async () => {
   const disk = newDisk(), picks = (p) => { const { sp, tp } = p.saved('glow-flora-home').current.settings; return [sp, tp]; };
   let p = await openCustomizer('glowflora-home', { disk });
-  assert.deepEqual([p.$('seed-picks').checked, p.$('face').value, p.$('pattern').value, ...picks(p)], [false, 'both', 'cellular', 'cellular', 'cellular']);
-  p.$('seed-random').click(); await tick(20);
+  assert.deepEqual([p.$('face').value, p.$('pattern').value, ...picks(p)], ['both', 'cellular', 'cellular', 'cellular']);
+  p.set('seed', 'another'); await tick(20);
   assert.deepEqual(picks(p), ['cellular', 'cellular'], 'a new seed keeps the picked pattern');
   p.set('pattern', 'voronoi');
   assert.deepEqual(picks(p), ['voronoi', 'voronoi']);
@@ -210,16 +210,16 @@ test('the Planter: the side and the top have their own pattern, and the seed pic
   p = await openCustomizer('glowflora-home', { hash: location.hash });
   assert.deepEqual([p.$('face').value, p.$('pattern').value], ['side', 'none'], 'a split design opens split');
   p.set('face', 'both');
-  assert.deepEqual([p.$('pattern').value, p.$('seed-picks').checked], ['none', false]);
-  p.$('seed-picks').checked = true; p.$('seed-picks').onchange();
-  const link = location.hash, shows = () => { const out = ['side', 'top'].map((f) => { p.set('face', f); return p.$('pattern').value; }); return out; };
+  assert.equal(p.$('pattern').value, 'none');
+  const link = location.hash.replace(/^(#d=1\.[^.]+)\.[^.]+\.[^.]+\./, '$1.y.y.');
+  p = await openCustomizer('glowflora-home', { hash: link });
+  const shows = () => { const out = ['side', 'top'].map((f) => { p.set('face', f); return p.$('pattern').value; }); return out; };
   assert.match(link, /\.y\.y\./);
   const both = shows();
   p = await openCustomizer('glowflora-home', { hash: link });
-  assert.deepEqual([shows(), p.$('seed-picks').checked], [both, true], 'the same seed picks the same two');
-  p.$('seed-picks').checked = false; p.$('seed-picks').onchange();
-  assert.deepEqual(shows(), both, 'switching it off keeps what shows');
-  assert.equal(p.$('seed-picks').checked, false);
+  assert.deepEqual(shows(), both, 'the same seed picks the same two');
+  p.set('face', 'side'); p.set('pattern', 'moire');
+  assert.deepEqual(picks(p), ['moire', both[1]], 'a pick of your own keeps the other one');
   assert.deepEqual(p.errors, []);
 });
 
@@ -227,7 +227,7 @@ test('the Planter: a link from before the two choices still shows one pattern, p
   for (const seed of ['moss', 'creek stones', '0x0123456789abcdef']) {
     const p = await openCustomizer('glowflora-home', { hash: `#d=1.${encodeURIComponent(seed)}.a.a.45.10.4.black.white.1.p.150.s` });
     const want = ['voronoi', 'hyphae', 'contours', 'pebbles', 'truchet', 'cellular', 'moire'][seedDigest(seed, 'glowflorahome.top.v1|')[0] % 7];
-    assert.deepEqual([p.$('seed-picks').checked, p.$('face').value, p.$('pattern').value], [true, 'both', want]);
+    assert.deepEqual([p.$('face').value, p.$('pattern').value], ['both', want]);
     assert.match(location.hash, /\.a\.a\./, 'the link stays as it is');
   }
 });
@@ -372,7 +372,7 @@ test('the seed of a piece grows its petals: each flower of the Planter its own, 
   assert.deepEqual([0, 1, 2, 3].map(i => flower(first, i)), [0, 1, 2, 3].map(i => flower(again, i)), 'a link opens the same flowers');
   const at = new Set(); home.stage.parts.blooms.group.traverse(o => { if (o.material?.map && o.material.aoMap) at.add(o.geometry.attributes.flower?.array[0] ?? 0); });
   assert.deepEqual([...at].sort(), [0, 1, 2, 3]);
-  home.$('seed-random').click();
+  home.set('seed', 'another');
   assert.notEqual(flower(await ready(home, first)), flower(first));
   const sprout = await openCustomizer('smart-sprout', { hash: '#solid=lily&seed=moss&petals=cells' });
   assert.equal(flower(await ready(sprout)), flower(first), 'the same seed, the same flower');

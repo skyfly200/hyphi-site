@@ -281,7 +281,7 @@ let holo = null;                                    // the light that shows the 
  */
 function cardOf(id, value) {
   const is = { ...state, [id]: value }, charm = () => (is.topper !== "lily" ? `shape-${is.topper}-${is.color}` : is.petals === "stargazer" ? "petals-stargazer" : `petals-${is.petals}-${is.color}`);
-  const name = { seeds: () => "shuffle", topper: charm, petals: charm, color: charm, finish: () => `finish-${is.finish}-${is.color}`, light: () => `light-${is.light}`, length: () => `len-${stemLen()}`, cover: () => `cover-${is.cover}-${is.covercolor}`,
+  const name = { topper: charm, petals: charm, color: charm, finish: () => `finish-${is.finish}-${is.color}`, light: () => `light-${is.light}`, length: () => `len-${stemLen()}`, cover: () => `cover-${is.cover}-${is.covercolor}`,
     covercolor: () => `cover-${is.cover}-${is.covercolor}`, case: () => `case-${is.case}`, edge: () => `edge-${is.edge}-${is.case}`, back: () => `back-${value}-${is.case}` }[id]();
   return new URL(`./cards/${name}.webp`, import.meta.url).href;
 }

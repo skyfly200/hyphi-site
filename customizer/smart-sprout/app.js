@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { availability } from "../../products/availability.js";
 import { hexNumber } from "../../products/filaments.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, geometryOf, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient, priceTag } from "../shared/stage.js";
 import { createDetails } from "../shared/details.js";
 import { setupRandom } from "../shared/random.js";
 import { hand } from "../shared/hand.js";
@@ -132,7 +132,7 @@ const usbHand = hand((v) => { openUsb(v); applyExplode(); markDirty(); }, 900);
 const stage = createStage({
   cards: { picture: cardOf, press: (id, value) => {
     if (!(id === "petals" ? GROWN.includes(value) : id === "pattern")) return false;
-    $("look-next").click();                                // the picked pattern, pressed again: the next look of the seed
+    looks.next();                                // the picked pattern, pressed again: the next look of the seed
     return true;
   } },
   // click the bloom on the model to switch the lights on and off
@@ -529,7 +529,6 @@ const seedValue = () => cleanSeed(state.seed) || "hyphi";
 
 const regrow = () => { writeHash(); stage.refreshInfo(); growCase(); growOrnament(); paintPetals(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
-$("seed-random").onclick = () => seedBox.set(randomSeed());
 let switches = {};                                          // the filament switches of the shop
 /** the pattern and the color of the petals: only for the lily, and Stargazer has its own colors */
 function fillPetals() {
@@ -600,7 +599,7 @@ const details = createDetails({ stage, items: [
     more: () => [isLily() ? "It has one light, in a color from your design." : "So every panel can have its own color.", "The light reacts to sound and motion."] },
   { name: "Bendable stem", text: "Two aluminum wires inside hold it the way you bend it.", at: ["stem"], from: [0.62, -0.95, 0.25],
     more: () => [`This one has the ${STEM_DESIGNS[state.design].toLowerCase()} design.`, "Pick another design and color under Stem."] },
-  { name: "Grown case", text: "The texture on it grows from your word.", show: ["shell", "base", "usb"], from: [0.62, -0.95, 0.75],
+  { name: "Grown case", text: "The texture on it is grown by code.", show: ["shell", "base", "usb"], from: [0.62, -0.95, 0.75],
     at: () => { const all = stage.surface(["shell"], 160).map((p) => ({ p, w: stage.inWorld(p) })), box = new THREE.Box3().setFromPoints(all.map(({ w }) => w)), front = new THREE.Vector3(box.min.x * 0.45, box.min.y, (box.min.z + box.max.z) / 2); return all.sort((a, b) => a.w.distanceToSquared(front) - b.w.distanceToSquared(front)).filter((_, i) => i % 5 === 0).map(({ p }) => p); },        // its side wall, clear of the button
     more: ["Inside are two microphones, a motion sensor and a rechargeable battery."] },
   { name: "Power button", text: "Switches your Sprout on and off.", show: ["shell", "base", "usb"], from: [0.3, -0.7, 1],
@@ -659,7 +658,7 @@ async function setupCart() {
 // ---------------------------------------------------------------- start
 readHash();
 if (!state.seed) state.seed = randomSeed();
-const looks = lookStepper(state, MAX_LOOK, regrow);
+const looks = lookSteps(state, MAX_LOOK, regrow);
 writeHash();
 fillSelect($("solid"), SHAPE_FALLBACK.map(([v, l]) => [v, l]), state.solid);
 fillPetals();
@@ -670,7 +669,7 @@ fillSelect($("design"), Object.entries(STEM_DESIGNS), state.design);
 availability().then((a) => { switches = a.filaments; fillPetals(); fillColours(); stage.refreshInfo(); });
 fillSelect($("effect"), EFFECTS, state.effect);
 paintCase();
-$("seed").value = state.seed;
+seedBox.show();
 stage.refreshInfo();
 setupCart();
 stage.start();

@@ -23,7 +23,7 @@ import { partOut, stepsOf } from "../shared/stepper.js";
 import { createExplore, createLights } from "../shared/panels.js";
 import { availability } from "../../products/availability.js";
 import { ROLLS } from "../../products/filaments.js";
-import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookStepper, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
+import { $, reduceMotion, randomSeed, fillSelect, choiceEntries, priceTag, lookSteps, seedInput, cleanSeed, latestOnly, soldOut, loadCatalog, filamentEntries, hashState, clear, glowTexture, loadGlb, GLOW, setupShare, createStage, workerClient } from "../shared/stage.js";
 import { seedDigest } from "../src/seed.js";
 import { lookSeed, MAX_LOOK } from "../shared/look.js";
 import { PLANTER } from "../shared/sizes.js";
@@ -198,7 +198,7 @@ function cardOf(id, value) {
 const stage = createStage({
   cards: { picture: cardOf, press: (id, value) => {
     if (!(id === "petals" ? GROWN.includes(value) : id === "pattern" && value !== "none")) return false;
-    $("look-next").click();                                // the picked pattern, pressed again: the next look of the seed
+    looks.next();                                // the picked pattern, pressed again: the next look of the seed
     return true;
   } },
   // click the blooms on the model to switch the lights on and off
@@ -680,22 +680,14 @@ function fillOptions() {
 
 const regrow = () => { syncSize(); syncPattern(); writeHash(); stage.refreshInfo(); growPattern(); applyFlower(); };
 const seedBox = seedInput(state, () => { looks.reset(); regrow(); });
-$("seed-random").onclick = () => seedBox.set(randomSeed());
-// The pattern of the side and of the top: the same one, or one each. The seed only shapes them, unless its box says that it picks them too.
-const seedPicks = () => BY_SEED.includes(state.sidePattern) && BY_SEED.includes(state.topPattern);
+// The pattern of the side and of the top: the same one, or one each. The seed only shapes them; in links from before Jan 1 it can pick them too (BY_SEED), until the visitor picks one.
 const picked = (face) => optionFor(face) ?? "none";
 /** What the seed picked becomes the visitor's own pick. */
 function keepPicks() { [state.sidePattern, state.topPattern] = [picked("side"), picked("top")]; }
 function syncPattern() {
-  $("seed-picks").checked = seedPicks();
   if (picked("side") !== picked("top") && $("face").value === "both") $("face").value = "side";
   $("pattern").value = picked($("face").value === "top" ? "top" : "side");
 }
-$("seed-picks").onchange = () => {
-  if ($("seed-picks").checked) state.sidePattern = state.topPattern = "any";
-  else keepPicks();
-  regrow();
-};
 $("face").onchange = () => {
   const face = $("face").value;
   if (face === "both" && picked("side") !== picked("top")) { keepPicks(); state.topPattern = state.sidePattern; regrow(); return; }
@@ -752,8 +744,11 @@ for (const id of ["petals", "paper"]) $(id).onchange = () => { state[id] = $(id)
 $("pot").onchange = () => { state.pot = $("pot").value; applyPot(); writeHash(); stage.refreshInfo(); };
 setupShare($("share"), hash);
 setupRandom({ stage, skip: (id) => id === "face" || id === "pattern", also() {
-  // the side and the top each get a pattern, half of the time the same one. If the seed picks them, the new seed does it
-  if (!seedPicks()) { const all = openIn($("pattern")); state.sidePattern = oneOf(all.filter((v) => v !== picked("side"))); state.topPattern = Math.random() < 0.5 ? state.sidePattern : oneOf(all); syncPattern(); }
+  // the side and the top each get a pattern, half of the time the same one
+  const all = openIn($("pattern"));
+  state.sidePattern = oneOf(all.filter((v) => v !== picked("side")));
+  state.topPattern = Math.random() < 0.5 ? state.sidePattern : oneOf(all);
+  syncPattern();
   seedBox.set(randomSeed());
 } });
 
@@ -790,7 +785,7 @@ const details = createDetails({ stage, items: [
     more: ["3D printed in PLA, a plastic made from plants.", "They can glow in one color, fade, chase or follow a beat."] },
   { name: "Stems", text: "The side stems branch off one main stem, like a small bouquet.", at: ["stems"], from: [0.62, -0.95, 0.3],
     more: () => [`Covered in ${state.cover === "nylon" ? "braided nylon" : "heat shrink"}, in a color you pick.`] },
-  { name: "Patterned pot", text: "Its pattern grows from your word.", show: ["shell", "lid", "nut", "band"], at: round(58), from: [0.62, -0.95, 0.5],
+  { name: "Patterned pot", text: "Its pattern is grown by code.", show: ["shell", "lid", "nut", "band"], at: round(58), from: [0.62, -0.95, 0.5],
     more: ["The side and the top can each have their own pattern.", "About 12 cm wide."] },
   { name: "Glow ring", text: "Twelve LEDs light the foot of the pot and the table round it.", show: ["shell", "band"], at: round(7, "band"), from: [0.62, -0.95, 0.12],
     more: ["Each LED has its own color, so the light can move round the pot."] },
@@ -850,7 +845,7 @@ async function setupCart() {
 // ---------------------------------------------------------------- start
 readHash();
 if (!state.seed) state.seed = randomSeed();
-const looks = lookStepper(state, MAX_LOOK, regrow);
+const looks = lookSteps(state, MAX_LOOK, regrow);
 syncSize();
 writeHash();
 fillSelect($("face"), FACES, picked("side") === picked("top") ? "both" : "side");
@@ -866,7 +861,7 @@ fillOptions();
 fillFlower();
 applyFlower();
 applyPot();
-$("seed").value = state.seed;
+seedBox.show();
 stage.refreshInfo();
 setupCart();
 stage.start();

@@ -417,8 +417,8 @@ test('the bar of the Spire: one tab open at a time, and only where there is a ch
 
 test('the Planter and the Sprout have the cards too: every level of every part, with a picture that is there for each choice', async () => {
   const levels = {
-    'glowflora-home': { Shuffle: null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
-    'smart-sprout': { Shuffle: null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
+    'glowflora-home': { 'Your word': null, Pot: ['Color', 'Pattern goes on', 'Pattern'], Charm: ['Shape', 'Pattern', 'Size', 'Color'], Stem: ['How many', 'Shape', 'Cover', 'Color'] },
+    'smart-sprout': { 'Your word': null, Charm: ['Shape', 'Pattern', 'Color'], Stem: ['Design', 'Color'], Case: ['Color', 'Pattern'] },
   };
   for (const [page, parts] of Object.entries(levels)) {
     const p = await openCustomizer(page, { hash: page === 'smart-sprout' ? '#solid=lily&seed=moss' : '#seed=moss' });
@@ -427,7 +427,7 @@ test('the Planter and the Sprout have the cards too: every level of every part, 
     assert.deepEqual(names(), Object.keys(parts), page); here();
     for (const [part, choices] of Object.entries(parts)) {
       press(p, part);
-      if (!choices) { assert.deepEqual([names().length, p.$('seeds').hidden, document.activeElement], [0, false, p.$('random')], 'Randomize all comes first, the word keeps its box, and opening it brings up no keyboard'); continue; }
+      if (!choices) { assert.deepEqual([names().length, p.$('seeds').hidden, document.activeElement], [0, false, p.doc.querySelector('.cz-back')], 'the word has only its box, and opening it brings up no keyboard'); continue; }
       assert.deepEqual(names(), choices, `${page} ${part}`); here();
       for (const choice of choices) {
         press(p, part, choice); here();
@@ -445,9 +445,9 @@ test('the Planter and the Sprout have the cards too: every level of every part, 
     assert.ok(p.$('dock').contains(p.$('random')));
     // the picked pattern, pressed again, is the next look of the seed
     press(p, page === 'smart-sprout' ? 'Case' : 'Pot', 'Pattern');
-    const at = cards().find(b => b.getAttribute('aria-checked') === 'true'), look = Number(p.$('look').value);
+    const at = cards().find(b => b.getAttribute('aria-checked') === 'true'), look = () => Number(p.saved(page === 'smart-sprout' ? 'smart-sprout' : 'glow-flora-home').current.settings.look ?? 1), was = look();
     at.click();
-    assert.equal(Number(p.$('look').value), look + 1);
+    assert.equal(look(), was + 1);
     assert.deepEqual(p.errors, []);
   }
 });
@@ -786,7 +786,7 @@ test('Randomize all: a new pick for every choice and a new seed, the old design 
 });
 
 test('Randomize all reaches every option of every choice in the bar, so a new one can not be left out', async () => {
-  const KNOWN = ['random', 'seed', 'seed-random', 'look-prev', 'look', 'look-next', 'seed-picks', 'len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
+  const KNOWN = ['seed', 'len'];      // what is not a select. A new one: make random.js or the page pick it, then name it here
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const p = await openCustomizer(slug, { blocked: true });
     await until(() => p.$('add-cart').textContent !== 'Add to cart' || !p.$('add-cart').disabled, `${slug} to be ready`);
@@ -804,7 +804,7 @@ test('Randomize all reaches every option of every choice in the bar, so a new on
       if (slug === 'glowflora-home') { for (const face of ['top', 'side']) { p.set('face', face); came.get('face').add(face); if (face === 'top') tops.add(p.$('pattern').value); else came.get('pattern').add(p.$('pattern').value); } came.get('face').add('both'); }
       if (slug === 'smart-sprout') for (const id of ['solid', 'design', 'pattern']) assert.notEqual(p.$(id).value, was.get(id), `press ${i}: ${id} is a new one each time`);
       if (p.$('len')) lengths.add(p.$('len').value);
-      if (p.$('seed')) seeds.add(p.$('seed').value);
+      if (p.$('seed')) { assert.equal(p.$('seed').value, '', 'no long code in the box'); seeds.add(/0x[0-9a-f]{16}/.exec(location.hash)[0]); }
     }
     assert.deepEqual(missing(), [], slug);
     if (p.$('len')) assert.equal(lengths.size, 9, 'every length');
@@ -813,18 +813,19 @@ test('Randomize all reaches every option of every choice in the bar, so a new on
   }
 });
 
-test('Randomize all is in the first part, Shuffle, and customers never read the word seed', async () => {
+test('Randomize all is a small button with only its picture, beside the cards, and the word has a box and nothing else', async () => {
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
-    const p = await openCustomizer(slug, { blocked: true });
-    assert.equal(p.doc.querySelector('.cz-card .cz-label').textContent, 'Shuffle', slug);
-    assert.ok(p.$('seeds').hidden && !p.$('buy').contains(p.$('random')), slug);
-    press(p, 'Shuffle');
-    assert.ok(!p.$('seeds').hidden && p.$('seeds').contains(p.$('random')), slug);
-    const before = location.hash;
-    p.$('random').click(); p.$('random').click();
-    assert.ok(location.hash !== before && !p.$('seeds').hidden, `${slug}: the view stays, for the next press`);
+    const p = await openCustomizer(slug, { blocked: true }), dice = p.$('random');
+    assert.deepEqual([dice.textContent.trim(), dice.getAttribute('aria-label'), dice.parentElement.className, dice.parentElement.children[0]], ['', 'Randomize all', 'cz-deck', dice], slug);
     assert.doesNotMatch(p.$('dock').textContent, /\bseed/i, slug);
     assert.doesNotMatch(readFileSync(new URL(`../customizer/${slug}/app.js`, import.meta.url), 'utf8'), /text: [^\n]*your seed/, slug);
+    if (!p.$('seeds')) { assert.equal(slug, 'glowflora-clip', 'the Stem grows from no word'); continue; }
+    assert.equal(p.$('seeds').querySelectorAll('input, button, label').length, 1, slug);
+    const of = () => p.saved ? location.hash : '', code = of();
+    assert.equal(p.$('seed').value, '', slug);
+    p.set('seed', 'moss'); assert.match(location.hash, /\.moss\./);
+    p.set('seed', ''); assert.match(location.hash, /0x[0-9a-f]{16}/, 'an empty box is a pattern of its own again');
+    assert.notEqual(location.hash, code);
   }
 });
 
@@ -845,7 +846,7 @@ test('the box that the draft host lays over the bottom of the page takes no taps
   assert.match(css, /body > div\[data-netlify-site-id\][^{]*\{ display: none !important; \}/);
   for (const slug of ['glowflora-clip', 'glowflora-home', 'smart-sprout']) {
     const html = readFileSync(new URL(`../customizer/${slug}/index.html`, import.meta.url), 'utf8');
-    assert.match(html, /id="dock"[\s\S]*<legend>Shuffle<\/legend>[\s\S]*id="random"[\s\S]*id="buy"[\s\S]*id="add-cart"[\s\S]*<\/section>/, `${slug}: Randomize all and the order button are in the bar at the bottom`);
+    assert.match(html, /id="dock"[\s\S]*id="random"[\s\S]*id="buy"[\s\S]*id="add-cart"[\s\S]*<\/section>/, `${slug}: Randomize all and the order button are in the bar at the bottom`);
   }
 });
 

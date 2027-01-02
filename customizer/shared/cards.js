@@ -37,7 +37,9 @@ export function setupCards(dock, onView, { picture, press }) {
   const back = el("button", { type: "button", className: "cz-back", innerHTML: svg("back") }), title = el("h2", { id: "cz-level" }), next = el("button", { type: "button", className: "cz-next" });
   const head = el("div", { className: "cz-head" }, back, title, next), grid = el("div", { className: "cz-cards" });
   grid.setAttribute("aria-labelledby", title.id);
-  groups[0].before(head, grid);
+  // Randomize all: a small round button with only its picture, before the first card
+  const deck = el("div", { className: "cz-deck" }, ...[dock.querySelector("#random"), grid].filter(Boolean));
+  groups[0].before(head, deck);
   for (const { g } of parts) g.hidden = true;
 
   let part = null, choice = null;                            // where you are: neither is level 1, a part is level 2, and a choice level 3

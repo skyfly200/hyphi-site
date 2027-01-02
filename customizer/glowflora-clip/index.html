@@ -54,12 +54,7 @@
     </div>
     <div class="cz-busy" id="busy" hidden><span class="cz-spinner" aria-hidden="true"></span><span id="busy-text">Loading</span></div>
     <div class="cz-error" id="error" role="alert" hidden><span id="error-text"></span> <button type="button" id="error-retry">Try again</button></div>
-    <fieldset class="cz-group">
-      <legend>Shuffle</legend>
-      <div class="cz-own-layer" data-title="Shuffle" id="seeds">
-        <button type="button" class="cz-random" id="random"><span data-icon="shuffle"></span>Randomize all</button>
-      </div>
-    </fieldset>
+    <button type="button" class="cz-dice" id="random" aria-label="Randomize all" title="Randomize all"><span data-icon="shuffle"></span></button>
     <fieldset class="cz-group" data-view="flower">
       <legend>Charm</legend>
       <select id="topper" data-title="Shape" aria-label="Charm shape"></select>

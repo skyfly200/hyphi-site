@@ -189,11 +189,6 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 }
 .cz-row { display: flex; align-items: center; gap: .4rem; max-width: 32rem; margin: 0 auto; }
 .cz-row output { flex: none; min-width: 3.2rem; text-align: right; font-size: .9rem; }
-.cz-seed button { min-width: 44px; padding: 0 .7rem; }
-.cz-seed input[type="number"] { width: 3.4rem; padding: 0 .3rem; text-align: center; appearance: textfield; -moz-appearance: textfield; }
-.cz-check { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 44px; font-size: .95rem; cursor: pointer; }
-.cz-check input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--mint); }
-.cz-seed input::-webkit-inner-spin-button, .cz-seed input::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
 .cz-buy { display: flex; align-items: center; gap: .6rem; padding-top: .6rem; border-top: 1px solid var(--hair); }
 .cz-price { font-size: 1.15rem; font-weight: 500; }
 .cz-buy a, :where(.cz-buy) #details { display: inline-flex; align-items: center; min-height: 44px; margin-right: auto; padding: 0 .4rem; border: 0; background: none; font-size: .9rem; color: var(--muted); text-decoration: underline; }
@@ -215,6 +210,14 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-next span, .cz-next svg { display: block; }
 .cz-next svg { width: 20px; height: 20px; }
 .cz-cards { display: grid; grid-template-columns: repeat(var(--row), minmax(0, 8.5rem)); justify-content: center; gap: .5rem; padding-bottom: .3rem; }
+#seed { display: block; width: min(100%, 20rem); margin: .2rem auto .35rem; }
+/* Randomize all (Skyler, Jan 1: "I just want the logo for the button, and it should be smaller"): beside the cards, in the middle of their pictures, and on the first level only */
+.cz-deck { display: flex; justify-content: center; gap: .5rem; }
+.cz-deck .cz-cards { flex: 1; min-width: 0; }
+.cz-dice { flex: none; display: grid; place-items: center; width: 44px; min-height: 44px; height: 44px; margin: 11px 0 0; padding: 0 !important; border: 1px solid var(--hair); border-radius: 50%; background: rgba(255, 255, 255, .07); }
+.cz-dice:hover { border-color: var(--mint); }
+.cz-dice svg { display: block; width: 22px; height: 22px; color: var(--mint); }
+.cz-has-cards.is-in .cz-dice { display: none; }
 .cz-card { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; border-radius: 12px !important; text-align: center; font-size: .78rem !important; line-height: 1.2; }
 .cz-pic { position: relative; display: block; height: 66px; border-radius: 12px; overflow: hidden; border: 1px solid var(--hair); background: radial-gradient(ellipse 75% 75% at 50% 45%, #5d5e69, #33343b); }
 .cz-pic img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -233,15 +236,11 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 /* a wide screen: all the cards in one row */
 @media (min-width: 721px) and (min-height: 521px) {
   .cz-has-cards { width: min(900px, calc(100vw - 2rem)); }
-  .cz-cards { grid-template-columns: repeat(var(--all), minmax(0, 6.2rem)); }
+  .cz-deck .cz-cards { flex: 0 1 auto; grid-template-columns: repeat(var(--all), minmax(0, 6.2rem)); }
+  .cz-dice { margin-top: 15px; }
   .cz-pic { height: 74px; }
 }
 .cz-own-layer { width: 100%; max-width: 32rem; margin: 0 auto; }
-/* Randomize all is in the Shuffle part (Skyler, Jan 1), as its first and largest button */
-.cz-random { display: flex; align-items: center; justify-content: center; gap: .5rem; width: min(100%, 20rem); min-height: 48px; margin: .2rem auto .35rem; border: 1px solid var(--mint); border-radius: 999px; background: rgba(61, 255, 192, .14); font-size: 1rem; }
-.cz-random:hover { background: rgba(61, 255, 192, .24); }
-.cz-random svg { display: block; width: 22px; height: 22px; color: var(--mint); }
-.cz-or { display: block; margin: 0 0 .3rem; font-size: .82rem; color: var(--muted); text-align: center; }
 .cz-has-cards .cz-group:not([hidden]) { padding-top: 0; }
 .cz-has-cards .cz-group select { display: none; }           /* the cards are the choices; the selects only hold the values */
 
@@ -270,7 +269,7 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-opens button[hidden] { display: none; }
 
 /* Explore and Lights: an open panel takes the place of the tabs, the choices and the price */
-.cz-dock.is-panel > .cz-tabs, .cz-dock.is-panel > .cz-head, .cz-dock.is-panel > .cz-cards, .cz-dock.is-panel > .cz-group, .cz-dock.is-panel > .cz-buy, .cz-dock.is-panel > .cz-hint { display: none; }
+.cz-dock.is-panel > .cz-tabs, .cz-dock.is-panel > .cz-head, .cz-dock.is-panel > .cz-deck, .cz-dock.is-panel > .cz-group, .cz-dock.is-panel > .cz-buy, .cz-dock.is-panel > .cz-hint { display: none; }
 .cz-panel { padding: .25rem 0; }
 .cz-panel[hidden] { display: none; }
 .cz-panel-head { display: flex; align-items: center; gap: .6rem; min-height: 44px; margin-bottom: .3rem; }
@@ -296,7 +295,7 @@ body > div[data-netlify-site-id], body > div:has(> iframe) { display: none !impo
 .cz-switch-knob[aria-checked="true"] i::after { transform: translateX(20px); background: #0a0a0f; }
 
 /* Details: the tabs and choices make room for one line about the open tag; the bar keeps its height */
-.cz-dock.is-details .cz-tabs, .cz-dock.is-details .cz-head, .cz-dock.is-details .cz-cards, .cz-dock.is-details .cz-group { display: none; }
+.cz-dock.is-details .cz-tabs, .cz-dock.is-details .cz-head, .cz-dock.is-details .cz-deck, .cz-dock.is-details .cz-group { display: none; }
 .cz-details { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 102px; padding: .3rem 0; }
 .cz-details[hidden], .cz-tags[hidden] { display: none; }
 .cz-details > div { flex: 0 1 26rem; text-align: center; }

@@ -99,23 +99,16 @@ export const priceOf = (product, picked) => (product.options ?? []).reduce((sum,
 export const priceTag = (product, picked) => (prices.shown && product?.price ? `$${(priceOf(product, picked) / 100).toFixed(2)}` : "");
 
 /**
- * The "Look" stepper under a seed: one seed grows many looks (look.js).
- * changed() runs after a step, and the caller calls reset() when the seed itself changes.
+ * One seed grows many looks (look.js). next() goes to the one after this: the picked pattern, pressed again. changed() runs after it, and the
+ * caller calls reset() when the seed itself changes.
  */
-export function lookStepper(state, max, changed) {
-  const draw = () => {
-    $("look").value = state.look;
-    setOff($("look-prev"), Number(state.look) <= 1);
-    setOff($("look-next"), Number(state.look) >= max);
-  };
-  const go = (n) => { state.look = String(Math.min(max, Math.max(1, Math.round(n) || 1))); draw(); };
-  const step = (by) => (e) => { if (isOff(e.currentTarget ?? $(by < 0 ? "look-prev" : "look-next"))) return; go(Number(state.look) + by); changed(); };
-  $("look-prev").onclick = step(-1);
-  $("look-next").onclick = step(1);
-  $("look").onchange = () => { go(Number($("look").value)); changed(); };
+export function lookSteps(state, max, changed) {
+  const go = (n) => { state.look = String(Math.min(max, Math.max(1, Math.round(n) || 1))); };
   go(Number(state.look));
-  return { reset: () => go(1) };
+  return { reset: () => go(1), next() { go((Number(state.look) % max) + 1); changed(); } };
 }
+/** A seed that the page made itself. Its box stays empty then: a long code says nothing to a visitor. */
+const isCode = (seed) => /^0x[0-9a-f]{16}$/.test(seed);
 /**
  * The seed box. A seed is used once the visitor pauses or leaves the box. One that can't grow is not used or saved:
  * the box says why and the design keeps its last seed.
@@ -125,7 +118,7 @@ export function seedInput(state, grow) {
   note.id = "seed-note";
   note.className = "cz-hint cz-problem";
   note.setAttribute("role", "status");
-  box.closest(".cz-row").after(note);
+  box.closest(".cz-own-layer").append(note);
   box.setAttribute("aria-describedby", "seed-note");
   let timer = 0, typed = false;
   const say = (text) => { note.textContent = text; box.setAttribute("aria-invalid", String(!!text)); };
@@ -133,6 +126,7 @@ export function seedInput(state, grow) {
     clearTimeout(timer);
     if (!typed) return;
     typed = false;
+    if (!box.value.trim()) { say(""); if (!isCode(state.seed)) { state.seed = randomSeed(); grow(); } return; }       // no word: a pattern of its own again
     const problem = seedProblem(box.value);
     say(problem && `${problem} The picture still shows your last word.`);
     if (problem || cleanSeed(box.value) === cleanSeed(state.seed)) return;
@@ -141,7 +135,8 @@ export function seedInput(state, grow) {
   };
   box.addEventListener("input", () => { typed = true; clearTimeout(timer); timer = setTimeout(use, 600); });
   box.addEventListener("change", use);
-  return { set(seed) { clearTimeout(timer); typed = false; state.seed = box.value = seed; say(""); grow(); } };
+  const show = () => { box.value = isCode(state.seed) ? "" : state.seed; };
+  return { show, set(seed) { clearTimeout(timer); typed = false; state.seed = seed; show(); say(""); grow(); } };
 }
 export function geometryOf(m, matrix) {
   const geo = new THREE.BufferGeometry();

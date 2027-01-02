@@ -530,7 +530,7 @@ test('Cards: three levels, one at a time; each option has a picture that matches
   const p = await openCustomizer('glowflora-clip'), all = () => p.doc.querySelectorAll('.cz-card'), names = () => all().map(b => b.querySelector('.cz-label').textContent), title = () => p.$('cz-level').textContent;
   const pictures = () => all().map(b => b.querySelector('img').src.split('/').pop()), here = () => { for (const b of all()) assert.ok(existsSync(new URL(b.querySelector('img').src)), b.querySelector('img').src); };
   const head = p.doc.querySelector('.cz-head'), [back, , next] = head.children;
-  assert.deepEqual([names(), head.hidden], [['Shuffle', 'Charm', 'Light', 'Stem', 'Case'], true]); here();
+  assert.deepEqual([names(), head.hidden], [['Charm', 'Light', 'Stem', 'Case'], true]); here();
   cardNamed(p, 'Charm').click();
   assert.deepEqual([names(), title(), next.hidden], [['Shape', 'Pattern', 'Finish', 'Color'], 'Charm', true]); here();
   cardNamed(p, 'Pattern').click(); here();

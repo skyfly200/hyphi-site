@@ -127,9 +127,22 @@
     .logo-moves .placed .nav-mark-fly,
     .logo-moves .placed .nav-name-fly { visibility: visible; }
 
-    .logo-moves .placed .nav-mark-in { display: block; width: 100%; height: 100%; animation: fadeIn 1.2s ease both .2s; }
-    .logo-moves .placed .nav-name-in { display: block; position: relative; animation: fadeUp .9s ease both .35s; }
-    .logo-moves .placed.settled .nav-mark-in,
+    /* The entrance is the end card of the Smart Sprout showreel: the dots swell in place, one after the other
+       from the center out, and the name and the lines below it fade in. The script gives each dot its delay. */
+    .nav-mark-in { display: block; width: 100%; height: 100%; }
+    .logo-moves .placed .nav-mark-in svg > circle { animation: fadeIn 1.6s ease both .2s; }
+    .logo-moves .placed .nav-mark-in g circle {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: swell .29s cubic-bezier(.5, 1, .89, 1) backwards;
+    }
+    .logo-moves .placed .nav-name-in { display: block; position: relative; animation: fadeIn .42s ease both .85s; }
+    .logo-moves .hero-meet { animation: fadeIn .42s ease forwards .85s; }
+    .logo-moves .hero-title,
+    .logo-moves .hero-eyebrow { animation: fadeIn .35s ease forwards 1.35s; }
+    .logo-moves .hero-sub { animation: fadeIn .5s ease forwards 1.55s; }
+    .logo-moves .hero-cta { animation: fadeIn .5s ease forwards 1.7s; }
+    .logo-moves .placed.settled .nav-mark-in circle,
     .logo-moves .placed.settled .nav-name-in { animation: none; }
 
     .nav-name-in b {
@@ -683,6 +696,10 @@
       to   { opacity: 1; }
     }
 
+    @keyframes swell {
+      from { transform: scale(.03); opacity: .2; } /* never 0: Chromium paints a black box for an empty drop shadow */
+    }
+
     @keyframes pulse {
       0%, 100% { opacity: .3; }
       50%       { opacity: 1; }
@@ -1190,6 +1207,11 @@
     const timeline = moves && window.ScrollTimeline ? new ScrollTimeline({ source: root }) : null;
     let dockAt = Infinity, last = '', anims = [];
 
+    // Dots stand in the order of the spiral, from the center out.
+    if (moves) logo.querySelectorAll('.nav-mark-in g circle').forEach((dot, i) => {
+      dot.style.animationDelay = 200 + i * 39 + 'ms';
+    });
+
     // Centre of a box, measured from the top of the page (or of the window, for the fixed nav).
     const centre = (el, page) => {
       const r = el.getBoundingClientRect();
@@ -1251,8 +1273,8 @@
 
     const update = () => {
       if (!timeline) anims.forEach(a => { a.currentTime = Math.min(Math.max(scrollY, 0), a.effect.getTiming().duration); });
-      if (scrollY > 4) logo.classList.add('settled'); // no entrance fade when the page opens further down
       const docked = scrollY >= dockAt - 1;
+      if (docked) logo.classList.add('settled'); // no entrance when the page opens further down
       logo.classList.toggle('docked', docked);
       logo.tabIndex = docked ? 0 : -1;
       if (!docked && document.activeElement === logo) logo.blur();
